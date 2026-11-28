@@ -665,6 +665,23 @@
   white-space: nowrap;
 }
 
+/*
+ * What the workspace pins at the top of its panel (its sticky head) is measured and written on the panel as
+ * `--cam-pinned` (components/usePinned.ts; 3.25rem is the head as it is, for the moment before it is measured and where
+ * nothing measures). Whatever is brought into view – the quick search's target, a field the number pad or the focus
+ * scrolls to, the panel of a part's tabs, a text's fields – stops below it, not under it: a scroll margin on the things
+ * that are scrolled to. (Not a scroll padding on the panel: it counts the head's own buttons as "under" the padding –
+ * measured: with it Playwright's `click()` on "Rückgängig", which scrolls its target into view first, moved the panel from
+ * 450 to 158 px; whether a real tap or a Tab to that button does the same was not measured.) The head itself is no target.
+ */
+.workspace :is([data-find], [data-reveal], input, textarea, select) {
+  scroll-margin-top: calc(var(--cam-pinned, 3.25rem) + 0.5rem);
+}
+
+.workspace-head [data-find] {
+  scroll-margin-top: 0;
+}
+
 /* One row per part of the drawing */
 .cam-list {
   gap: 0.5rem;
@@ -971,6 +988,43 @@
 
 .cam-clear {
   align-self: flex-start;
+}
+
+/*
+ * The three modes of the selection – "Mehrfachauswahl", "Rahmen aufziehen", "Messen" – as chips in one row: the box
+ * with its tick (the state is never the colour alone), a short word, and the whole row is the 48 px target. The
+ * accessible name of the box is the full one; the hint of a mode that is on stands below the row, never in it.
+ */
+.cam-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.cam-chip {
+  min-height: var(--target);
+  /* tight: three chips share the panel's width (about 111 px each at tablet size) and the word is never cut short */
+  padding: 0 0.25rem;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* The mode that is on: the selection's outline and fill, as a selected row has them */
+.cam-chip:has([aria-checked='true']) {
+  border-color: var(--ring);
+  background: var(--input);
+}
+
+.cam-chip-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- accuracy check ---------- */

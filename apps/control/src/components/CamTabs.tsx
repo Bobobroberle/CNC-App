@@ -6,6 +6,7 @@ import { looseContours, TAB_LIMITS, tabsMissing, tabValues } from '../lib/camTab
 import { useCam } from '../store/cam';
 import { mm, NumberField } from './camParts';
 import { Deviation } from './Depth';
+import { pinnedHeight } from './usePinned';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
@@ -42,9 +43,9 @@ export function CamTabs({ item, n }: { item: CamItem; n: number }) {
     if (!el || !head || !scroller) return;
     const room = scroller.getBoundingClientRect();
     const at = head.getBoundingClientRect();
-    // (the way back of the workspace is sticky at the top of the list: a head under it is out of sight)
-    const covered = scroller.querySelector('.workspace-head')?.getBoundingClientRect().height ?? 0;
-    if (at.top < room.top + covered || at.bottom > room.bottom) {
+    // (the way back of the workspace is sticky at the top of the list: a head under it is out of sight; what is
+    // brought into view stops below it – the scroll padding of the panel, `--cam-pinned`)
+    if (at.top < room.top + pinnedHeight(scroller) || at.bottom > room.bottom) {
       el.scrollIntoView?.({ block: 'nearest' });
     }
   }, []);

@@ -2634,6 +2634,7 @@ export const en: DictionaryShape = {
       all: 'Select all',
       invert: 'Invert the selection',
       multi: 'Multi-select',
+      multiShort: 'Multi',
       multiHint:
         'A tap on a part takes it into the selection or out of it again. A tap beside everything leaves the selection as it is. On a computer this also works without this switch: hold Shift or Ctrl and tap.',
       aids: 'Snapping and gaps',
@@ -2643,9 +2644,11 @@ export const en: DictionaryShape = {
       snapAlt: 'On a computer the Alt key (Option) turns snapping off for one drag.',
       gaps: 'Show gaps',
       measure: 'Measure',
+      measureShort: 'Measure',
       measureHint:
         'A tap on the table sets point A, the next tap point B, a third starts over. The points snap to corners, edge middles and circle centres (Alt key: free) and can be moved. Nothing is selected or changed by it.',
       marquee: 'Draw a frame',
+      marqueeShort: 'Frame',
       marqueeHint:
         'Drag across the table: on release every part the frame touches joins the selection. With "Multi-select" on, or with Shift or Ctrl held, they are added to the selection, otherwise they replace it. Nothing is moved by it. To move or zoom the view: two fingers or the mouse wheel.',
       parts: '{n} parts',

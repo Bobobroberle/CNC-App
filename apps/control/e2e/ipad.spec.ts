@@ -92,6 +92,20 @@ class Touch {
     await this.send('touchEnd');
   }
 
+  /**
+   * Lifts some of the fingers and keeps the others down. (`end` sends the fingers that remain – which is what
+   * lifts them all when none is left, and what would lift the wrong ones here: the protocol's `touchEnd` names the
+   * points that are released.)
+   */
+  async lift(...ids: number[]) {
+    const gone = ids.map((id) => this.down.get(id)!);
+    await this.cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: gone.map((f) => ({ id: f.id, x: f.x, y: f.y, radiusX: 8, radiusY: 8 })),
+    });
+    for (const id of ids) this.down.delete(id);
+  }
+
   /** The system takes the touches away (a system gesture, a palm). */
   async cancel() {
     this.down.clear();
@@ -1541,7 +1555,8 @@ test('several parts by finger: the Mehrfachauswahl switch, a tap takes a part in
   };
 
   // The switch is a full target; a tap on it turns the mode on
-  const word = cam.getByText('Mehrfachauswahl', { exact: true });
+  // (the chip shows the short word; the box in it is named in full)
+  const word = cam.getByText('Mehrfach', { exact: true });
   const row = (await word.locator('xpath=ancestor::label').boundingBox())!;
   expect(row.height).toBeGreaterThanOrEqual(47.5);
   await word.tap();
@@ -1598,7 +1613,7 @@ test('"Rahmen aufziehen" by finger: one finger draws the frame and takes what it
   await expect(table).not.toHaveAttribute('data-drawing-selected');
 
   // The switch is a full target; a tap on it turns the mode on
-  const word = cam.getByText('Rahmen aufziehen', { exact: true });
+  const word = cam.getByText('Rahmen', { exact: true });
   expect(
     (await word.locator('xpath=ancestor::label').boundingBox())!.height,
   ).toBeGreaterThanOrEqual(47.5);
@@ -2143,4 +2158,87 @@ test('the face of a text on a finger: the block is full targets, a pick changes 
     await head.tap();
     await expect(page.getByTestId(`licence-pre-${id}`)).toBeVisible();
   }
+});
+
+test('a finger on a part of the table brings its card into view; a second finger resting on the panel keeps the panel where it is', async ({
+  page,
+}) => {
+  await openApp(page);
+  const cam = await drawThreePlates(page);
+  // (Safari has no scroll anchoring: what is measured here must hold without it)
+  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
+  const arrange = cam.getByTestId('cam-arrange');
+  const table = page.getByTestId('table-view');
+  const touch = await Touch.on(page);
+  // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110
+  await restingTable(page);
+  const spot = async (x: number, y: number) => {
+    const at = await tableSpot(page, { x, y });
+    expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
+    return at;
+  };
+  const panel = page.locator('.panel-body');
+  const toEnd = () =>
+    panel.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  /** The card's name and its first row of numbers – in view means whole inside the panel, below its pinned head */
+  const card = () =>
+    page.evaluate(() => {
+      const box = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      };
+      const body = document.querySelector('.panel-body')!;
+      return {
+        scrollTop: body.scrollTop,
+        head: box(document.querySelector('.workspace-head'))!,
+        room: box(body)!,
+        title: box(document.querySelector('[data-reveal="card"] [data-reveal="title"]')),
+        field: box(
+          document.querySelector('[data-reveal="card"] [data-reveal="fields"] [data-slot="field"]'),
+        ),
+      };
+    });
+  const inView = (m: Awaited<ReturnType<typeof card>>, s: { top: number; bottom: number } | null) =>
+    s !== null && s.top >= m.head.bottom - 0.5 && s.bottom <= m.room.bottom + 0.5;
+  const shown = async () => {
+    const m = await card();
+    return inView(m, m.title) && inView(m, m.field);
+  };
+  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+
+  // One finger on plate A, the panel at the end of its length: the card is brought into view by itself
+  await toEnd();
+  await page.waitForTimeout(200);
+  const a = await spot(20, 10);
+  await touch.tap(a.x, a.y);
+  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
+  await expect.poll(shown).toBe(true);
+
+  // A finger rests on the panel (on a heading, where it presses nothing) and a second one taps plate B on the table:
+  // B is selected, the panel does not move – there is a finger on it
+  await toEnd();
+  await page.waitForTimeout(200);
+  const rest = await centre(page.getByTestId('series-entry').locator('h2'));
+  const end = (await card()).scrollTop;
+  await touch.start({ id: 2, x: rest.x, y: rest.y });
+  await page.waitForTimeout(400);
+  const b = await spot(115, 55);
+  await touch.start({ id: 1, x: b.x, y: b.y });
+  await touch.lift(1);
+  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 30 × 30');
+  await page.waitForTimeout(400);
+  expect((await card()).scrollTop).toBe(end);
+  expect(await shown()).toBe(false);
+
+  // The resting finger is lifted; the next tap on the table shows the card of what it takes
+  await touch.end(2);
+  await page.waitForTimeout(400);
+  const c = await spot(85, 105);
+  await touch.tap(c.x, c.y);
+  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 50 × 10');
+  await expect.poll(shown).toBe(true);
 });

@@ -27,6 +27,7 @@ import { Label } from '../ui/label';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
 import { Textarea } from '../ui/textarea';
 import { Fold } from './Fold';
+import { usePinnedHead } from './usePinned';
 import { Progress } from '../ui/progress';
 
 const MODES: SeriesMode[] = ['same', 'names', 'numbers'];
@@ -494,6 +495,8 @@ export function SeriesCard() {
   const project = useCam((s) => s.project);
   const found = useSeries((s) => s.blanks.length > 0);
   const series = useSeries.getState();
+  // (what the quick search brings into view stops below this head: `--cam-pinned`)
+  const pinnedHead = usePinnedHead();
   if (!project) return null;
   const steps = [
     { id: 'find', state: found ? 'done' : 'current' },
@@ -502,7 +505,7 @@ export function SeriesCard() {
   ] as const;
   return (
     <div className="workspace" data-testid="series-card">
-      <div className="workspace-head">
+      <div className="workspace-head" ref={pinnedHead}>
         <Button variant="outline" onClick={series.close} data-testid="series-back">
           <span className="with-icon">
             <Icon name="back" size={20} /> {t('series.back')}

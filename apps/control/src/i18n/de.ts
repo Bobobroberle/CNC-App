@@ -2673,9 +2673,11 @@ export const de = {
       all: 'Alles auswählen',
       invert: 'Auswahl umkehren',
       multi: 'Mehrfachauswahl',
+      multiShort: 'Mehrfach',
       multiHint:
         'Ein Tipp auf ein Teil nimmt es in die Auswahl oder wieder heraus. Ein Tipp daneben lässt die Auswahl, wie sie ist. Am Rechner geht das auch ohne diesen Schalter: Umschalt- oder Strg-Taste halten und tippen.',
       marquee: 'Rahmen aufziehen',
+      marqueeShort: 'Rahmen',
       marqueeHint:
         'Über den Tisch ziehen: Beim Loslassen kommen alle Teile in die Auswahl, die der Rahmen berührt. Mit „Mehrfachauswahl“ oder gehaltener Umschalt-/Strg-Taste kommen sie zur Auswahl dazu, sonst ersetzen sie sie. Dabei wird nichts verschoben. Die Ansicht verschieben und zoomen: zwei Finger oder das Mausrad.',
       aids: 'Fangen und Abstände',
@@ -2685,6 +2687,7 @@ export const de = {
       snapAlt: 'Am Rechner schaltet die Alt-Taste (Option) das Einrasten für einen Zug aus.',
       gaps: 'Abstände zeigen',
       measure: 'Messen',
+      measureShort: 'Messen',
       measureHint:
         'Auf den Tisch tippen setzt Punkt A, der nächste Tipp Punkt B, ein dritter beginnt von vorn. Die Punkte rasten an Ecken, Kantenmitten und Kreismitten ein (Alt-Taste: frei) und lassen sich verschieben. Dabei wird nichts ausgewählt und nichts verändert.',
       parts: '{n} Teile',

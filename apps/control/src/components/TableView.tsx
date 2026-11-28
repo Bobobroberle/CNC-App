@@ -70,7 +70,8 @@ import { useWorkshop } from '../store/workshop';
 import { mm } from './camParts';
 import { provideLoupe } from './Loupe';
 import { activeTool, grabStage, tapStage } from './StageTools';
-import { usePanZoom } from './usePanZoom';
+import { askingForReveal } from './tableReveal';
+import { usePanZoom, type StageViewHost } from './usePanZoom';
 import { useSectionsOverlay } from './useSectionsOverlay';
 
 /** The sharp redraw follows this long after the last pan/zoom step. */
@@ -868,7 +869,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
 
   // Fit on new job, view change or request; on resize only until the user pans or zooms.
   const userMoved = useRef(false);
-  const gesture = usePanZoom(canvasEl, {
+  const host: StageViewHost = {
     read: () => (viewportRef.current ? toTransform(viewportRef.current) : null),
     write(t) {
       const vp = viewportRef.current;
@@ -1137,7 +1138,9 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       measureTapRef.current = null;
       fitOrZoom(p);
     },
-  });
+  };
+  // A gesture that leaves another selection asks the panel to show its card (`tableReveal.ts`)
+  const gesture = usePanZoom(canvasEl, askingForReveal(host));
   // Double tap: back to the whole picture – or, from there, closer to the spot.
   function fitOrZoom(p: Point) {
     const vp = viewportRef.current;

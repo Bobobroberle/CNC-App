@@ -1,5 +1,5 @@
 import { SKETCH_LIMITS, tidySketch, type AnySketch, type Radii, type Sketch } from '@lowrider/cam';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { EDGES, unitsOf, type Axis, type Edge, type Spread } from '../lib/camArrange';
 import { frameAngle, frameSize, selectionFrame } from '../lib/camEdit';
@@ -45,54 +45,147 @@ const SPREADS: { axis: Axis; mode: Spread; icon: IconName }[] = [
 ];
 
 /**
- * "Mehrfachauswahl": while it is on, a tap on a part – on the table – takes it into the selection or lets
- * go of it, and a tap beside everything keeps the selection. Without it a tap picks one part alone; the
- * checkboxes of the list work either way.
+ * One of the three modes of the selection as a chip: the box with its tick (a state is never the colour alone), a short
+ * word and the whole row as the 48 px target. The accessible name of the box is the full one – it contains the visible
+ * word (WCAG 2.5.3) – and `title` says it to the mouse.
  */
-function MultiSwitch() {
-  const multi = useCam((s) => s.multi);
+function ModeChip({
+  find,
+  testId,
+  checked,
+  onChange,
+  word,
+  name,
+}: {
+  find: string;
+  testId: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  word: string;
+  name: string;
+}) {
   return (
-    <div className="flex flex-col" data-find="cam-multi">
-      <Label className="min-h-target gap-3 font-normal">
-        <Checkbox
+    <Label className="cam-chip" data-find={find} title={name}>
+      <Checkbox
+        checked={checked}
+        aria-label={name}
+        data-testid={testId}
+        onCheckedChange={onChange}
+      />
+      <span className="cam-chip-word" aria-hidden="true">
+        {word}
+      </span>
+    </Label>
+  );
+}
+
+/**
+ * What "Messen" says under the chips: a tap on the table sets the point A, the next one B, a third starts again; the
+ * distance, ΔX, ΔY and the angle stand on the picture and here. Nothing is selected, changed or remembered by it. A
+ * mode of the screen like the two others – it ends them (they give a tap or a drag another meaning) and they end it.
+ */
+function MeasureResult() {
+  const measure = useCam((s) => s.measure);
+  const { a, b } = useCam((s) => s.measured);
+  const result = a && b ? measurement(a, b) : null;
+  return (
+    <>
+      {measure && !a ? (
+        <p className="text-muted-foreground text-sm" data-testid="cam-measure-hint">
+          {t('cam.arrange.measureHint')}
+        </p>
+      ) : null}
+      {measure && a ? (
+        <div className="flex flex-col gap-2" data-testid="cam-measure-result">
+          {result ? (
+            <>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
+                <dt className="font-medium">{t('cam.measure.distance')}</dt>
+                <dd className="font-mono" data-testid="cam-measure-distance">
+                  {t('cam.measure.mm', { v: formatNumber(result.distance, 2) })}
+                </dd>
+                <dt className="font-medium">{t('cam.measure.dx')}</dt>
+                <dd className="font-mono" data-testid="cam-measure-dx">
+                  {t('cam.measure.mm', { v: formatSigned(result.dx, 2, true) })}
+                </dd>
+                <dt className="font-medium">{t('cam.measure.dy')}</dt>
+                <dd className="font-mono" data-testid="cam-measure-dy">
+                  {t('cam.measure.mm', { v: formatSigned(result.dy, 2, true) })}
+                </dd>
+                <dt className="font-medium">{t('cam.measure.angle')}</dt>
+                <dd className="font-mono" data-testid="cam-measure-angle">
+                  {t('cam.measure.deg', { v: formatSigned(result.angle, 1) })}
+                </dd>
+              </dl>
+              <p className="text-muted-foreground text-sm">{t('cam.measure.angleNote')}</p>
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">{t('cam.measure.onlyA')}</p>
+          )}
+          <Button variant="outline" onClick={() => useCam.getState().clearMeasure()}>
+            {t('cam.measure.clear')}
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The three modes of the screen, side by side as chips, and under them – never in the row, so no chip moves when a
+ * hint comes – what the mode that is on says:
+ * - "Mehrfachauswahl": while it is on, a tap on a part – on the table – takes it into the selection or lets go of it,
+ *   and a tap beside everything keeps the selection. Without it a tap picks one part alone; the checkboxes of the
+ *   list work either way.
+ * - "Rahmen aufziehen": while it is on, a drag across the table draws a rectangle that takes the parts it touches
+ *   into the selection on release – nothing in the drawing moves meanwhile. It adds to the selection where
+ *   "Mehrfachauswahl" is on (or Shift/Ctrl is held), otherwise it replaces it. The two combine: Mehrfachauswahl says
+ *   what a tap and a rectangle do to the set, the rectangle says what a drag does.
+ * - "Messen": see `MeasureResult`.
+ */
+function ModeChips() {
+  const multi = useCam((s) => s.multi);
+  const marquee = useCam((s) => s.marquee);
+  const measure = useCam((s) => s.measure);
+  return (
+    <div className="flex flex-col gap-2" data-testid="cam-modes">
+      <div className="cam-modes">
+        <ModeChip
+          find="cam-multi"
+          testId="cam-multi"
           checked={multi}
-          data-testid="cam-multi"
-          onCheckedChange={(on) => useCam.getState().setMulti(on)}
+          onChange={(on) => useCam.getState().setMulti(on)}
+          word={t('cam.arrange.multiShort')}
+          name={t('cam.arrange.multi')}
         />
-        <span>{t('cam.arrange.multi')}</span>
-      </Label>
+        <ModeChip
+          find="cam-marquee"
+          testId="cam-marquee"
+          checked={marquee}
+          onChange={(on) => useCam.getState().setMarquee(on)}
+          word={t('cam.arrange.marqueeShort')}
+          name={t('cam.arrange.marquee')}
+        />
+        <ModeChip
+          find="cam-measure"
+          testId="cam-measure"
+          checked={measure}
+          onChange={(on) => useCam.getState().setMeasure(on)}
+          word={t('cam.arrange.measureShort')}
+          name={t('cam.arrange.measure')}
+        />
+      </div>
       {multi ? (
         <p className="text-muted-foreground text-sm" data-testid="cam-multi-hint">
           {t('cam.arrange.multiHint')}
         </p>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * "Rahmen aufziehen": while it is on, a drag across the table draws a rectangle that takes the parts it
- * touches into the selection on release – nothing in the drawing moves meanwhile. It adds to the selection
- * where "Mehrfachauswahl" is on (or Shift/Ctrl is held), otherwise it replaces it. The two switches
- * combine: Mehrfachauswahl says what a tap and a rectangle do to the set, the rectangle says what a drag does.
- */
-function MarqueeSwitch() {
-  const marquee = useCam((s) => s.marquee);
-  return (
-    <div className="flex flex-col" data-find="cam-marquee">
-      <Label className="min-h-target gap-3 font-normal">
-        <Checkbox
-          checked={marquee}
-          data-testid="cam-marquee"
-          onCheckedChange={(on) => useCam.getState().setMarquee(on)}
-        />
-        <span>{t('cam.arrange.marquee')}</span>
-      </Label>
       {marquee ? (
         <p className="text-muted-foreground text-sm" data-testid="cam-marquee-hint">
           {t('cam.arrange.marqueeHint')}
         </p>
       ) : null}
+      <MeasureResult />
     </div>
   );
 }
@@ -165,66 +258,6 @@ function DragAids() {
         <GapsSwitch />
       </div>
     </Fold>
-  );
-}
-
-/**
- * "Messen": a tap on the table sets the point A, the next one B, a third starts again; the distance, ΔX, ΔY and
- * the angle stand on the picture and here. Nothing is selected, changed or remembered by it. A mode of the
- * screen like the two above – it ends them (they give a tap or a drag another meaning) and they end it.
- */
-function MeasureSwitch() {
-  const measure = useCam((s) => s.measure);
-  const { a, b } = useCam((s) => s.measured);
-  const result = a && b ? measurement(a, b) : null;
-  return (
-    <div className="flex flex-col" data-find="cam-measure">
-      <Label className="min-h-target gap-3 font-normal">
-        <Checkbox
-          checked={measure}
-          data-testid="cam-measure"
-          onCheckedChange={(on) => useCam.getState().setMeasure(on)}
-        />
-        <span>{t('cam.arrange.measure')}</span>
-      </Label>
-      {measure && !a ? (
-        <p className="text-muted-foreground text-sm" data-testid="cam-measure-hint">
-          {t('cam.arrange.measureHint')}
-        </p>
-      ) : null}
-      {measure && a ? (
-        <div className="flex flex-col gap-2" data-testid="cam-measure-result">
-          {result ? (
-            <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
-                <dt className="font-medium">{t('cam.measure.distance')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-distance">
-                  {t('cam.measure.mm', { v: formatNumber(result.distance, 2) })}
-                </dd>
-                <dt className="font-medium">{t('cam.measure.dx')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-dx">
-                  {t('cam.measure.mm', { v: formatSigned(result.dx, 2, true) })}
-                </dd>
-                <dt className="font-medium">{t('cam.measure.dy')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-dy">
-                  {t('cam.measure.mm', { v: formatSigned(result.dy, 2, true) })}
-                </dd>
-                <dt className="font-medium">{t('cam.measure.angle')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-angle">
-                  {t('cam.measure.deg', { v: formatSigned(result.angle, 1) })}
-                </dd>
-              </dl>
-              <p className="text-muted-foreground text-sm">{t('cam.measure.angleNote')}</p>
-            </>
-          ) : (
-            <p className="text-muted-foreground text-sm">{t('cam.measure.onlyA')}</p>
-          )}
-          <Button variant="outline" onClick={() => useCam.getState().clearMeasure()}>
-            {t('cam.measure.clear')}
-          </Button>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -558,6 +591,34 @@ function RadiiFold({ item, sketch }: { item: CamItem; sketch: Sketch & { type: '
 }
 
 /**
+ * The buttons under the numbers of the card are tapped where they lie – and what they do can change what stands above
+ * them: everything selected turns one part's fields into the box of the parts and takes a text's block away, and a
+ * button that moved under the finger would give the second tap of a finger that taps again to whatever lies there then.
+ * So the button's place on the screen is read before the tap and, once the card has changed, the panel is moved by the
+ * difference – the rule of the rows of the list (`ItemRow`): what the finger is on stays where it is, measured with the
+ * scroll anchoring off, as Safari has none. The panel moves under a finger that is on it only here and in the list, and only
+ * to keep that finger's place; nothing that is not under a finger scrolls it for the sake of a selection but a gesture on the
+ * table (`lib/camReveal.ts`).
+ */
+function useKeepPlace(): (button: HTMLElement) => void {
+  const was = useRef<{ el: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const mark = was.current;
+    was.current = null;
+    if (!mark || !mark.el.isConnected) return;
+    const scroller = mark.el.closest<HTMLElement>('.panel-body');
+    const by = mark.el.getBoundingClientRect().top - mark.top;
+    // Assigned, not `scrollTo({ behavior: 'instant' })` (an older Safari throws on it) – and nothing here is smooth
+    if (scroller && Math.abs(by) > 0.5) scroller.scrollTop += by;
+  });
+  return (button) => {
+    was.current = { el: button, top: button.getBoundingClientRect().top };
+    // A tap that changes nothing must not leave the mark for the next change
+    requestAnimationFrame(() => (was.current = null));
+  };
+}
+
+/**
  * What is selected in the drawing, in numbers: the measures of a drawn
  * shape, the words of a text, where it lies and how it is turned – each
  * changing the picture at once – and what can be done with it (delete,
@@ -576,6 +637,7 @@ export function CamArrange() {
   // What "Verschachteln" is asked for: the room between parts (the default is the cutter and 2 mm) and turning
   const [nestGap, setNestGap] = useState<number | undefined>(undefined);
   const [nestRotate, setNestRotate] = useState(false);
+  const keep = useKeepPlace();
   if (!project || project.items.length === 0) return null;
 
   const chosen = project.items.filter((i) => isSelected(i, selected));
@@ -626,10 +688,8 @@ export function CamArrange() {
             {t('cam.arrange.all')}
           </Button>
         </div>
-        <MultiSwitch />
-        <MarqueeSwitch />
+        <ModeChips />
         <DragAids />
-        <MeasureSwitch />
         {/* (only where a part has a place of its own: then every number can be taken away from here too) */}
         <OrderPanel single={null} group={false} place={undefined} />
       </div>
@@ -640,8 +700,8 @@ export function CamArrange() {
   const key = one ? `i${one.id}` : `g${String(selected)}`;
 
   return (
-    <div className="cam-selection" data-testid="cam-arrange">
-      <div className="flex gap-3 justify-between">
+    <div className="cam-selection" data-testid="cam-arrange" data-reveal="card">
+      <div className="flex gap-3 justify-between" data-reveal="title">
         <p className="tabular-nums" data-testid="cam-selected">
           <strong>{what}</strong>{' '}
           {sketch || lone?.sketch ? null : (
@@ -662,54 +722,7 @@ export function CamArrange() {
       </div>
       {/* A text: the words, the face and the height come first – what it needs every time, above the switches */}
       {one && sketch?.type === 'text' ? <TextBlock key={key} item={one} sketch={sketch} /> : null}
-      <MultiSwitch />
-      <MarqueeSwitch />
-      <DragAids />
-      <MeasureSwitch />
-      <div className="cam-actions two">
-        <Button variant="outline" data-find="cam-select-all" onClick={cam.selectAll}>
-          {t('cam.arrange.all')}
-        </Button>
-        <Button variant="outline" data-find="cam-invert" onClick={cam.invertSelection}>
-          {t('cam.arrange.invert')}
-        </Button>
-      </div>
-      <div className="cam-actions two" hidden={hole}>
-        <Button variant="outline" onClick={cam.removeSelection}>
-          <span className="with-icon">
-            <Icon name="trash" size={20} /> {t('cam.arrange.remove')}
-          </span>
-        </Button>
-        <Button variant="outline" onClick={cam.duplicate}>
-          <span className="with-icon">
-            <Icon name="copy" size={20} /> {t('cam.arrange.duplicate')}
-          </span>
-        </Button>
-      </div>
-      {/* Only where one of the two can act: a single plain part has nothing to group with and nothing to take apart */}
-      {!hole && (units.length >= 2 || apart) ? (
-        <div className="cam-actions two" data-find="cam-group">
-          <Button
-            variant="outline"
-            disabled={units.length < 2}
-            reason={t('cam.group.needTwo')}
-            onClick={cam.group}
-          >
-            {withIcon('group', t('cam.group.group'))}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!apart}
-            reason={t('cam.group.nothingToUngroup')}
-            onClick={cam.ungroup}
-          >
-            {withIcon('ungroup', t('cam.group.ungroup'))}
-          </Button>
-        </div>
-      ) : null}
-      {/* One choice for the whole selection, always as tall as itself: the rows below the card never move */}
-      {!hole ? <ColorSelect /> : null}
-      <div className="grid gap-2 grid-cols-3 items-end">
+      <div className="grid gap-2 grid-cols-3 items-end" data-reveal="fields">
         {one && sketch && shownSketch
           ? measures(shownSketch).map((m) => (
               <NumberField
@@ -792,6 +805,77 @@ export function CamArrange() {
         <p className="text-muted-foreground text-sm">{t('cam.arrange.evenly')}</p>
       ) : null}
       {hole ? <p className="text-muted-foreground text-sm">{t('flip.holeMoves')}</p> : null}
+      <div className="cam-actions two" hidden={hole}>
+        <Button
+          variant="outline"
+          onClick={(e) => {
+            keep(e.currentTarget);
+            cam.duplicate();
+          }}
+        >
+          <span className="with-icon">
+            <Icon name="copy" size={20} /> {t('cam.arrange.duplicate')}
+          </span>
+        </Button>
+        <Button variant="outline" onClick={cam.removeSelection}>
+          <span className="with-icon">
+            <Icon name="trash" size={20} /> {t('cam.arrange.remove')}
+          </span>
+        </Button>
+      </div>
+      <div className="cam-actions two">
+        <Button
+          variant="outline"
+          data-find="cam-select-all"
+          onClick={(e) => {
+            keep(e.currentTarget);
+            cam.selectAll();
+          }}
+        >
+          {t('cam.arrange.all')}
+        </Button>
+        <Button
+          variant="outline"
+          data-find="cam-invert"
+          onClick={(e) => {
+            keep(e.currentTarget);
+            cam.invertSelection();
+          }}
+        >
+          {t('cam.arrange.invert')}
+        </Button>
+      </div>
+      {/* Only where one of the two can act: a single plain part has nothing to group with and nothing to take apart */}
+      {!hole && (units.length >= 2 || apart) ? (
+        <div className="cam-actions two" data-find="cam-group">
+          <Button
+            variant="outline"
+            disabled={units.length < 2}
+            reason={t('cam.group.needTwo')}
+            onClick={(e) => {
+              keep(e.currentTarget);
+              cam.group();
+            }}
+          >
+            {withIcon('group', t('cam.group.group'))}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!apart}
+            reason={t('cam.group.nothingToUngroup')}
+            onClick={(e) => {
+              keep(e.currentTarget);
+              cam.ungroup();
+            }}
+          >
+            {withIcon('ungroup', t('cam.group.ungroup'))}
+          </Button>
+        </div>
+      ) : null}
+      <ModeChips />
+      <DragAids />
+      {/* One choice for the whole selection, always as tall as itself: the rows below the card never move */}
+      {!hole ? <ColorSelect /> : null}
       <div className="cam-actions" hidden={hole}>
         <Button
           variant="outline"

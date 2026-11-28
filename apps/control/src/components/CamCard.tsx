@@ -57,6 +57,8 @@ import { Field, FieldLabel } from '../ui/field';
 import { Label } from '../ui/label';
 import { NativeSelect } from '../ui/native-select';
 import { Fold } from './Fold';
+import { useCamReveal } from './useCamReveal';
+import { usePinnedHead } from './usePinned';
 
 const KINDS: OperationKind[] = ['outside', 'inside', 'on', 'pocket', 'drill', 'none'];
 const RELIEFS: (Relief | 'none')[] = ['none', 'dogbone', 'tbone'];
@@ -597,6 +599,11 @@ export function CamCard() {
   const running = useJobUnderWay();
   const canUndo = useCam((s) => s.past.length > 0);
   const canRedo = useCam((s) => s.future.length > 0);
+  // The sticky head tells the panel how much of its top is pinned (`--cam-pinned`); a tap on the table that leaves
+  // another selection may bring the card into view (`useCamReveal`: only after the finger has left the table)
+  const pinnedHead = usePinnedHead();
+  const root = useRef<HTMLDivElement>(null);
+  useCamReveal(root, seriesOpen);
   if (!project) return null;
   // A series on scattered blanks takes the place of the drawing's cards while it is put together.
   if (seriesOpen) return <SeriesCard />;
@@ -657,8 +664,8 @@ export function CamCard() {
     .sort((a, b) => a - b);
 
   return (
-    <div className="workspace" data-testid="cam-card">
-      <div className="workspace-head">
+    <div className="workspace" data-testid="cam-card" ref={root}>
+      <div className="workspace-head" ref={pinnedHead}>
         <Button variant="outline" onClick={back} data-testid="cam-back">
           <span className="with-icon">
             <Icon name="back" size={20} /> {t('cam.back')}

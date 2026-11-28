@@ -6,6 +6,7 @@ import { checkText, faceOf } from '../lib/camText';
 import { useCam } from '../store/cam';
 import { NumberField } from './camParts';
 import { Fold } from './Fold';
+import { pinnedHeight } from './usePinned';
 import { Alert } from '../ui/alert';
 import { Field, FieldLabel } from '../ui/field';
 import { NativeSelect } from '../ui/native-select';
@@ -35,8 +36,7 @@ function bringIntoView(el: HTMLElement | null) {
   if (!el || !scroller) return;
   const room = scroller.getBoundingClientRect();
   const at = el.getBoundingClientRect();
-  const covered = scroller.querySelector('.workspace-head')?.getBoundingClientRect().height ?? 0;
-  if (at.top < room.top + covered || at.bottom > room.bottom) {
+  if (at.top < room.top + pinnedHeight(scroller) || at.bottom > room.bottom) {
     el.scrollIntoView?.({ block: 'nearest' });
   }
 }
@@ -112,8 +112,13 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
 
   return (
     <div className="flex flex-col gap-2" data-testid="cam-text-block">
-      {/* (below the sticky head of the workspace when it is brought into view: 4.25rem, as every anchor) */}
-      <div ref={fields} className="flex flex-col gap-2 scroll-mt-17" data-testid="cam-text-fields">
+      {/* (brought into view it stops below the sticky head: the scroll padding of the panel, `--cam-pinned`) */}
+      <div
+        ref={fields}
+        className="flex flex-col gap-2"
+        data-testid="cam-text-fields"
+        data-reveal="fields"
+      >
         <h3 className="font-medium text-muted-foreground text-sm">{t('cam.text.block')}</h3>
         <Field>
           <FieldLabel>{t('cam.text.label')}</FieldLabel>
