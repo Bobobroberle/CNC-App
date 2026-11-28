@@ -148,8 +148,8 @@ export function LineGlyph({ line }: { line: MeasureLine }) {
 }
 
 /**
- * The machine from above, as the operator sees it from the front: the two Y rails left and right, the gantry across
- * them, the rail distance that is asked for, and where Y motor 1 sits (the other one is motor 2).
+ * The machine from above, as the operator sees it from the front: the two Y belts left and right, the gantry across
+ * them, the belt distance that is asked for, and where Y motor 1 sits (the other one is motor 2).
  */
 export function GantrySketch({ motor1Side }: { motor1Side: GantrySide | null }) {
   const left = 70;

@@ -2323,7 +2323,7 @@ export const de = {
     tiltHint:
       'Z steht schief: Das lässt sich nicht per Config korrigieren. Z-Platten bzw. die Höhe der beiden Z-Motoren nachstellen und erneut messen.',
     correct: 'Korrektur',
-    gantryWidth: 'Abstand der Y-Schienen (mm)',
+    gantryWidth: 'Abstand der Y-Riemen (mm)',
     motor1Side: 'Y-Motor 1 (Anschluss A)',
     side: {
       xMin: 'Motor 1 links (X−)',
@@ -2331,7 +2331,7 @@ export const de = {
     },
     missing: {
       turnPlate: 'Rechtwinkligkeit: mit einem Ausdruck erst die gedrehte Tafel messen.',
-      gantry: 'Rechtwinkligkeit: Abstand der Y-Schienen und Seite von Motor 1 angeben.',
+      gantry: 'Rechtwinkligkeit: Abstand der Y-Riemen und Seite von Motor 1 angeben.',
       config: 'Config-Werte noch nicht gelesen – Maschine verbinden.',
     },
     nothingToDo: 'Innerhalb der Messgenauigkeit – nichts zu korrigieren.',
@@ -3668,23 +3668,23 @@ export const de = {
       doubled:
         'Etwa doppelt so groß, auf derselben Seite: Die Korrektur ging in die falsche Richtung. Y-Motor 1 sitzt auf der anderen Seite – Seite umstellen und mit diesen Werten erneut korrigieren.',
       overshot:
-        'Zu viel korrigiert: Der Fehler steht jetzt auf der anderen Seite. Prüfen, ob der Schienenabstand zu groß eingetragen ist, und noch einmal korrigieren.',
+        'Zu viel korrigiert: Der Fehler steht jetzt auf der anderen Seite. Prüfen, ob der Riemenabstand zu groß eingetragen ist, und noch einmal korrigieren.',
     },
     gantry: {
       label:
-        'Die Maschine von oben: die zwei Y-Schienen, das Portal dazwischen, der Schienenabstand und die Seite von Y-Motor 1',
-      distance: 'Abstand der Y-Schienen',
-      railLeft: 'Schiene links',
-      railRight: 'Schiene rechts',
+        'Die Maschine von oben: die zwei Y-Riemen, das Portal dazwischen, der Riemenabstand und die Seite von Y-Motor 1',
+      distance: 'Abstand der Y-Riemen',
+      railLeft: 'Riemen links',
+      railRight: 'Riemen rechts',
       gantry: 'Portal',
-      help: 'Von Mitte Schiene links bis Mitte Schiene rechts gemessen, dort, wo die Motoren das Portal schieben. Ein Fehler von 1 % hier ist ein Fehler von 1 % der Korrektur.',
+      help: 'Von Mitte Riemen links bis Mitte Riemen rechts gemessen, dort, wo die Motoren das Portal schieben. Ein Fehler von 1 % hier ist ein Fehler von 1 % der Korrektur – wenige Millimeter genügen, die Kontrollmessung zeigt danach, ob es gestimmt hat.',
       motorHelp:
         'Welche Seite hängt an Y-Motor 1 (Anschluss A am Jackpot)? Von vorn gesehen, Blick nach hinten (+Y): links ist X−, rechts ist X+. Im Bild ist Motor 1 ausgefüllt und mit „1“ beschriftet, der andere trägt die „2“.',
     },
     story: {
-      lean: 'Das Portal steht schief: Die Seite {side} steht um {mm} mm weiter hinten (+Y) als die andere Seite – bei {width} mm Schienenabstand. Auf einen Meter Y sind das {per} mm.',
+      lean: 'Das Portal steht schief: Die Seite {side} steht um {mm} mm weiter hinten (+Y) als die andere Seite – bei {width} mm Riemenabstand. Auf einen Meter Y sind das {per} mm.',
       leanNoWidth:
-        'Das Portal steht schief: Die Seite {side} steht weiter hinten (+Y) als die andere Seite – auf einen Meter Y sind das {per} mm. Für die Korrektur den Schienenabstand angeben.',
+        'Das Portal steht schief: Die Seite {side} steht weiter hinten (+Y) als die andere Seite – auf einen Meter Y sind das {per} mm. Für die Korrektur den Riemenabstand angeben.',
       moveFront:
         'Die Korrektur setzt beim nächsten Referenzieren die Seite X+ um {mm} mm nach vorne (−Y) gegenüber X− – auf beide Motoren verteilt, je zur Hälfte.',
       moveBack:

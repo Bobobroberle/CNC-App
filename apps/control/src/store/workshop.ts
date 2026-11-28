@@ -134,7 +134,7 @@ export interface CalibrationSettings {
   dotDiameter: number;
   /** Wait after each move before the picture counts, ms (vibration, stream delay) */
   settleMs: number;
-  /** Distance between the two Y rails, mm; null = not entered */
+  /** Distance between the two Y belts, mm; null = not entered */
   gantryWidth: number | null;
   /** Side of the gantry Y motor 1 (connector A on the Jackpot) sits on */
   motor1Side: 'xMin' | 'xMax' | null;

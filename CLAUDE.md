@@ -1356,7 +1356,7 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   pictures against their stamps. An older file, or a run on the browser's clock, has none of it and is read as before.
 - **The accuracy check with a rule and the squaring of the gantry** (`components/AccuracyCheck.tsx`, `AccuracySketch.tsx`,
   `CorrectionPanel.tsx`, pure `lib/squaring.ts`): frame of reference everywhere – the same as the test pattern's labels – origin
-  at the **front left**, X to the right, Y to the back (Y is the long axis, rails left and right), the gantry's ends **X− and X+**,
+  at the **front left**, X to the right, Y to the back (Y is the long axis, the Y belts left and right – a LowRider has one rail and rollers on the other side, so the distance asked for is the one between the two belts, where the motors push the gantry; the correction is linear in that distance – 1 % off is 1 % of the correction – and the control measurement says whether it was right), the gantry's ends **X− and X+**,
   "vorne" is where the operator stands. The correction is **electronic**: the pull-off (`pulloff_mm`) of the two Y motors, the
   same as moving a limit switch (`squaringPulloff` in the workshop library: the X+ end runs ahead by W·tan γ, a larger pull-off
   leaves a motor further +Y when homing towards −Y). **Where the direction is decided is `proposeCorrections` – the words are
@@ -1369,10 +1369,10 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   and homing" from a homing run (`Home`) or a dropped link followed by a homed machine, watched at module level because homing is
   done from the jog panel which covers the card; before that a pattern's values may be entered, but the correction is **blocked**
   (it would show the old error); the control measurement is judged per metre (`compareSquaring`: good within the ruler's 0.3 mm/m ·
-  better · unchanged – did not act · **doubled – the side of motor 1 is the other** · overshot – the rail distance too large).
+  better · unchanged – did not act · **doubled – the side of motor 1 is the other** · overshot – the belt distance too large).
   Drawings: lines are told apart by **number and line style**, the one being typed is thick as well as blue, every field has a
   small drawing of its own line beside it (so the reference is in view with the number pad open at 800 × 600), motor 1 is filled
-  and numbered. The simulator's gantry answers to the pull-offs (`SIM_GANTRY`: rails 1400 mm apart, motor 1 on the right,
+  and numbered. The simulator's gantry answers to the pull-offs (`SIM_GANTRY`: belts 1400 mm apart, motor 1 on the right,
   homing −Y; the lean after every homing of Y is its own `SIM_ERRORS.gamma` plus atan(Δpull-off / width)), so
   `e2e/squaring.spec.ts` runs write → homing → control measurement and the wrong-side case on it. **Not covered:** the real
   machine's mechanics (which side motor 1 is on is the operator's answer, the drawing and the doubling verdict are the

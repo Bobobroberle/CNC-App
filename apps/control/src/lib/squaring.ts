@@ -4,7 +4,7 @@
  * (`squaringPulloff` in the workshop library and `proposeCorrections` over it): this only tells what that decision does.
  *
  * Frame of reference (the same as the test pattern's labels): the origin is at the front left, X to the right, Y to the
- * back; the gantry spans X, its two ends are X− (left) and X+ (right), the Y rails run left and right of the table.
+ * back; the gantry spans X, its two ends are X− (left) and X+ (right), the Y belts run left and right of the table.
  */
 
 export type GantrySide = 'xMin' | 'xMax';
@@ -16,7 +16,7 @@ export interface SquaringStory {
   ahead?: GantrySide;
   /** How far over a metre of Y the axes are off square, mm */
   perMetre?: number;
-  /** How far one end runs ahead of the other over the rail distance, mm – only with the rail distance known */
+  /** How far one end runs ahead of the other over the belt distance, mm – only with the belt distance known */
   leanMm?: number;
   /** What the correction does: the X+ end moves relative to X−, towards the front (−Y) or the back (+Y) */
   move?: { mm: number; towards: 'front' | 'back' };
@@ -27,7 +27,7 @@ export const perMetre = (degrees: number): number => Math.tan((degrees * Math.PI
 
 /**
  * `angle` is the measured lean in degrees (+ = the X+ end of the gantry runs ahead towards +Y), `shift` how far the
- * X+ end must move in +Y to put that right (null without the rail distance), `noise` the least that is worth a
+ * X+ end must move in +Y to put that right (null without the belt distance), `noise` the least that is worth a
  * correction, mm.
  */
 export function squaringStory(
@@ -60,7 +60,7 @@ export const RULER_NOISE_PER_METRE = 0.3;
  * good – within what the ruler can show · better – clearly smaller · unchanged – about as before: the correction did not
  * act (not restarted or not homed?) · doubled – about twice as large *on the same side*: the correction went the wrong
  * way, the side of motor 1 is the other one · overshot – on the other side and not small: too much was corrected (the
- * rail distance too large?).
+ * belt distance too large?).
  */
 export function compareSquaring(
   before: number,

@@ -2293,7 +2293,7 @@ export const en: DictionaryShape = {
     tiltHint:
       'Z is tilted: no config setting fixes that. Adjust the Z plates or the height of the two Z motors and measure again.',
     correct: 'Correction',
-    gantryWidth: 'Distance of the Y rails (mm)',
+    gantryWidth: 'Distance of the Y belts (mm)',
     motor1Side: 'Y motor 1 (connector A)',
     side: {
       xMin: 'Motor 1 left (X−)',
@@ -2301,7 +2301,7 @@ export const en: DictionaryShape = {
     },
     missing: {
       turnPlate: 'Squareness: with a print, measure the turned plate first.',
-      gantry: 'Squareness: enter the distance of the Y rails and the side of motor 1.',
+      gantry: 'Squareness: enter the distance of the Y belts and the side of motor 1.',
       config: 'Config values not read yet – connect the machine.',
     },
     nothingToDo: 'Within measuring accuracy – nothing to correct.',
@@ -3617,23 +3617,23 @@ export const en: DictionaryShape = {
       doubled:
         'About twice as large, on the same side: the correction went the wrong way. Y motor 1 sits on the other side – switch the side and correct again with these values.',
       overshot:
-        'Too much corrected: the error is now on the other side. Check whether the rail distance is entered too large, and correct once more.',
+        'Too much corrected: the error is now on the other side. Check whether the belt distance is entered too large, and correct once more.',
     },
     gantry: {
       label:
-        'The machine from above: the two Y rails, the gantry between them, the rail distance and the side of Y motor 1',
-      distance: 'Distance of the Y rails',
-      railLeft: 'rail left',
-      railRight: 'rail right',
+        'The machine from above: the two Y belts, the gantry between them, the belt distance and the side of Y motor 1',
+      distance: 'Distance of the Y belts',
+      railLeft: 'belt left',
+      railRight: 'belt right',
       gantry: 'gantry',
-      help: 'Measured from the middle of the left rail to the middle of the right rail, where the motors push the gantry. An error of 1 % here is an error of 1 % of the correction.',
+      help: 'Measured from the middle of the left belt to the middle of the right belt, where the motors push the gantry. An error of 1 % here is an error of 1 % of the correction – a few millimetres are enough, the control measurement shows afterwards whether it was right.',
       motorHelp:
         'Which side is Y motor 1 on (port A of the Jackpot)? Seen from the front, looking to the back (+Y): left is X−, right is X+. In the drawing motor 1 is filled and marked "1", the other one is "2".',
     },
     story: {
-      lean: 'The gantry stands askew: the {side} side stands {mm} mm further back (+Y) than the other side – at a rail distance of {width} mm. Over a metre of Y that is {per} mm.',
+      lean: 'The gantry stands askew: the {side} side stands {mm} mm further back (+Y) than the other side – at a belt distance of {width} mm. Over a metre of Y that is {per} mm.',
       leanNoWidth:
-        'The gantry stands askew: the {side} side stands further back (+Y) than the other side – over a metre of Y that is {per} mm. Enter the rail distance for the correction.',
+        'The gantry stands askew: the {side} side stands further back (+Y) than the other side – over a metre of Y that is {per} mm. Enter the belt distance for the correction.',
       moveFront:
         'At the next homing the correction sets the X+ side {mm} mm towards the front (−Y) against X− – shared between the two motors, half each.',
       moveBack:

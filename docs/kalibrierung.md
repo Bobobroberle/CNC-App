@@ -97,7 +97,7 @@ stehen und liegen – wie die übrigen Einstellungen der Maschine – auch auf d
    messen_.
 6. Optional: _Umkehrspiel messen_ (fährt ±0,5 mm um die Marke) und _Z-Schiefe messen_ (fährt Z um
    den eingestellten Weg nach oben und zurück).
-7. Korrektur: Abstand der beiden Y-Schienen und die Seite von Y-Motor 1 (Anschluss A am Jackpot)
+7. Korrektur: Abstand der beiden Y-Riemen (von Mitte Riemen links bis Mitte Riemen rechts, auf wenige Millimeter genau) und die Seite von Y-Motor 1 (Anschluss A am Jackpot)
    angeben, Vorschlag prüfen, _Korrektur schreiben_ (halten).
 8. Steuerung neu starten, referenzieren und erneut messen – die Abweichungen sollten jetzt
    innerhalb der Messgenauigkeit liegen.
@@ -111,7 +111,7 @@ _Abbrechen_ hält nach der laufenden Fahrt an; NOT-HALT wirkt wie immer sofort.
 - **Rechtwinkligkeit:** Die LowRider richtet das Portal bei der Referenzfahrt an zwei
   Y-Endschaltern aus. Der Rückzugsweg nach dem Schalter (`pulloff_mm`) ist je Motor einstellbar;
   die App verteilt die nötige Differenz auf beide Motoren, sodass die X+-Seite des Portals um
-  _Schienenabstand × tan(Winkelfehler)_ verschoben wird. Wirksam nach der nächsten Referenzfahrt.
+  _Riemenabstand × tan(Winkelfehler)_ verschoben wird. Wirksam nach der nächsten Referenzfahrt.
   Stimmt die Richtung nicht (Fehler nach der Kontrollmessung doppelt so groß), ist die Seite von
   Motor 1 falsch angegeben.
 

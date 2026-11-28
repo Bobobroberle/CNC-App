@@ -3,7 +3,7 @@ import { goTo, hold, openDemo, openJog } from './helpers';
 
 // The accuracy check on the simulated machine of the demo: four marks, six distances, the correction written to
 // config.yaml, the machine homed again, the same pattern measured again. The simulator's gantry answers to the two
-// pull-offs (`SIM_GANTRY`: rails 1400 mm apart, motor 1 on the right, Y homes towards −Y), so a correction acts after the
+// pull-offs (`SIM_GANTRY`: belts 1400 mm apart, motor 1 on the right, Y homes towards −Y), so a correction acts after the
 // next homing – and a wrong side makes it worse.
 
 test.beforeEach(({}, info) => {
@@ -120,14 +120,14 @@ test('a correction on the simulated gantry: said in words, written, homed again,
   await check.getByRole('button', { name: 'Auswerten' }).click();
   await expect(page.getByTestId('accuracy-result')).toBeVisible();
 
-  // the rail distance and the side of motor 1 are asked with a drawing of the machine
+  // the belt distance and the side of motor 1 are asked with a drawing of the machine
   const gantry = check.getByTestId('gantry-sketch');
   await expect(gantry).toBeVisible();
-  await expect(gantry).toContainText('Abstand der Y-Schienen');
+  await expect(gantry).toContainText('Abstand der Y-Riemen');
   await expect(check.getByTestId('gantry-help')).toContainText(
-    'Mitte Schiene links bis Mitte Schiene rechts',
+    'Mitte Riemen links bis Mitte Riemen rechts',
   );
-  await check.getByLabel('Abstand der Y-Schienen (mm)').fill('1400');
+  await check.getByLabel('Abstand der Y-Riemen (mm)').fill('1400');
   await check.getByRole('button', { name: 'Motor 1 rechts (X+)' }).click();
   await expect(gantry).toHaveAttribute('data-motor1', 'xMax');
 
@@ -191,7 +191,7 @@ test('the side of motor 1 given wrong makes the error twice as large – and the
   const check = await openCheck(page);
   await fill(check, await ruler(page));
   await check.getByRole('button', { name: 'Auswerten' }).click();
-  await check.getByLabel('Abstand der Y-Schienen (mm)').fill('1400');
+  await check.getByLabel('Abstand der Y-Riemen (mm)').fill('1400');
   // the simulated motor 1 is on the right; here it is told to be on the left
   await check.getByRole('button', { name: 'Motor 1 links (X−)' }).click();
   await hold(page, /Korrektur in config\.yaml schreiben/);

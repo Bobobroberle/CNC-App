@@ -2244,7 +2244,7 @@ test('measures scale, squareness, play and Z tilt with the camera and corrects t
   await expect(wizard).toContainText('Z steht schief');
 
   // Corrections: steps/mm from the scale, the Y pull-offs from the angle.
-  await wizard.getByLabel('Abstand der Y-Schienen (mm)').fill('1000');
+  await wizard.getByLabel('Abstand der Y-Riemen (mm)').fill('1000');
   await wizard.getByRole('button', { name: 'Motor 1 rechts (X+)' }).click();
   const corrections = page.getByTestId('calibration-corrections');
   await expect(corrections).toContainText('axes/x/steps_per_mm');

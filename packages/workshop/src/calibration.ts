@@ -189,7 +189,7 @@ export interface SquaringInput {
   /** Current pull-off of the two Y motors, mm */
   pulloff0: number;
   pulloff1: number;
-  /** Distance between the two Y rails (where the motors push), mm */
+  /** Distance between the two Y belts (where the motors push), mm */
   gantryWidth: number;
   /** Measured lean of Y towards +X, degrees */
   squareness: number;

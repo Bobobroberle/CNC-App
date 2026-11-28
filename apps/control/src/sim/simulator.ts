@@ -246,7 +246,7 @@ const TRAVEL = {
 const RAPID = 3000;
 
 /**
- * The simulated gantry, as far as squaring it goes: the distance of the two Y rails, the side motor 1 sits on and the
+ * The simulated gantry, as far as squaring it goes: the distance of the two Y belts, the side motor 1 sits on and the
  * way Y homes. What the operator is asked for in the accuracy check is true here. After every homing of Y the lean of
  * the axes is the machine's own (`SIM_ERRORS.gamma`: the switches are not quite level) plus what the two pull-offs make
  * of the gantry – so a correction written to config.yaml acts after the next homing, and a wrong side makes it worse.
@@ -1025,7 +1025,7 @@ export class Simulator {
 
   /**
    * The lean after homing Y: each end of the gantry stops at its own switch and the pull-off leaves it that far from it –
-   * further +Y when homing towards −Y. The X+ end ahead of the X− end by Δ is a lean of atan(Δ / rail distance).
+   * further +Y when homing towards −Y. The X+ end ahead of the X− end by Δ is a lean of atan(Δ / belt distance).
    */
   private leanAfterHoming(): number {
     const p0 = Number(this.config.pulloff0);
