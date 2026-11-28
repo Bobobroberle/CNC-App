@@ -29,11 +29,14 @@ function labelOf(input: HTMLInputElement): string {
  * The app's own number pad (DESIGN.md §8): a number field touched with a
  * finger or a pen gets our pad instead of the system keyboard. The field
  * keeps the focus, so a hardware keyboard still types into it; with a mouse
- * nothing changes. `parseNumber` reads what was entered, as before.
+ * nothing changes. `parseNumber` reads what was entered, as before. A field that holds
+ * text opens with that text selected: the first digit or decimal key replaces it.
  */
 export function NumpadLayer() {
   const [field, setField] = useState<HTMLInputElement | null>(null);
   const [value, setValue] = useState('');
+  /** The text the pad opened with, still as it was: the first digit or decimal key replaces it (`pressKey`) */
+  const [selected, setSelected] = useState(false);
   const current = useRef<HTMLInputElement | null>(null);
   current.current = field;
   /** Until when the keys take nothing: the tap that opened the pad must not press one of them */
@@ -62,6 +65,7 @@ export function NumpadLayer() {
       input.dataset.numpad ??= input.getAttribute('inputmode') ?? 'decimal';
       input.setAttribute('inputmode', 'none');
       setValue(input.value);
+      setSelected(input.value !== '');
       setField(input);
       // The pad may come up right under the finger (a field at the bottom right): the tap
       // then ends on the pad and would never give the field the focus – so it gets it here.
@@ -79,7 +83,10 @@ export function NumpadLayer() {
       input.focus({ preventScroll: true });
     };
     const typed = (e: Event) => {
-      if (e.target === current.current) setValue((e.target as HTMLInputElement).value);
+      if (e.target !== current.current) return;
+      setValue((e.target as HTMLInputElement).value);
+      // whatever was typed – by a key of the pad or on a keyboard – is an edit: the text is no longer selected
+      setSelected(false);
     };
     const left = (e: FocusEvent) => {
       if (e.target === current.current) close();
@@ -105,7 +112,8 @@ export function NumpadLayer() {
   const label = labelOf(field);
   const onKey = (key: NumpadKey) => {
     if (performance.now() < opening.current) return;
-    const next = pressKey(field.value, key, { separator, whole });
+    const next = pressKey(field.value, key, { separator, whole }, selected);
+    // (the write is an `input` event on the field: `typed` ends the selection, as it does for a keyboard)
     write(field, next);
     setValue(next);
   };
@@ -115,6 +123,7 @@ export function NumpadLayer() {
       data-no-swipe
       label={label}
       value={value}
+      selected={selected}
       unit={unitOf(label)}
       separator={separator}
       whole={whole}

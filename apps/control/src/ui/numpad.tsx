@@ -7,7 +7,8 @@ import { cn } from './utils';
  * Number pad (DESIGN.md §8, §10): digits, ±, the decimal sign, delete and
  * "done", in keys of the app's touch size. It never takes the focus – the
  * field keeps it, so a hardware keyboard types into the same field – and it
- * shows the field's name, its value and its unit.
+ * shows the field's name, its value (as a filled block while the first key
+ * would replace it) and its unit.
  */
 const ROWS: readonly (readonly NumpadKey[])[] = [
   ['7', '8', '9', 'back'],
@@ -18,6 +19,7 @@ const ROWS: readonly (readonly NumpadKey[])[] = [
 export function Numpad({
   label,
   value,
+  selected = false,
   unit,
   separator,
   whole = false,
@@ -30,6 +32,8 @@ export function Numpad({
   /** The name of the field that is being filled */
   label: string;
   value: string;
+  /** The value is selected as a whole: the first digit or decimal key replaces it (shown as a filled block, like a selection) */
+  selected?: boolean;
   unit: string | null;
   separator: ',' | '.';
   whole?: boolean;
@@ -88,8 +92,13 @@ export function Numpad({
         </span>
         <span className="flex items-baseline justify-end gap-1.5">
           <output
-            className="min-h-9 truncate font-semibold text-[1.75rem] tabular-nums leading-none"
+            className={cn(
+              // (the same padding selected or not: the value does not move when the selection goes)
+              'min-h-9 truncate rounded-md px-1 font-semibold text-[1.75rem] tabular-nums leading-none',
+              selected && 'bg-primary text-primary-foreground',
+            )}
             data-slot="numpad-value"
+            data-selected={selected ? 'true' : undefined}
           >
             {value === '' ? ' ' : value}
           </output>

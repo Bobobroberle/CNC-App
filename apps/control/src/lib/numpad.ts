@@ -27,8 +27,18 @@ export interface NumpadRules {
   whole?: boolean;
 }
 
-/** The text after a key. Keys act at the end of the text, like a pocket calculator. */
-export function pressKey(text: string, key: NumpadKey, rules: NumpadRules): string {
+/**
+ * The text after a key. Keys act at the end of the text, like a pocket calculator – except while the text is `selected`:
+ * the pad opens on a field that holds text with that text selected, and the first digit or decimal key then starts the
+ * number anew (a 5 typed over an own depth of 8 is 5, not 85). The sign and the delete key edit the selected text as it
+ * stands; "C" clears it. Whoever calls this clears `selected` after every key.
+ */
+export function pressKey(
+  text: string,
+  key: NumpadKey,
+  rules: NumpadRules,
+  selected = false,
+): string {
   switch (key) {
     case 'clear':
       return '';
@@ -37,13 +47,15 @@ export function pressKey(text: string, key: NumpadKey, rules: NumpadRules): stri
     case 'sign':
       return text.startsWith('-') || text.startsWith('−') ? text.slice(1) : `-${text}`;
     case 'separator': {
-      if (rules.whole || /[.,]/.test(text)) return text;
-      const digits = text.replace(/^[-−]/, '');
+      if (rules.whole) return text;
+      const base = selected ? '' : text;
+      if (/[.,]/.test(base)) return base;
+      const digits = base.replace(/^[-−]/, '');
       // "," alone means "0,": a number never starts with its decimal sign.
-      return `${text}${digits === '' ? '0' : ''}${rules.separator}`;
+      return `${base}${digits === '' ? '0' : ''}${rules.separator}`;
     }
     default:
-      return `${text}${key}`;
+      return `${selected ? '' : text}${key}`;
   }
 }
 

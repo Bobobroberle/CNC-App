@@ -1043,6 +1043,115 @@ test("a number field under a finger gets the app's own number pad; a keyboard st
   await expect(pad).toHaveCount(0);
 });
 
+/**
+ * The pad opens on a field that holds text with that text SELECTED (the pad's own display shows it so): the first digit or
+ * decimal key replaces it – a new number over an old one is that number, not the old one with digits behind it –, the sign
+ * and the delete key edit it, C clears it, and what a hardware keyboard types ends the selection. Its keys never move.
+ */
+test('the number pad replaces the text it opened with on the first key; ±, delete and C edit it, and no key moves', async ({
+  page,
+}) => {
+  await openApp(page);
+  await goTo(page, 'Service & Diagnose', 'Kalibrieren');
+  const field = page.getByTestId('accuracy-check').getByLabel('Tiefe (mm)');
+  const pad = page.locator('[data-slot="numpad"]');
+  const key = (name: string) => pad.locator(`[data-key="${name}"]`);
+  const shown = pad.locator('[data-slot="numpad-value"]');
+  // The pad takes no key for a moment after the finger that opened it has lifted (that tap may end on one): wait it out
+  const open = async () => {
+    await field.tap();
+    await expect(pad).toBeVisible();
+    await expect(field).toBeFocused();
+    await page.waitForTimeout(150);
+  };
+  const done = async () => {
+    await pad.locator('[data-slot="numpad-done"]').tap();
+    await expect(pad).toHaveCount(0);
+  };
+  // (the pad, every key, and the height and place of the value's line – the value itself is as wide as its text)
+  // (the selected value is a filled block: its background is the colour of the selection, else nothing)
+  const fill = () => shown.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const boxes = () =>
+    pad.evaluate((el) => {
+      const round = (n: number) => Math.round(n * 10) / 10;
+      const of = (e: Element) => {
+        const r = e.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map(round);
+      };
+      const value = el.querySelector('[data-slot="numpad-value"]')!.getBoundingClientRect();
+      return [
+        of(el),
+        ...[...el.querySelectorAll('button')].map(of),
+        [round(value.y), round(value.height)],
+      ];
+    });
+
+  // the text it opened with is selected; the first digit replaces it – no "0.57"
+  await expect(field).toHaveValue('0.5');
+  await open();
+  await expect(shown).toHaveText('0.5');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  const filled = await fill();
+  expect(filled).not.toBe('rgba(0, 0, 0, 0)');
+  const before = await boxes();
+  await key('7').tap();
+  await expect(field).toHaveValue('7');
+  await expect(shown).toHaveText('7');
+  await expect(shown).not.toHaveAttribute('data-selected');
+  expect(await fill()).toBe('rgba(0, 0, 0, 0)');
+  // …and no key and no box of the pad moved with it
+  expect(await boxes()).toEqual(before);
+  await key('5').tap();
+  await expect(field).toHaveValue('75');
+  await done();
+
+  // a decimal sign as the first key starts "0,"
+  await open();
+  await key('separator').tap();
+  await expect(field).toHaveValue('0,');
+  await key('5').tap();
+  await expect(field).toHaveValue('0,5');
+  await done();
+
+  // the sign edits the text (the selection ends: a digit goes behind it), the delete key does the same
+  await open();
+  await key('sign').tap();
+  await expect(field).toHaveValue('-0,5');
+  await expect(shown).not.toHaveAttribute('data-selected');
+  await key('2').tap();
+  await expect(field).toHaveValue('-0,52');
+  await done();
+  await open();
+  await key('back').tap();
+  await expect(field).toHaveValue('-0,5');
+  await key('3').tap();
+  await expect(field).toHaveValue('-0,53');
+  await done();
+
+  // C clears; the next key starts the number
+  await open();
+  await key('clear').tap();
+  await expect(field).toHaveValue('');
+  await key('4').tap();
+  await expect(field).toHaveValue('4');
+  await done();
+
+  // a hardware keyboard types behind the text as it always did, and ends the selection for the pad's keys
+  await open();
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  await page.keyboard.type('2');
+  await expect(field).toHaveValue('42');
+  await expect(shown).not.toHaveAttribute('data-selected');
+  await key('1').tap();
+  await expect(field).toHaveValue('421');
+  await done();
+
+  // the pad opened and closed without a key changes nothing
+  await open();
+  await done();
+  await expect(field).toHaveValue('421');
+});
+
 test('the camera\'s picture settings on a finger: the number pad types, "Übernehmen" sends – also a number of four digits', async ({
   page,
 }) => {
@@ -2311,6 +2420,68 @@ test('the bar of the selection: kind and depth in reach under a finger, the numb
   page,
 }) => {
   await barUnderAFinger(page);
+});
+
+test('a depth typed on the number pad over an own depth replaces it; C gives the part back to the depth of the drawing', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
+  const cam = page.getByTestId('cam-card');
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
+  const bar = cam.getByTestId('cam-bar');
+  const depth = bar.getByRole('textbox');
+  const source = cam.getByTestId('cam-bar-source');
+  const pad = page.locator('[data-slot="numpad"]');
+  const shown = pad.locator('[data-slot="numpad-value"]');
+  const open = async () => {
+    await depth.tap();
+    await expect(pad).toBeVisible();
+    await expect(depth).toBeFocused();
+    await page.waitForTimeout(150);
+  };
+  const done = async () => {
+    await pad.locator('[data-slot="numpad-done"]').tap();
+    await expect(pad).toHaveCount(0);
+  };
+  const lowest = async () => {
+    const download = page.waitForEvent('download');
+    await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
+    const text = readFileSync(await (await download).path(), 'utf8');
+    return Math.min(...[...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])));
+  };
+
+  // the part follows the drawing: no text in the field (the 6 is its placeholder), so nothing is selected
+  await expect(depth).toHaveValue('');
+  await expect(source).toHaveText('Wie die Zeichnung: 6 mm');
+  await open();
+  await expect(shown).not.toHaveAttribute('data-selected');
+  await pad.locator('[data-key="8"]').tap();
+  await expect(depth).toHaveValue('8');
+  await done();
+  await expect(source).toHaveText('Eigener Wert · die Zeichnung hat 6 mm');
+  expect(await lowest()).toBe(-8);
+
+  // an own 8 is text: a second tap on the field selects it, the 5 replaces it – an own 5, not 85
+  await open();
+  await expect(shown).toHaveText('8');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  await pad.locator('[data-key="5"]').tap();
+  await expect(depth).toHaveValue('5');
+  await done();
+  await expect(source).toHaveText('Eigener Wert · die Zeichnung hat 6 mm');
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
+    'Außen · 5 mm tief',
+  );
+  expect(await lowest()).toBe(-5);
+
+  // C empties the field, and the part has no depth of its own again: it is cut with the drawing's 6
+  await open();
+  await pad.locator('[data-key="clear"]').tap();
+  await expect(depth).toHaveValue('');
+  await done();
+  await expect(source).toHaveText('Wie die Zeichnung: 6 mm');
+  expect(await lowest()).toBe(-6);
 });
 
 test.describe('the machine screen (800 × 600), touched', () => {

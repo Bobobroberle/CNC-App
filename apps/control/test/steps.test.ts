@@ -240,6 +240,38 @@ describe('the number pad', () => {
     expect(pressKey('', 'sign', de)).toBe('-');
   });
 
+  it('starts the number anew when the text is selected: the first digit or decimal sign replaces it', () => {
+    // (the pad opens on a field that holds text with that text selected: a new depth typed over an own 8 is 5, not 85)
+    expect(pressKey('8', '5', de, true)).toBe('5');
+    expect(pressKey('12,5', '0', de, true)).toBe('0');
+    expect(pressKey('-12,5', '7', de, true)).toBe('7');
+    expect(pressKey('12,5', 'separator', de, true)).toBe('0,');
+    expect(pressKey('12,5', 'separator', { separator: '.' }, true)).toBe('0.');
+    // a selected text with a decimal sign still takes the new one – it is replaced, not extended
+    expect(pressKey('1,5', 'separator', de, true)).toBe('0,');
+    // a field of whole numbers has no decimal sign: the selected text stays as it was
+    expect(pressKey('8', 'separator', { separator: ',', whole: true }, true)).toBe('8');
+    expect(pressKey('8', '5', { separator: ',', whole: true }, true)).toBe('5');
+  });
+
+  it('lets the sign and the delete key edit a selected text, and C clear it', () => {
+    expect(pressKey('8', 'sign', de, true)).toBe('-8');
+    expect(pressKey('-8', 'sign', de, true)).toBe('8');
+    expect(pressKey('12,5', 'back', de, true)).toBe('12,');
+    expect(pressKey('8', 'back', de, true)).toBe('');
+    expect(pressKey('12,5', 'clear', de, true)).toBe('');
+  });
+
+  it('writes at the end as before when nothing is selected (the default)', () => {
+    expect(pressKey('8', '5', de, false)).toBe('85');
+    expect(pressKey('8', '5', de)).toBe('85');
+    expect(pressKey('12', 'separator', de, false)).toBe('12,');
+    // an empty text has nothing to replace
+    expect(pressKey('', '5', de, true)).toBe('5');
+    expect(pressKey('', 'separator', de, true)).toBe('0,');
+    expect(pressKey('', 'sign', de, true)).toBe('-');
+  });
+
   it('reads the unit from the label of the field', () => {
     expect(unitOf('Sichere Höhe (mm)')).toBe('mm');
     expect(unitOf('Vorschub (mm/min)')).toBe('mm/min');

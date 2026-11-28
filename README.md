@@ -97,8 +97,8 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   gemerkt, nicht solange etwas gehalten wird); Ziele 48 px, mit dem Finger bis 1023 px 56 px; unter 600 px (Telefon) nur Überwachung (eingerichtet und gestartet wird dort nicht) ohne Reiter und Aktionsleiste: der Job mit Fortschritt groß,
   Restzeit, aktuelle Operation, „pausiert“, Position, das Bild (das Kamerabild, wo eine Kamera
   läuft), die wartende Meldung, _Job abbrechen …_ mit Rückfrage, ohne Verbindung außerdem _Verbinden_ (nur mit eingetragener Adresse) – und oben PAUSE und NOT-HALT.
-- **Zahlen** tippt man mit Finger oder Stift in ein eigenes Zahlenfeld (±, Komma, Einheit); Maus und
-  Tastatur schreiben weiter direkt ins Feld.
+- **Zahlen** tippt man mit Finger oder Stift in ein eigenes Zahlenfeld (±, Komma, Einheit); steht schon
+  eine Zahl im Feld, ersetzt die erste Ziffer sie; Maus und Tastatur schreiben weiter direkt ins Feld.
 
 Die Bühne hat drei Ansichten; jeder Bereich bringt seine mit (Job und CAM den Tisch, Einrichten den
 Tisch – oder das Livebild, wo eine kalibrierte Kamera läuft –, Fräsen 3D), und eine von Hand

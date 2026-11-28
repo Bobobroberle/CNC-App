@@ -62,7 +62,9 @@ Schritte 1–3 der Reihenfolge aus §11.2 des Guides.
 - **PAUSE und NOT-HALT** oben rechts, mit Abstand. PAUSE = Vorschub halten, ein Tipp, nie gesperrt;
   Leertaste pausiert, solange sich etwas bewegt; Esc fragt, ob der laufende Job abgebrochen wird.
 - **Eigenes Zahlenfeld** (`NumpadLayer.tsx`, `lib/numpad.ts`) für alle Zahlenfelder unter dem
-  Finger; mit Maus und Tastatur ändert sich nichts.
+  Finger; mit Maus und Tastatur ändert sich nichts. Steht im Feld schon ein Text, ist er beim Öffnen
+  ausgewählt (die Anzeige des Zahlenfeldes zeigt ihn als gefüllten Block): die erste Ziffer oder das
+  Komma ersetzt ihn, ± und Löschen bearbeiten ihn, C leert das Feld.
 - **Schnellsuche und Tasten** folgen den neuen Orten (`lib/commands.ts`, `lib/shortcuts.ts`).
 
 ## Wo liegt was? (alt → neu)

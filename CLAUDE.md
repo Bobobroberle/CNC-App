@@ -246,8 +246,15 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `inputMode="decimal"` and read with `parseNumber` (`lib/format.ts`, comma or point); touched
   with a finger or pen such a field gets the app's own number pad instead of the system keyboard
   (`components/NumpadLayer.tsx`, `lib/numpad.ts`: ±, decimal sign, unit from the label) – the
-  field keeps the focus, so a hardware keyboard still types into it; a new number field needs
-  nothing but `inputMode`. Layout keeps
+  field keeps the focus, so a hardware keyboard still types into it; **the pad opens on a field that holds text with that
+  text selected** (its display shows the value as a filled block, `data-selected`; `pressKey(…, selected)`): the first digit or
+  decimal key replaces it – a 5 over an own depth of 8 is 5, not 85 (measured before: "85" and a program cut to Z −85) –,
+  ± and delete edit it as it stands, C clears it (an own value then goes back to the default), and anything typed – a key
+  of the pad or a keyboard – ends the selection (`typed` in the layer; a keyboard key appends even while the pad's display still
+  shows the text as selected – the field itself is not; a second tap into the field while the pad is
+  open does not select again – close it with "Übernehmen" first). The real field is not selected (a `select()` might show
+  the iPad's selection handles – not tried – and the tap's own caret undoes it). `test/numpadLayer.test.tsx`, `test/steps.test.ts`, two cases in `e2e/ipad.spec.ts`; a new number
+  field needs nothing but `inputMode`. Layout keeps
   clear of the safe-area insets and of the on-screen keyboard (`lib/platform.ts`); typed text is
   ≥ 16 px. Icons and manifest are files beside `index.html`, shipped by `scripts/bundle.mjs` and
   `scripts/pi/setup.sh`.
@@ -525,7 +532,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   and closed with a `Reason` while the part has no depth of its own, so no state changes a height; **a part that is not cut keeps the block** (its sentence stands where the field would, the field is closed with that reason). **The block is three lines of a fixed height in the side column** (caption 1.25 rem, field and reset one target,
   the sentence 1.25 rem – `.cam-bar*` in `rooms.css`, the words in `--foreground`, never the muted colour), so every kind and every state of the depth is as tall: `e2e/depth.spec.ts` measures the bar, its controls and the rows with scroll anchoring off, at tablet, desktop and in the 800 × 600 sheet.
   **The placeholder semantics of `NumberField` are kept on purpose**: an own depth is the value of the field; with none, `item.depth` stays `undefined` and the number in force is only the grey placeholder (written with up to two decimals, like the sentence – a quarter of a millimetre is "0,25") –
-  focusing or leaving the field writes nothing, only typing does; the number pad appends to the text of the field, so showing the inherited number as real text would make typing 8 over a shown 6 give "68". The reset and an emptied field are changes of one field in a row: one step of undo with the typing before them.
+  focusing or leaving the field writes nothing, only typing does; when this was decided the number pad appended to the text of the field, so showing the inherited number as real text would have made typing 8 over a shown 6 give "68" – the pad now replaces on the first key (see "Touch" above), and the placeholder was kept all the same (not decided again). The reset and an emptied field are changes of one field in a row: one step of undo with the typing before them.
   **The other things that are called a depth were renamed so that none is mistaken for it:** "Standard-Frästiefe (mm)" (the drawing's `depth`) and "Standard-Gravurtiefe (mm)" beside it – out of "Erweitert" –, "Zustellung je Durchgang (mm)" (the depth of one pass), the tab fields "Anzahl Stege", "Stegbreite (mm)", "Steghöhe (mm)" with the sentence that the tab height is the material that stays at the tab and no cutting depth,
   and the colour's fields "Frästiefe (mm) von Farbe A" / "Gravurtiefe (mm) von Farbe A". Quick search: `camDepth` (anchor `cam-depth`, on the box of the depth field in the bar – while a part is selected; chain `cam-depth` → `cam-default-depth` → `cam-how`: with nothing selected the search lands on the drawing's own depth, with nothing drawn on the card of the list) and `camDefaultDepth` (`cam-default-depth`), and the operator's own word "Bearbeitungstiefe" on those two, `camHow` and `camColors` in both languages
   (`test/commands.test.ts`). The e2e specs reach a part's kind and depth through `selectPart`/`partKind`/`partDepth` in `e2e/helpers.ts` (async; `selectPart` taps the name of the part's row unless the bar already says "Bearbeitung Kontur n" – i.e. unless that part is the one selected alone – and expects that name then: **a part of an imported file is one group, the bar then names "der Auswahl" and the helper fails: such a test ungroups first**). Stage 0 measured every row 104 px taller (300/244/186/128 → 404/348/290/232 at tablet size) while the depth stood in the rows; stage 2 took the block out again.
