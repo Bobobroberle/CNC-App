@@ -164,12 +164,10 @@ test('a tap on a part on the table brings its card into view – at the end of t
       expect(at.inside && at.reached, `${label}: ${what} ${JSON.stringify(at)}`).toBe(true);
     }
     const m = await metrics(page);
-    if (to === 0) {
-      // at the top the card stood in view already: nothing moved
-      expect(m.scrollTop, label).toBe(before);
-    } else {
-      expect(Math.abs(m.title!.top - (m.head.bottom + 8)), label).toBeLessThan(2);
-    }
+    // (at the top too: with the bar in the head the card starts below the tiles and the head, 150 px, and is no longer
+    // whole in view there – the panel scrolls to it as it does from anywhere else)
+    expect(Math.abs(m.title!.top - (m.head.bottom + 8)), label).toBeLessThan(2);
+    if (to === 0) expect(m.scrollTop, label).toBeGreaterThan(before);
   }
 });
 
@@ -462,19 +460,20 @@ test('the three modes are chips of a full target whose words are shown whole', a
 });
 
 /**
- * The pinned head grows (a bar will live in it): everything that is brought into view must stop below it – the quick
- * search, the focus and the number pad's own scroll, the fields of a new text. With the head inflated to 140 px a rule
- * that assumes the 52 px of today lands under it: measured here against exactly such a rule, which is put back for the
+ * The pinned head is tall (the bar of the selection lives in it – 150 px at tablet size): everything that is brought into view
+ * must stop below it – the quick search, the focus and the number pad's own scroll, the fields of a new text. With the head
+ * inflated to 200 px (more than the real one, so that the measure does not depend on it) a rule that assumes the 52 px of the
+ * head before the bar lands under it: measured here against exactly such a rule, which is put back for the
  * "before" and taken away again.
  */
 const OLD_RULES =
   '.workspace :is([data-find], [data-reveal], input, textarea, select) { scroll-margin-top: 0 !important; } .workspace [data-find] { scroll-margin-top: 4.25rem !important; }';
 
 async function inflateHead(page: Page) {
-  await page.addStyleTag({ content: '.workspace-head { min-height: 140px; }' });
+  await page.addStyleTag({ content: '.workspace-head { min-height: 200px; }' });
   await expect
     .poll(() => body(page).evaluate((el) => el.style.getPropertyValue('--cam-pinned')))
-    .toBe('140px');
+    .toBe('200px');
 }
 
 /** The scroll of the panel has come to rest */
@@ -514,7 +513,7 @@ test('the pinned head never covers what the quick search, the focus or the numbe
     return (await how.boundingBox())!.y < head.bottom - 0.5;
   };
 
-  // before: the rules of the 52 px head – the card lands under the 140 px one
+  // before: the rules of the 52 px head – the card lands under the 200 px one
   const old = await page.addStyleTag({ content: OLD_RULES });
   await search();
   expect(

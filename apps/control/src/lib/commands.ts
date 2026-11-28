@@ -278,15 +278,23 @@ export const COMMANDS: readonly Command[] = [
   draw('importFile', 'cam.importFile', 'shape-file', 'file'),
   draw('projectOpen', 'cam.project.open', 'project-open'),
   draw('projectSave', 'cam.project.save', 'project-save'),
-  // How deep a part is cut: the field is in every row of the list (the search lands on the first one) – with nothing drawn
-  // the chain ends in the card of the list, which always is; the depth every part is cut to that has none of its own sits
-  // beside the cutter of the drawing, together with the engraving depth. Before the card of the list: the operator's word
-  // "Bearbeitungstiefe" is in the words of both, and the field itself is the better hit.
+  // How deep a part is cut: the field is in the bar of the selection, pinned at the top of the panel – it is there while a
+  // part is selected; with nothing selected the chain goes on to the depth every part is cut to that has none of its own
+  // (beside the cutter of the drawing, together with the engraving depth), and with nothing drawn at all to the card of the
+  // list, which always is. Before the card of the list: the operator's word "Bearbeitungstiefe" is in the words of both,
+  // and the field itself is the better hit.
   entry({
     id: 'camDepth',
     title: 'cam.depthTitle',
     place: 'cam',
-    anchor: ['cam-depth', 'cam-how'],
+    anchor: ['cam-depth', 'cam-default-depth', 'cam-how'],
+  }),
+  // The kind of cut of the selected part (outside, inside, pocket, drill, engrave, not cut): the select of the same bar
+  entry({
+    id: 'camKind',
+    title: 'cam.bar.kindTitle',
+    place: 'cam',
+    anchor: ['cam-kind', 'cam-how'],
   }),
   draw('camDefaultDepth', 'cam.depth', 'cam-default-depth'),
   draw('camHow', 'cam.steps.how', 'cam-how'),

@@ -512,14 +512,23 @@ export async function drawShape(
 type PartScope = Page | Locator;
 
 /**
- * Makes part `n` (1-based, its number in the list) the part whose machining – kind and depth – is edited next.
- * Today every row of the list carries its own kind select and depth field, so there is nothing to select first and
- * this does nothing: the specs went through it so that a later change of where those two live is made HERE and in
- * `partKind` / `partDepth`, not at every call. (Where it will select, it has to be idempotent: a tap on the name of
- * the row that is the one selected lets go of it.)
+ * Makes part `n` (1-based, its number in the list) the ONE part selected, so that the bar at the top of the panel – kind
+ * and depth, `cam-bar` – edits it: the kind select and the depth field live there, not in the rows. Idempotent: where the
+ * bar already carries the name of part `n` ("Bearbeitung Kontur n" – it says so only for one part alone) nothing is done
+ * (a tap on the name of the row that is the one selected would let go of it). Otherwise the name of the row is tapped,
+ * and the bar must then be for that part – a part of an imported file is one group with its fellows, the bar then says
+ * "der Auswahl" and this fails: such a test ungroups first ("Gruppierung aufheben").
  */
-export async function selectPart(_scope: PartScope, _n: number): Promise<void> {
-  // (nothing to do while the fields are in the rows)
+export async function selectPart(scope: PartScope, n: number): Promise<void> {
+  const kind = scope.getByLabel(`Bearbeitung Kontur ${n}`, { exact: true });
+  if ((await kind.count()) === 1) return;
+  await scope
+    .getByTestId('cam-contours')
+    .getByRole('listitem')
+    .nth(n - 1)
+    .locator('.cam-name')
+    .click();
+  await expect(kind).toHaveCount(1);
 }
 
 /** The select that says how part `n` is cut (outside, inside, pocket …), the part selected first. Exact name. */

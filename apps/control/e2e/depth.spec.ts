@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, openApp, partDepth, partKind } from './helpers';
+import { drawShape, openApp, partDepth, partKind, selectPart } from './helpers';
 
 /**
- * How deep a part is cut, in the list of the drawing: the field is named by the kind of cut (Frästiefe, Bohrtiefe,
+ * How deep a part is cut, in the bar of the selection: the field is named by the kind of cut (Frästiefe, Bohrtiefe,
  * Gravurtiefe), the line under it says where its number comes from (the drawing, a colour, the part itself – and what an
  * own value goes over), and the reset beside it is always there, closed with its reason while there is nothing to take
- * away. Whatever it shows, the block is as tall for every kind and every state – nothing in a row moves with the depth –
+ * away. Whatever it shows, the bar and the rows are as tall for every kind and every state – nothing moves with the depth –
  * measured on the page with the browser's scroll anchoring off, as the iPad's Safari has none.
  */
 
@@ -43,34 +43,42 @@ async function drawing(page: Page) {
   return cam;
 }
 
-/** The row of the nth part and the block of its depth */
+/** The row of the nth part */
 const row = (cam: Locator, n: number) =>
   cam
     .getByTestId('cam-contours')
     .getByRole('listitem')
     .nth(n - 1);
-const block = (cam: Locator, n: number) => row(cam, n).getByTestId('cam-depth');
+const bar = (cam: Locator) => cam.getByTestId('cam-bar');
+const caption = (cam: Locator) => bar(cam).locator('.cam-bar-dcap');
+const source = (cam: Locator) => bar(cam).getByTestId('cam-bar-source');
 const reset = (cam: Locator, n: number, word: string) =>
   cam.getByRole('button', { name: `${word}, Kontur ${n}: zurücksetzen`, exact: true });
 
-/** What each row looks like from its own top: where the kind select and the block of the depth lie, how tall they are */
+/**
+ * What the bar and the list look like: the box of the bar and of its controls, and the height of each row and where the next
+ * one starts – none of it may change with the kind or the state of the depth.
+ */
 const geometry = (cam: Locator) =>
-  cam.getByTestId('cam-contours').evaluate((list) => {
-    const rows = [...list.querySelectorAll<HTMLElement>(':scope > li')];
-    return rows.map((el, i) => {
-      const r = el.getBoundingClientRect();
-      const d = el.querySelector<HTMLElement>('.cam-depth')!.getBoundingClientRect();
-      const s = el.querySelector<HTMLElement>('select')!.getBoundingClientRect();
-      const next = rows[i + 1]?.getBoundingClientRect();
-      return {
-        height: r.height,
-        depthTop: d.top - r.top,
-        depthHeight: d.height,
-        selectTop: s.top - r.top,
-        selectHeight: s.height,
-        pitch: next ? next.top - r.top : null,
-      };
-    });
+  cam.evaluate((root) => {
+    const box = (el: Element | null) => {
+      const b = el?.getBoundingClientRect();
+      return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null;
+    };
+    const list = [...root.querySelectorAll<HTMLElement>('[data-testid="cam-contours"] > li')];
+    return {
+      bar: box(root.querySelector('.cam-bar')),
+      kind: box(root.querySelector('.cam-bar select')),
+      field: box(root.querySelector('.cam-bar input')),
+      reset: box(root.querySelector('.cam-bar-reset')),
+      rows: list.map((el, i) => ({
+        height: el.getBoundingClientRect().height,
+        summary: el.querySelector('[data-testid="cam-summary"]')!.getBoundingClientRect().height,
+        pitch: list[i + 1]
+          ? list[i + 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top
+          : null,
+      })),
+    };
   });
 
 /** A real click with the mouse at the middle of a control (brought into view, and checked to be the thing hit) */
@@ -92,10 +100,9 @@ async function checks(page: Page) {
 
   // The word is the kind's: a cut-out is a "Frästiefe", a hole a "Bohrtiefe", a line an "Gravurtiefe"; the name of the
   // field holds it with the number of the part
-  await expect(block(cam, 1).locator('.cam-depth-label')).toHaveText('Frästiefe');
   await expect(await partDepth(cam, 1)).toHaveAttribute('aria-label', 'Frästiefe Kontur 1 (mm)');
-  await expect(block(cam, 1)).toHaveAttribute('data-source', 'drawing');
-  await expect(block(cam, 1).locator('.cam-depth-source')).toHaveText('Wie die Zeichnung: 6 mm');
+  await expect(caption(cam)).toHaveText('Frästiefe (mm)');
+  await expect(source(cam)).toHaveText('Wie die Zeichnung: 6 mm');
   // nothing of its own: the reset is there, closed, and says why on a tap
   await expect(reset(cam, 1, 'Frästiefe')).toBeDisabled();
   await expect(reset(cam, 1, 'Frästiefe')).toHaveAttribute(
@@ -103,27 +110,26 @@ async function checks(page: Page) {
     'Kein eigener Wert eingetragen – es gilt der Wert der Zeichnung.',
   );
   await (await partKind(cam, 2)).selectOption('drill');
-  await expect(block(cam, 2).locator('.cam-depth-label')).toHaveText('Bohrtiefe');
+  await expect(caption(cam)).toHaveText('Bohrtiefe (mm)');
   await (await partKind(cam, 3)).selectOption('on');
-  await expect(block(cam, 3).locator('.cam-depth-label')).toHaveText('Gravurtiefe');
-  await expect(block(cam, 3).locator('.cam-depth-source')).toHaveText('Wie die Zeichnung: 1 mm');
+  await expect(caption(cam)).toHaveText('Gravurtiefe (mm)');
+  await expect(source(cam)).toHaveText('Wie die Zeichnung: 1 mm');
   await expect(await partDepth(cam, 3)).toHaveAttribute('aria-label', 'Gravurtiefe Kontur 3 (mm)');
-  // a part that is not cut has no field – and keeps the place
+  // a part that is not cut has a field that is closed – and keeps the place
   await (await partKind(cam, 2)).selectOption('none');
-  await expect(block(cam, 2)).toContainText('Nicht fräsen – dieses Teil hat keine Tiefe.');
-  await expect(block(cam, 2).locator('input')).toHaveCount(0);
+  await expect(source(cam)).toHaveText('Nicht fräsen – dieses Teil hat keine Tiefe.');
+  await expect(await partDepth(cam, 2)).toBeDisabled();
   await (await partKind(cam, 2)).selectOption('inside');
 
-  // The states of the depth of the first part, and what each of them does to the geometry of the list: nothing
+  // The states of the depth of the first part, and what each of them does to the geometry: nothing
   const seen: Awaited<ReturnType<typeof geometry>>[] = [];
   const look = async () => seen.push(await geometry(cam));
+  await selectPart(cam, 1);
   await look();
   // 1 · its own: the line says what it goes over, and the reset opens
   await (await partDepth(cam, 1)).fill('4');
-  await expect(block(cam, 1)).toHaveAttribute('data-source', 'part');
-  await expect(block(cam, 1).locator('.cam-depth-source')).toHaveText(
-    'Eigener Wert · die Zeichnung hat 6 mm',
-  );
+  await expect(source(cam)).toHaveText('Eigener Wert · die Zeichnung hat 6 mm');
+  await expect(row(cam, 1)).toContainText('Außen · 4 mm tief');
   await expect(reset(cam, 1, 'Frästiefe')).toBeEnabled();
   await look();
   const own = zs(await drawnProgram(page));
@@ -133,11 +139,10 @@ async function checks(page: Page) {
   await tap(page, reset(cam, 1, 'Frästiefe'));
   await expect(await partDepth(cam, 1)).toHaveValue('');
   await expect(await partDepth(cam, 1)).toHaveAttribute('placeholder', '6');
-  await expect(block(cam, 1).locator('.cam-depth-source')).toHaveText('Wie die Zeichnung: 6 mm');
+  await expect(source(cam)).toHaveText('Wie die Zeichnung: 6 mm');
   await expect(reset(cam, 1, 'Frästiefe')).toBeDisabled();
   await look();
   // 3 · a colour sets it: "Wie Farbe A"; an own value goes over the colour's, and the line says so
-  await row(cam, 1).getByRole('checkbox', { name: 'Kontur 1 zur Auswahl' }).click();
   await cam
     .getByTestId('cam-arrange')
     .getByRole('combobox', { name: 'Farbe', exact: true })
@@ -147,50 +152,52 @@ async function checks(page: Page) {
     .getByTestId('cam-color-a')
     .getByRole('textbox', { name: 'Frästiefe (mm) von Farbe A', exact: true })
     .fill('3');
-  await expect(block(cam, 1)).toHaveAttribute('data-source', 'color');
-  await expect(block(cam, 1).locator('.cam-depth-source')).toHaveText('Wie Farbe A: 3 mm');
+  await expect(source(cam)).toHaveText('Wie Farbe A: 3 mm');
+  await expect(bar(cam).locator('.cam-bar-tag')).toHaveText('Farbe A');
   await expect(reset(cam, 1, 'Frästiefe')).toHaveAttribute(
     'data-reason',
     'Kein eigener Wert eingetragen – es gilt der Wert von Farbe A.',
   );
   await look();
   await (await partDepth(cam, 1)).fill('5');
-  await expect(block(cam, 1).locator('.cam-depth-source')).toHaveText(
-    'Eigener Wert · Farbe A hat 3 mm',
-  );
+  await expect(source(cam)).toHaveText('Eigener Wert · Farbe A hat 3 mm');
   await look();
   await tap(page, reset(cam, 1, 'Frästiefe'));
-  await expect(block(cam, 1).locator('.cam-depth-source')).toHaveText('Wie Farbe A: 3 mm');
+  await expect(source(cam)).toHaveText('Wie Farbe A: 3 mm');
   await look();
 
-  // B1: the block, the kind select and the place of the next row are the same in every state of the depth
+  // B1: the bar, its controls and the rows are the same in every state of the depth
   for (const state of seen) {
-    expect(state[0], 'the first row').toEqual(seen[0]![0]);
-    expect(state.map((s) => s.pitch)).toEqual(seen[0]!.map((s) => s.pitch));
+    expect(state.bar).toEqual(seen[0]!.bar);
+    expect(state.kind).toEqual(seen[0]!.kind);
+    expect(state.field).toEqual(seen[0]!.field);
+    expect(state.reset).toEqual(seen[0]!.reset);
+    expect(state.rows).toEqual(seen[0]!.rows);
   }
   // the touch size of the field and of the reset, the size of the words
   const input = await partDepth(cam, 1);
   expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
   expect((await reset(cam, 1, 'Frästiefe').boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
   const size = (el: Locator) => el.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-  expect(await size(block(cam, 1).locator('.cam-depth-label'))).toBeGreaterThanOrEqual(14);
-  expect(await size(block(cam, 1).locator('.cam-depth-source'))).toBeGreaterThanOrEqual(14);
+  expect(await size(caption(cam))).toBeGreaterThanOrEqual(14);
+  expect(await size(source(cam))).toBeGreaterThanOrEqual(14);
   expect(await size(input)).toBeGreaterThanOrEqual(16);
 
-  // The kind of the second part: the block is as tall, and at the same place from the row's top, for every kind – a
-  // part that is not cut keeps the place of its field
-  const kinds: Record<string, number> = {};
+  // The kind of the second part: the bar is as tall, and its controls are at the same place, for every kind, and the slot of
+  // the row that says it in words is as tall (a row has more or less options with the kind – tabs, direction: that is theirs)
+  const base = (await geometry(cam)).rows;
   for (const kind of ['outside', 'inside', 'on', 'pocket', 'drill', 'none']) {
     await (await partKind(cam, 2)).selectOption(kind);
-    const g = (await geometry(cam))[1]!;
-    kinds[kind] = g.depthHeight;
-    expect(g.depthTop, kind).toBe(seen[0]![1]!.depthTop);
-    expect(g.selectTop, kind).toBe(seen[0]![1]!.selectTop);
-    expect(g.depthHeight, kind).toBe(seen[0]![1]!.depthHeight);
+    const g = await geometry(cam);
+    expect(g.bar, kind).toEqual(seen[0]!.bar);
+    expect(g.field, kind).toEqual(seen[0]!.field);
+    expect(
+      g.rows.map((r) => r.summary),
+      kind,
+    ).toEqual(base.map((r) => r.summary));
   }
-  expect(new Set(Object.values(kinds)).size).toBe(1);
-  // the block is the two lines of words and a field: taller than the field alone
-  expect(kinds.outside).toBeGreaterThan(47.5 + 2 * 20);
+  // …and the rows say it in words, read-only, in a slot as tall as a target
+  expect(base[0]!.summary).toBeGreaterThanOrEqual(47.5);
 }
 
 test('the depth of a part says what it is, where the number comes from and how to take its own away – and no row moves with it', async ({

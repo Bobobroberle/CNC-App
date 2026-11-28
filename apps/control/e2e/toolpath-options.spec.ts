@@ -571,27 +571,44 @@ const rowTop = async (cam: Locator, n: number) =>
 
 /**
  * What the new options do to the card above the list and to the panel of a part's tabs must not take a control from
- * under the finger: measured with a mouse click at a point worked out before it – a locator's click would scroll to the
- * control again after the place was taken. Chromium's scroll anchoring is off: the page must hold the row itself.
+ * under the finger: the kind is changed in the bar, which never moves; the tabs panel and the order are measured with a mouse
+ * click at a point worked out before it – a locator's click would scroll to the control again after the place was taken.
+ * Chromium's scroll anchoring is off: the page must hold the row itself.
  */
 async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Locator) {
   const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  const stays = async (what: string, control: Locator, before: number, n: number) => {
-    await page.waitForTimeout(250);
-    expect(Math.abs((await rowTop(cam, n)) - before), `${what}: row ${n}`).toBeLessThan(1.5);
-    void control;
-  };
-  // Row 3 selected alone; its kind is changed in the row: the panel of a pocket, of a hole, then none comes and goes
-  // in the card above the list – the row stays where it is
+  // Row 3 selected alone; its kind is changed in the bar at the top of the panel (the finger is there): the panel of a
+  // pocket, of a hole, then none comes and goes in the card above the list. What the finger is on – the bar and its two
+  // controls – stays exactly where it is, and no row changes its own height (the rows below the card move with it: that is
+  // below the finger, not under it)
   await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await cam.getByRole('button', { name: /^3\. / }).click();
   const kind = await partKind(cam, 3);
-  await kind.scrollIntoViewIfNeeded();
+  const barBoxes = () =>
+    cam.getByTestId('cam-bar').evaluate((el) => {
+      const r = (e: Element | null) => {
+        const b = e?.getBoundingClientRect();
+        return b && { x: b.x, y: b.y, w: b.width, h: b.height };
+      };
+      return {
+        bar: r(el),
+        kind: r(el.querySelector('select')),
+        depth: r(el.querySelector('input')),
+      };
+    });
+  const heightsNow = () =>
+    rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  const barBefore = await barBoxes();
+  const rowHeights = await heightsNow();
   for (const label of ['Tasche', 'Bohren', 'Außen']) {
-    const before = await rowTop(cam, 3);
     await kind.selectOption({ label });
-    await stays(`kind ${label}`, kind, before, 3);
+    await page.waitForTimeout(250);
+    expect(await barBoxes(), `kind ${label}: the bar and its controls`).toEqual(barBefore);
     await expect(cam.getByTestId('cam-path')).toHaveCount(label === 'Außen' ? 0 : 1);
+    // (the row's options differ with the kind – tabs for a cut-out, none for a pocket – so only the rows that kept their
+    // kind are held to their height)
+    const now = await heightsNow();
+    expect(now[0], `kind ${label}: row 1`).toBe(rowHeights[0]);
   }
 
   // The panel of row 1's tabs: the box of the corners and its hint are there in both modes, as tall in one as in the

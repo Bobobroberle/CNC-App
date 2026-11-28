@@ -2242,3 +2242,82 @@ test('a finger on a part of the table brings its card into view; a second finger
   await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 50 × 10');
   await expect.poll(shown).toBe(true);
 });
+
+/**
+ * The bar of the selection under a finger: kind and depth are full targets in the pinned head, stay in reach however far the
+ * panel is scrolled, the number pad that opens on the depth carries the field's own name as its title and leaves the field it
+ * fills uncovered, and what is typed on it is what the program is cut with.
+ */
+async function barUnderAFinger(page: Page) {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
+  const cam = page.getByTestId('cam-card');
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
+  await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
+  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const bar = cam.getByTestId('cam-bar');
+  const kind = bar.getByRole('combobox');
+  const depth = bar.getByRole('textbox');
+  // a finger on the name of the first row: the bar is for that part
+  await cam.getByTestId('cam-contours').getByRole('button', { name: /^1\. / }).tap();
+  await expect(bar).toHaveAttribute('data-numbers', '1');
+  // …far down the panel, where the card and the rows have scrolled away, the bar is still in reach, whole targets
+  await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  for (const control of [kind, depth]) {
+    const where = await inReach(page, control, scroller);
+    expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+    expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
+  }
+  const scrolled = await scroller.evaluate((el) => el.scrollTop);
+  // A finger on the depth: the pad names the field – the kind of cut, the part, the unit – and the tap scrolls nothing
+  const pad = page.locator('[data-slot="numpad"]');
+  await expect(pad).toHaveCount(0);
+  await depth.tap();
+  await expect(pad).toBeVisible();
+  await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Frästiefe Kontur 1 (mm)');
+  await expect(pad).toContainText('mm');
+  await expect(depth).toBeFocused();
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrolled);
+  // The field it fills is not under the pad: a touch at its middle reaches the field
+  const covered = await depth.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el !== document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  });
+  expect(covered, 'the pad covers the field it fills').toBe(false);
+  // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
+  await page.waitForTimeout(500);
+  await pad.locator('[data-key="3"]').tap();
+  await expect(depth).toHaveValue('3');
+  await pad.locator('[data-slot="numpad-done"]').tap();
+  await expect(pad).toHaveCount(0);
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
+    'Außen · 3 mm tief',
+  );
+  const download = page.waitForEvent('download');
+  await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
+  const text = readFileSync(await (await download).path(), 'utf8');
+  const z = [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  // (the plate is cut to 3 mm, the circle keeps the drawing's 6)
+  expect(z).toContain(-3);
+  expect(Math.min(...z)).toBe(-6);
+  // the kind is a native select: one choice is the part's kind, in one step
+  await kind.selectOption('pocket');
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
+    'Tasche · 3 mm tief',
+  );
+}
+
+test('the bar of the selection: kind and depth in reach under a finger, the number pad names the depth and leaves it uncovered', async ({
+  page,
+}) => {
+  await barUnderAFinger(page);
+});
+
+test.describe('the machine screen (800 × 600), touched', () => {
+  test.use({ viewport: { width: 800, height: 600 } });
+  test('the bar in the head row of the sheet: a finger on the depth at the half rest gets the pad, and the field is not under it', async ({
+    page,
+  }) => {
+    await barUnderAFinger(page);
+  });
+});

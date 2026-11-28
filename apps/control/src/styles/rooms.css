@@ -639,14 +639,32 @@
 
 /* ---------- drawing workspace ---------- */
 
-/* The way back stays in reach while the workspace scrolls */
+/*
+ * The head of the drawing workspace stays in reach while it scrolls: the way back, the name, undo and redo, and under them
+ * the bar of the selection (`.cam-bar`, components/CamBar.tsx) – kind and depth of what is selected, never a scroll away.
+ * One element, laid out two ways by the room the workspace has (a container query on `.workspace`, not on the screen: the
+ * side column is about 380 px, the sheet along the bottom of a small screen 700 px and more):
+ *   - narrow (the side column, a sheet below 700 px): two lines – the row of buttons, the bar under it;
+ *   - wide (a sheet of 700 px and more, 800 × 600 and an iPad upright): ONE row – the way back, the bar, undo, redo – so
+ *     that kind and depth are editable at the sheet's `half` too, where the body is a hundred pixels. The name of the
+ *     drawing and of the way back are cut to what fits (they stay in the page for assistive technology; the way back is
+ *     an icon with its name as the tooltip there).
+ */
+.workspace {
+  container: cam-workspace / inline-size;
+}
+
 .workspace-head {
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'back title undo redo'
+    'bar bar bar bar';
   align-items: center;
-  gap: var(--gap);
+  gap: 0.125rem var(--gap);
   padding-bottom: 0.25rem;
   background: var(--background);
 }
@@ -655,8 +673,25 @@
   flex: none;
 }
 
+/* In the sheet the panel lies on a card: the pinned head wears the same ground, as the view switch does */
+[data-slot='sheet'] .workspace-head {
+  background: var(--card);
+}
+
+.cam-head-back {
+  grid-area: back;
+}
+
+.cam-head-undo {
+  grid-area: undo;
+}
+
+.cam-head-redo {
+  grid-area: redo;
+}
+
 .workspace-head h2 {
-  flex: 1;
+  grid-area: title;
   min-width: 0;
   font-family: var(--font-heading);
   font-weight: 600;
@@ -665,20 +700,44 @@
   white-space: nowrap;
 }
 
+@container cam-workspace (min-width: 700px) {
+  .workspace-head {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'back bar undo redo';
+  }
+  /* Kept in the page (it names the drawing, and the tests read it), not on the screen: the sheet's handle says where one is */
+  .workspace-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .cam-back-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /*
  * What the workspace pins at the top of its panel (its sticky head) is measured and written on the panel as
- * `--cam-pinned` (components/usePinned.ts; 3.25rem is the head as it is, for the moment before it is measured and where
- * nothing measures). Whatever is brought into view – the quick search's target, a field the number pad or the focus
+ * `--cam-pinned` (components/usePinned.ts; 9.25rem is the head with its bar in the side column, for the moment before it is
+ * measured and where nothing measures). Whatever is brought into view – the quick search's target, a field the number pad or the focus
  * scrolls to, the panel of a part's tabs, a text's fields – stops below it, not under it: a scroll margin on the things
  * that are scrolled to. (Not a scroll padding on the panel: it counts the head's own buttons as "under" the padding –
  * measured: with it Playwright's `click()` on "Rückgängig", which scrolls its target into view first, moved the panel from
  * 450 to 158 px; whether a real tap or a Tab to that button does the same was not measured.) The head itself is no target.
  */
 .workspace :is([data-find], [data-reveal], input, textarea, select) {
-  scroll-margin-top: calc(var(--cam-pinned, 3.25rem) + 0.5rem);
+  scroll-margin-top: calc(var(--cam-pinned, 9.25rem) + 0.5rem);
 }
 
-.workspace-head [data-find] {
+/* The head itself is no target – and neither is anything in it, the bar's field and kind included: the head is pinned, so
+   it is always in view, and a margin that counts its own height would scroll the panel up for a tap on it */
+.workspace-head :is([data-find], [data-reveal], input, textarea, select) {
   scroll-margin-top: 0;
 }
 
@@ -844,62 +903,177 @@
   white-space: nowrap;
 }
 
-/* How deep the part is cut: its name (the word of the kind of cut), the field with its reset, and where the number comes
-   from – three lines of a fixed height each, so the block is as tall for every kind (a part that is not cut keeps the
-   place and says so) and every state of the depth (the drawing's, a colour's, its own): nothing in the row moves
-   with it. The words are the plain text colour: the muted one is 3.6:1 on the fill of a selected row. */
-.cam-depth {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: 1.25rem var(--target) 1.25rem;
+/* What a row says of how its part is cut – read-only; kind and depth are edited in the bar. A slot of one height (the
+   target, beside the button that removes the part) whatever it says, one line cut short where the row is narrow (the whole
+   sentence is its title), so nothing in the row moves with the kind or the depth. The plain text colour: the muted one is
+   3.6:1 on the fill of a selected row. */
+.cam-summary {
+  min-width: 0;
+  min-height: var(--target);
+  display: flex;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  font-size: var(--text-sm);
-}
-
-.cam-depth-label {
-  grid-column: 1 / -1;
   overflow: hidden;
-  font-weight: 600;
-  line-height: 1.25rem;
+  font-size: var(--text-sm);
   color: var(--foreground);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cam-depth-field {
-  grid-column: 1;
-  grid-row: 2;
+/*
+ * The bar of the selection: how the selected part – or all the selected parts – is cut. In the side column it is three
+ * lines of a fixed height – what it is for (and the word of the depth), the controls, and where the depth comes from – and
+ * it is as tall in EVERY state (`--cam-bar-h`: nothing selected, nothing drawn, one part, several, a part that is not cut …):
+ * everything under it, and the controls in it, stay where the finger put them. Text is cut short (the whole sentence is
+ * its title), never wrapped into a taller bar. All the words are the plain text colour, as in the rows.
+ */
+.cam-bar {
+  --cam-bar-h: calc(var(--target) + 3rem);
+  grid-area: bar;
+  box-sizing: border-box;
+  height: var(--cam-bar-h);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: 1.25rem var(--target) 1.25rem;
+  grid-template-areas:
+    'who dcap dcap'
+    'kind field reset'
+    'src src src';
+  align-content: start;
+  column-gap: 0.5rem;
+  row-gap: 0.125rem;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  color: var(--foreground);
+}
+
+.cam-bar-who {
+  grid-area: who;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-bar-kind {
+  grid-area: kind;
+  min-width: 0;
+}
+
+/* The depth: its word and (where there is room) the short word for its source, and the field – placed in the bar's
+   grid in the side column, one flex group in the row of a wide sheet */
+.cam-bar-depth,
+.cam-bar-dstack {
+  display: contents;
+}
+
+.cam-bar-dcap {
+  grid-area: dcap;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-bar-tag {
+  display: none;
+}
+
+.cam-bar-field {
+  grid-area: field;
   display: flex;
   align-items: center;
   gap: 0.375rem;
   white-space: nowrap;
 }
 
-.cam-depth-reset {
-  grid-column: 2;
-  grid-row: 2;
+.cam-bar-field [data-slot='input-control'] {
+  width: 4.5rem;
 }
 
-/* One line, cut short where the row is narrow (the whole sentence is its title) */
-.cam-depth-source {
-  grid-column: 1 / -1;
-  grid-row: 3;
+.cam-bar-reset {
+  grid-area: reset;
+  /* the word is long and the bar is narrow: the text size of the bar, a little less padding – the box stays a target */
+  padding-inline: 0.625rem;
+  font-size: var(--text-sm);
+}
+
+.cam-bar-source {
+  grid-area: src;
+  min-width: 0;
   overflow: hidden;
-  line-height: 1.25rem;
-  color: var(--foreground);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* A part that is not cut has no field: its sentence stands where the field would */
-.cam-depth-none {
-  grid-row: 2;
+/* A bar that is a message: nothing drawn, nothing selected, only registration holes – over the whole of the bar's place */
+.cam-bar-message {
+  grid-area: 1 / 1 / -1 / -1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
 }
 
-.cam-depth [data-slot='input-control'] {
-  width: 4.5rem;
+.cam-bar-lead {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-bar-more {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container cam-workspace (min-width: 700px) {
+  .cam-bar {
+    --cam-bar-h: var(--target);
+    grid-template-columns: minmax(8rem, 1fr) auto auto;
+    grid-template-rows: var(--target);
+    grid-template-areas: 'kind depth reset';
+    align-content: center;
+  }
+  .cam-bar-who,
+  .cam-bar-source {
+    display: none;
+  }
+  .cam-bar-depth {
+    grid-area: depth;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  /* The word of the depth over the short word for where it comes from, beside the field – of one width for every word, so
+     the kind select beside it is as wide for every kind of cut (the longer words are cut short, whole in their title) */
+  .cam-bar-dstack {
+    display: flex;
+    flex-direction: column;
+    width: 8.5rem;
+    min-width: 0;
+    line-height: 1.125rem;
+  }
+  .cam-bar-dcap,
+  .cam-bar-tag {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cam-bar-message {
+    grid-area: 1 / 1 / -1 / -1;
+    line-height: 1.125rem;
+  }
+  .cam-bar-more {
+    -webkit-line-clamp: 1;
+  }
 }
 
 .cam-options {

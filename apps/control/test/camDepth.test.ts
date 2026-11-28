@@ -62,10 +62,15 @@ describe('the word for the depth of a cut', () => {
     expect(de.cam.depthOf).toBe('Frästiefe Kontur {n} (mm)');
     expect(de.cam.depthDrillOf).toBe('Bohrtiefe Kontur {n} (mm)');
     expect(de.cam.depthEngraveOf).toBe('Gravurtiefe Kontur {n} (mm)');
+    // (the three words of a part, and – for a set of parts, see `lib/camBar.ts` – cuts and drills together, an engraving beside
+    // cuts, parts that are not cut: every one of them holds the word "tiefe" and is as long as the caption has room for)
     expect(de.cam.depthWord).toEqual({
       mill: 'Frästiefe',
       drill: 'Bohrtiefe',
       engrave: 'Gravurtiefe',
+      cut: 'Fräs-/Bohrtiefe',
+      mixed: 'Fräs-/Gravurtiefe',
+      none: 'Tiefe',
     });
     for (const w of ['mill', 'drill', 'engrave'] as const) {
       expect(de.cam[DEPTH_NAME[w].replace('cam.', '') as 'depthOf']).toContain(de.cam.depthWord[w]);

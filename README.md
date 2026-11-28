@@ -401,15 +401,25 @@ das CAM zu sehen.
       dort, dass nichts zu fräsen wäre und welcher Text weiter gefräst wird. In keiner der vier
       Schriften: § © ® ™ µ ¿ ¡ ´ Æ æ Œ œ Ł ł Ð ð Þ þ, Griechisch und Kyrillisch. Die Hinweise und Lizenztexte der drei
       fremden Schriften stehen in der App unter _Einstellungen → Maschine → Schriften und Lizenzen_.
-  - _2 · Wie wird gefräst?_ – die Liste der Teile: je Teil _Außen_, _Innen_, _Linie gravieren_,
-    _Tasche_, _Bohren_ oder _Nicht fräsen_ (Bohren: passend zum Fräser wird in einem Zug gebohrt, ein
-    größeres Loch mit einer Helix; offene Konturen lassen sich nur gravieren), die Tiefe und
-    ein × zum Entfernen. Das Tiefenfeld heißt nach der Bearbeitung _Frästiefe_ (außen, innen, Tasche),
+  - _2 · Wie wird gefräst?_ – die Liste der Teile: jede Zeile sagt in Worten, wie ihr Teil gefräst wird
+    (_Außen · 6 mm tief_, _Linie gravieren · 1 mm tief_, _Nicht fräsen_), und hat den Haken zum Auswählen, den
+    Namen, das Auge, die Wahlen, die das Teil hat (Haltestege, Laufrichtung, Werkzeug …) und ein × zum Entfernen.
+    **Art und Tiefe stehen in der _Auswahlleiste_** ganz oben im Panel, im angehefteten Kopf: Sie bleibt, so weit
+    man auch scrollt, immer gleich hoch und gilt für das gewählte Teil – oder für alle gewählten Teile auf einmal
+    (ein Schritt für _Rückgängig_; Passlöcher sind ausgenommen, ein Teil mit _Nicht fräsen_ bekommt keine Tiefe, und für
+    eine Gravur neben Fräsungen ist die Tiefe nur zu lesen: _verschieden_, eine Zahl für beides wäre mehrdeutig). Links die
+    _Bearbeitung_ – _Außen_, _Innen_, _Linie gravieren_, _Tasche_, _Bohren_ oder _Nicht fräsen_ (Bohren: passend zum
+    Fräser wird in einem Zug gebohrt, ein größeres Loch mit einer Helix; offene Konturen lassen sich nur gravieren) –,
+    rechts die Tiefe. Das Tiefenfeld heißt nach der Bearbeitung _Frästiefe_ (außen, innen, Tasche),
     _Bohrtiefe_ oder _Gravurtiefe_; darunter steht in Worten, woher die Zahl kommt – _Wie die Zeichnung: 6 mm_,
     _Wie Farbe A: 8 mm_ oder, bei einem eigenen Wert, _Eigener Wert · die Zeichnung hat 6 mm_ (bzw. _Farbe A hat …_) –,
     und _Zurücksetzen_ nimmt den eigenen Wert weg (der Knopf ist immer da und ausgegraut, solange es keinen gibt).
     Ein leeres Feld zeigt die Zahl, die dann gilt, nur blass; angezeigt oder verlassen wird nichts eingetragen.
-    Ein Teil mit _Nicht fräsen_ hat keine Tiefe; seine Zeile bleibt gleich hoch. Für das eine gewählte Teil gibt die Karte der Auswahl, wo es gilt, drei weitere
+    Ist nichts gewählt, sagt die Leiste, womit die Zeichnung fräst (_Standard der Zeichnung: Frästiefe 6 mm …_), bei
+    einer leeren Zeichnung, dass noch nichts gezeichnet ist. Im Blatt am unteren Rand ab 700 px Breite (der Maschinen-Bildschirm
+    800 × 600, ein iPad hochkant) liegt die Leiste in der Zeile des Kopfes – Zurück-Pfeil, Leiste, Rückgängig, Wiederholen –, so
+    dass Art und Tiefe schon bei „halb“ zu bedienen sind; schmaler (und unter 800 px Höhe bei „halb“) steht der Kopf in
+    zwei Zeilen und scrollt dort mit. Für das eine gewählte Teil gibt die Karte der Auswahl, wo es gilt, drei weitere
     Wahlen (alle eingeklappt, bis man sie braucht): bei einer _Tasche_ das _Eintauchen_ – _Rampe_ (wie
     immer), _Helix_ (mit der Lochbreite; passt sie mit Schlichtzugabe nicht in die Tasche, wird mit der
     Rampe eingetaucht und ein Hinweis unter _Ansehen und übergeben_ sagt es: „Gefräst, aber anders als

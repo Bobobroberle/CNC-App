@@ -6,17 +6,10 @@ import {
   type Relief,
   type Side,
 } from '@lowrider/cam';
-import { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { camKey, typingInto } from '../lib/camKeys';
-import {
-  DEPTH_CAPTION,
-  DEPTH_NAME,
-  depthInfo,
-  depthResetReason,
-  depthSourceText,
-  depthText,
-} from '../lib/camDepth';
+import { rowSummary } from '../lib/camBar';
 import { colorOf, effective } from '../lib/camGroups';
 import { isSelected, partsOf } from '../lib/camItems';
 import { wishedPlace } from '../lib/camOrder';
@@ -45,6 +38,7 @@ import { useJobUnderWay } from '../store/underway';
 import { useWorkshop } from '../store/workshop';
 import { CamAdd } from './CamAdd';
 import { CamArrange } from './CamArrange';
+import { CamBar } from './CamBar';
 import { CamSides } from './CamSides';
 import { describeItem, mm, NumberField } from './camParts';
 import { Icon } from './Icon';
@@ -60,7 +54,6 @@ import { Fold } from './Fold';
 import { useCamReveal } from './useCamReveal';
 import { usePinnedHead } from './usePinned';
 
-const KINDS: OperationKind[] = ['outside', 'inside', 'on', 'pocket', 'drill', 'none'];
 const RELIEFS: (Relief | 'none')[] = ['none', 'dogbone', 'tbone'];
 
 const SIDES: Side[] = ['front', 'back'];
@@ -180,9 +173,8 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
   // (what the cards above the list make of any change of the selection – all of it, not only this row's box)
   const selection = useCam((s) => s.selected);
   const cam = useCam.getState();
-  // How deep the part is cut and where that comes from – none for a part that is not cut
-  const depth = depthInfo(item, colors, settings);
-  const sourceId = useId();
+  // What the row says of how the part is cut (the bar edits it)
+  const summary = rowSummary(item, colors, settings);
   // The box is tapped where it is, again and again. What grows or shrinks above it with the selection (the card
   // of the selection, the align panel) or with the eye (a part of a set hidden takes the align panel away, shown
   // it brings it back) must not take the row from under the finger: after the change it goes back to where it
@@ -256,22 +248,12 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
           <Icon name={hidden ? 'eyeOff' : 'eye'} size={22} />
         </Button>
       </div>
-      <NativeSelect
-        aria-label={t('cam.operation', { n })}
-        value={item.kind}
-        onChange={(e) => {
-          // A pocket and a hole have a panel of their own in the card above the list (how they are entered,
-          // how they are drilled): the kind that is changed here brings it or takes it away, and the row stays
-          hold();
-          cam.setItem(item.id, { kind: e.target.value as OperationKind });
-        }}
-      >
-        {KINDS.map((k) => (
-          <option key={k} value={k}>
-            {t(`cam.kinds.${k}`)}
-          </option>
-        ))}
-      </NativeSelect>
+      {/* How the part is cut, read-only: the kind and the depth are edited in the bar at the top of the panel (for the part
+          selected – a tap on the row's name selects it). A slot of one height whatever it says: nothing here moves with
+          the kind or the depth. */}
+      <p className="cam-summary" data-testid="cam-summary" title={summary} data-kind={item.kind}>
+        {summary}
+      </p>
       <Button
         variant="outline"
         size="sm"
@@ -280,54 +262,6 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
       >
         ×
       </Button>
-      {/* How deep it is cut: the one field that says so, named by the kind of cut, with where its number comes from and
-          a reset that is always there – closed, with its reason, while the part has no depth of its own. Every state of
-          it is the same height (a part that is not cut keeps the place), so nothing in the row moves with the depth. */}
-      {depth === null ? (
-        <div className="cam-depth" data-testid="cam-depth" data-find="cam-depth" data-source="none">
-          <span className="cam-depth-source cam-depth-none">{t('cam.depthNone')}</span>
-        </div>
-      ) : (
-        <div
-          className="cam-depth"
-          data-testid="cam-depth"
-          data-find="cam-depth"
-          data-word={depth.word}
-          data-source={depth.source}
-        >
-          <span className="cam-depth-label" aria-hidden="true">
-            {t(DEPTH_CAPTION[depth.word])}
-          </span>
-          <span className="cam-depth-field">
-            {/* An own depth is the value of the field; with none the number it would have is the placeholder – focusing
-                or leaving the field writes nothing, only typing does */}
-            <NumberField
-              bare
-              label={{ text: t(DEPTH_NAME[depth.word], { n }) }}
-              value={item.depth}
-              min={0.01}
-              placeholder={depthText(depth.inherited)}
-              describedBy={sourceId}
-              onChange={(value) => cam.setItem(item.id, { depth: value })}
-            />
-            <span className="text-muted-foreground text-sm">{t('cam.deep')}</span>
-          </span>
-          <Button
-            variant="outline"
-            className="cam-depth-reset"
-            aria-label={t('cam.depthResetOf', { word: t(DEPTH_CAPTION[depth.word]), n })}
-            data-testid="cam-depth-reset"
-            disabled={!depth.own}
-            reason={depthResetReason(depth)}
-            onClick={() => cam.setItem(item.id, { depth: undefined })}
-          >
-            {t('cam.depthReset')}
-          </Button>
-          <span id={sourceId} className="cam-depth-source" title={depthSourceText(depth)}>
-            {depthSourceText(depth)}
-          </span>
-        </div>
-      )}
       {through(item.kind) || hasCorners(item) || hasDirection(item) || sided || showTool ? (
         <div className="cam-options">
           {sided ? (
@@ -666,9 +600,17 @@ export function CamCard() {
   return (
     <div className="workspace" data-testid="cam-card" ref={root}>
       <div className="workspace-head" ref={pinnedHead}>
-        <Button variant="outline" onClick={back} data-testid="cam-back">
+        {/* (in a wide sheet the head's row is shared with the bar and the name is cut to its icon – the name stays for
+            assistive technology and as the tooltip) */}
+        <Button
+          variant="outline"
+          className="cam-head-back"
+          onClick={back}
+          title={t('cam.back')}
+          data-testid="cam-back"
+        >
           <span className="with-icon">
-            <Icon name="back" size={20} /> {t('cam.back')}
+            <Icon name="back" size={20} /> <span className="cam-back-text">{t('cam.back')}</span>
           </span>
         </Button>
         <h2>{t('cam.title', { name: project.name })}</h2>
@@ -676,6 +618,7 @@ export function CamCard() {
           reason="missing"
           variant="outline"
           size="icon"
+          className="cam-head-undo"
           aria-label={t('cam.undo')}
           data-find="cam-undo"
           title={t('cam.undo')}
@@ -688,6 +631,7 @@ export function CamCard() {
           reason="missing"
           variant="outline"
           size="icon"
+          className="cam-head-redo"
           aria-label={t('cam.redo')}
           title={t('cam.redo')}
           disabled={!canRedo}
@@ -695,6 +639,8 @@ export function CamCard() {
         >
           <Icon name="redo" size={22} />
         </Button>
+        {/* How the selection is cut – pinned with the head, as tall in every state */}
+        <CamBar />
       </div>
 
       <Drawing />

@@ -146,8 +146,11 @@ describe('the colours in the workspace', () => {
     it('shows the depth of the colour where the part has none of its own: the placeholder is the colour’s', () => {
       render(<CamCard />);
       // (the field is named by the kind of cut: a cut-out is "Frästiefe", the engraved text "Gravurtiefe")
-      const depth = (n: number, key: 'cam.depthOf' | 'cam.depthEngraveOf' = 'cam.depthOf') =>
-        screen.getByRole<HTMLInputElement>('textbox', { name: t(key, { n }) });
+      // (it is in the bar of the selection: the part is selected first)
+      const depth = (n: number, key: 'cam.depthOf' | 'cam.depthEngraveOf' = 'cam.depthOf') => {
+        act(() => cam().select(items()[n - 1]!.group));
+        return screen.getByRole<HTMLInputElement>('textbox', { name: t(key, { n }) });
+      };
       expect(depth(1).placeholder).toBe('6');
       act(() => {
         cam().setColor('a', [plate, text]);

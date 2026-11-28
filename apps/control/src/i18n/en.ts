@@ -2803,7 +2803,15 @@ export const en: DictionaryShape = {
     depthDrillOf: 'Drilling depth of contour {n} (mm)',
     depthEngraveOf: 'Engraving depth of contour {n} (mm)',
     // How deep a part is cut, by the kind of cut: the visible caption of its field and what is said under it
-    depthWord: { mill: 'Cutting depth', drill: 'Drilling depth', engrave: 'Engraving depth' },
+    depthWord: {
+      mill: 'Cutting depth',
+      drill: 'Drilling depth',
+      engrave: 'Engraving depth',
+      // for a set of parts: cuts and drills together, an engraving beside cuts, parts that are not cut
+      cut: 'Cut/drill depth',
+      mixed: 'Cut/engrave depth',
+      none: 'Depth',
+    },
     depthTitle: 'Cutting depth',
     depthSource: {
       drawing: 'As the drawing: {mm} mm',
@@ -2818,6 +2826,36 @@ export const en: DictionaryShape = {
       color: 'No own value entered – the value of colour {letter} is in force.',
     },
     depthNone: 'Not cut – this part has no depth.',
+    // The bar of the selection: how the selected part – or parts – is cut, pinned at the top of the panel
+    bar: {
+      label: 'Selection bar',
+      // the short word for where the depth comes from, where there is no room for the sentence
+      tag: { drawing: 'Default', color: 'Colour {letter}', own: 'own value', varies: 'differs' },
+      empty: 'Nothing drawn yet – tap a shape above.',
+      none: 'Nothing selected – tap a part.',
+      defaults: 'Drawing default: cutting depth {depth} mm · engraving depth {engrave} mm · {tool}',
+      holes:
+        'Registration holes have no operation of their own – their depth comes from "Machine from both sides".',
+      who: {
+        part: 'Operation · part {n}',
+        group: 'Operation · group of {n} contours',
+        parts: 'Operation · {n} parts',
+        contours: 'Operation · {n} contours',
+      },
+      kindOfSelection: 'Operation of the selection',
+      kindTitle: 'Operation (kind of cut)',
+      kindMixed: 'differs',
+      depthOfSelection: '{word} of the selection (mm)',
+      depthNoneOf: 'Depth of contour {n} (mm)',
+      depthNoneMany: 'Not cut – these parts have no depth.',
+      depthMixed:
+        'Engraving and cutting each have a default depth of their own – one number for both would be ambiguous. Select the parts one by one.',
+      varies: 'differs',
+      sourceMixed: 'The parts have different values.',
+      resetOfSelection: '{word} of the selection: reset',
+      resetNone: 'No part of the selection has an own value entered.',
+    },
+    row: { summary: '{kind} · {mm} mm deep' },
     deep: 'mm',
     relief: 'Corners of contour {n}',
     reliefs: {
@@ -4100,6 +4138,8 @@ export const en: DictionaryShape = {
         'dxf, svg, import, read a file, vector, inkscape, load a drawing, fusion, freecad, contour from file',
       camDepth:
         'cutting depth, drilling depth, engraving depth, depth, how deep, depth of a part, own depth, reset depth, z, bearbeitungstiefe, frästiefe, bohrtiefe, gravurtiefe, schnitttiefe, tiefe',
+      camKind:
+        'operation, kind of cut, outside, inside, pocket, drill, engrave, do not cut, contour, profile, on the line, cut out, change the operation, bearbeitung, außen, innen, tasche, bohren, gravieren',
       camDefaultDepth:
         'default cutting depth, default engraving depth, default depth, depth for all parts, depth of the drawing, how deep to cut, depth, z, bearbeitungstiefe, standard-frästiefe, standard-gravurtiefe',
       camHow:

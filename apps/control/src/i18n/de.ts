@@ -2843,7 +2843,15 @@ export const de = {
     depthDrillOf: 'Bohrtiefe Kontur {n} (mm)',
     depthEngraveOf: 'Gravurtiefe Kontur {n} (mm)',
     // How deep a part is cut, by the kind of cut: the visible caption of its field and what is said under it
-    depthWord: { mill: 'Frästiefe', drill: 'Bohrtiefe', engrave: 'Gravurtiefe' },
+    depthWord: {
+      mill: 'Frästiefe',
+      drill: 'Bohrtiefe',
+      engrave: 'Gravurtiefe',
+      // for a set of parts: cuts and drills together, an engraving beside cuts, parts that are not cut
+      cut: 'Fräs-/Bohrtiefe',
+      mixed: 'Fräs-/Gravurtiefe',
+      none: 'Tiefe',
+    },
     depthTitle: 'Frästiefe',
     depthSource: {
       drawing: 'Wie die Zeichnung: {mm} mm',
@@ -2858,6 +2866,41 @@ export const de = {
       color: 'Kein eigener Wert eingetragen – es gilt der Wert von Farbe {letter}.',
     },
     depthNone: 'Nicht fräsen – dieses Teil hat keine Tiefe.',
+    // The bar of the selection: how the selected part – or parts – is cut, pinned at the top of the panel
+    bar: {
+      label: 'Auswahlleiste',
+      // the short word for where the depth comes from, where there is no room for the sentence
+      tag: {
+        drawing: 'Standard',
+        color: 'Farbe {letter}',
+        own: 'eigener Wert',
+        varies: 'verschieden',
+      },
+      empty: 'Noch nichts gezeichnet – oben eine Form antippen.',
+      none: 'Nichts ausgewählt – ein Teil antippen.',
+      defaults: 'Standard der Zeichnung: Frästiefe {depth} mm · Gravurtiefe {engrave} mm · {tool}',
+      holes:
+        'Passlöcher haben keine eigene Bearbeitung – ihre Tiefe kommt aus „Von beiden Seiten fräsen“.',
+      who: {
+        part: 'Bearbeitung · Teil {n}',
+        group: 'Bearbeitung · Gruppe aus {n} Konturen',
+        parts: 'Bearbeitung · {n} Teile',
+        contours: 'Bearbeitung · {n} Konturen',
+      },
+      kindOfSelection: 'Bearbeitung der Auswahl',
+      kindTitle: 'Bearbeitung (Art des Schnitts)',
+      kindMixed: 'verschieden',
+      depthOfSelection: '{word} der Auswahl (mm)',
+      depthNoneOf: 'Tiefe Kontur {n} (mm)',
+      depthNoneMany: 'Nicht fräsen – diese Teile haben keine Tiefe.',
+      depthMixed:
+        'Gravur und Fräsen haben je eine eigene Standardtiefe – eine Zahl für beides wäre mehrdeutig. Die Teile einzeln auswählen.',
+      varies: 'verschieden',
+      sourceMixed: 'Die Teile haben verschiedene Werte.',
+      resetOfSelection: '{word} der Auswahl: zurücksetzen',
+      resetNone: 'Kein Teil der Auswahl hat einen eigenen Wert eingetragen.',
+    },
+    row: { summary: '{kind} · {mm} mm tief' },
     deep: 'mm',
     relief: 'Ecken Kontur {n}',
     reliefs: {
@@ -4169,6 +4212,8 @@ export const de = {
         'dxf, svg, importieren, datei einlesen, vektor, inkscape, zeichnung laden, fusion, freecad, import, vector, kontur aus datei',
       camDepth:
         'frästiefe, bohrtiefe, gravurtiefe, bearbeitungstiefe, schnitttiefe, tiefe, wie tief, tiefe eines teils, tiefe je teil, eigene tiefe, tiefe zurücksetzen, z, depth, cutting depth, engraving depth',
+      camKind:
+        'bearbeitung, art des schnitts, außen, innen, tasche, bohren, gravieren, nicht fräsen, kontur, außenkontur, innenkontur, auf der linie, ausschneiden, pocket, drill, operation, kind of cut, wie fräsen, bearbeitung ändern',
       camDefaultDepth:
         'standard-frästiefe, standard-gravurtiefe, standardtiefe, tiefe für alle teile, bearbeitungstiefe, frästiefe, gravurtiefe, tiefe der zeichnung, wie tief fräsen, tiefe, z, default depth',
       camHow:

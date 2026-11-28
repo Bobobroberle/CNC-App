@@ -117,6 +117,7 @@ import {
   toggleGroup,
 } from '../lib/camSelect';
 import { cutPlaces, movedSeqs, rankOf, type CutPlace } from '../lib/camOrder';
+import { mixesEngraving } from '../lib/camBar';
 import { defaultNestGap, planNest } from '../lib/camNest';
 import { holdFactor, magnified, scaledShape } from '../lib/camScale';
 import { clampPath, takesEntry, takesPeck, type Entry, type PathValue } from '../lib/camPath';
@@ -429,6 +430,15 @@ interface CamStore {
   /** Empties the drawing */
   clear(): void;
   setItem(id: number, patch: ItemPatch): void;
+  /**
+   * The same change for several parts at once – what the bar of the selection does (`lib/camBar.ts`): ONE step of undo,
+   * ONE `update`, so the program is the one that the same `setItem` calls one after the other would make, and the job
+   * lock and `ahead` hold as for every change. Registration holes are skipped (they are drilled with the drawing's
+   * values). A depth – or its reset – is not written to a part that is not cut ("Nicht fräsen" has none), and a depth
+   * number is refused for a set that mixes an engraving with cuts (one number would mean two things): nothing
+   * happens then. Nothing is remembered, and nothing made anew, where no part would change.
+   */
+  setItems(ids: readonly number[], patch: ItemPatch): void;
   /**
    * The eye of a part: hidden, it is not cut (the program does not mention it), drawn faint and dashed,
    * out of a finger's reach and out of "everything" – and the drawing is made anew. Each switch is its
@@ -895,6 +905,50 @@ function mirrored(item: CamItem, axis: FlipAxis): CamItem {
   const at = axis === 'x' ? (b.minX + b.maxX) / 2 : (b.minY + b.maxY) / 2;
   const placement = compose(mirror(axis, at), item.placement);
   return { ...item, placement, contours: place(item.source, placement) };
+}
+
+/**
+ * One part with a change laid over it – the one rule `setItem` and `setItems` share, so a set of parts changed at once
+ * is what the same changes one after the other would make.
+ */
+function withPatch(item: CamItem, patch: ItemPatch, two: TwoSided | null): CamItem {
+  const next = { ...item, ...patch };
+  // The cutter of a part: the key is only there for a choice ("wie die Zeichnung" has none). (A registration
+  // hole is made anew by every `update` – it never keeps one: it is drilled with the drawing's.)
+  if (next.toolId === undefined) delete next.toolId;
+  // The place among the parts cut the same way meant something in the old kind – and on the old side – only
+  if (
+    (patch.kind !== undefined && patch.kind !== item.kind) ||
+    (patch.side !== undefined && patch.side !== item.side)
+  ) {
+    delete next.seq;
+  }
+  if (patch.kind !== undefined && patch.kind !== item.kind) {
+    // … a V-bit, ball cutter or drill chosen for engraving or drilling does not go along to a cut it cannot make
+    const asked = next.toolId;
+    if (
+      asked !== undefined &&
+      patch.toolId === undefined &&
+      !fitsKind(
+        useWorkshop.getState().tools.find((x) => x.id === asked) ?? { kind: 'flat' },
+        next.kind,
+      )
+    ) {
+      delete next.toolId;
+    }
+    // … and a way to enter a pocket or to drill a hole means nothing on any other cut
+    if (!takesEntry(next.kind)) {
+      delete next.entry;
+      delete next.helixDiameter;
+    }
+    if (!takesPeck(next.kind)) {
+      delete next.peck;
+      delete next.peckRetract;
+    }
+  }
+  // A text put on the other side is flipped in place: it reads right there.
+  const turned = patch.side !== undefined && patch.side !== item.side && item.text !== undefined;
+  return turned && two ? mirrored(next, two.axis) : next;
 }
 
 export const useCam = create<CamStore>((set, get) => {
@@ -1557,48 +1611,46 @@ export const useCam = create<CamStore>((set, get) => {
       if (!p) return;
       remember(snap(), `item:${id}:${Object.keys(patch).join()}`);
       const two = p.twoSided;
-      update(
-        p.items.map((i) => {
-          if (i.id !== id) return i;
-          const next = { ...i, ...patch };
-          // The cutter of a part: the key is only there for a choice ("wie die Zeichnung" has none). (A registration
-          // hole is made anew by every `update` – it never keeps one: it is drilled with the drawing's.)
-          if (next.toolId === undefined) delete next.toolId;
-          // The place among the parts cut the same way meant something in the old kind – and on the old side – only
-          if (
-            (patch.kind !== undefined && patch.kind !== i.kind) ||
-            (patch.side !== undefined && patch.side !== i.side)
-          ) {
-            delete next.seq;
-          }
-          if (patch.kind !== undefined && patch.kind !== i.kind) {
-            // … a V-bit, ball cutter or drill chosen for engraving or drilling does not go along to a cut it cannot make
-            const asked = next.toolId;
-            if (
-              asked !== undefined &&
-              patch.toolId === undefined &&
-              !fitsKind(
-                useWorkshop.getState().tools.find((x) => x.id === asked) ?? { kind: 'flat' },
-                next.kind,
-              )
-            ) {
-              delete next.toolId;
-            }
-            // … and a way to enter a pocket or to drill a hole means nothing on any other cut
-            if (!takesEntry(next.kind)) {
-              delete next.entry;
-              delete next.helixDiameter;
-            }
-            if (!takesPeck(next.kind)) {
-              delete next.peck;
-              delete next.peckRetract;
-            }
-          }
-          // A text put on the other side is flipped in place: it reads right there.
-          const turned = patch.side !== undefined && patch.side !== i.side && i.text !== undefined;
-          return turned && two ? mirrored(next, two.axis) : next;
-        }),
+      update(p.items.map((i) => (i.id === id ? withPatch(i, patch, two) : i)));
+    },
+    setItems(ids, patch) {
+      const p = get().project;
+      const keys = Object.keys(patch);
+      if (!p || keys.length === 0) return;
+      const taken = new Set(ids);
+      // A registration hole has no kind and no depth of its own: it is drilled with the drawing's values
+      const targets = p.items.filter((i) => taken.has(i.id) && i.registration === undefined);
+      // The patch each part takes. A part that is not cut has no depth: a depth (or its reset) is not written to it.
+      const ofKind = (i: CamItem) => patch.kind ?? i.kind;
+      const forPart = (i: CamItem): ItemPatch => {
+        if (!('depth' in patch) || ofKind(i) !== 'none') return patch;
+        const { depth: _depth, ...rest } = patch;
+        return rest;
+      };
+      const mine = targets.filter((i) => Object.keys(forPart(i)).length > 0);
+      if (mine.length === 0) return;
+      // One number cannot be the depth of an engraving and of a cut at once: a set that mixes them takes none
+      // (a reset is no number – it only takes own values away, so it goes through)
+      if (
+        patch.depth !== undefined &&
+        mixesEngraving(mine.filter((i) => 'depth' in forPart(i)).map(ofKind))
+      ) {
+        return;
+      }
+      const changes = (i: CamItem) =>
+        (Object.entries(forPart(i)) as [keyof ItemPatch, unknown][]).some(([k, v]) => i[k] !== v);
+      if (!mine.some(changes)) return;
+      // One step of undo for the whole set; one part is the same step (and field) as `setItem` makes of it, so a depth
+      // typed and then reset is one step either way
+      remember(
+        snap(),
+        mine.length === 1
+          ? `item:${mine[0]!.id}:${keys.join()}`
+          : `items:${mine.map((i) => i.id).join(',')}:${keys.join()}`,
       );
+      const two = p.twoSided;
+      const marked = new Set(mine.map((i) => i.id));
+      update(p.items.map((i) => (marked.has(i.id) ? withPatch(i, forPart(i), two) : i)));
     },
     setHidden(id, hidden) {
       const p = get().project;

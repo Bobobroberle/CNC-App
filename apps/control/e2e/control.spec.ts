@@ -2542,7 +2542,10 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
     ),
   });
   await expect(cam).toContainText('Zeichnung: schild');
-  await expect(await partKind(cam, 2)).toHaveValue('drill');
+  // (the file's contours are ONE group: the bar edits them all at once – each part says how it is cut in its own row)
+  await expect(
+    page.getByTestId('cam-contours').getByRole('listitem').nth(1).getByTestId('cam-summary'),
+  ).toContainText('Bohren ·');
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
   await expect(page.getByTestId('job-dashboard')).toContainText('schild.nc');
 });
@@ -2639,10 +2642,19 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
   await expect(list).toContainText('Kontur 40 × 20 mm');
   await expect(list).toContainText('Kreis Ø 8 mm');
   // Outline outside, slot inside, the hole drilled with the 8 mm cutter, the open curve engraved.
-  await expect(await partKind(cam, 1)).toHaveValue('outside');
-  await expect(await partKind(cam, 2)).toHaveValue('inside');
-  await expect(await partKind(cam, 3)).toHaveValue('drill');
-  await expect(await partKind(cam, 4)).toHaveValue('on');
+  // (read from the rows: the contours of a file are one group, the bar edits all of them at once)
+  const summary = (n: number) =>
+    list
+      .getByRole('listitem')
+      .nth(n - 1)
+      .getByTestId('cam-summary');
+  await expect(summary(1)).toContainText('Außen ·');
+  await expect(summary(2)).toContainText('Innen ·');
+  await expect(summary(3)).toContainText('Bohren ·');
+  await expect(summary(4)).toContainText('Linie gravieren ·');
+  // …and the bar says so: one group of four contours, one kind that is none of them ("verschieden")
+  await expect(cam.getByTestId('cam-bar')).toHaveAttribute('data-count', '4');
+  await expect(cam.getByLabel('Bearbeitung der Auswahl', { exact: true })).toHaveValue('mixed');
   // The whole file is selected: millimetres from the viewBox, y upwards.
   expect(await selectedBox(page)).toEqual([0, 0, 120, 60]);
 

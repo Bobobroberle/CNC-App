@@ -17,17 +17,20 @@ class Quiet {
 vi.stubGlobal('ResizeObserver', Quiet);
 
 const rows = () => screen.getAllByRole('listitem').filter((li) => li.classList.contains('cam-row'));
-/** The block of a row that says how deep the part is cut */
-const block = (n: number) => rows()[n - 1]!.querySelector<HTMLElement>('.cam-depth')!;
-const label = (n: number) => block(n).querySelector('.cam-depth-label')?.textContent;
-const source = (n: number) => block(n).querySelector('.cam-depth-source')!;
+/** The bar of the selection (pinned in the head) and the depth in it */
+const bar = () => screen.getByTestId('cam-bar');
+const block = () => bar().querySelector<HTMLElement>('.cam-bar-depth')!;
+const label = () => bar().querySelector('.cam-bar-dcap')?.textContent;
+const source = () => bar().querySelector<HTMLElement>('.cam-bar-source')!;
 const field = (n: number, key: 'cam.depthOf' | 'cam.depthDrillOf' | 'cam.depthEngraveOf') =>
   screen.getByRole<HTMLInputElement>('textbox', { name: t(key, { n }) });
 const reset = (n: number, word: string) =>
   screen.getByRole<HTMLButtonElement>('button', { name: t('cam.depthResetOf', { word, n }) });
 const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+/** The bar is for the part that is selected: select part n (the one selected alone) */
+const pick = (n: number) => act(() => cam().select(items()[n - 1]!.group));
 
-describe('how deep a part is cut, in the list', () => {
+describe('how deep a part is cut, in the bar of the selection', () => {
   let plate = 0;
   let hole = 0;
   let text = 0;
@@ -48,53 +51,75 @@ describe('how deep a part is cut, in the list', () => {
 
   it('is named by the kind of cut – the word is on the screen, and the name of the field holds it with the part’s number', () => {
     render(<CamCard />);
-    expect(label(1)).toBe('Frästiefe');
+    pick(1);
+    expect(label()).toBe('Frästiefe (mm)');
     expect(field(1, 'cam.depthOf').getAttribute('aria-label')).toBe('Frästiefe Kontur 1 (mm)');
     // a small circle is a hole to drill – a drilling depth; cut inside it is a cutting depth, along its line an engraving depth
-    expect(label(2)).toBe('Bohrtiefe');
+    pick(2);
+    expect(label()).toBe('Bohrtiefe (mm)');
     expect(field(2, 'cam.depthDrillOf').getAttribute('aria-label')).toBe('Bohrtiefe Kontur 2 (mm)');
     act(() => cam().setItem(hole, { kind: 'inside' }));
-    expect(label(2)).toBe('Frästiefe');
+    expect(label()).toBe('Frästiefe (mm)');
     act(() => cam().setItem(hole, { kind: 'on' }));
-    expect(label(2)).toBe('Gravurtiefe');
+    expect(label()).toBe('Gravurtiefe (mm)');
     // the text is engraved on its line
-    expect(label(3)).toBe('Gravurtiefe');
+    pick(3);
+    expect(label()).toBe('Gravurtiefe (mm)');
     expect(field(3, 'cam.depthEngraveOf').getAttribute('aria-label')).toBe(
       'Gravurtiefe Kontur 3 (mm)',
     );
+    pick(1);
     act(() => cam().setItem(plate, { kind: 'pocket' }));
-    expect(label(1)).toBe('Frästiefe');
+    expect(label()).toBe('Frästiefe (mm)');
   });
 
   it('says where the number comes from, in words, under the field – and the field is described by it', () => {
     render(<CamCard />);
-    expect(source(1).textContent).toBe('Wie die Zeichnung: 6 mm');
-    expect(block(1).getAttribute('data-source')).toBe('drawing');
+    pick(1);
+    expect(source().textContent).toBe('Wie die Zeichnung: 6 mm');
+    expect(block().getAttribute('data-mode')).toBe('edit');
     // an engraving is told its own default
-    expect(source(3).textContent).toBe('Wie die Zeichnung: 1 mm');
-    expect(field(1, 'cam.depthOf').getAttribute('aria-describedby')).toBe(source(1).id);
-    expect(source(1).id).not.toBe('');
-    // the whole sentence is the title where the row is too narrow for it
-    expect(source(1).getAttribute('title')).toBe('Wie die Zeichnung: 6 mm');
+    pick(3);
+    expect(source().textContent).toBe('Wie die Zeichnung: 1 mm');
+    pick(1);
+    expect(field(1, 'cam.depthOf').getAttribute('aria-describedby')).toBe(source().id);
+    expect(source().id).not.toBe('');
+    // the whole sentence is the title where the bar is too narrow for it
+    expect(source().getAttribute('title')).toBe('Wie die Zeichnung: 6 mm');
     // a colour that sets the depth: "Wie Farbe A"
     act(() => {
       cam().setColor('a', [plate, text]);
       cam().setColorValue('a', { depth: 3, engraveDepth: 0.5 });
     });
-    expect(source(1).textContent).toBe('Wie Farbe A: 3 mm');
-    expect(block(1).getAttribute('data-source')).toBe('color');
-    expect(source(3).textContent).toBe('Wie Farbe A: 0,5 mm');
+    expect(source().textContent).toBe('Wie Farbe A: 3 mm');
+    pick(3);
+    expect(source().textContent).toBe('Wie Farbe A: 0,5 mm');
     // an own value says what it goes over – the colour's, not the drawing's
+    pick(1);
     type(field(1, 'cam.depthOf'), '4');
-    expect(source(1).textContent).toBe('Eigener Wert · Farbe A hat 3 mm');
-    expect(block(1).getAttribute('data-source')).toBe('part');
+    expect(source().textContent).toBe('Eigener Wert · Farbe A hat 3 mm');
     // …and over the drawing's once the colour is gone
     act(() => cam().setColor(null, [plate]));
-    expect(source(1).textContent).toBe('Eigener Wert · die Zeichnung hat 6 mm');
+    expect(source().textContent).toBe('Eigener Wert · die Zeichnung hat 6 mm');
+  });
+
+  it('has the short word for where the number comes from beside the field, for the room where there is no sentence', () => {
+    render(<CamCard />);
+    pick(1);
+    const tag = () => bar().querySelector('.cam-bar-tag')?.textContent;
+    expect(tag()).toBe('Standard');
+    act(() => {
+      cam().setColor('b', [plate]);
+      cam().setColorValue('b', { depth: 3 });
+    });
+    expect(tag()).toBe('Farbe B');
+    type(field(1, 'cam.depthOf'), '4');
+    expect(tag()).toBe('eigener Wert');
   });
 
   it('has a reset that is always there: closed with its reason while the part has no depth of its own, then it takes the own one away', () => {
     render(<CamCard />);
+    pick(1);
     const button = reset(1, 'Frästiefe');
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('data-reason')).toBe(
@@ -118,16 +143,17 @@ describe('how deep a part is cut, in the list', () => {
     expect(items()[0]!.depth).toBeUndefined();
     expect(field(1, 'cam.depthOf').value).toBe('');
     expect(field(1, 'cam.depthOf').placeholder).toBe('3');
-    expect(source(1).textContent).toBe('Wie Farbe A: 3 mm');
+    expect(source().textContent).toBe('Wie Farbe A: 3 mm');
     expect(reset(1, 'Frästiefe').disabled).toBe(true);
     // (typing the 4 and taking it away are changes of one field in a row: one step of undo, like emptying the field)
     act(() => cam().undo());
     expect(items()[0]!.depth).toBeUndefined();
-    expect(source(1).textContent).toBe('Wie Farbe A: 3 mm');
+    expect(source().textContent).toBe('Wie Farbe A: 3 mm');
   });
 
   it('keeps the placeholder semantics: the inherited number is only a placeholder – looking at the field or leaving it writes nothing, typing does', () => {
     render(<CamCard />);
+    pick(1);
     const input = field(1, 'cam.depthOf');
     const steps = cam().past.length;
     expect(input.value).toBe('');
@@ -140,42 +166,68 @@ describe('how deep a part is cut, in the list', () => {
     // typing the very number that is the placeholder pins it as an own value – an explicit act
     type(input, '6');
     expect(items()[0]!.depth).toBe(6);
-    expect(block(1).getAttribute('data-source')).toBe('part');
-    expect(source(1).textContent).toBe('Eigener Wert · die Zeichnung hat 6 mm');
+    expect(source().textContent).toBe('Eigener Wert · die Zeichnung hat 6 mm');
     // an emptied field is the default again
     type(input, '');
     expect(items()[0]!.depth).toBeUndefined();
-    expect(source(1).textContent).toBe('Wie die Zeichnung: 6 mm');
+    expect(source().textContent).toBe('Wie die Zeichnung: 6 mm');
   });
 
-  it('tells a part that is not cut so in the place of the field – the block keeps its structure for every kind', () => {
+  it('tells a part that is not cut so, with the reason, on a field that is closed – and the bar keeps its structure for every kind', () => {
     render(<CamCard />);
-    const parts = (n: number) =>
-      [...block(n).children].map((c) =>
-        [...c.classList].find((name) => name.startsWith('cam-depth-')),
-      );
-    const cut = parts(1);
+    pick(1);
+    const parts = () =>
+      [...bar().children].map((c) => [...c.classList].find((name) => name.startsWith('cam-bar-')));
+    const cut = parts();
     expect(cut).toEqual([
-      'cam-depth-label',
-      'cam-depth-field',
-      'cam-depth-reset',
-      'cam-depth-source',
+      'cam-bar-who',
+      'cam-bar-kind',
+      'cam-bar-depth',
+      'cam-bar-reset',
+      'cam-bar-source',
     ]);
     act(() => cam().setItem(plate, { kind: 'none' }));
-    expect(block(1).getAttribute('data-source')).toBe('none');
-    expect(block(1).textContent).toBe('Nicht fräsen – dieses Teil hat keine Tiefe.');
-    expect(block(1).querySelector('input, button')).toBeNull();
-    // one block per row in every state, and the quick search's anchor on each
-    for (let n = 1; n <= 3; n++) {
-      expect(block(n).getAttribute('data-find')).toBe('cam-depth');
-      expect(rows()[n - 1]!.querySelectorAll('.cam-depth')).toHaveLength(1);
-    }
+    expect(block().getAttribute('data-mode')).toBe('none');
+    // a field that cannot be typed into – the reason is on a tap (a closed field takes none itself) – and the sentence under it
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Tiefe Kontur 1 (mm)' });
+    expect(input.disabled).toBe(true);
+    expect(bar().querySelector('[data-slot="reason-text"]')!.textContent).toBe(
+      'Nicht fräsen – dieses Teil hat keine Tiefe.',
+    );
+    expect(source().textContent).toBe('Nicht fräsen – dieses Teil hat keine Tiefe.');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Tiefe, Kontur 1: zurücksetzen' })
+        .disabled,
+    ).toBe(true);
+    expect(parts()).toEqual(cut);
+    // the anchor of the quick search is on the depth in every state the bar has a depth in
+    expect(bar().querySelector('.cam-bar-field')!.getAttribute('data-find')).toBe('cam-depth');
     // a depth of its own is kept by the part, and is there again when it is cut once more
     act(() => cam().setItem(plate, { kind: 'outside', depth: 5 }));
     act(() => cam().setItem(plate, { kind: 'none' }));
     act(() => cam().setItem(plate, { kind: 'inside' }));
     expect(field(1, 'cam.depthOf').value).toBe('5');
-    expect(parts(1)).toEqual(cut);
+    expect(parts()).toEqual(cut);
+  });
+
+  it('is not in the rows any more: a row says only the kind and the depth in words, in a slot of its own', () => {
+    render(<CamCard />);
+    pick(2);
+    for (const row of rows()) {
+      expect(row.querySelector('select[aria-label^="Bearbeitung"]')).toBeNull();
+      expect(row.querySelector('input[aria-label*="tiefe"]')).toBeNull();
+      expect(row.querySelectorAll('[data-testid="cam-summary"]')).toHaveLength(1);
+    }
+    expect(rows().map((r) => r.querySelector('[data-testid="cam-summary"]')!.textContent)).toEqual([
+      'Außen · 6 mm tief',
+      'Bohren · 6 mm tief',
+      'Linie gravieren · 1 mm tief',
+    ]);
+    // the summary follows what is typed in the bar
+    type(field(2, 'cam.depthDrillOf'), '2,5');
+    expect(rows()[1]!.querySelector('[data-testid="cam-summary"]')!.textContent).toBe(
+      'Bohren · 2,5 mm tief',
+    );
   });
 
   it('names the values of the whole drawing as defaults – the engraving depth beside the cutting depth, out of "Erweitert"', () => {
@@ -195,9 +247,11 @@ describe('how deep a part is cut, in the list', () => {
     // the engraving default is what an engraved part says it is cut to
     type(engrave, '2');
     expect(cam().settings.engraveDepth).toBe(2);
-    expect(source(3).textContent).toBe('Wie die Zeichnung: 2 mm');
+    pick(3);
+    expect(source().textContent).toBe('Wie die Zeichnung: 2 mm');
     type(depth, '7');
-    expect(source(1).textContent).toBe('Wie die Zeichnung: 7 mm');
+    pick(1);
+    expect(source().textContent).toBe('Wie die Zeichnung: 7 mm');
   });
 
   it('calls the depth of a colour what it is – a cutting depth and an engraving depth', () => {
@@ -232,8 +286,9 @@ describe('how deep a part is cut, in the list', () => {
 
   it('shows the placeholder with the digits of the number: a quarter of a millimetre is "0,25"', () => {
     render(<CamCard />);
+    pick(1);
     act(() => cam().setSettings({ depth: 0.25 }));
     expect(field(1, 'cam.depthOf').placeholder).toBe('0,25');
-    expect(source(1).textContent).toBe('Wie die Zeichnung: 0,25 mm');
+    expect(source().textContent).toBe('Wie die Zeichnung: 0,25 mm');
   });
 });

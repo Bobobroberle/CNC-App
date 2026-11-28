@@ -1281,6 +1281,17 @@
     position: static;
   }
   /*
+   * The same for the head of the drawing workspace where it is two lines (a sheet narrower than 700 px: the way back, the
+   * name, undo and redo, and the bar of the selection under them – measured 150 px at 640 × 600 against a body of 130 px at
+   * the half rest, so pinned it covered the tiles and everything else: a tap on "Rechteck" was taken by the head). Wide
+   * enough for ONE row (60 px), it stays pinned at the half rest too: that is what puts kind and depth in reach there.
+   */
+  @container cam-workspace (max-width: 699px) {
+    .main > .panel[data-level='half'] .workspace-head {
+      position: static;
+    }
+  }
+  /*
    * The jog panel needs its two rows of buttons whole, and the picture is what one
    * jogs by: the sheet takes what the cross needs, and the row of the steps makes
    * room while the panel is open (its handle says where one is and closes it).

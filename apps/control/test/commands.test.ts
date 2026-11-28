@@ -537,7 +537,9 @@ describe('finding a function with another word', () => {
     expect(first('$H')).toBe('homing');
     expect(first('tiling')).toBe('sections');
     expect(first('haltestege')).toBe('tabs');
-    expect(first('tasche')).toBe('camHow');
+    // (a pocket is a kind of cut: the select of the bar that picks it is the first place, the card of the list the second)
+    expect(first('tasche')).toBe('camKind');
+    expect(top('tasche', 2)).toEqual(['camKind', 'camHow']);
     expect(first('sprache')).toBe('language');
     expect(first('tastatur')).toBe('shortcuts');
     expect(top('dxf')).toEqual(['draw', 'importFile']);
@@ -561,8 +563,13 @@ describe('finding a function with another word', () => {
     expect(first('frästiefe')).toBe('camDepth');
     expect(first('gravurtiefe')).toBe('camDepth');
     expect(first('standard-gravurtiefe')).toBe('camDefaultDepth');
-    // …and lands where the field is: the first row of the list, the card of the list with nothing drawn
-    expect(commandById('camDepth')!.anchor).toEqual(['cam-depth', 'cam-how']);
+    // …and lands where the field is: the bar of the selection (while a part is selected), else the drawing's own depth,
+    // else – with nothing drawn – the card of the list
+    expect(commandById('camDepth')!.anchor).toEqual(['cam-depth', 'cam-default-depth', 'cam-how']);
+    // the kind of cut is the select beside it
+    expect(commandById('camKind')!.anchor).toEqual(['cam-kind', 'cam-how']);
+    expect(titleOf(commandById('camKind')!)).toBe('Bearbeitung (Art des Schnitts)');
+    expect(first('art des schnitts')).toBe('camKind');
     expect(commandById('camDefaultDepth')!.anchor).toEqual(['cam-default-depth']);
     expect(titleOf(commandById('camDepth')!)).toBe('Frästiefe');
     expect(titleOf(commandById('camDefaultDepth')!)).toBe('Standard-Frästiefe (mm)');

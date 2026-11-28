@@ -268,7 +268,7 @@ test('a hidden row is set apart without lowering the contrast of anything in it'
     rows.nth(1).evaluate((row) => {
       const faded: string[] = [];
       const things = row.querySelectorAll<HTMLElement>(
-        '.cam-name, .cam-state, select, input:not([type="checkbox"]), button:not([disabled]), .cam-options, .cam-depth, .cam-depth-label, .cam-depth-source',
+        '.cam-name, .cam-state, select, input:not([type="checkbox"]), button:not([disabled]), .cam-options, .cam-summary',
       );
       for (const el of things) {
         let seen = 1;

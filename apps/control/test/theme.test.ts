@@ -231,20 +231,48 @@ describe('a hidden part in the list of a drawing', () => {
   });
 });
 
-describe('the words of the depth in a row of the list', () => {
+describe('the words of the bar of the selection and of a row of the list', () => {
   const rooms = readFileSync(join(__dirname, '../src/styles/rooms.css'), 'utf8');
-  const bodyOf = (selector: string) =>
-    new RegExp(`(?:^|\\})\\s*${selector.replace('.', '\\.')}\\s*\\{([^{}]*)\\}`, 'm').exec(
-      rooms,
-    )?.[1];
+  // Every rule whose selector names the bar or the summary of a row – also inside a container query: `selector { body }`
+  const rules = [...rooms.matchAll(/([^{}]*\.cam-(?:bar|summary)[^{}]*)\{([^{}]*)\}/g)].map(
+    (m) => ({
+      selector: m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+      body: m[2]!,
+    }),
+  );
+  const bodyOf = (selector: string) => rules.find((r) => r.selector === selector)?.body;
 
   it('are the plain text colour – the muted one is 3.6:1 on the fill of a selected row – and never faded', () => {
-    for (const selector of ['.cam-depth-label', '.cam-depth-source']) {
+    // the bar sets the colour once for everything in it (its words, its captions, its sentences), a row's summary for itself
+    for (const selector of ['.cam-bar', '.cam-summary']) {
       const body = bodyOf(selector);
       expect(body, selector).toBeDefined();
       expect(body, selector).toMatch(/color:\s*var\(--foreground\)/);
-      expect(body, selector).not.toMatch(/opacity/);
     }
-    expect(bodyOf('.cam-depth')).not.toMatch(/opacity/);
+    expect(rules.length).toBeGreaterThan(10);
+    for (const rule of rules) {
+      expect(rule.body, rule.selector).not.toMatch(/opacity/);
+      expect(rule.body, rule.selector).not.toMatch(/muted/);
+    }
+  });
+
+  it('is as tall in every state through one token – a fixed height, a different token in the wide sheet', () => {
+    // the one class sets the height from the token, in every state of the bar (nothing else in the sheet sets it)
+    expect(bodyOf('.cam-bar')).toMatch(/height:\s*var\(--cam-bar-h\)/);
+    expect(bodyOf('.cam-bar')).toMatch(/--cam-bar-h:\s*calc\(var\(--target\) \+ 3rem\)/);
+    // the wide sheet: one row, a target high
+    const wide = rules.find(
+      (r) => r.selector === '.cam-bar' && /--cam-bar-h:\s*var\(--target\)/.test(r.body),
+    );
+    expect(wide).toBeDefined();
+    // no other rule changes the height of the bar
+    for (const rule of rules) {
+      if (/(?:^|[^-])height:/.test(rule.body)) {
+        expect(
+          rule.selector.startsWith('.cam-bar') && rule.selector === '.cam-bar',
+          rule.selector,
+        ).toBe(true);
+      }
+    }
   });
 });
