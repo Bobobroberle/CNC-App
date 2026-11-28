@@ -2830,7 +2830,15 @@ export const en: DictionaryShape = {
     bar: {
       label: 'Selection bar',
       // the short word for where the depth comes from, where there is no room for the sentence
-      tag: { drawing: 'Default', color: 'Colour {letter}', own: 'own value', varies: 'differs' },
+      tag: {
+        drawing: 'Default',
+        color: 'Colour {letter}',
+        own: 'own value',
+        varies: 'differs',
+        // the two closed states: the field cannot be typed into – the word says so without a tap
+        none: 'not cut',
+        mixed: 'read-only',
+      },
       empty: 'Nothing drawn yet – tap a shape above.',
       none: 'Nothing selected – tap a part.',
       defaults: 'Drawing default: cutting depth {depth} mm · engraving depth {engrave} mm · {tool}',
@@ -2852,6 +2860,7 @@ export const en: DictionaryShape = {
         'Engraving and cutting each have a default depth of their own – one number for both would be ambiguous. Select the parts one by one.',
       varies: 'differs',
       sourceMixed: 'The parts have different values.',
+      sourceOwnSame: 'Own value for all parts: {mm} mm',
       resetOfSelection: '{word} of the selection: reset',
       resetNone: 'No part of the selection has an own value entered.',
     },

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { de } from '../src/i18n/de';
 import { en } from '../src/i18n/en';
 import {
-  DEPTH_CAPTION,
   DEPTH_NAME,
   depthInfo,
   depthResetReason,
@@ -12,6 +11,7 @@ import {
   depthText,
   depthWord,
 } from '../src/lib/camDepth';
+import { BAR_WORD_CAPTION } from '../src/lib/camBar';
 import type { ColorTable, EffectiveItem } from '../src/lib/camGroups';
 
 /** The drawing: 6 mm deep, 1 mm engraved (the numbers of the other tests of the colour groups) */
@@ -51,7 +51,7 @@ describe('the word for the depth of a cut', () => {
           key
             .split('.')
             .reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], dict) as string;
-        const caption = get(DEPTH_CAPTION[words]);
+        const caption = get(BAR_WORD_CAPTION[words]);
         const name = get(DEPTH_NAME[words]);
         expect(caption.length, words).toBeGreaterThan(0);
         expect(name, words).toContain('{n}');

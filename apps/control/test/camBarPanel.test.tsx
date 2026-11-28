@@ -6,6 +6,7 @@ import { CamCard } from '../src/components/CamCard';
 import { openCam } from '../src/store/camPlace';
 import { useUi } from '../src/store/ui';
 import { cam, items, program, resetTools, scene } from './camToolsFixtures';
+import { NO_ROW_CONTROLS, rowControls } from './rowControls';
 
 // jsdom has no observers; the segmented controls want them
 class Quiet {
@@ -147,8 +148,59 @@ describe('the bar for the parts that are selected', () => {
     expect(items().map((i) => i.depth)).toEqual([2.5, undefined, 2.5]);
     // a cut and a hole to drill: one word for both
     pick(1, 2);
-    expect(within(bar()).getByText('Fräs-/Bohrtiefe (mm)')).not.toBeNull();
+    expect(bar().querySelector('.cam-bar-dcap')!.textContent).toBe('Fräs-/Bohrtiefe (mm)');
     expect(depth().getAttribute('aria-label')).toBe('Fräs-/Bohrtiefe der Auswahl (mm)');
+  });
+
+  it('holds what is typed in the depth field to the range of a project file: the field shows the number that is kept – also for a second number beyond it', () => {
+    render(<CamCard />);
+    pick(1);
+    type(depth(), '60');
+    expect(items()[0]!.depth).toBe(60);
+    // beyond the largest: that number is taken – and shown, at once
+    type(depth(), '600');
+    expect(items()[0]!.depth).toBe(500);
+    expect(depth().value).toBe('500');
+    // …and one digit more gives the same number again, which must not leave "5000" in the field beside the 500 that is kept
+    type(depth(), '5000');
+    expect(items()[0]!.depth).toBe(500);
+    expect(depth().value).toBe('500');
+    // hand-checked: the program is made from the 500, not from what was typed
+    expect(program()).toContain('Z-500');
+    expect(program()).not.toContain('Z-5000');
+    // below the smallest: the field takes nothing, as ever – the text stays, nothing is written
+    type(depth(), '0,005');
+    expect(depth().value).toBe('0,005');
+    expect(items()[0]!.depth).toBe(500);
+    type(depth(), '0,01');
+    expect(items()[0]!.depth).toBe(0.01);
+    // several parts: the same number for all
+    pick(1, 2);
+    type(depth(), '1234');
+    expect(items().map((i) => i.depth)).toEqual([500, 500, undefined]);
+    expect(depth().value).toBe('500');
+  });
+
+  it('says "eigener Wert" – not "verschieden" – where every part has the same depth of its own over different defaults', () => {
+    render(<CamCard />);
+    // a colour that sets a depth on one of the two parts: what they would fall back to differs
+    act(() => cam().setColor('a', [items()[0]!.id]));
+    act(() => cam().setColorValue('a', { depth: 3 }));
+    pick(1, 2);
+    expect(depth().value).toBe('');
+    expect(depth().placeholder).toBe('verschieden');
+    expect(bar().querySelector('.cam-bar-tag')!.textContent).toBe('verschieden');
+    expect(bar().querySelector('[data-testid="cam-bar-source"]')!.textContent).toBe(
+      'Die Teile haben verschiedene Werte.',
+    );
+    // one number typed for both: it is the same number, and the bar says so
+    type(depth(), '6');
+    expect(items().map((i) => i.depth)).toEqual([6, 6, undefined]);
+    expect(depth().value).toBe('6');
+    expect(bar().querySelector('.cam-bar-tag')!.textContent).toBe('eigener Wert');
+    expect(bar().querySelector('[data-testid="cam-bar-source"]')!.textContent).toBe(
+      'Eigener Wert bei allen Teilen: 6 mm',
+    );
   });
 
   it('keeps what was typed for one part from showing in the field of the next: the field is the selection’s', () => {
@@ -189,11 +241,24 @@ describe('the bar for the parts that are selected', () => {
     expect(bar().querySelector('[data-testid="cam-bar-source"]')!.textContent).toBe(
       'Nicht fräsen – dieses Teil hat keine Tiefe.',
     );
-    expect(bar().querySelector('[data-slot="reason-text"]')!.textContent).toBe(
+    // the reason is on what a tap lands on – the closed field takes none itself (`pointer-events: none`), its wrapper does;
+    // the app's ReasonLayer shows it (e2e/bar.spec.ts, e2e/ipad.spec.ts). It is not said twice: the sentence under the field
+    // already describes it.
+    expect(depth().closest('[data-reason]')!.getAttribute('data-reason')).toBe(
       'Nicht fräsen – dieses Teil hat keine Tiefe.',
     );
+    expect(depth().closest('[data-slot="input-control"]')!.className).toContain(
+      'pointer-events-none',
+    );
+    expect(depth().getAttribute('aria-description')).toBeNull();
+    expect(depth().getAttribute('aria-describedby')).toBe(
+      bar().querySelector('[data-testid="cam-bar-source"]')!.id,
+    );
+    // …and the word beside the field says it without a tap, where there is no room for the sentence
+    expect(bar().querySelector('.cam-bar-tag')!.textContent).toBe('nicht gefräst');
     fireEvent.change(kind(), { target: { value: 'outside' } });
     expect(depth().disabled).toBe(false);
+    expect(depth().closest('[data-reason]')).toBeNull();
   });
 
   it('makes the depth of an engraving beside cuts read-only "verschieden", with the reason – the reset still opens where a part has a number', () => {
@@ -201,10 +266,15 @@ describe('the bar for the parts that are selected', () => {
     pick(1, 3);
     expect(depth().disabled).toBe(true);
     expect(depth().placeholder).toBe('verschieden');
-    expect(within(bar()).getByText('Fräs-/Gravurtiefe (mm)')).not.toBeNull();
+    expect(bar().querySelector('.cam-bar-dcap')!.textContent).toBe('Fräs-/Gravurtiefe (mm)');
     expect(bar().querySelector('[data-testid="cam-bar-source"]')!.textContent).toContain(
       'eigene Standardtiefe',
     );
+    expect(depth().closest('[data-reason]')!.getAttribute('data-reason')).toContain(
+      'eigene Standardtiefe',
+    );
+    // the word that says what the field is, where the sentence is not (a wide sheet) – the slot is there in every state
+    expect(bar().querySelector('.cam-bar-tag')!.textContent).toBe('nur lesbar');
     // nothing typed is written there – and a part with its own number can be taken back to the default
     expect(reset().disabled).toBe(true);
     act(() => cam().setItem(text, { depth: 0.4 }));
@@ -231,13 +301,12 @@ describe('the bar for the parts that are selected', () => {
   it('tells each row how it is cut, read-only, and has no kind or depth control of its own any more', () => {
     render(<CamCard />);
     pick(2);
-    for (const row of rows()) {
-      expect(row.querySelector('select[aria-label^="Bearbeitung"]')).toBeNull();
-      expect(row.querySelector('input[aria-label*="tiefe"]')).toBeNull();
-    }
+    for (const row of rows()) expect(rowControls(row)).toEqual(NO_ROW_CONTROLS);
     act(() => cam().setItem(plate, { kind: 'none' }));
     expect(rows()[0]!.querySelector('[data-testid="cam-summary"]')!.textContent).toBe(
       'Nicht fräsen',
     );
+    // a part that is not cut has no field of its own either (its depth in the bar is called "Tiefe …", not "…tiefe")
+    for (const row of rows()) expect(rowControls(row)).toEqual(NO_ROW_CONTROLS);
   });
 });

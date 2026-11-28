@@ -103,7 +103,7 @@ async function checks(page: Page) {
   await expect(await partDepth(cam, 1)).toHaveAttribute('aria-label', 'Frästiefe Kontur 1 (mm)');
   await expect(caption(cam)).toHaveText('Frästiefe (mm)');
   await expect(source(cam)).toHaveText('Wie die Zeichnung: 6 mm');
-  // nothing of its own: the reset is there, closed, and says why on a tap
+  // nothing of its own: the reset is there, closed, and carries its reason (the app's ReasonLayer shows it on a tap: e2e/bar.spec.ts)
   await expect(reset(cam, 1, 'Frästiefe')).toBeDisabled();
   await expect(reset(cam, 1, 'Frästiefe')).toHaveAttribute(
     'data-reason',

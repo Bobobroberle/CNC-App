@@ -3,9 +3,11 @@ import {
   drawShape,
   goTo,
   hold,
+  inReach,
   jobView,
   numberIn,
   onStage,
+  openApp,
   openDemo,
   partKind,
   tableSpot,
@@ -376,4 +378,66 @@ test('"Rahmen aufziehen" left on does not take the taps of the series flow – i
   await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-marquee');
   await page.mouse.up();
   await expect.poll(() => page.getByTestId('table-view').getAttribute('data-view')).not.toBe(view);
+});
+
+// The head of the drawing's workspace is ONE row in a wide sheet and clips the drawing's own title there (bar.spec.ts) –
+// the series flow replaces the drawing in the same panel with a head of its own, which has no bar, and must keep its title.
+test.describe('the machine screen (800 × 600)', () => {
+  test.use({ viewport: { width: 800, height: 600 } });
+
+  test('the series flow keeps its title on the screen in the wide sheet, beside the way back, at both rests', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+    const sheet = page.locator('[data-slot="sheet"]');
+    await page.locator('[data-slot="sheet-larger"]').click();
+    await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '16' });
+    // (the drawing's own title is the clipped one: the control that guards the test)
+    const drawingTitle = (await page
+      .getByTestId('cam-card')
+      .locator('.workspace-head h2')
+      .boundingBox())!;
+    expect(drawingTitle.width).toBeLessThanOrEqual(1.5);
+    await page
+      .getByTestId('series-entry')
+      .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
+      .click();
+    const series = page.getByTestId('series-card');
+    await expect(series).toBeVisible();
+
+    const title = series.locator('.workspace-head h2');
+    const back = series.getByTestId('series-back');
+    const measure = async () => {
+      // `toBeVisible` cannot tell: a title clipped to 1 px has a box and is "visible" – the box and the clip are read
+      const style = await title.evaluate((el) => {
+        const c = getComputedStyle(el);
+        return { position: c.position, clip: c.clipPath };
+      });
+      expect(style.position).not.toBe('absolute');
+      expect(style.clip).toBe('none');
+      const t = (await title.boundingBox())!;
+      const b = (await back.boundingBox())!;
+      const head = (await series.locator('.workspace-head').boundingBox())!;
+      // a line of text with room for words, in the head, on the way back's row and not over it
+      expect(t.height).toBeGreaterThanOrEqual(16);
+      expect(t.width).toBeGreaterThanOrEqual(100);
+      expect(t.x).toBeGreaterThanOrEqual(b.x + b.width);
+      expect(t.y).toBeGreaterThanOrEqual(head.y - 0.5);
+      expect(t.y + t.height).toBeLessThanOrEqual(head.y + head.height + 0.5);
+      expect(Math.abs(t.y + t.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(2);
+      // the head is the one row it always was, not the drawing's head with a bar under it
+      expect(head.height).toBeLessThan(b.height + 12);
+    };
+    await expect(title).toContainText('Serie: ');
+    await measure();
+
+    // the half rest, where the body is a hundred pixels: the pinned head with its title is still in reach
+    await page.locator('[data-slot="sheet-smaller"]').click();
+    await expect(sheet).toHaveAttribute('data-level', 'half');
+    await measure();
+    const reach = await inReach(page, title, page.locator('.panel-body'));
+    expect(reach.inside).toBe(true);
+    expect(reach.reached).toBe(true);
+  });
 });

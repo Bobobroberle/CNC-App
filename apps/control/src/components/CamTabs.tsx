@@ -43,8 +43,8 @@ export function CamTabs({ item, n }: { item: CamItem; n: number }) {
     if (!el || !head || !scroller) return;
     const room = scroller.getBoundingClientRect();
     const at = head.getBoundingClientRect();
-    // (the way back of the workspace is sticky at the top of the list: a head under it is out of sight; what is
-    // brought into view stops below it – the scroll padding of the panel, `--cam-pinned`)
+    // (the workspace's head is sticky at the top of the list – `pinnedHeight` is 0 where it is not –: what lies under it
+    // is out of sight, and what is brought into view stops below it – the scroll margin of the targets, `--cam-pinned`)
     if (at.top < room.top + pinnedHeight(scroller) || at.bottom > room.bottom) {
       el.scrollIntoView?.({ block: 'nearest' });
     }

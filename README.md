@@ -98,7 +98,8 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   Restzeit, aktuelle Operation, „pausiert“, Position, das Bild (das Kamerabild, wo eine Kamera
   läuft), die wartende Meldung, _Job abbrechen …_ mit Rückfrage, ohne Verbindung außerdem _Verbinden_ (nur mit eingetragener Adresse) – und oben PAUSE und NOT-HALT.
 - **Zahlen** tippt man mit Finger oder Stift in ein eigenes Zahlenfeld (±, Komma, Einheit); steht schon
-  eine Zahl im Feld, ersetzt die erste Ziffer sie; Maus und Tastatur schreiben weiter direkt ins Feld.
+  eine Zahl im Feld, ersetzt die erste Ziffer sie; ein Tipp auf ein anderes Zahlenfeld holt das Zahlenfeld dorthin; Maus und
+  Tastatur schreiben weiter direkt ins Feld.
 
 Die Bühne hat drei Ansichten; jeder Bereich bringt seine mit (Job und CAM den Tisch, Einrichten den
 Tisch – oder das Livebild, wo eine kalibrierte Kamera läuft –, Fräsen 3D), und eine von Hand
@@ -318,7 +319,8 @@ das CAM zu sehen.
       Finger, die Karte steht dann oberhalb). Art und Tiefe des Teils stehen in der _Auswahlleiste_ ganz oben im Panel, immer im
       Bild. Gemessen im Browser-Test (`e2e/camflow.spec.ts`: Tablet 1138 × 712, Desktop 1280 × 720, das Blatt 800 × 600; dasselbe
       mit Touch-Emulation im letzten Fall von `e2e/ipad.spec.ts`, iPad quer 1180 × 820): ein Tipp auf ein Teil auf dem Tisch, danach Art, Tiefe und die ersten Maße in Reichweite, eine
-      Tiefe und eine Breite getippt – ohne dass eine Hand scrollt; nicht an einem echten iPad.
+      Tiefe und eine Breite getippt – die Hand scrollt dabei nie, und jedes Ziel muss vor dem Tipp in Reichweite sein, sonst scheitert
+      der Test (gemessen ist die Reichweite, nicht eine beobachtete Null an Scroll-Gesten); nicht an einem echten iPad.
     - **In Zahlen:** Unter den Formen stehen die Werte des gewählten Teils – seine eigenen Maße
       (Breite, Höhe, Eckenradius, Durchmesser, Länge, Löcher quer/hoch mit Lochabstand, Text und
       Schrifthöhe …), Lage (X links und Y unten, bei Kreis und Langloch die Mitte) und Winkel. Jede
@@ -422,6 +424,8 @@ das CAM zu sehen.
     _Wie Farbe A: 8 mm_ oder, bei einem eigenen Wert, _Eigener Wert · die Zeichnung hat 6 mm_ (bzw. _Farbe A hat …_) –,
     und _Zurücksetzen_ nimmt den eigenen Wert weg (der Knopf ist immer da und ausgegraut, solange es keinen gibt).
     Ein leeres Feld zeigt die Zahl, die dann gilt, nur blass; angezeigt oder verlassen wird nichts eingetragen.
+    Eine eigene Tiefe wird auf 0,01 … 500 mm gehalten. Wo das Feld gesperrt ist (_Nicht fräsen_, Gravur neben Fräsungen), steht
+    neben ihm ein kurzes Wort dafür (_nicht gefräst_, _nur lesbar_), und der Grund erscheint beim Antippen.
     Ist nichts gewählt, sagt die Leiste, womit die Zeichnung fräst (_Standard der Zeichnung: Frästiefe 6 mm …_), bei
     einer leeren Zeichnung, dass noch nichts gezeichnet ist. Im Blatt am unteren Rand ab 700 px Breite (der Maschinen-Bildschirm
     800 × 600, ein iPad hochkant) liegt die Leiste in der Zeile des Kopfes – Zurück-Pfeil, Leiste, Rückgängig, Wiederholen –, so

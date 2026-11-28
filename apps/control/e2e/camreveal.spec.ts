@@ -18,7 +18,6 @@ import { drawShape, inReach, onStage, openApp, restingTable, tableSpot } from '.
 const A = { x: 20, y: 10 };
 const B = { x: 115, y: 55 };
 const C = { x: 60, y: 100 };
-const D = { x: 145, y: 105 };
 
 async function drawing(page: Page, sheetFull = false) {
   await openApp(page);
@@ -225,7 +224,10 @@ test('a tap on the same part again, a pan, and a tap beside everything leave the
   await page.waitForTimeout(300);
   const m = await metrics(page);
   expect(m.title).toBeNull();
-  expect(m.scrollTop).toBeLessThanOrEqual(away);
+  // the list is shorter without the card: the browser may take the panel up to its new end, and nothing else moves it
+  // (a scroll to a card that is not there, or any other upward scroll, would end above that)
+  const end = await body(page).evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(m.scrollTop).toBe(Math.min(away, end));
 });
 
 test('Shift and a tap, and a frame drawn across the table, bring the card of the set into view as well', async ({
@@ -314,7 +316,7 @@ test('what the finger does inside the panel never brings the card into view: a n
   await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Kreis');
   await page.waitForTimeout(250);
   let m = await metrics(page);
-  expect(Math.abs((await centreOf(name)).y - at.y), 'the name of row 3').toBeLessThan(1.5);
+  expect(Math.abs((await centreOf(name)).y - at.y), 'the name of row 3').toBeLessThan(0.5);
   expect(cardOutOfView(m), 'the card is not brought into view by a name').toBe(true);
 
   // The tick of row 1
@@ -326,7 +328,7 @@ test('what the finger does inside the panel never brings the card into view: a n
   await expect(arrange(cam).getByTestId('cam-selected')).toContainText('2 Teile');
   await page.waitForTimeout(250);
   m = await metrics(page);
-  expect(Math.abs((await centreOf(tick)).y - tickAt.y), 'the tick of row 1').toBeLessThan(1.5);
+  expect(Math.abs((await centreOf(tick)).y - tickAt.y), 'the tick of row 1').toBeLessThan(0.5);
   expect(cardOutOfView(m), 'the card is not brought into view by a tick').toBe(true);
 
   // The eye of row 2
@@ -338,7 +340,7 @@ test('what the finger does inside the panel never brings the card into view: a n
   await expect(rows.nth(1)).toHaveClass(/hidden-part/);
   await page.waitForTimeout(250);
   m = await metrics(page);
-  expect(Math.abs((await centreOf(eye)).y - eyeAt.y), 'the eye of row 2').toBeLessThan(1.5);
+  expect(Math.abs((await centreOf(eye)).y - eyeAt.y), 'the eye of row 2').toBeLessThan(0.5);
   expect(cardOutOfView(m), 'the card is not brought into view by the eye').toBe(true);
 });
 
@@ -406,7 +408,7 @@ test('"Alles auswählen" and "Auswahl umkehren" stay under the finger – a seco
   expect(await buttonAt(page, at), 'the button under the finger after the tap').toBe(
     'Alles auswählen',
   );
-  expect(Math.abs((await centreOf(all)).y - at.y)).toBeLessThan(1.5);
+  expect(Math.abs((await centreOf(all)).y - at.y)).toBeLessThan(0.5);
 
   // the second tap at the same place presses the same button again
   await page.mouse.click(at.x, at.y);
@@ -434,7 +436,7 @@ test('"Auswahl umkehren" with one circle selected: the fields above it grow, the
   expect(await buttonAt(page, at), 'the button under the finger after the tap').toBe(
     'Auswahl umkehren',
   );
-  expect(Math.abs((await centreOf(invert)).y - at.y)).toBeLessThan(1.5);
+  expect(Math.abs((await centreOf(invert)).y - at.y)).toBeLessThan(0.5);
   // and back: three plates inverted is the circle again
   await page.mouse.click(at.x, at.y);
   await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Kreis');
@@ -558,6 +560,13 @@ async function sheetDrawing(page: Page) {
 }
 const sheet = (page: Page) => page.locator('[data-slot="sheet"]');
 const level = (page: Page) => sheet(page).getAttribute('data-level');
+/** What the panel says is pinned at its top, how the head lies (`sticky` or `static`) and how tall it is */
+const pinnedToken = (page: Page) =>
+  body(page).evaluate((el) => el.style.getPropertyValue('--cam-pinned'));
+const headPosition = (page: Page) =>
+  page.locator('.workspace-head').evaluate((el) => getComputedStyle(el).position);
+const headHeight = (page: Page) =>
+  page.locator('.workspace-head').evaluate((el) => el.getBoundingClientRect().height);
 
 test("on the machine screen: a tap on the table at the sheet's half rest shows the card's name – the sheet stays as it is", async ({
   page,
@@ -581,6 +590,9 @@ test("on the machine screen: a tap on the table at the sheet's half rest shows t
   const m = await metrics(page);
   expect(Math.abs(m.title!.top - (m.head.bottom + 8))).toBeLessThan(2);
   expect(await level(page), 'the reveal never changes the sheet').toBe('half');
+  // the head is one row of 60 px here and stays pinned at the half rest: it is what the panel counts as pinned
+  expect(await headPosition(page)).toBe('sticky');
+  expect(await pinnedToken(page)).toBe(`${await headHeight(page)}px`);
 });
 
 test('on the machine screen: the sheet at its largest covers the picture – no tap on the table is possible there', async ({
@@ -611,4 +623,64 @@ test('on the machine screen: with the sheet at its peek a tap on the table moves
   await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-selected', /.+/);
   expect(await level(page)).toBe('peek');
   await expect(body(page)).toBeHidden();
+});
+
+/* ---------- a sheet narrower than 700 px: its two-line head scrolls away at the half rest, so it pins nothing there ---------- */
+
+test.describe('a sheet narrower than 700 px (640 × 600)', () => {
+  test.use({ viewport: { width: 640, height: 600 } });
+
+  test('at the half rest the head scrolls away and pins nothing: a tap on the table leaves the card’s name in reach, a little under the top of the panel', async ({
+    page,
+  }) => {
+    const cam = await drawing(page, true);
+    await expect.poll(() => level(page)).toBe('half');
+    // the premise: the head (two lines) is taller than the body of the sheet, and is not pinned – so the panel counts nothing
+    expect(await headPosition(page)).toBe('static');
+    expect(await headHeight(page)).toBeGreaterThan((await body(page).boundingBox())!.height);
+    expect(await pinnedToken(page)).toBe('0px');
+    await deselect(page, cam);
+    await scrollTo(page, 3000);
+    await page.waitForTimeout(150);
+    await tapTable(page, A);
+    await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
+    // (the head has scrolled away with the rest: `inView` against its bottom would say nothing – the name is measured
+    // against the panel itself, and a touch at its middle must reach it)
+    const name = arrange(cam).locator('[data-reveal="title"]');
+    await expect
+      .poll(async () => {
+        const at = await inReach(page, name, body(page));
+        return at.inside && at.reached;
+      })
+      .toBe(true);
+    const m = await metrics(page);
+    expect(Math.abs(m.title!.top - (m.room.top + 8))).toBeLessThan(2);
+    expect(await level(page), 'the reveal never changes the sheet').toBe('half');
+  });
+
+  test('--cam-pinned follows what the head does: 0 at the half rest, its height at the largest, 0 again – and its height where the screen is taller', async ({
+    page,
+  }) => {
+    await drawing(page, true);
+    await expect.poll(() => level(page)).toBe('half');
+    expect(await pinnedToken(page)).toBe('0px');
+    // the largest rest: the head is pinned again, with its second line (nothing resizes it: the sheet's level tells)
+    await page.locator('[data-slot="sheet-larger"]').click();
+    await expect.poll(() => level(page)).toBe('full');
+    expect(await headPosition(page)).toBe('sticky');
+    const tall = await headHeight(page);
+    expect(tall).toBeGreaterThan(100);
+    await expect.poll(() => pinnedToken(page)).toBe(`${tall}px`);
+    await page.locator('[data-slot="sheet-smaller"]').click();
+    await expect.poll(() => level(page)).toBe('half');
+    expect(await headPosition(page)).toBe('static');
+    await expect.poll(() => pinnedToken(page)).toBe('0px');
+    // a taller window: the media query that lets the head scroll away no longer applies at the half rest
+    await page.setViewportSize({ width: 640, height: 900 });
+    await expect.poll(() => headPosition(page)).toBe('sticky');
+    await expect.poll(() => pinnedToken(page)).toBe(`${await headHeight(page)}px`);
+    await page.setViewportSize({ width: 640, height: 600 });
+    await expect.poll(() => headPosition(page)).toBe('static');
+    await expect.poll(() => pinnedToken(page)).toBe('0px');
+  });
 });

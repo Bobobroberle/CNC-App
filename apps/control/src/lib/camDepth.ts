@@ -35,13 +35,6 @@ export function depthWord(kind: OperationKind): DepthWord | null {
   }
 }
 
-/** The visible caption of the field, by word ("Frästiefe", "Bohrtiefe", "Gravurtiefe") */
-export const DEPTH_CAPTION = {
-  mill: 'cam.depthWord.mill',
-  drill: 'cam.depthWord.drill',
-  engrave: 'cam.depthWord.engrave',
-} as const satisfies Record<DepthWord, MessageKey>;
-
 /** The name of the field of part n – it holds the visible caption: "Frästiefe Kontur 3 (mm)" */
 export const DEPTH_NAME = {
   mill: 'cam.depthOf',

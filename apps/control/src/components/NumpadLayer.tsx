@@ -66,6 +66,9 @@ export function NumpadLayer() {
       input.setAttribute('inputmode', 'none');
       setValue(input.value);
       setSelected(input.value !== '');
+      // (the focus below ends the old field's focus synchronously, before the next render has taken `field` into
+      // `current`: `left` must already see the new field here, or it closes the pad that was just moved to it)
+      current.current = input;
       setField(input);
       // The pad may come up right under the finger (a field at the bottom right): the tap
       // then ends on the pad and would never give the field the focus – so it gets it here.
@@ -88,15 +91,28 @@ export function NumpadLayer() {
       // whatever was typed – by a key of the pad or on a keyboard – is an edit: the text is no longer selected
       setSelected(false);
     };
+    // After the field's own handler (this one listens in the bubbling phase, React's listener on the root has run before it
+    // and has queued its render): what a field made of the typed text – a keyboard beyond its range, a text it answers with
+    // the one it had – is read once more when that render is done. A field that answers with the text it had changes no
+    // `value` attribute, so the observer below would never tell the display.
+    const settled = (e: Event) => {
+      const input = e.target;
+      if (input !== current.current || !(input instanceof HTMLInputElement)) return;
+      queueMicrotask(() => {
+        if (current.current === input) setValue(input.value);
+      });
+    };
     const left = (e: FocusEvent) => {
       if (e.target === current.current) close();
     };
     document.addEventListener('pointerdown', down, true);
     document.addEventListener('input', typed, true);
+    document.addEventListener('input', settled);
     document.addEventListener('focusout', left, true);
     return () => {
       document.removeEventListener('pointerdown', down, true);
       document.removeEventListener('input', typed, true);
+      document.removeEventListener('input', settled);
       document.removeEventListener('focusout', left, true);
     };
   }, []);
@@ -104,6 +120,18 @@ export function NumpadLayer() {
   // The field stays in sight above the pad.
   useEffect(() => {
     if (field) field.scrollIntoView({ block: 'nearest' });
+  }, [field]);
+
+  // The display shows what the field holds. A field may make something else of a text than was written into it – keep its
+  // range, drop what is no digit, give a text that is too long back as the number it kept – and React sets that when it has
+  // rendered the field (for a number the card tidies, one render later than the key). React keeps the `value` attribute of a
+  // text field in step with what it shows, so the display follows that, wherever the change came from (`onKey` reads once
+  // more at the end of the press: a field that answers with the text it had changes no attribute).
+  useEffect(() => {
+    if (!field) return;
+    const watch = new MutationObserver(() => setValue(field.value));
+    watch.observe(field, { attributes: true, attributeFilter: ['value'] });
+    return () => watch.disconnect();
   }, [field]);
 
   if (!field) return null;
@@ -116,6 +144,11 @@ export function NumpadLayer() {
     // (the write is an `input` event on the field: `typed` ends the selection, as it does for a keyboard)
     write(field, next);
     setValue(next);
+    // (a field that answers with the text it had – an empty text with its own 1 – changes no attribute, and React puts
+    // its answer into the field only when the press is over: the display reads the field again then)
+    queueMicrotask(() => {
+      if (current.current === field) setValue(field.value);
+    });
   };
   return (
     <Numpad

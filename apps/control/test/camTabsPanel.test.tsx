@@ -8,6 +8,7 @@ import { useCam } from '../src/store/cam';
 import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
+import { headStyle } from './stickyHead';
 
 // jsdom has no observers; the segmented controls want them
 class Quiet {
@@ -209,9 +210,11 @@ describe('the tab panel in the list of a drawing', () => {
   describe('is brought into view when it opens', () => {
     const into = vi.fn();
     let headTop = 100;
+    let sticky: ReturnType<typeof headStyle>;
     const rect = (top: number, height: number) =>
       ({ top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top }) as DOMRect;
     beforeEach(() => {
+      sticky = headStyle();
       into.mockClear();
       Object.defineProperty(Element.prototype, 'scrollIntoView', {
         configurable: true,
@@ -228,6 +231,7 @@ describe('the tab panel in the list of a drawing', () => {
       });
     });
     afterEach(() => {
+      sticky.remove();
       vi.restoreAllMocks();
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     });
@@ -266,6 +270,25 @@ describe('the tab panel in the list of a drawing', () => {
       fireEvent.click(box);
       expect(panels()).toHaveLength(1);
       expect(into).toHaveBeenCalledTimes(3);
+    });
+
+    it('counts the head of the workspace as a cover only where it is pinned – a head that scrolls away (a narrow sheet at its half rest) covers nothing', () => {
+      cam().addSketch({ type: 'rect', w: 60, h: 40, r: 0 });
+      render(
+        <div className="panel-body">
+          <CamCard />
+        </div>,
+      );
+      // 20 … 68 lies under the pinned head's 50 px: out of sight – and in sight where the head is not pinned
+      headTop = 20;
+      sticky.set('static');
+      fireEvent.click(screen.getByTestId('cam-tabs-open'));
+      expect(panels()).toHaveLength(1);
+      expect(into).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('cam-tabs-close'));
+      sticky.set('sticky');
+      fireEvent.click(screen.getByTestId('cam-tabs-open'));
+      expect(into).toHaveBeenCalledTimes(1);
     });
 
     it('and not at all without a list that scrolls around it, or a browser that can scroll to it', () => {

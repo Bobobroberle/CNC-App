@@ -1,5 +1,8 @@
 import { circle, rectangle } from '@lowrider/cam';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { COLOR_LIMITS } from '../src/lib/camGroups';
+import { MAX_DEPTH } from '../src/lib/camProject';
+import { useJob } from '../src/store/job';
 import { cam, items, program, resetTools, scene } from './camToolsFixtures';
 
 /**
@@ -55,7 +58,7 @@ describe('setItems', () => {
     expect(set.text).toBe(each.text);
     expect(set.text).not.toBe(start);
     expect(set.parts).toBe(each.parts);
-    // three calls: three steps; the other way: nine
+    // three calls: three steps; the other way: eight (3 + 3 + 2 calls, each one step)
     expect(set.past).toBe(3);
     expect(each.past).toBe(8);
   });
@@ -172,5 +175,142 @@ describe('setItems', () => {
     expect(steps()).toBe(typing + 1);
     cam().undo();
     expect(items().map((i) => i.depth)).toEqual([4, undefined, undefined]);
+  });
+});
+
+/** The deepest Z the program goes to (the program is mm, Z down is negative) */
+const lowestZ = () =>
+  Math.min(...[...program().matchAll(/Z(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])));
+/** What the project file of the drawing says about the part's depth, read back as the app reads a file */
+const reopened = () => {
+  const text = cam().saveProject()!;
+  cam().close();
+  useJob.getState().unload();
+  return { result: cam().openProject(text), text };
+};
+
+describe('the depth of a part stays in the range a project file can hold', () => {
+  it('is the range of the file reader and of the colours: 0.01 … MAX_DEPTH, one constant', () => {
+    expect(COLOR_LIMITS.depth).toEqual({ min: 0.01, max: MAX_DEPTH });
+    // …and the reader takes both ends and nothing beyond them
+    for (const [depth, ok] of [
+      [COLOR_LIMITS.depth.min, true],
+      [MAX_DEPTH, true],
+      [COLOR_LIMITS.depth.min / 2, false],
+      [MAX_DEPTH + 0.01, false],
+    ] as const) {
+      cam().setItem(plate, { depth: 3 });
+      const file = JSON.parse(cam().saveProject()!);
+      file.items[0].depth = depth;
+      cam().close();
+      useJob.getState().unload();
+      const result = cam().openProject(JSON.stringify(file));
+      expect('error' in result, String(depth)).toBe(!ok);
+      drawing();
+    }
+  });
+
+  it('takes a depth above the largest as the largest – for a set, a part and with a program made from it – and the file comes back', () => {
+    const was = steps();
+    cam().setItems([plate], { depth: 9999 });
+    expect(item(plate).depth).toBe(500);
+    expect(steps()).toBe(was + 1);
+    // hand-checked: the plate is cut 500 mm deep (the engraving and the drill hole lie above that)
+    expect(lowestZ()).toBe(-500);
+    const lines = program();
+    const own = items().map((i) => i.depth);
+    // the file the app wrote is one the app opens again – the same parts, the same program
+    const { result } = reopened();
+    expect(result).not.toHaveProperty('error');
+    expect(items().map((i) => i.depth)).toEqual(own);
+    expect(program()).toBe(lines);
+    // a part: the same, and the field of undo is the one of the set (one step for the typing of 600 and 9999)
+    drawing();
+    const before = steps();
+    cam().setItem(plate, { depth: 600 });
+    cam().setItem(plate, { depth: 9999 });
+    expect(item(plate).depth).toBe(500);
+    expect(steps()).toBe(before + 1);
+    expect(lowestZ()).toBe(-500);
+    expect(reopened().result).not.toHaveProperty('error');
+    expect(items()[0]!.depth).toBe(500);
+  });
+
+  it('holds every part of a set that is typed over: all of them are cut 500 deep, and it is one step of undo', () => {
+    cam().setItems([plate, hole], { depth: 1e6 });
+    expect(items().map((i) => i.depth)).toEqual([500, 500, undefined]);
+    expect(lowestZ()).toBe(-500);
+    cam().undo();
+    expect(items().map((i) => i.depth)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('makes nothing of a depth beyond the range that is stored as it is already: no step, no program made anew, the very same parts', () => {
+    cam().setItems([plate], { depth: 500 });
+    // another field, so what follows cannot be hidden by the step of the depth being typed
+    cam().setItems([hole], { kind: 'inside' });
+    const was = steps();
+    const same = items();
+    const lines = program();
+    cam().setItems([plate], { depth: 9999 });
+    expect(steps()).toBe(was);
+    expect(items()).toBe(same);
+    expect(program()).toBe(lines);
+    // a set of which only one part changes: the plate stays as it was, the hole is cut 500 deep, one step
+    cam().setItems([plate, hole], { depth: 9999 });
+    expect(steps()).toBe(was + 1);
+    expect(item(plate)).toStrictEqual(same.find((i) => i.id === plate));
+    expect(item(hole).depth).toBe(500);
+  });
+
+  it('holds a depth below the smallest to the smallest – the field never sends one, the file would refuse it', () => {
+    for (const low of [0.001, 0, -4]) {
+      cam().setItems([plate], { depth: low });
+      expect(item(plate).depth, String(low)).toBe(0.01);
+      cam().setItem(hole, { depth: low });
+      expect(item(hole).depth, String(low)).toBe(0.01);
+      expect(reopened().result, String(low)).not.toHaveProperty('error');
+      drawing();
+    }
+    // the two ends themselves are kept as typed
+    cam().setItems([plate], { depth: 0.01 });
+    cam().setItems([hole], { depth: 500 });
+    expect(items().map((i) => i.depth)).toEqual([0.01, 500, undefined]);
+  });
+
+  it('leaves a depth in range alone – the same value, the program of before – and takes what is no number as the reset', () => {
+    const start = program();
+    cam().setItems([plate], { depth: 4 });
+    cam().setItem(hole, { depth: 2.5 });
+    expect(items().map((i) => i.depth)).toEqual([4, 2.5, undefined]);
+    // a change without a depth is not touched
+    cam().setItem(plate, { kind: 'pocket' });
+    expect(item(plate)).toMatchObject({ kind: 'pocket', depth: 4 });
+    // not a number: the own depth goes (the drawing's again), never a NaN into the program
+    for (const none of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      cam().setItems([plate, hole], { depth: 4 });
+      cam().setItems([plate, hole], { depth: none });
+      expect(
+        items().map((i) => i.depth),
+        String(none),
+      ).toEqual([undefined, undefined, undefined]);
+      cam().setItem(plate, { depth: 4 });
+      cam().setItem(plate, { depth: none });
+      expect(item(plate).depth, String(none)).toBeUndefined();
+    }
+    cam().setItem(plate, { kind: 'outside' });
+    expect(program()).toBe(start);
+  });
+
+  it('still resets an own depth that was held – the reset is no number', () => {
+    const start = program();
+    cam().setItems([plate], { depth: 9999 });
+    expect(item(plate).depth).toBe(500);
+    cam().setItems([plate], { depth: undefined });
+    expect(item(plate).depth).toBeUndefined();
+    expect(program()).toBe(start);
+    cam().setItem(plate, { depth: 9999 });
+    cam().setItem(plate, { depth: undefined });
+    expect(item(plate).depth).toBeUndefined();
+    expect(program()).toBe(start);
   });
 });

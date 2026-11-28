@@ -586,14 +586,17 @@ export const numberIn = (text: string | null) =>
 /**
  * Measures that a control is in reach: it lies inside the visible area of the container that
  * scrolls (a panel, the stage's prompt) and a touch at its middle reaches it – `toBeVisible`
- * cannot see a control that is clipped by a scroll box or covered by another.
+ * cannot see a control that is clipped by a scroll box or covered by another. A closed field takes no pointer events
+ * (`pointer-events: none`): the touch lands on the wrapper that carries its reason (`data-reason`) – that is the control's
+ * own place, so it counts as reaching it.
  */
 export async function inReach(page: Page, control: Locator, container: Locator) {
   const area = (await container.boundingBox())!;
   const box = (await control.boundingBox())!;
   const reached = await control.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return el.contains(hit) || hit?.closest('[data-reason]')?.contains(el) === true;
   });
   return {
     inside: box.y >= area.y - 0.5 && box.y + box.height <= area.y + area.height + 0.5,
@@ -721,4 +724,49 @@ export async function seedTools(page: Page) {
   await page.addInitScript((list) => {
     localStorage.setItem('lowrider-control.tools', JSON.stringify(list));
   }, tools);
+}
+
+/**
+ * The hint the app's `ReasonLayer` shows for a moment on a tap on a control that says why it cannot be used. It is in the page
+ * ONLY while it is shown – the words of the old `Reason` bubble were in the page all the time (`sr-only`, a box that clips to
+ * nothing, which `toBeVisible()` calls visible), so a check on them could never fail.
+ */
+export const reasonHint = (page: Page) => page.getByTestId('reason-hint');
+
+/**
+ * The hint is there with these words, and it can be read: its words are not cut, it lies wholly inside the window and it does
+ * not cover PAUSE or NOT-HALT (it takes no tap, but it must not hide them either).
+ */
+export async function expectReadableHint(page: Page, words: string | RegExp) {
+  const hint = reasonHint(page);
+  await expect(hint).toHaveText(words);
+  const where = await page.evaluate(() => {
+    const box = (el: Element | null) => {
+      const r = el?.getBoundingClientRect();
+      return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+    };
+    const hint = document.querySelector('[data-testid="reason-hint"]')!;
+    const covers = (selector: string) => {
+      const a = box(hint)!;
+      const b = box(document.querySelector(selector));
+      return !!b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    };
+    return {
+      hint: box(hint)!,
+      cut: hint.scrollWidth > hint.clientWidth || hint.scrollHeight > hint.clientHeight,
+      visibility: getComputedStyle(hint).visibility,
+      window: { width: innerWidth, height: innerHeight },
+      coversPause: covers('[data-testid="pause"]'),
+      coversEstop: covers('.estop'),
+    };
+  });
+  const { hint: at, window: win } = where;
+  expect(where.visibility, 'the hint is placed (not the hidden first pass)').toBe('visible');
+  expect(at.left, JSON.stringify(where)).toBeGreaterThanOrEqual(0);
+  expect(at.top, JSON.stringify(where)).toBeGreaterThanOrEqual(0);
+  expect(at.right, JSON.stringify(where)).toBeLessThanOrEqual(win.width);
+  expect(at.bottom, JSON.stringify(where)).toBeLessThanOrEqual(win.height);
+  expect(where.cut, 'the words of the hint are cut').toBe(false);
+  expect(where.coversPause, 'the hint covers PAUSE').toBe(false);
+  expect(where.coversEstop, 'the hint covers NOT-HALT').toBe(false);
 }

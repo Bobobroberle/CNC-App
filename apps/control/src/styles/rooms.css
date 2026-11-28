@@ -640,15 +640,19 @@
 /* ---------- drawing workspace ---------- */
 
 /*
- * The head of the drawing workspace stays in reach while it scrolls: the way back, the name, undo and redo, and under them
- * the bar of the selection (`.cam-bar`, components/CamBar.tsx) – kind and depth of what is selected, never a scroll away.
- * One element, laid out two ways by the room the workspace has (a container query on `.workspace`, not on the screen: the
- * side column is about 380 px, the sheet along the bottom of a small screen 700 px and more):
+ * The head of a workspace (the drawing's and the series flow's, which replaces it in the same panel) stays in reach while
+ * it scrolls: the way back and the name.
+ * The DRAWING's head (`.cam-workspace-head`, components/CamCard.tsx) carries more: undo and redo, and under them the bar of
+ * the selection (`.cam-bar`, components/CamBar.tsx) – kind and depth of what is selected, never a scroll away. It is one
+ * element, laid out two ways by the room the workspace has (a container query on `.workspace`, not on the screen: the side
+ * column is about 380 px, the sheet along the bottom of a small screen 700 px and more):
  *   - narrow (the side column, a sheet below 700 px): two lines – the row of buttons, the bar under it;
  *   - wide (a sheet of 700 px and more, 800 × 600 and an iPad upright): ONE row – the way back, the bar, undo, redo – so
  *     that kind and depth are editable at the sheet's `half` too, where the body is a hundred pixels. The name of the
  *     drawing and of the way back are cut to what fits (they stay in the page for assistive technology; the way back is
  *     an icon with its name as the tooltip there).
+ * The series flow's head has no bar: it stays one row – the way back and its title – at every width, so none of the
+ * rules for the drawing's head below may name `.workspace-head` alone.
  */
 .workspace {
   container: cam-workspace / inline-size;
@@ -658,13 +662,9 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    'back title undo redo'
-    'bar bar bar bar';
+  display: flex;
   align-items: center;
-  gap: 0.125rem var(--gap);
+  gap: var(--gap);
   padding-bottom: 0.25rem;
   background: var(--background);
 }
@@ -676,6 +676,30 @@
 /* In the sheet the panel lies on a card: the pinned head wears the same ground, as the view switch does */
 [data-slot='sheet'] .workspace-head {
   background: var(--card);
+}
+
+.workspace-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The drawing's head: a grid of its own (after the shared rule, same weight: its display and gap win) */
+.cam-workspace-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'back title undo redo'
+    'bar bar bar bar';
+  gap: 0.125rem var(--gap);
+}
+
+.cam-workspace-head h2 {
+  grid-area: title;
 }
 
 .cam-head-back {
@@ -690,23 +714,13 @@
   grid-area: redo;
 }
 
-.workspace-head h2 {
-  grid-area: title;
-  min-width: 0;
-  font-family: var(--font-heading);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @container cam-workspace (min-width: 700px) {
-  .workspace-head {
+  .cam-workspace-head {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas: 'back bar undo redo';
   }
   /* Kept in the page (it names the drawing, and the tests read it), not on the screen: the sheet's handle says where one is */
-  .workspace-head h2 {
+  .cam-workspace-head h2 {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -971,10 +985,22 @@
 .cam-bar-dcap {
   grid-area: dcap;
   min-width: 0;
+  display: flex;
+  gap: 0.25em;
   overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The word is cut short where there is no room for it, with an ellipsis (whole in the title) – never the unit behind it */
+.cam-bar-dword {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cam-bar-dunit {
+  flex: none;
 }
 
 .cam-bar-tag {
@@ -991,6 +1017,12 @@
 
 .cam-bar-field [data-slot='input-control'] {
   width: 4.5rem;
+}
+
+/* The number in force, where the field holds none of its own, is the one place that says it in a wide sheet (the sentence
+   is not there): the muted colour at its full strength – held to 4.5:1 – never the field's usual 72 % of it */
+.cam-bar-field [data-slot='input']::placeholder {
+  color: var(--muted-foreground);
 }
 
 .cam-bar-reset {
@@ -1060,7 +1092,6 @@
     min-width: 0;
     line-height: 1.125rem;
   }
-  .cam-bar-dcap,
   .cam-bar-tag {
     display: block;
     overflow: hidden;

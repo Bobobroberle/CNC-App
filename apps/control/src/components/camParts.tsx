@@ -5,7 +5,6 @@ import { partsOf, type CamItem } from '../lib/camItems';
 import { formatNumber, parseNumber } from '../lib/format';
 import { Field, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
-import { Reason } from '../ui/tooltip';
 
 /** Whole millimetres without decimals, everything else with one. */
 export const mm = (v: number) => formatNumber(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1);
@@ -23,6 +22,7 @@ export function NumberField({
   value,
   onChange,
   min = 0,
+  max = Number.POSITIVE_INFINITY,
   placeholder,
   bare = false,
   disabled = false,
@@ -35,6 +35,8 @@ export function NumberField({
   value: number | undefined;
   onChange: (v: number | undefined) => void;
   min?: number;
+  /** The largest number the field takes: a number typed above it is taken as this one, and the text shows it at once */
+  max?: number;
   placeholder?: string;
   /** Only the input, named by the label for screen readers */
   bare?: boolean;
@@ -59,12 +61,17 @@ export function NumberField({
     setText(value === undefined ? '' : shown(value));
   }, [value]);
   const name = typeof label === 'string' ? t(label) : label.text;
+  const closed = disabled && !!reason;
   const input = (
     <Input
+      // (a closed field takes no pointer events itself: the tap lands on the wrapper below, which the app's ReasonLayer reads)
+      className={closed ? 'pointer-events-none' : undefined}
       type="text"
       inputMode="decimal"
       aria-label={bare ? name : undefined}
       aria-describedby={describedBy}
+      // (where a sentence already describes the field, that is the reason – it is not said twice)
+      aria-description={closed && !describedBy ? reason : undefined}
       value={text}
       disabled={disabled}
       placeholder={placeholder}
@@ -75,21 +82,29 @@ export function NumberField({
           e.target.value.trim() === '' && placeholder !== undefined
             ? undefined
             : parseNumber(e.target.value);
-        if (v === undefined || (Number.isFinite(v) && v >= min)) {
+        if (v !== undefined && Number.isFinite(v) && v > max) {
+          // (shown here, not left to the value coming back: a second number beyond the range in a row gives the same
+          // value, which would leave what was typed in the field beside the one that is kept)
+          setText(shown(max));
+          taken.current = max;
+          onChange(max);
+        } else if (v === undefined || (Number.isFinite(v) && v >= min)) {
           taken.current = v;
           onChange(v);
         }
       }}
     />
   );
-  const field =
-    disabled && reason ? (
-      <Reason reason={reason} className="block w-full">
-        {input}
-      </Reason>
-    ) : (
-      input
-    );
+  // A closed field says why on a tap like a closed button does: the app's `ReasonLayer` shows `data-reason` of what is tapped,
+  // in a place of its own over the page. (Not `Reason` here: a disabled input hands its wrapper no click on touch, and the
+  // bubble opened above the field is cut off by the panel – in the bar it lies wholly outside it.)
+  const field = closed ? (
+    <span className="block w-full" data-reason={reason}>
+      {input}
+    </span>
+  ) : (
+    input
+  );
   if (bare) return field;
   return (
     <Field data-find={find}>

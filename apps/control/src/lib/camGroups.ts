@@ -273,6 +273,14 @@ export function clampColor(
 }
 
 /**
+ * A depth typed for a part, brought into the range a project file can hold (a part's own depth reads with the colours'
+ * limits: `COLOR_LIMITS.depth`, whose upper bound is the file's `MAX_DEPTH`); not a number: undefined, the depth of
+ * the colour or the drawing again.
+ */
+export const clampDepth = (value: number | undefined): number | undefined =>
+  clampColor('depth', value);
+
+/**
  * The table with a colour's values changed: every number brought into its range, a key with `undefined` taken away,
  * an entry that says nothing left out. The same table (the object itself) where nothing changes.
  */

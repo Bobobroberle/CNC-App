@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { rectangle } from '@lowrider/cam';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CamCard } from '../src/components/CamCard';
-import { usePinnedHead } from '../src/components/usePinned';
+import { pinnedHeight, usePinnedHead } from '../src/components/usePinned';
 import { de } from '../src/i18n/de';
 import { en } from '../src/i18n/en';
 import { t } from '../src/i18n';
@@ -14,6 +14,7 @@ import { useCam } from '../src/store/cam';
 import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
+import { headStyle } from './stickyHead';
 
 // jsdom has no observers; the segmented controls want them
 class Quiet {
@@ -49,7 +50,9 @@ describe('the panel brings the card into view after a tap on the table', () => {
   const scrolls: number[] = [];
   let mountWrites = 0;
   const stored = new WeakMap<Element, number>();
+  let head: ReturnType<typeof headStyle>;
   beforeEach(() => {
+    head = headStyle();
     scrolls.length = 0;
     Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
       configurable: true,
@@ -83,6 +86,7 @@ describe('the panel brings the card into view after a tap on the table', () => {
   });
   afterEach(() => {
     stop();
+    head.remove();
     vi.restoreAllMocks();
     delete (HTMLElement.prototype as { scrollTop?: unknown }).scrollTop;
     document.body.innerHTML = '';
@@ -114,6 +118,19 @@ describe('the panel brings the card into view after a tap on the table', () => {
     ask();
     // the title lies at y −300; it should be at 100 + 52 + 8 = 160: the panel scrolls up by 460
     expect(body.scrollTop).toBe(1000 - 460);
+  });
+
+  it('counts nothing as pinned where the head scrolls away with the panel (a narrow sheet at its half rest): the title lies 8 px under the top of the panel', () => {
+    head.set('static');
+    const body = shown();
+    ask();
+    // the head's 52 px are no cover when it is not sticky: the title goes to 100 + 8, not to 100 + 52 + 8
+    expect(body.scrollTop).toBe(1000 - 408);
+    // and a title that lies in the part that shows – where it would be under the head if that were pinned – stays
+    titleTop = 120;
+    body.scrollTop = 1000;
+    ask();
+    expect(body.scrollTop).toBe(1000);
   });
 
   it('does nothing where the card is in view already', () => {
@@ -215,15 +232,26 @@ describe('the panel brings the card into view after a tap on the table', () => {
 describe('the sticky head tells the panel how much of its top is pinned (--cam-pinned)', () => {
   const callbacks: (() => void)[] = [];
   let height = 52;
-  function Head() {
+  let head: ReturnType<typeof headStyle>;
+  /** The panel at the level the sheet has: what its style sheet would turn into `position: static` at `half` here is the test's `head.set` */
+  function Head({ level }: { level?: string }) {
     const ref = usePinnedHead();
-    return (
+    const panel = (
       <div className="panel-body" data-testid="body">
         <div className="workspace-head" ref={ref} />
       </div>
     );
+    return level ? (
+      <section data-slot="sheet" data-level={level} data-testid="sheet">
+        {panel}
+      </section>
+    ) : (
+      panel
+    );
   }
+  const pinned = () => screen.getByTestId('body').style.getPropertyValue('--cam-pinned');
   beforeEach(() => {
+    head = headStyle();
     callbacks.length = 0;
     height = 52;
     vi.stubGlobal(
@@ -243,6 +271,7 @@ describe('the sticky head tells the panel how much of its top is pinned (--cam-p
     });
   });
   afterEach(() => {
+    head.remove();
     vi.restoreAllMocks();
     vi.stubGlobal('ResizeObserver', Quiet);
     cleanup();
@@ -265,6 +294,65 @@ describe('the sticky head tells the panel how much of its top is pinned (--cam-p
     vi.stubGlobal('ResizeObserver', undefined);
     render(<Head />);
     expect(screen.getByTestId('body').style.getPropertyValue('--cam-pinned')).toBe('52px');
+  });
+
+  it('writes 0px – not the height, and not nothing – where the head is not sticky and scrolls away with the panel', () => {
+    head.set('static');
+    height = 150;
+    render(<Head />);
+    // (an absent property would fall back to the 9.25 rem the style sheet assumes for the moment before it is measured)
+    expect(pinned()).toBe('0px');
+    expect(pinnedHeight(screen.getByTestId('body'))).toBe(0);
+    head.set('sticky');
+    expect(pinnedHeight(screen.getByTestId('body'))).toBe(150);
+  });
+
+  it('follows a head that turns from sticky to static (or back) at the same height – the observers of the head and of the panel, and the sheet’s level', async () => {
+    height = 150;
+    const { unmount } = render(<Head level="full" />);
+    const body = screen.getByTestId('body');
+    const sheet = screen.getByTestId('sheet');
+    expect(pinned()).toBe('150px');
+    // the container narrows below 700 px at the half rest: the style sheet makes the head static, its height is the same
+    head.set('static');
+    act(() => callbacks.forEach((cb) => cb()));
+    expect(pinned()).toBe('0px');
+    head.set('sticky');
+    act(() => callbacks.forEach((cb) => cb()));
+    expect(pinned()).toBe('150px');
+    // the sheet's own rest changes: nothing resizes the head, the attribute is what tells
+    head.set('static');
+    act(() => sheet.setAttribute('data-level', 'half'));
+    await waitFor(() => expect(pinned()).toBe('0px'));
+    head.set('sticky');
+    act(() => sheet.setAttribute('data-level', 'full'));
+    await waitFor(() => expect(pinned()).toBe('150px'));
+    // …and once the head is gone nothing watches the level any more (the panel outlives the workspace)
+    unmount();
+    expect(body.style.getPropertyValue('--cam-pinned')).toBe('');
+    head.set('static');
+    sheet.setAttribute('data-level', 'half');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(body.style.getPropertyValue('--cam-pinned')).toBe('');
+  });
+
+  it('observes the panel as well as the head (a narrower container changes the one and not always the other)', () => {
+    const watched: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(el: Element) {
+          watched.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    render(<Head />);
+    expect(watched).toEqual([
+      document.querySelector('.workspace-head'),
+      document.querySelector('.panel-body'),
+    ]);
   });
 
   it('writes nothing where the head has no panel to scroll it', () => {

@@ -189,12 +189,22 @@ describe('the bar for several parts', () => {
     // different own depths
     cam().setItem(hole, { depth: 2 });
     expect(edit()).toMatchObject({ value: undefined, placeholder: 'verschieden', varies: true });
-    // the same own depth over different inherited ones (a colour on one part): the number is there, the sources differ
+    // the same own depth over different inherited ones (a colour on one part): the value IS the same – only what the parts
+    // would fall back to differs – so the bar says so and does not call it "verschieden" (it did, until the one the
+    // operator has just typed for the whole set contradicted it); there is no common source, so `info` stays null
     cam().setItem(hole, { depth: 6 });
     cam().setColor('a', [hole]);
     cam().setColorValue('a', { depth: 3 });
     d = edit();
     expect(d).toMatchObject({ value: 6, varies: false, info: null });
+    expect(d.source).toBe('Eigener Wert bei allen Teilen: 6 mm');
+    // …and the parts that do differ are still "verschieden": one own 6, the other inheriting 6 (the colour was taken away)
+    cam().setColorValue('a', { depth: undefined });
+    cam().setItem(hole, { depth: undefined });
+    cam().setColor(null, [hole]);
+    cam().setItem(plate, { depth: 6 });
+    d = edit();
+    expect(d).toMatchObject({ value: undefined, varies: true, info: null });
     expect(d.source).toBe('Die Teile haben verschiedene Werte.');
   });
 

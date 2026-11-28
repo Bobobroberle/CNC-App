@@ -134,6 +134,7 @@ import {
   type ToolNote,
 } from '../lib/camTools';
 import {
+  clampDepth,
   colorable,
   effective,
   pruneColors,
@@ -908,11 +909,23 @@ function mirrored(item: CamItem, axis: FlipAxis): CamItem {
 }
 
 /**
+ * The change with a depth that is a number held to the range a project file reads (0.01 … `MAX_DEPTH`, the colours'
+ * limits): a part deeper than that is refused by the file the app itself wrote, and a depth in the thousands takes seconds
+ * to make a program of at every digit. A reset (`undefined`) and a change without a depth stay as they are, and so does
+ * a depth that is in range – the same object, so the programs of every drawing are what they were.
+ */
+function bounded(patch: ItemPatch): ItemPatch {
+  if (patch.depth === undefined) return patch;
+  const depth = clampDepth(patch.depth);
+  return depth === patch.depth ? patch : { ...patch, depth };
+}
+
+/**
  * One part with a change laid over it – the one rule `setItem` and `setItems` share, so a set of parts changed at once
- * is what the same changes one after the other would make.
+ * is what the same changes one after the other would make (and the one place a depth is held to its range).
  */
 function withPatch(item: CamItem, patch: ItemPatch, two: TwoSided | null): CamItem {
-  const next = { ...item, ...patch };
+  const next = { ...item, ...bounded(patch) };
   // The cutter of a part: the key is only there for a choice ("wie die Zeichnung" has none). (A registration
   // hole is made anew by every `update` – it never keeps one: it is drilled with the drawing's.)
   if (next.toolId === undefined) delete next.toolId;
@@ -1637,8 +1650,11 @@ export const useCam = create<CamStore>((set, get) => {
       ) {
         return;
       }
+      // (a depth beyond its range is compared as it will be stored: 9999 over a stored 500 is no change)
       const changes = (i: CamItem) =>
-        (Object.entries(forPart(i)) as [keyof ItemPatch, unknown][]).some(([k, v]) => i[k] !== v);
+        (Object.entries(bounded(forPart(i))) as [keyof ItemPatch, unknown][]).some(
+          ([k, v]) => i[k] !== v,
+        );
       if (!mine.some(changes)) return;
       // One step of undo for the whole set; one part is the same step (and field) as `setItem` makes of it, so a depth
       // typed and then reset is one step either way

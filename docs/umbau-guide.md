@@ -165,7 +165,7 @@ Die fünf Schritte lesen ihren Zustand aus der **einen** Startklar-Liste (`lib/r
 
 | Bisher                         | Jetzt                                             |
 | ------------------------------ | ------------------------------------------------- |
-| `1` `2` `3` wechseln den Raum  | entfallen; `Strg/Cmd+→` = nächster Schritt        |
+| `1` `2` `3` wechseln den Raum  | entfallen; `Strg/Cmd+→` entfiel mit der Kette     |
 | –                              | `Leertaste` = Pause, solange sich etwas bewegt    |
 | –                              | `Esc` = laufenden Job abbrechen, mit Rückfrage    |
 | –                              | `1`–`5` = Jog-Schrittweite (bei offenem Jog-Feld) |
@@ -308,8 +308,8 @@ in einem Schritt von Hand umschaltet, behält dort seine Wahl).
   den Tipp-Werkzeugen.
 - **Drehachse:** keine Kachel „Drehachse Mitte“, keine abgewickelte Mantelansicht als eigene
   Prüfansicht (A bleibt nur vorbereitet).
-- **Tastenkürzel für die Hauptaktion:** `Strg/Cmd+→` führt zum nächsten Schritt; für den Start
-  gibt es bewusst keine Taste.
+- **Tastenkürzel für die Hauptaktion:** `Strg/Cmd+→` führte zum nächsten Schritt (mit Umbau 2,
+  Stufe 1 und der Kette „Weiter“ entfallen); für den Start gibt es bewusst keine Taste.
 - **Gründe an gesperrten Schaltflächen** trugen in Etappe 12 nur die neuen Teile; seit Etappe 13
   sagt jede gesperrte Schaltfläche bei Antippen etwas (siehe dort).
 
@@ -364,7 +364,11 @@ in einem Schritt von Hand umschaltet, behält dort seine Wahl).
   Schaltfläche sagt bei Antippen, warum. Halteknöpfe nennen von selbst, was der Zustand der
   Maschine dagegen hat (nicht verbunden, Verbindung im Aufbau, Alarm, pausiert, fährt gerade);
   die übrigen den Maschinenzustand oder – wo die Ursache in der Karte liegt – „Voraussetzung
-  fehlt – steht in dieser Karte“.
+  fehlt – steht in dieser Karte“. Ein gesperrter Knopf nimmt keine Zeigerereignisse an: der Treffertest
+  des Browsers übergeht ihn, `ReasonLayer` findet ihn über seinen Kasten (`disabledAt`), ein gesperrtes
+  Zahlenfeld trägt den Grund an einem Umschlag; der Hinweis liegt unter der Statusleiste. Gemessen per
+  Touch in Chromium für das CAM-Panel (Rückgängig, Zurücksetzen und Tiefenfeld der Leiste), nicht für
+  einen Halteknopf und nicht in Safari (Merkliste cam-ux18).
 - **Aufgeräumt:** 78 ungenutzte Wörterbuch-Schlüssel (alte Räume, alter Assistent, alte Kopfzeile)
   aus beiden Sprachen entfernt, eine tote Klasse aus `rooms.css`, 22 eigene Icon-Pfade durch
   Lucide ersetzt (geblieben sind die Zeichen der Werkstatt: Fräser, Zwinge, Rahmenfahrt, Langloch
@@ -392,10 +396,12 @@ in einem Schritt von Hand umschaltet, behält dort seine Wahl).
   leicht aus Versehen. Auf Geräten ohne Maus gibt es das Feld nicht.
 - **Parkposition** ist neu und eine gemerkte Stelle (X/Y in Maschinenkoordinaten); ohne
   Referenzfahrt ist sie gesperrt, weil die Koordinaten dann nichts bedeuten.
-- **Eine Primäraktion:** In den Nebenbereichen ist es der Weg zurück in den Ablauf („Weiter: …“).
-  Dialoge (Meldungszentrum, Rückfragen) haben ihre eigene.
+- **Eine Primäraktion:** In den Nebenbereichen war es der Weg zurück in den Ablauf („Weiter: …“;
+  mit Umbau 2, Stufe 1 entfallen – dort gibt es keine Hauptaktion mehr). Dialoge (Meldungszentrum,
+  Rückfragen) haben ihre eigene.
 - **Tastenkürzel für die Hauptaktion:** `Strg/Cmd+→` (nächster Schritt) überall, wo die
-  Hauptaktion ein Weg ist; für Start, Referenzfahrt und NOT-HALT bewusst keine.
+  Hauptaktion ein Weg war (mit Umbau 2, Stufe 1 entfallen); für Start, Referenzfahrt und NOT-HALT
+  bewusst keine.
 - **Nicht in dieser Etappe** (bleiben in `docs/ideen.md`): Probelauf in der Luft, „Nach Operation
   pausieren“, Operationsnamen aus dem eigenen CAM, Ansichten der Drehachse, Sprachausgabe,
   USB-Handrad.
@@ -449,7 +455,7 @@ Was der erste Abend an der echten Maschine (Pi 192.168.0.198 → Jackpot 192.168
 
 Anlass waren zwei Sätze des Betreibers: Wer im CAM ein gezeichnetes Teil anklickt, muss im Menü rechts so lange scrollen, bis das
 Feld zum Bearbeiten wieder zu sehen ist – und es ist nicht eindeutig, welche Eingabe die Bearbeitungstiefe festlegt. Entschieden
-wurde nach drei Entwürfen und drei Gutachten: ein scrollendes Panel, keine Seitenwechsel, kein Eingriff in die Bühne (im CAM
+wurde nach drei Entwürfen und drei Gutachten (ohne die Layout-Freigabe des Betreibers, s. u.): ein scrollendes Panel, keine Seitenwechsel, kein Eingriff in die Bühne (im CAM
 bleiben nur das CAM und die Statusleiste). Fünf Stufen, jede mit eigenem Commit und grünem `pnpm check`:
 
 - **Stufe 0 – die Wörter.** Das Tiefenfeld heißt nach der Bearbeitung _Frästiefe_, _Bohrtiefe_ oder _Gravurtiefe_ und sagt in Worten,
@@ -467,7 +473,7 @@ bleiben nur das CAM und die Statusleiste). Fünf Stufen, jede mit eigenem Commit
   Tiefe über einer eigenen 8 gibt 5 und nicht mehr 85 (`lib/numpad.ts`, zwei Fälle in `e2e/ipad.spec.ts`).
 - **Stufe 4 – gemessen als ein Ablauf.** `e2e/camflow.spec.ts` (Tablet 1138 × 712, Desktop 1280 × 720, das Blatt 800 × 600) und der letzte
   Fall von `e2e/ipad.spec.ts` (iPad quer 1180 × 820, echte Touches über CDP): ein Tipp auf ein Teil auf dem Tisch, Art, Tiefe und
-  Maße in Reichweite, eine Tiefe und eine Breite getippt, das Programm ist so tief wie getippt, **null Scroll-Gesten**; dazu der Weg
+  Maße in Reichweite, eine Tiefe und eine Breite getippt, das Programm ist so tief wie getippt, **null Scroll-Gesten** (von vornherein null, siehe unten); dazu der Weg
   über den Namen einer Zeile und die Zustände „verschieden“, Gravur neben Fräsungen und „Nicht fräsen“.
 
 Abweichungen und Kosten, bewusst:
@@ -479,11 +485,18 @@ Abweichungen und Kosten, bewusst:
   Liste zu scrollen (das ist nicht die Beschwerde, aber es bleibt).
 - Die Datei eines Imports ist eine Gruppe: die Leiste ändert alle ihre Konturen, einzelne erst nach „Gruppierung aufheben“.
 - Im Blatt am Maschinen-Bildschirm (800 × 600) stehen Art und Tiefe in der einen Zeile des Kopfes und sind schon bei „halb“ zu
-  bedienen; „voll“ deckt den Tisch zu, dort ist kein Tipp auf den Tisch möglich. Schmaler als 700 px scrollt der Kopf bei „halb“ mit.
+  bedienen; „voll“ deckt den Tisch zu, dort ist kein Tipp auf den Tisch möglich. Schmaler als 700 px scrollt der Kopf bei „halb“ mit und zählt dann für das Aufdecken und die Scroll-Ränder nicht als angeheftet (`--cam-pinned` ist 0).
 
-Nicht geprüft: ein echtes iPad (Safari: `position: sticky` im Panel, die Auswahlliste des Systems, der Zahlenblock über dem Kopf; im
-Browser-Test steht Chromium mit abgeschalteter Scroll-Verankerung dafür), der Maschinen-Bildschirm, englische Texte in diesen Breiten
-und was ein Bediener an der Werkbank daraus macht. Was nicht gebaut ist, steht mit Grund in der Merkliste (`docs/merkliste.md`, Gruppe
+Nicht geprüft: ein echtes iPad (Safari: `position: sticky` im Panel, die Auswahlliste des Systems, der Zahlenblock über dem Kopf, der
+Hinweis eines gesperrten Knopfs auf dem Finger; im Browser-Test stehen Chromium mit abgeschalteter Scroll-Verankerung und die
+Touch-Emulation dafür), der Maschinen-Bildschirm, englische Texte in diesen Breiten und was ein Bediener an der Werkbank daraus macht.
+
+**Die Layout-Freigabe nach DESIGN.md §11.3 fehlt.** Der Guide verlangt vor jedem Screen ein ASCII-Layout mit Elementliste und die
+Freigabe des Betreibers. Für das umgebaute CAM-Panel (die Leiste im angehefteten Kopf, die Zeilen mit dem Satz „Außen · 6 mm tief“,
+die Karte oberhalb der Liste, die Schalter) ist das nicht geschehen: Es wurde aus den beiden Sätzen des Betreibers nach den drei
+Entwürfen und Gutachten gebaut, ohne dass ihm das Layout vorgelegt und von ihm freigegeben wurde – die Wahl unter den Entwürfen traf
+nicht er. Er hat es noch nicht beurteilt; sein erster Blick am iPad (Merkliste cam-ux26) ist diese Freigabe, und was er dort ändern
+will, ändert sich. Was nicht gebaut ist, steht mit Grund in der Merkliste (`docs/merkliste.md`, Gruppe
 „Umbau des CAM-Panels: nicht gebaut“).
 
 ## Abnahme je Bildschirm (DESIGN.md §11)
@@ -525,9 +538,11 @@ Die Kriterien:
 
 Die Abweichungen und ihr Grund:
 
-- **(a) Primäraktion der Nebenbereiche und des Jog-Felds** ist der Weg zurück in den Ablauf
-  („Weiter: Fräsen“ bzw. der nächste offene Schritt). Sie haben keine eigene Hauptaktion – ihre
-  Schaltflächen sind sekundär, was die Maschine bewegt, ist ein Halten.
+- **(a) Keine Hauptaktion in den Nebenbereichen und im Jog-Feld:** Service, Einstellungen, die Listen
+  und das Jog-Feld haben keine eigene Hauptaktion (DESIGN.md §4: nur wo ein Bereich eine hat; die
+  Aktionsleiste zeigt bei offenem Jog-Feld weiter die Hauptaktion des Bereichs darunter, wo er eine
+  hat). Ihre Schaltflächen sind sekundär, was die Maschine bewegt, ist ein Halten. Ein „Weiter: …“
+  von Bereich zu Bereich, das hier früher stand, gibt es seit Umbau 2, Stufe 1 nicht mehr.
 - **(b) Kein „unten rechts“ der Aktionsleiste:** Das Meldungszentrum ist ein Dialog mit seiner
   eigenen Primäraktion unten rechts („Meldungen schließen“). Das Telefon hat keine Aktionsleiste
   und keine Primäraktion: es überwacht nur; PAUSE und NOT-HALT stehen oben.
@@ -545,8 +560,9 @@ Die Abweichungen und ihr Grund:
   nie schrumpfen.
 - **(f) Kein Tastenkürzel für den Start:** „Fräsen starten“ ist ein Halten (Finger, Maus oder –
   mit dem Fokus darauf – die Eingabetaste). `Leertaste` pausiert, `Esc` fragt nach dem Abbruch.
-- **(g) Hauptaktion = Weg:** `Strg/Cmd+→` führt aus den Nebenbereichen in den Ablauf; eigene
-  Tasten haben sie nicht (die Schnellsuche `Strg/Cmd+K` erreicht jede Funktion).
+- **(g) Keine Taste für eine Hauptaktion:** Es gibt keine Kette „Weiter“ und kein `Strg/Cmd+→`
+  mehr (Umbau 2, Stufe 1); die Nebenbereiche haben keine eigenen Tasten (die Schnellsuche
+  `Strg/Cmd+K` erreicht jede Funktion).
 - **(h) Die Konsole schickt, was man tippt** – das ist ihr Zweck (MDI). Sie steht nur mit
   eingeschalteten Expertenfunktionen da und sagt es darunter; ein Antippen des Verlaufs füllt nur
   das Feld.
@@ -559,7 +575,7 @@ Die Abweichungen und ihr Grund:
 | --------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
 | Bekannter Job von Start bis „Fräsen starten“                          | ≤ 8             | **6 Interaktionen** (`e2e/usability.spec.ts`)                                           |
 | Pause                                                                 | 1               | **1** (PAUSE oben rechts, oder die Leertaste)                                           |
-| Teil im CAM auf dem Tisch antippen: Art, Tiefe und Maße in Reichweite | 0 Scroll-Gesten | **0** (`e2e/camflow.spec.ts`: 3 Tipps und 1 Taste, dabei Tiefe 9 und Breite 55 getippt) |
+| Teil im CAM auf dem Tisch antippen: Art, Tiefe und Maße in Reichweite | 0 Scroll-Gesten | **0** – von vornherein, nicht beobachtet: die Hand scrollt nie und tippt nur auf Ziele, die vorher in Reichweite gemessen sind (`e2e/camflow.spec.ts`: 3 Tipps und 1 Taste – Strg+A –, dabei Tiefe 9 und Breite 55 getippt; die getippten Ziffern zählen nicht mit) |
 
 Der Weg mit sechs Interaktionen: _Zuletzt verwendet_ auf Start → Karte des Jobs → ③ Einrichten →
 „X/Y wiederherstellen“ (Halten) → ⑤ Fräsen → „Fräsen starten“ (Halten). Gezählt ist jeder Tipp und
@@ -572,7 +588,11 @@ Das CAM-Panel hat sein eigenes Ziel, gemessen als Ablauf (`e2e/camflow.spec.ts`;
 ein Tipp auf ein Teil auf dem Tisch, danach Art, Tiefe und die Maße des Teils erreichbar, **ohne dass eine Hand scrollt**. Das
 Testwerkzeug tippt nur auf die Mitte eines Bedienelements, das es vorher als erreichbar gemessen hat (innerhalb des Panels und von
 nichts verdeckt); ein Element außer Reichweite lässt den Test scheitern, statt dass der Test dorthin scrollt. Gezählt sind Tipps und
-Tasten; Wheel-Drehungen und Finger-Züge, die die Seite erreichen, zählt ein Zuhörer (null).
+Tasten (getippte Ziffern nicht: „1 Taste“ ist Strg+A); Wheel-Drehungen und Finger-Züge, die die Seite erreichen, zählt ein
+Zuhörer – er liest für diese Hand von vornherein null, denn Klick, Taste und Auswahl erzeugen keines der beiden Ereignisse. Die
+Null heißt, dass der Ablauf keine Geste braucht, nicht, dass ein Zähler eine gesehen und keine gefunden hätte. Was den Test
+scheitern lässt, wenn die Beschwerde zurückkäme, ist die Prüfung der Reichweite vor jedem Tipp und – in den Fällen mit einem
+Tipp auf den Tisch, „Nicht fräsen“, im Blatt und im Touch-Fall – der Stand des Panels am Ende.
 
 ## Was noch offen ist
 

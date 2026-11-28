@@ -1287,7 +1287,7 @@
    * enough for ONE row (60 px), it stays pinned at the half rest too: that is what puts kind and depth in reach there.
    */
   @container cam-workspace (max-width: 699px) {
-    .main > .panel[data-level='half'] .workspace-head {
+    .main > .panel[data-level='half'] .cam-workspace-head {
       position: static;
     }
   }

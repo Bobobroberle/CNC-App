@@ -2875,6 +2875,9 @@ export const de = {
         color: 'Farbe {letter}',
         own: 'eigener Wert',
         varies: 'verschieden',
+        // the two closed states: the field cannot be typed into – the word says so without a tap
+        none: 'nicht gefräst',
+        mixed: 'nur lesbar',
       },
       empty: 'Noch nichts gezeichnet – oben eine Form antippen.',
       none: 'Nichts ausgewählt – ein Teil antippen.',
@@ -2897,6 +2900,7 @@ export const de = {
         'Gravur und Fräsen haben je eine eigene Standardtiefe – eine Zahl für beides wäre mehrdeutig. Die Teile einzeln auswählen.',
       varies: 'verschieden',
       sourceMixed: 'Die Teile haben verschiedene Werte.',
+      sourceOwnSame: 'Eigener Wert bei allen Teilen: {mm} mm',
       resetOfSelection: '{word} der Auswahl: zurücksetzen',
       resetNone: 'Kein Teil der Auswahl hat einen eigenen Wert eingetragen.',
     },

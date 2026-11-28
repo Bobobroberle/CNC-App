@@ -97,7 +97,10 @@ describe('the panels of the toolpath options', () => {
     expect(retract.placeholder).toBe(t('cam.path.fullRetract'));
     // no step: the retract cannot be typed, and says why on a tap
     expect(retract.disabled).toBe(true);
-    expect(screen.getByRole('tooltip').textContent).toBe(t('cam.path.peckRetractNeedsPeck'));
+    expect(retract.closest('[data-reason]')!.getAttribute('data-reason')).toBe(
+      t('cam.path.peckRetractNeedsPeck'),
+    );
+    expect(retract.getAttribute('aria-description')).toBe(t('cam.path.peckRetractNeedsPeck'));
     expect(screen.getByTestId('cam-peck-note').textContent).toBe(
       t('cam.path.peckNote', { min: '0,05' }),
     );

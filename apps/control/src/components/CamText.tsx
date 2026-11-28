@@ -112,7 +112,7 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
 
   return (
     <div className="flex flex-col gap-2" data-testid="cam-text-block">
-      {/* (brought into view it stops below the sticky head: the scroll padding of the panel, `--cam-pinned`) */}
+      {/* (brought into view it stops below the sticky head: the scroll margin of the targets, `--cam-pinned`) */}
       <div
         ref={fields}
         className="flex flex-col gap-2"

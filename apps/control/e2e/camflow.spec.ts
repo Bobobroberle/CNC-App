@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   drawShape,
+  expectReadableHint,
   inReach,
   onStage,
   openApp,
   partDepth,
   partKind,
+  reasonHint,
   restingTable,
   tableSpot,
 } from './helpers';
@@ -18,7 +20,7 @@ import {
  * numbers of the part – has to be IN REACH, with no scroll gesture in between: the control lies inside the panel's visible
  * area, under no pinned head, and a touch at its middle reaches it (`inReach`).
  *
- * What "no scroll gesture" means here, so that it is not a number that is zero because nothing was asked:
+ * What "no scroll gesture" means here – and what carries the weight, so that it is not read as a zero that was measured:
  *   - every tap of the counted part goes through `Hand`, which tapped only at the middle of a control that it had measured
  *     as in reach beforehand – a control that was out of reach fails the test with its box instead of being scrolled to
  *     (`locator.click()`, `fill()` and a bare `selectOption()` would scroll for the test and hide exactly what is measured);
@@ -26,7 +28,14 @@ import {
  *     panel, and a real click would scroll to it;
  *   - the panel's `scrollTop` is read once the panel has settled after the tap on the table (the app brings the card into
  *     view by itself, once, before the hand needs it) and must be the same at the end;
- *   - a page-level listener counts the wheel turns and the finger drags that reach the page: none may.
+ *   - a page-level listener counts the wheel turns and the finger drags that reach the page: none may. **That count is zero
+ *     by construction**: every action of the `Hand` is a mouse click, a key press or a selection, and none of them makes a
+ *     wheel or a touchmove event (the case that checks the counter shows only that an explicit wheel turn would read 1; the
+ *     touch case of e2e/ipad.spec.ts sends a touchstart and a touchend and nothing between). What fails these cases if the
+ *     complaint came back is the reach check before each tap and – where it is asserted: the table flows, "Nicht fräsen", the
+ *     800 × 600 sheet, the touch case – the panel's `scrollTop` at the end. The list case walks the list on purpose and holds
+ *     the row to its place under the finger instead; "verschieden" and the engraving case rest on the reach check alone.
+ *     Digits typed into a field go through `page.keyboard.type` and are not counted as keys: "1 key" is Ctrl+A.
  * Everything runs with the browser's scroll anchoring OFF (`overflow-anchor: none`): the iPad's Safari has none, and
  * Chromium's would hold things in place that the page has to hold itself.
  *
@@ -248,14 +257,6 @@ async function barInReach(page: Page, cam: Locator, what: string) {
   }
 }
 
-/**
- * Whether the reason of a closed control is shown: `Reason` keeps its words in the page for assistive technology all the time
- * (`sr-only`: the browser calls that "visible", a box that clips to nothing) and takes the class away when it opens on a tap
- * or a hover – so what is asked is the class, not `toBeVisible()`
- */
-const reasonShown = async (reason: Locator) =>
-  !((await reason.getAttribute('class')) ?? '').split(/\s+/).includes('sr-only');
-
 /** The number in "… · 6 mm tief" of a row, as a number */
 const depthInRow = async (row: Locator) =>
   Number(
@@ -373,7 +374,7 @@ test('a part picked from the list: its kind and depth are in the pinned bar at o
     await page.waitForTimeout(250);
     // the row is where the finger put it (the card above grew; the panel followed)
     const now = centreOf((await name.boundingBox())!);
-    expect(Math.abs(now.y - at.y), `row ${n} moved under the finger`).toBeLessThan(1.5);
+    expect(Math.abs(now.y - at.y), `row ${n} moved under the finger`).toBeLessThan(0.5);
     // what the row says in words is what the bar holds: the kind, and the number of the depth
     const kind = (await kindOf(cam).locator('option:checked').textContent())!;
     await expect(row.locator('.cam-summary')).toContainText(kind);
@@ -434,7 +435,7 @@ test('"verschieden": several parts that differ – the bar says so, one number t
   expect(await hand.count()).toEqual({ taps: 2, keys: 1, scrolls: 0 });
 });
 
-test('an engraving beside cuts has a depth that can only be read – the bar says why when the pointer comes to it, and the reset still works', async ({
+test('an engraving beside cuts has a depth that can only be read – the bar says why when it is tapped, and the reset still works', async ({
   page,
 }) => {
   const cam = await drawing(page);
@@ -444,7 +445,6 @@ test('an engraving beside cuts has a depth that can only be read – the bar say
   await scrollTo(page, 'end');
   await page.waitForTimeout(150);
   const hand = await Hand.on(page);
-  const reason = cam.locator('.cam-bar [data-slot="reason-text"]').first();
 
   // everything, with a key: one number would mean two things, so the depth is read-only
   await hand.press('Control+a');
@@ -454,11 +454,15 @@ test('an engraving beside cuts has a depth that can only be read – the bar say
   await expect(depthOf(cam)).toHaveAttribute('placeholder', 'verschieden');
   await expect(bar(cam).locator('.cam-bar-dcap')).toHaveText('Fräs-/Gravurtiefe (mm)');
   await expect(bar(cam).getByTestId('cam-bar-source')).toContainText('eigene Standardtiefe');
-  // the pointer on the closed field opens the reason (with a mouse a hover opens it as well as a click, so this does not tell them apart – by touch it did not open in a one-off probe, catalog cam-ux18)
-  await page.mouse.move(2, 2); // (the pointer away from the bar: a hover opens the reason as well)
-  await expect.poll(() => reasonShown(reason)).toBe(false);
+  // a tap on the closed field says why: the hint of the app's ReasonLayer, which is in the page only while it is shown (by touch:
+  // the last cases of e2e/ipad.spec.ts)
+  await page.mouse.move(2, 2);
+  await expect(reasonHint(page)).toHaveCount(0);
   await hand.tapAt(centreOf((await depthOf(cam).boundingBox())!));
-  await expect.poll(() => reasonShown(reason)).toBe(true);
+  await expectReadableHint(
+    page,
+    /Gravur und Fräsen haben je eine eigene Standardtiefe.*einzeln auswählen\./,
+  );
   // the reset is no number, it goes through: the engraving is cut to the drawing's 1 mm again
   const reset = bar(cam).getByTestId('cam-bar-reset');
   await expect(reset).toBeEnabled();
@@ -468,7 +472,7 @@ test('an engraving beside cuts has a depth that can only be read – the bar say
   expect(await hand.count()).toEqual({ taps: 2, keys: 1, scrolls: 0 });
 });
 
-test('"Nicht fräsen": the part has no depth – the bar says why when the pointer comes to it – and the program no longer cuts it', async ({
+test('"Nicht fräsen": the part has no depth – the bar says why when it is tapped – and the program no longer cuts it', async ({
   page,
 }) => {
   const cam = await drawing(page);
@@ -493,12 +497,11 @@ test('"Nicht fräsen": the part has no depth – the bar says why when the point
     'Nicht fräsen – dieses Teil hat keine Tiefe.',
   );
   await expect(bar(cam).getByTestId('cam-bar-reset')).toBeDisabled();
-  // the pointer on the closed field opens the reason (with a mouse a hover opens it as well as a click, so this does not tell them apart – by touch it did not open in a one-off probe, catalog cam-ux18)
-  const reason = cam.locator('.cam-bar [data-slot="reason-text"]').first();
-  await page.mouse.move(2, 2); // (the pointer away from the bar: a hover opens the reason as well)
-  await expect.poll(() => reasonShown(reason)).toBe(false);
+  // a tap on the closed field says why (the hint is in the page only while it is shown)
+  await page.mouse.move(2, 2);
+  await expect(reasonHint(page)).toHaveCount(0);
   await hand.tapAt(centreOf((await field.boundingBox())!));
-  await expect.poll(() => reasonShown(reason)).toBe(true);
+  await expectReadableHint(page, 'Nicht fräsen – dieses Teil hat keine Tiefe.');
   // the program has nothing of A any more
   expect(Math.min(...xs(await program(page)))).toBeGreaterThan(40);
   // and the part is cut again with a kind taken back

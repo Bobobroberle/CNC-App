@@ -69,7 +69,10 @@ export type BarDepth =
   | {
       mode: 'edit';
       word: BarWord;
-      /** What every part has in common, where all of them agree: the one number and where it comes from */
+      /**
+       * What every part has in common, where all of them agree: the one number and where it comes from. Null where they
+       * do not – and then `value` says whether all of them have the same depth of their own all the same
+       */
       info: DepthInfo | null;
       /** The own depth that all parts have, if they all have the same – the text of the field; else nothing */
       value: number | undefined;
@@ -153,7 +156,13 @@ function depthOf(
     value,
     placeholder: agree ? depthText(first.inherited) : t('cam.bar.varies'),
     varies: !agree && value === undefined,
-    source: agree ? depthSourceText(first) : t('cam.bar.sourceMixed'),
+    // (the same own number over different defaults – a colour on one part – is one value: only the defaults they
+    // would fall back to differ, and that is not what the field shows)
+    source: agree
+      ? depthSourceText(first)
+      : value !== undefined
+        ? t('cam.bar.sourceOwnSame', { mm: depthText(value) })
+        : t('cam.bar.sourceMixed'),
     reset,
   };
 }

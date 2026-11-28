@@ -9,6 +9,7 @@ import {
   type BarWord,
 } from '../lib/camBar';
 import { DEPTH_NAME, depthText } from '../lib/camDepth';
+import { COLOR_LIMITS } from '../lib/camGroups';
 import { colorLetter } from './CamColors';
 import { useCam } from '../store/cam';
 import { useWorkshop } from '../store/workshop';
@@ -17,19 +18,26 @@ import { Button } from '../ui/button';
 import { NativeSelect } from '../ui/native-select';
 import type { OperationKind } from '@lowrider/cam';
 
-/** The short word for where a depth comes from – "Standard", "Farbe A", "eigener Wert" – beside the field where there is no room for the sentence */
-function tagOf(depth: Extract<BarDepth, { mode: 'edit' }>): string {
+/**
+ * The short word for what the depth is – "Standard", "Farbe A", "eigener Wert", and for the two states where the field
+ * cannot be typed into "nicht gefräst" / "nur lesbar" – beside the field where there is no room for the sentence. It is in
+ * the slot in every state, so the slot never changes its size.
+ */
+function tagOf(depth: BarDepth): string {
+  if (depth.mode === 'none') return t('cam.bar.tag.none');
+  if (depth.mode === 'mixed') return t('cam.bar.tag.mixed');
   const info = depth.info;
-  if (info === null) return t('cam.bar.tag.varies');
+  // (no common source: the same number of its own for all of them – only what they would fall back to differs – or none)
+  if (info === null) return t(depth.value !== undefined ? 'cam.bar.tag.own' : 'cam.bar.tag.varies');
   if (info.source === 'part') return t('cam.bar.tag.own');
   if (info.source === 'color') return t('cam.bar.tag.color', { letter: colorLetter(info.color!) });
   return t('cam.bar.tag.drawing');
 }
 
 /** A bar that is a message: nothing drawn, nothing selected, only registration holes */
-function Message({ lead, more, find }: { lead: string; more?: string; find?: string }) {
+function Message({ lead, more }: { lead: string; more?: string }) {
   return (
-    <p className="cam-bar-message" aria-live="polite" data-find={find}>
+    <p className="cam-bar-message" aria-live="polite">
       <span className="cam-bar-lead">{lead}</span>
       {more ? <span className="cam-bar-more">{more}</span> : null}
     </p>
@@ -94,15 +102,15 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
         bare
         label={{ text: depthName }}
         value={depth.value}
-        min={0.01}
+        min={COLOR_LIMITS.depth.min}
+        max={COLOR_LIMITS.depth.max}
         placeholder={depth.placeholder}
         describedBy={sourceId}
         onChange={(value) => cam.setItems(bar.ids, { depth: value })}
       />
     );
   })();
-  const source =
-    depth.mode === 'edit' ? depth.source : depth.mode === 'none' ? depth.reason : depth.reason;
+  const source = depth.mode === 'edit' ? depth.source : depth.reason;
   return (
     <>
       <span className="cam-bar-who" aria-live="polite" title={who}>
@@ -134,14 +142,14 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
       >
         <span className="cam-bar-dstack">
           {/* the unit stands with the word, so the field itself can be as narrow as its number */}
-          <span className="cam-bar-dcap" title={caption}>
-            {caption} ({t('cam.deep')})
+          {/* (where the word is too long for the place it is the word that is cut short, never the unit) */}
+          <span className="cam-bar-dcap" title={`${caption} (${t('cam.deep')})`}>
+            <span className="cam-bar-dword">{caption}</span>{' '}
+            <span className="cam-bar-dunit">({t('cam.deep')})</span>
           </span>
-          {depth.mode === 'edit' ? (
-            <span className="cam-bar-tag" aria-hidden="true">
-              {tagOf(depth)}
-            </span>
-          ) : null}
+          <span className="cam-bar-tag" aria-hidden="true">
+            {tagOf(depth)}
+          </span>
         </span>
         {/* (the anchor of the quick search is on the box of the field: the group around it has no box of its own) */}
         <span className="cam-bar-field" data-find="cam-depth">

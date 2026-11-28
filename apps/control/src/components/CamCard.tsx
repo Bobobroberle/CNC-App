@@ -599,7 +599,7 @@ export function CamCard() {
 
   return (
     <div className="workspace" data-testid="cam-card" ref={root}>
-      <div className="workspace-head" ref={pinnedHead}>
+      <div className="workspace-head cam-workspace-head" ref={pinnedHead}>
         {/* (in a wide sheet the head's row is shared with the bar and the name is cut to its icon – the name stays for
             assistive technology and as the tooltip) */}
         <Button

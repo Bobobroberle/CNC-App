@@ -29,6 +29,17 @@ function luminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
+/** `fg` laid over `bg` at `alpha`, as the browser blends it (sRGB, per channel) */
+function mix(fg: string, bg: string, alpha: number): string {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const out = [1, 3, 5].map((i) =>
+    Math.round(channel(fg, i) * alpha + channel(bg, i) * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0'),
+  );
+  return `#${out.join('')}`;
+}
+
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
@@ -37,7 +48,7 @@ function contrast(a: string, b: string): number {
 describe.each([
   ['dark', dark],
   ['light', light],
-])('the %s theme', (_name, theme) => {
+])('the %s theme', (name, theme) => {
   const on = (fg: string, bg: string) => contrast(theme[fg]!, theme[bg]!);
 
   it('writes text at 7:1 or more on the page, on cards and on raised surfaces', () => {
@@ -59,6 +70,15 @@ describe.each([
     ]) {
       expect(on(sign, '--card'), sign).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('keeps the number in force in a field that holds none of its own – its placeholder in the bar – at 4.5:1 on the field', () => {
+    // (the number input is `--background` in the light theme and `--input` at 32 % over it in the dark one)
+    const field =
+      name === 'dark'
+        ? mix(theme['--input']!, theme['--background']!, 0.32)
+        : theme['--background']!;
+    expect(contrast(theme['--muted-foreground']!, field)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('labels its solid controls at 4.5:1: the primary action, a confirmed state, NOT-HALT', () => {
@@ -241,6 +261,7 @@ describe('the words of the bar of the selection and of a row of the list', () =>
     }),
   );
   const bodyOf = (selector: string) => rules.find((r) => r.selector === selector)?.body;
+  const PLACEHOLDER = ".cam-bar-field [data-slot='input']::placeholder";
 
   it('are the plain text colour – the muted one is 3.6:1 on the fill of a selected row – and never faded', () => {
     // the bar sets the colour once for everything in it (its words, its captions, its sentences), a row's summary for itself
@@ -252,8 +273,18 @@ describe('the words of the bar of the selection and of a row of the list', () =>
     expect(rules.length).toBeGreaterThan(10);
     for (const rule of rules) {
       expect(rule.body, rule.selector).not.toMatch(/opacity/);
+      // (the one exception: the number in force in the field, below)
+      if (rule.selector === PLACEHOLDER) continue;
       expect(rule.body, rule.selector).not.toMatch(/muted/);
     }
+  });
+
+  it('lays the number in force in the field – its placeholder – in the muted colour at its full strength, never faded', () => {
+    // the field's usual 72 % of it is 3.65:1 (light) / 3.9:1 (dark); in a wide sheet this is the only place the number stands
+    const body = bodyOf(PLACEHOLDER);
+    expect(body).toBeDefined();
+    expect(body).toMatch(/color:\s*var\(--muted-foreground\)\s*;/);
+    expect(body).not.toMatch(/color-mix|opacity|rgba?\(|\/\s*\d/);
   });
 
   it('is as tall in every state through one token – a fixed height, a different token in the wide sheet', () => {
@@ -274,5 +305,59 @@ describe('the words of the bar of the selection and of a row of the list', () =>
         ).toBe(true);
       }
     }
+  });
+});
+
+describe('the head of a workspace', () => {
+  // The drawing's head carries a bar and is laid out by the room (a grid, its title clipped in a wide sheet); the series
+  // flow replaces the drawing in the same panel with a head of its own – a row, a title – that none of that may reach.
+  const styles = (file: string) => readFileSync(join(__dirname, '../src/styles', file), 'utf8');
+  const source = (file: string) => readFileSync(join(__dirname, '../src/components', file), 'utf8');
+  const rooms = styles('rooms.css');
+  const shell = styles('shell.css');
+
+  /** The text between the braces of the first block that opens with `head` */
+  function block(text: string, head: string): string {
+    const start = text.indexOf(head);
+    expect(start, head).toBeGreaterThan(-1);
+    let depth = 0;
+    for (let i = text.indexOf('{', start); i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}' && --depth === 0) return text.slice(text.indexOf('{', start) + 1, i);
+    }
+    throw new Error(`no end of ${head}`);
+  }
+  const names = (text: string) =>
+    [...text.matchAll(/([^{}]*)\{[^{}]*\}/g)].map((m) =>
+      m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+    );
+
+  it('marks the drawing’s head with a class of its own, and the series flow’s head has none of it', () => {
+    expect(source('CamCard.tsx')).toMatch(/className="workspace-head cam-workspace-head"/);
+    expect(source('SeriesCard.tsx')).toMatch(/className="workspace-head"/);
+    expect(source('SeriesCard.tsx')).not.toMatch(/cam-workspace-head/);
+  });
+
+  it('keeps the shared head a row – the grid, the areas and the clip belong to the drawing’s head', () => {
+    expect(block(rooms, '\n.workspace-head {')).toMatch(/display:\s*flex/);
+    expect(block(rooms, '\n.workspace-head {')).not.toMatch(/grid-/);
+    expect(block(rooms, '\n.workspace-head h2 {')).toMatch(/flex:\s*1/);
+    expect(block(rooms, '\n.workspace-head h2 {')).not.toMatch(
+      /grid-area|clip-path|position:\s*absolute/,
+    );
+    expect(block(rooms, '\n.cam-workspace-head {')).toMatch(/display:\s*grid/);
+    expect(block(rooms, '\n.cam-workspace-head h2 {')).toMatch(/grid-area:\s*title/);
+  });
+
+  it('clips the title in a wide sheet only on the drawing’s head', () => {
+    const wide = block(rooms, '@container cam-workspace (min-width: 700px)');
+    expect(wide).toMatch(/clip-path/);
+    expect(names(wide)).toContain('.cam-workspace-head h2');
+    for (const selector of names(wide)) expect(selector, selector).not.toMatch(/\.workspace-head/);
+  });
+
+  it('lets only the drawing’s head scroll away in a narrow sheet at the half rest', () => {
+    const narrow = block(shell, '@container cam-workspace (max-width: 699px)');
+    expect(names(narrow)).toEqual([".main > .panel[data-level='half'] .cam-workspace-head"]);
   });
 });

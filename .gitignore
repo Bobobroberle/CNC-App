@@ -9,3 +9,6 @@ test-results/
 .vite/
 release/
 __pycache__/
+
+# a stray redirect target once committed by mistake
+apps/control/out.txt

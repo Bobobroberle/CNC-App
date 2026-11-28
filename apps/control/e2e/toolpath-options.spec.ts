@@ -579,8 +579,9 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
   const rows = cam.getByTestId('cam-contours').getByRole('listitem');
   // Row 3 selected alone; its kind is changed in the bar at the top of the panel (the finger is there): the panel of a
   // pocket, of a hole, then none comes and goes in the card above the list. What the finger is on – the bar and its two
-  // controls – stays exactly where it is, and no row changes its own height (the rows below the card move with it: that is
-  // below the finger, not under it)
+  // controls – stays exactly where it is, and no OTHER row changes its height (the row of the part whose kind changes can
+  // gain or lose its tab, direction and corner controls; the rows below the card move with it: that is below the finger,
+  // not under it)
   await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await cam.getByRole('button', { name: /^3\. / }).click();
   const kind = await partKind(cam, 3);

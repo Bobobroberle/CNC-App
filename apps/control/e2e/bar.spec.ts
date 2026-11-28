@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   drawShape,
+  expectReadableHint,
   inReach,
   openApp,
   partDepth,
   partKind,
+  reasonHint,
   restingTable,
   selectPart,
   tableSpot,
@@ -20,7 +22,8 @@ import {
  *   - it stays in reach however far the panel is scrolled (the sticky head holds with the container query on the workspace);
  *   - what is typed in it is what the program is cut with – for one part and for several, one step of undo for a set;
  *   - the states that say "no": parts that are not cut, an engraving beside cuts.
- * Four parts, in work mm:  A: rectangle 0 0 40 20 · B: rectangle 100 40 130 70 · C: circle Ø 20 at 60 100 · D: engraved text.
+ * Three parts, in work mm:  A: rectangle 0 0 40 20 · B: rectangle 100 40 130 70 · C: circle Ø 20 at 60 100 (an engraving is made
+ * by changing the kind of one of them).
  */
 
 const A = { x: 20, y: 10 };
@@ -304,9 +307,15 @@ test('a part that is not cut has no depth: the field is closed, with the reason 
     'Nicht fräsen – dieses Teil hat keine Tiefe.',
   );
   await expect(cam.getByTestId('cam-bar-reset')).toBeDisabled();
-  // a tap on the closed field says why
+  // …the reason is not in the page before a tap (the hint of the app's ReasonLayer exists only while it is shown – the sr-only
+  // words of the old bubble were there all the time, so `toBeVisible()` on them proved nothing)
+  await page.mouse.move(2, 2);
+  await expect(reasonHint(page)).toHaveCount(0);
+  // a tap on the closed field says why: the hint is there with the reason, whole, inside the window, covering no PAUSE
   await field.click({ force: true });
-  await expect(cam.locator('.cam-bar [data-slot="reason-text"]').first()).toBeVisible();
+  await expectReadableHint(page, 'Nicht fräsen – dieses Teil hat keine Tiefe.');
+  // …and the word beside the field says it without a tap (the tag is the one slot in every state; in the side column it is the sentence)
+  await expect(cam.getByTestId('cam-bar-source')).toBeVisible();
   // an engraving beside cuts: "verschieden", read-only – and still the reset
   await (await partKind(cam, 1)).selectOption({ label: 'Außen' });
   await (await partKind(cam, 3)).selectOption({ label: 'Linie gravieren' });
@@ -316,11 +325,52 @@ test('a part that is not cut has no depth: the field is closed, with the reason 
   await expect(cam.locator('.cam-bar input')).toHaveAttribute('placeholder', 'verschieden');
   await expect(cam.locator('.cam-bar-dcap')).toHaveText('Fräs-/Gravurtiefe (mm)');
   await expect(cam.getByTestId('cam-bar-source')).toContainText('eigene Standardtiefe');
+  // the long reason of this state, tapped: the whole sentence, wrapped, inside the window
+  await cam.locator('.cam-bar input').click({ force: true });
+  await expectReadableHint(
+    page,
+    /Gravur und Fräsen haben je eine eigene Standardtiefe.*einzeln auswählen\./,
+  );
   await expect(cam.getByTestId('cam-bar-reset')).toBeEnabled();
   await cam.getByTestId('cam-bar-reset').click();
   await expect(cam.getByTestId('cam-contours').getByRole('listitem').nth(2)).toContainText(
     'Linie gravieren · 1 mm tief',
   );
+});
+
+test('a closed button says why on a tap, wherever it stands: the reset of the bar, undo with nothing drawn', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  const cam = page.getByTestId('cam-card');
+  // nothing drawn: "Rückgängig" is closed with the general reason and is no wrapped button – the browser's hit test skips a
+  // disabled button (`pointer-events: none`), so the layer has to find it by its box
+  const undo = cam.getByRole('button', { name: 'Rückgängig' });
+  await expect(undo).toBeDisabled();
+  await page.mouse.move(2, 2);
+  await expect(reasonHint(page)).toHaveCount(0);
+  await undo.click({ force: true });
+  await expectReadableHint(
+    page,
+    'Dafür fehlt noch eine Voraussetzung – sie steht in dieser Karte.',
+  );
+  // a part with no depth of its own: the reset is closed and says where the number comes from
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
+  const reset = cam.getByTestId('cam-bar-reset');
+  await expect(reset).toBeDisabled();
+  await page.mouse.move(2, 2);
+  await reset.click({ force: true });
+  await expectReadableHint(page, 'Kein eigener Wert eingetragen – es gilt der Wert der Zeichnung.');
+  // a tap elsewhere takes the hint away
+  await page.mouse.click(2, 2);
+  await expect(reasonHint(page)).toHaveCount(0);
+  // an enabled control is never read as a closed one: the reset, once the part has a depth of its own, acts
+  await (await partDepth(cam, 1)).fill('3');
+  await expect(reset).toBeEnabled();
+  await reset.click();
+  await expect(reasonHint(page)).toHaveCount(0);
+  await expect(reset).toBeDisabled();
 });
 
 test('the bar names the depth by the kind of cut and says where its number comes from, in words', async ({
@@ -388,6 +438,60 @@ test.describe('the machine screen (800 × 600)', () => {
     // one number for everything, typed at the half rest
     await cam.locator('.cam-bar input').fill('2');
     expect(deepest(await drawnProgram(page))).toBe(-2);
+  });
+
+  test('the closed states say so in words there, without a tap – and the unit and the number in force are not cut', async ({
+    page,
+  }) => {
+    const cam = await drawing(page, true);
+    const tag = cam.locator('.cam-bar-tag');
+    const first = (await boxes(cam)).bar;
+    // a part that is not cut: the word in the slot, the sentence is not there (the wide row hides it)
+    await (await partKind(cam, 1)).selectOption({ label: 'Nicht fräsen' });
+    await expect(cam.locator('.cam-bar input')).toBeDisabled();
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveText('nicht gefräst');
+    await expect(cam.getByTestId('cam-bar-source')).toBeHidden();
+    // a tap says why, in a hint that is whole in the window (the bar lies in the lower half: the hint lies above it)
+    await cam.locator('.cam-bar input').click({ force: true });
+    await expectReadableHint(page, 'Nicht fräsen – dieses Teil hat keine Tiefe.');
+    // an engraving beside cuts: read-only
+    await (await partKind(cam, 1)).selectOption({ label: 'Außen' });
+    await (await partKind(cam, 3)).selectOption({ label: 'Linie gravieren' });
+    await selectAll(cam);
+    await expect(cam.locator('.cam-bar input')).toBeDisabled();
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveText('nur lesbar');
+    // …in every state the slot is the same box: the bar did not change its size for the words
+    expect((await boxes(cam)).bar).toEqual(first);
+    // the unit stands whole behind the word even where the word ("Fräs-/Gravurtiefe") has to be cut short
+    const at = await cam.locator('.cam-bar-dcap').evaluate((el) => {
+      const r = (e: Element | null) => e!.getBoundingClientRect();
+      const unit = r(el.querySelector('.cam-bar-dunit'));
+      const word = el.querySelector('.cam-bar-dword')!;
+      return {
+        unitRight: unit.right,
+        capRight: r(el).right,
+        unitCut: el.querySelector('.cam-bar-dunit')!.scrollWidth > unit.width + 0.5,
+        wordCut: word.scrollWidth > word.clientWidth,
+        text: el.textContent,
+      };
+    });
+    expect(at.text).toBe('Fräs-/Gravurtiefe (mm)');
+    expect(at.unitRight, JSON.stringify(at)).toBeLessThanOrEqual(at.capRight + 0.5);
+    expect(at.unitCut, JSON.stringify(at)).toBe(false);
+    // the number in force – the placeholder – is the muted colour at its full strength (4.5:1, not the field's 72 % of it)
+    await (await partKind(cam, 3)).selectOption({ label: 'Außen' });
+    await selectPart(cam, 1);
+    const colours = await cam.locator('.cam-bar input').evaluate((input) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--muted-foreground)';
+      document.body.append(probe);
+      const muted = getComputedStyle(probe).color;
+      probe.remove();
+      return { placeholder: getComputedStyle(input, '::placeholder').color, muted };
+    });
+    expect(colours.placeholder).toBe(colours.muted);
   });
 
   test('it is as tall, and its controls are where they are, in every state – at the half rest and at the largest', async ({

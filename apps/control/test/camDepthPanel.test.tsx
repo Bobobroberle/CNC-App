@@ -7,6 +7,7 @@ import { t } from '../src/i18n';
 import { openCam } from '../src/store/camPlace';
 import { useUi } from '../src/store/ui';
 import { cam, items, resetTools, scene } from './camToolsFixtures';
+import { NO_ROW_CONTROLS, rowControls } from './rowControls';
 
 // jsdom has no observers; the segmented controls want them
 class Quiet {
@@ -191,7 +192,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
     // a field that cannot be typed into – the reason is on a tap (a closed field takes none itself) – and the sentence under it
     const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Tiefe Kontur 1 (mm)' });
     expect(input.disabled).toBe(true);
-    expect(bar().querySelector('[data-slot="reason-text"]')!.textContent).toBe(
+    expect(input.closest('[data-reason]')!.getAttribute('data-reason')).toBe(
       'Nicht fräsen – dieses Teil hat keine Tiefe.',
     );
     expect(source().textContent).toBe('Nicht fräsen – dieses Teil hat keine Tiefe.');
@@ -214,8 +215,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
     render(<CamCard />);
     pick(2);
     for (const row of rows()) {
-      expect(row.querySelector('select[aria-label^="Bearbeitung"]')).toBeNull();
-      expect(row.querySelector('input[aria-label*="tiefe"]')).toBeNull();
+      expect(rowControls(row)).toEqual(NO_ROW_CONTROLS);
       expect(row.querySelectorAll('[data-testid="cam-summary"]')).toHaveLength(1);
     }
     expect(rows().map((r) => r.querySelector('[data-testid="cam-summary"]')!.textContent)).toEqual([
@@ -228,6 +228,12 @@ describe('how deep a part is cut, in the bar of the selection', () => {
     expect(rows()[1]!.querySelector('[data-testid="cam-summary"]')!.textContent).toBe(
       'Bohren · 2,5 mm tief',
     );
+    // …and a part that is not cut says "Nicht fräsen" and has no field either ("Tiefe Kontur 1 (mm)" in the bar, in no row)
+    act(() => cam().setItem(plate, { kind: 'none' }));
+    expect(rows()[0]!.querySelector('[data-testid="cam-summary"]')!.textContent).toBe(
+      'Nicht fräsen',
+    );
+    for (const row of rows()) expect(rowControls(row)).toEqual(NO_ROW_CONTROLS);
   });
 
   it('names the values of the whole drawing as defaults – the engraving depth beside the cutting depth, out of "Erweitert"', () => {

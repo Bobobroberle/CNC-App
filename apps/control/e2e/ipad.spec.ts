@@ -6,6 +6,7 @@ import {
   connect,
   drawShape,
   drawThreePlates,
+  expectReadableHint,
   goTo,
   inReach,
   installFakeCameraPi,
@@ -17,6 +18,7 @@ import {
   openDemo,
   openJog,
   partKind,
+  reasonHint,
   rested,
   restingTable,
   seedCamera,
@@ -2484,12 +2486,181 @@ test('a depth typed on the number pad over an own depth replaces it; C gives the
   expect(await lowest()).toBe(-6);
 });
 
+/**
+ * A finger on a SECOND number field while the pad is open: the pad moves to it. (It used to close, because the focus that the pad
+ * gives the new field ended the old field's focus first, and that closed the pad the new field was just given – the new field was
+ * left with no pad and no system keyboard until a second tap.) No "Übernehmen" in between: the depth is typed, a finger comes
+ * down on the width, and the pad is the width's – its text selected, the first key replaces it – while the depth keeps what was
+ * typed and is a field with its own input mode again.
+ */
+test('a finger on a second number field with the pad open moves the pad to it – the first field keeps what was typed', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
+  const cam = page.getByTestId('cam-card');
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
+  const bar = cam.getByTestId('cam-bar');
+  const depth = bar.getByRole('textbox');
+  const width = cam.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true });
+  const pad = page.locator('[data-slot="numpad"]');
+  const shown = pad.locator('[data-slot="numpad-value"]');
+  const label = pad.locator('[data-slot="numpad-label"]');
+  const key = (name: string) => pad.locator(`[data-key="${name}"]`).tap();
+
+  await depth.tap();
+  await expect(pad).toBeVisible();
+  await expect(label).toHaveText('Frästiefe Kontur 1 (mm)');
+  await expect(depth).toBeFocused();
+  // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
+  await page.waitForTimeout(500);
+  await key('7');
+  await expect(depth).toHaveValue('7');
+
+  // a finger on the width, the pad still open on the depth
+  await width.tap();
+  await expect(pad).toBeVisible();
+  await expect(label).toHaveText('Breite (mm)');
+  await expect(width).toBeFocused();
+  await expect(shown).toHaveText('60');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  // the system keyboard stays down for the field the pad serves and is back for the one it left
+  await expect(width).toHaveAttribute('inputmode', 'none');
+  await expect(depth).toHaveAttribute('inputmode', 'decimal');
+  await page.waitForTimeout(500);
+  await key('4');
+  await key('5');
+  await expect(width).toHaveValue('45');
+  await expect(depth).toHaveValue('7');
+  await pad.locator('[data-slot="numpad-done"]').tap();
+  await expect(pad).toHaveCount(0);
+  await expect(width).toHaveAttribute('inputmode', 'decimal');
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
+    'Außen · 7 mm tief',
+  );
+  const box = ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '')
+    .split(',')
+    .map(Number) as [number, number, number, number];
+  expect(Math.round((box[2] - box[0]) * 100) / 100).toBe(45);
+});
+
+/**
+ * The pad shows what the field made of a key, not the text that was asked for: 99 tips of a star are the 32 the star has at most,
+ * and the field says 32 – so does the pad (it showed 99 beside a field that said 32).
+ */
+test('the pad shows the number the field kept: 99 tips of a star are 32 on the field and on the pad', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
+  const cam = page.getByTestId('cam-card');
+  await drawShape(page, 'Stern');
+  const tips = cam.getByTestId('cam-arrange').getByLabel('Spitzen', { exact: true });
+  const pad = page.locator('[data-slot="numpad"]');
+  const shown = pad.locator('[data-slot="numpad-value"]');
+  await expect(tips).toHaveValue('5');
+  await tips.tap();
+  await expect(pad).toBeVisible();
+  await expect(shown).toHaveText('5');
+  await page.waitForTimeout(500);
+  await pad.locator('[data-key="9"]').tap();
+  await expect(tips).toHaveValue('9');
+  await expect(shown).toHaveText('9');
+  await pad.locator('[data-key="9"]').tap();
+  await expect(tips).toHaveValue('32');
+  await expect(shown).toHaveText('32');
+  await expect(cam.getByTestId('cam-contours')).toContainText('Stern mit 32 Spitzen');
+  await pad.locator('[data-slot="numpad-done"]').tap();
+  await expect(pad).toHaveCount(0);
+});
+
+/**
+ * A closed control says why on a real touch. The reason of a disabled control is shown by the app's `ReasonLayer` as a hint over
+ * the page (in the page only while it is shown): a disabled button takes no pointer event, so the layer finds it by its box, and
+ * a closed field wears a wrapper that takes the tap – a disabled <input> hands its parent no click on touch, which is why the
+ * bubble of `Reason` never opened there. Real touches through the DevTools protocol; the hint is whole in the window, covers neither
+ * PAUSE nor NOT-HALT, and no number pad opens on a closed field.
+ */
+async function closedUnderAFinger(page: Page) {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
+  const cam = page.getByTestId('cam-card');
+  const bar = cam.getByTestId('cam-bar');
+  const touch = await Touch.on(page);
+  const touchOn = async (control: Locator) => {
+    const at = await centre(control);
+    await touch.tap(at.x, at.y);
+  };
+  const pad = page.locator('[data-slot="numpad"]');
+  // (on the machine's screen the bar is in the head's one row: there the word of the state is beside the field, not the sentence)
+  const wideRow = page.viewportSize()!.width < 1024;
+  const tag = bar.locator('.cam-bar-tag');
+  // nothing drawn: undo is a closed button of no wrapper – found by its box, since the hit test skips it
+  const undo = cam.getByRole('button', { name: 'Rückgängig' });
+  await expect(undo).toBeDisabled();
+  await expect(reasonHint(page)).toHaveCount(0);
+  await touchOn(undo);
+  await expectReadableHint(
+    page,
+    'Dafür fehlt noch eine Voraussetzung – sie steht in dieser Karte.',
+  );
+  // a part with no depth of its own: the reset of the bar is closed, and says where the number comes from
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
+  await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
+  await cam.getByTestId('cam-contours').getByRole('button', { name: /^1\. / }).tap();
+  await expect(bar).toHaveAttribute('data-numbers', '1');
+  const reset = bar.getByTestId('cam-bar-reset');
+  await expect(reset).toBeDisabled();
+  await touchOn(reset);
+  await expectReadableHint(page, 'Kein eigener Wert eingetragen – es gilt der Wert der Zeichnung.');
+  // "Nicht fräsen": the depth is closed. A finger on it says why – and opens no number pad, no focus
+  const depth = bar.getByRole('textbox');
+  await bar.getByRole('combobox').selectOption('none');
+  await expect(depth).toBeDisabled();
+  await expect(bar.locator('.cam-bar-source')).toHaveText(
+    'Nicht fräsen – dieses Teil hat keine Tiefe.',
+  );
+  if (wideRow) await expect(tag).toHaveText('nicht gefräst');
+  await touchOn(bar.locator('.cam-bar-field'));
+  await expectReadableHint(page, 'Nicht fräsen – dieses Teil hat keine Tiefe.');
+  await expect(pad).toHaveCount(0);
+  await expect(depth).not.toBeFocused();
+  // an engraving beside a cut: read-only. The long reason, whole
+  await bar.getByRole('combobox').selectOption('outside');
+  await cam.getByTestId('cam-contours').getByRole('button', { name: /^2\. / }).tap();
+  await bar.getByRole('combobox').selectOption('on');
+  await cam.getByRole('button', { name: 'Alles auswählen' }).tap();
+  await expect(bar).toHaveAttribute('data-count', '2');
+  await expect(depth).toBeDisabled();
+  if (wideRow) await expect(tag).toHaveText('nur lesbar');
+  await touchOn(depth.locator('xpath=ancestor::*[@data-reason][1]'));
+  await expectReadableHint(
+    page,
+    /Gravur und Fräsen haben je eine eigene Standardtiefe.*einzeln auswählen\./,
+  );
+  await expect(pad).toHaveCount(0);
+  // the hint takes no tap and goes with the next one anywhere else
+  await touch.tap(5, 5);
+  await expect(reasonHint(page)).toHaveCount(0);
+}
+
+test('a closed button or field says why on a finger: a hint, whole in the window – no number pad on a closed field', async ({
+  page,
+}) => {
+  await closedUnderAFinger(page);
+});
+
 test.describe('the machine screen (800 × 600), touched', () => {
   test.use({ viewport: { width: 800, height: 600 } });
   test('the bar in the head row of the sheet: a finger on the depth at the half rest gets the pad, and the field is not under it', async ({
     page,
   }) => {
     await barUnderAFinger(page);
+  });
+  test('a closed button or field says why on a finger in the head row of the sheet – the words of the state stand beside the field', async ({
+    page,
+  }) => {
+    await closedUnderAFinger(page);
   });
 });
 

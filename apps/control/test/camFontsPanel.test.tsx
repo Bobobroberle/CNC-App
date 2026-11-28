@@ -11,6 +11,7 @@ import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
 import { useWorkshop } from '../src/store/workshop';
+import { headStyle } from './stickyHead';
 
 // jsdom has no observers; the segmented controls want them
 class Quiet {
@@ -262,8 +263,10 @@ describe('what a text needs is brought into view where the panel lies before it'
     </div>
   );
   const tile = () => fireEvent.click(button(t('cam.shapes.text')));
+  let head: ReturnType<typeof headStyle>;
   beforeEach(() => {
     scene();
+    head = headStyle();
     into.mockClear();
     fieldsTop = 100;
     noteTop = 100;
@@ -282,6 +285,7 @@ describe('what a text needs is brought into view where the panel lies before it'
   });
   afterEach(() => {
     cleanup();
+    head.remove();
     vi.restoreAllMocks();
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
@@ -310,6 +314,14 @@ describe('what a text needs is brought into view where the panel lies before it'
     render(panel());
     tile();
     expect(into).toHaveBeenCalledTimes(1);
+  });
+
+  it('a head that scrolls away with the panel (a narrow sheet at its half rest) covers nothing: the same place is in sight', () => {
+    head.set('static');
+    fieldsTop = 20;
+    render(panel());
+    tile();
+    expect(into).not.toHaveBeenCalled();
   });
 
   it('not for a text taken up by a tap on its row (the row stays where the finger put it), nor for one that has a note', () => {
