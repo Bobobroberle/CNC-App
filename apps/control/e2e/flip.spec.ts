@@ -1,5 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { boardToWork, drawShape, goTo, hold, jobView, openDemo, startJob } from './helpers';
+import {
+  boardToWork,
+  drawShape,
+  goTo,
+  hold,
+  jobView,
+  openDemo,
+  partDepth,
+  partKind,
+  startJob,
+} from './helpers';
 
 // Machining a part from both sides, on the simulated machine of the demo: the
 // drawing with its two sides, the front program, turning the board over,
@@ -63,10 +73,10 @@ async function drawTwoSided(page: Page) {
   });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '90', 'Y Mitte (mm)': '90' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '160', 'Y Mitte (mm)': '100' });
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('pocket');
-  await cam.getByLabel('Bearbeitung Kontur 3').selectOption('pocket');
-  await cam.getByLabel('Tiefe Kontur 2 (mm)').fill('3');
-  await cam.getByLabel('Tiefe Kontur 3 (mm)').fill('3');
+  await (await partKind(cam, 2)).selectOption('pocket');
+  await (await partKind(cam, 3)).selectOption('pocket');
+  await (await partDepth(cam, 2)).fill('3');
+  await (await partDepth(cam, 3)).fill('3');
   return cam;
 }
 
@@ -118,17 +128,17 @@ test('both sides with the camera: front, turn the part, find its holes, back', a
 
   // Front and back that cut through together where they overlap are named, with their rows:
   // the plate as a 6 mm pocket from the back under a 7 mm pocket in the front.
-  await cam.getByLabel('Bearbeitung Kontur 1').selectOption('pocket');
+  await (await partKind(cam, 1)).selectOption('pocket');
   await cam.getByLabel('Seite Kontur 2').selectOption('front');
-  await cam.getByLabel('Tiefe Kontur 2 (mm)').fill('7');
+  await (await partDepth(cam, 2)).fill('7');
   await expect(notes).toContainText(
     'Kontur 2 (Vorderseite) und Kontur 1 (Rückseite) überlappen und sind zusammen 1 mm tiefer',
   );
-  await cam.getByLabel('Tiefe Kontur 2 (mm)').fill('3');
+  await (await partDepth(cam, 2)).fill('3');
   await expect(notes).toHaveCount(0);
   // The outline goes through from the back instead, held by tabs.
-  await cam.getByLabel('Bearbeitung Kontur 1').selectOption('outside');
-  await cam.getByLabel('Tiefe Kontur 1 (mm)').fill('12,5');
+  await (await partKind(cam, 1)).selectOption('outside');
+  await (await partDepth(cam, 1)).fill('12,5');
   await expect(cam.getByRole('checkbox', { name: 'Haltestege' }).first()).toBeChecked();
   await expect(notes).toHaveCount(0);
 
@@ -249,7 +259,7 @@ test('both sides on pins, over the front edge, the front turned to the board fir
   await cam.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
   await cam.getByLabel('Seite Kontur 1').selectOption('back');
   await cam.getByLabel('Seite Kontur 3').selectOption('back');
-  await cam.getByLabel('Tiefe Kontur 1 (mm)').fill('12,5');
+  await (await partDepth(cam, 1)).fill('12,5');
   await cam.getByLabel('Materialdicke (mm)').fill('12');
   // Turned over its front edge this time: the holes go in front of and behind the plate.
   const sides = page.getByTestId('cam-sides');

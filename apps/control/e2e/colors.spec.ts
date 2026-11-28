@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, goTo, inReach, openApp, seedTools, tableSpot } from './helpers';
+import {
+  drawShape,
+  goTo,
+  inReach,
+  openApp,
+  partDepth,
+  partKind,
+  seedTools,
+  tableSpot,
+} from './helpers';
 
 /**
  * Colour groups ("Farbgruppen"): four colours A–D, a part has at most one, and a colour holds the depth, the
@@ -42,7 +51,7 @@ async function drawPlateAndCircle(page: Page) {
   const cam = page.getByTestId('cam-card');
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('on');
+  await (await partKind(cam, 2)).selectOption('on');
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
   return cam;
 }
@@ -91,17 +100,17 @@ test('a colour gives its parts one depth, a part with a depth of its own keeps i
 
   // A depth for the colour: every part of it is cut to it
   await openColors(cam);
-  await colourField(cam, 'Tiefe (mm) von Farbe A').fill('3');
+  await colourField(cam, 'Frästiefe (mm) von Farbe A').fill('3');
   const three = await drawnProgram(page);
   expect(three).not.toBe(plain);
   expect(Math.min(...zs(three))).toBe(-3);
   expect(zs(three)).not.toContain(-6);
   // the rows show it as what they are cut to where they have no depth of their own
-  await expect(cam.getByLabel('Tiefe Kontur 1 (mm)')).toHaveAttribute('placeholder', '3');
-  await expect(cam.getByLabel('Tiefe Kontur 2 (mm)')).toHaveAttribute('placeholder', '3');
+  await expect(await partDepth(cam, 1)).toHaveAttribute('placeholder', '3');
+  await expect(await partDepth(cam, 2)).toHaveAttribute('placeholder', '3');
 
   // A part with a depth of its own keeps it: the second part 4 mm, the first still the colour's 3
-  await cam.getByLabel('Tiefe Kontur 2 (mm)').fill('4');
+  await (await partDepth(cam, 2)).fill('4');
   const own = zs(await drawnProgram(page));
   expect(own).toContain(-3);
   expect(own).toContain(-4);
@@ -109,7 +118,7 @@ test('a colour gives its parts one depth, a part with a depth of its own keeps i
   expect(own).not.toContain(-6);
 
   // Taking its own away brings the colour's back; giving the colour up brings the drawing's
-  await cam.getByLabel('Tiefe Kontur 2 (mm)').fill('');
+  await (await partDepth(cam, 2)).fill('');
   expect(Math.min(...zs(await drawnProgram(page)))).toBe(-3);
   await cam.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
   await choice(cam).selectOption('');
@@ -225,7 +234,7 @@ test('the card lists the colours in use below the list – closed until opened o
   // Every control of the card is a full target; the number pad comes by `inputMode` as everywhere
   const card = page.getByTestId('cam-color-c');
   for (const control of [
-    card.getByRole('textbox', { name: 'Tiefe (mm) von Farbe C', exact: true }),
+    card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe C', exact: true }),
     card.getByRole('textbox', { name: 'Gravurtiefe (mm) von Farbe C', exact: true }),
     card.getByRole('combobox', { name: 'Laufrichtung von Farbe C', exact: true }),
     card.getByRole('combobox', { name: 'Werkzeug von Farbe C', exact: true }),
@@ -235,7 +244,7 @@ test('the card lists the colours in use below the list – closed until opened o
     expect(box.width).toBeGreaterThanOrEqual(47.5);
   }
   await expect(
-    card.getByRole('textbox', { name: 'Tiefe (mm) von Farbe C', exact: true }),
+    card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe C', exact: true }),
   ).toHaveAttribute('inputmode', 'decimal');
   // …and the tab defaults under "Mehr Optionen"
   await card.getByTestId('depth-more-camColorC').locator('[data-fold-trigger]').first().click();
@@ -281,11 +290,11 @@ test('the tab defaults of a colour reach the parts: the places on the table and 
   // the panel of the part: the colour's count is what it follows (the placeholder), its own value goes over it
   await cam.getByTestId('cam-tabs-open').first().click();
   const panel = cam.getByTestId('cam-tabs');
-  await expect(panel.getByRole('textbox', { name: 'Anzahl', exact: true })).toHaveAttribute(
+  await expect(panel.getByRole('textbox', { name: 'Anzahl Stege', exact: true })).toHaveAttribute(
     'placeholder',
     '2',
   );
-  await panel.getByRole('textbox', { name: 'Anzahl', exact: true }).fill('3');
+  await panel.getByRole('textbox', { name: 'Anzahl Stege', exact: true }).fill('3');
   await expect.poll(count).toBe(3);
 });
 
@@ -362,14 +371,14 @@ test('undo brings the colour and what it set back – step by step – and redo 
   await pick(cam, 1);
   await choice(cam).selectOption('a');
   await openColors(cam);
-  await colourField(cam, 'Tiefe (mm) von Farbe A').fill('3');
+  await colourField(cam, 'Frästiefe (mm) von Farbe A').fill('3');
   const three = await drawnProgram(page);
   // (the colour's part is cut to 3 mm; the other plate has no colour and goes on to the drawing's 6)
   expect(zs(three)).toContain(-3);
   expect(three).not.toBe(plain);
   // a number being typed is one step: back at once to the colour without a value
   await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(colourField(cam, 'Tiefe (mm) von Farbe A')).toHaveValue('');
+  await expect(colourField(cam, 'Frästiefe (mm) von Farbe A')).toHaveValue('');
   expect(await drawnProgram(page)).toBe(plain);
   await expect(page.getByTestId('cam-color-pill')).toHaveCount(1);
   // …the step of the colour itself
@@ -380,7 +389,7 @@ test('undo brings the colour and what it set back – step by step – and redo 
   await page.getByRole('button', { name: 'Wiederholen' }).click();
   await page.getByRole('button', { name: 'Wiederholen' }).click();
   await expect(page.getByTestId('cam-color-pill')).toHaveCount(1);
-  await expect(colourField(cam, 'Tiefe (mm) von Farbe A')).toHaveValue('3');
+  await expect(colourField(cam, 'Frästiefe (mm) von Farbe A')).toHaveValue('3');
   expect(await drawnProgram(page)).toBe(three);
 });
 
@@ -393,7 +402,7 @@ test('a project file keeps the colours: saved, emptied, opened again – the sam
   await pick(cam, 1);
   await choice(cam).selectOption('a');
   await openColors(cam);
-  await colourField(cam, 'Tiefe (mm) von Farbe A').fill('3');
+  await colourField(cam, 'Frästiefe (mm) von Farbe A').fill('3');
   await pick(cam, 2);
   await choice(cam).selectOption('b');
   await cam
@@ -420,7 +429,7 @@ test('a project file keeps the colours: saved, emptied, opened again – the sam
   await expect(rows(cam)).toHaveCount(2);
   await expect(page.getByTestId('cam-color-pill')).toHaveCount(2);
   await openColors(cam);
-  await expect(colourField(cam, 'Tiefe (mm) von Farbe A')).toHaveValue('3');
+  await expect(colourField(cam, 'Frästiefe (mm) von Farbe A')).toHaveValue('3');
   expect(await drawnProgram(page)).toBe(made);
   // "Rückgängig" brings the empty drawing back – with no colours
   await page.getByRole('button', { name: 'Rückgängig' }).click();
@@ -471,7 +480,7 @@ test('the machine screen (800 × 600): the choice and the card are in reach in t
   await openColors(cam);
   const card = page.getByTestId('cam-color-a');
   for (const control of [
-    card.getByRole('textbox', { name: 'Tiefe (mm) von Farbe A', exact: true }),
+    card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe A', exact: true }),
     card.getByRole('combobox', { name: 'Laufrichtung von Farbe A', exact: true }),
     card.getByRole('combobox', { name: 'Werkzeug von Farbe A', exact: true }),
   ]) {
@@ -482,7 +491,7 @@ test('the machine screen (800 × 600): the choice and the card are in reach in t
     expect(where.box.height).toBeGreaterThanOrEqual(47.5);
   }
   // Typed in the sheet: the depth reaches the program
-  await colourField(cam, 'Tiefe (mm) von Farbe A').fill('2,5');
+  await colourField(cam, 'Frästiefe (mm) von Farbe A').fill('2,5');
   expect(zs(await drawnProgram(page))).toContain(-2.5);
 });
 

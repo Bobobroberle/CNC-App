@@ -230,3 +230,21 @@ describe('a hidden part in the list of a drawing', () => {
     expect(row?.body).toMatch(/border-style:\s*dashed/);
   });
 });
+
+describe('the words of the depth in a row of the list', () => {
+  const rooms = readFileSync(join(__dirname, '../src/styles/rooms.css'), 'utf8');
+  const bodyOf = (selector: string) =>
+    new RegExp(`(?:^|\\})\\s*${selector.replace('.', '\\.')}\\s*\\{([^{}]*)\\}`, 'm').exec(
+      rooms,
+    )?.[1];
+
+  it('are the plain text colour – the muted one is 3.6:1 on the fill of a selected row – and never faded', () => {
+    for (const selector of ['.cam-depth-label', '.cam-depth-source']) {
+      const body = bodyOf(selector);
+      expect(body, selector).toBeDefined();
+      expect(body, selector).toMatch(/color:\s*var\(--foreground\)/);
+      expect(body, selector).not.toMatch(/opacity/);
+    }
+    expect(bodyOf('.cam-depth')).not.toMatch(/opacity/);
+  });
+});

@@ -6,9 +6,17 @@ import {
   type Relief,
   type Side,
 } from '@lowrider/cam';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { camKey, typingInto } from '../lib/camKeys';
+import {
+  DEPTH_CAPTION,
+  DEPTH_NAME,
+  depthInfo,
+  depthResetReason,
+  depthSourceText,
+  depthText,
+} from '../lib/camDepth';
 import { colorOf, effective } from '../lib/camGroups';
 import { isSelected, partsOf } from '../lib/camItems';
 import { wishedPlace } from '../lib/camOrder';
@@ -170,7 +178,9 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
   // (what the cards above the list make of any change of the selection – all of it, not only this row's box)
   const selection = useCam((s) => s.selected);
   const cam = useCam.getState();
-  const usual = eff.inherited;
+  // How deep the part is cut and where that comes from – none for a part that is not cut
+  const depth = depthInfo(item, colors, settings);
+  const sourceId = useId();
   // The box is tapped where it is, again and again. What grows or shrinks above it with the selection (the card
   // of the selection, the align panel) or with the eye (a part of a set hidden takes the align panel away, shown
   // it brings it back) must not take the row from under the finger: after the change it goes back to where it
@@ -260,21 +270,6 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
           </option>
         ))}
       </NativeSelect>
-      {item.kind === 'none' ? (
-        <span />
-      ) : (
-        <span className="cam-depth">
-          <NumberField
-            bare
-            label={{ text: t('cam.depthOf', { n }) }}
-            value={item.depth}
-            min={0.01}
-            placeholder={mm(usual)}
-            onChange={(depth) => cam.setItem(item.id, { depth })}
-          />
-          <span className="text-muted-foreground text-sm">{t('cam.deep')}</span>
-        </span>
-      )}
       <Button
         variant="outline"
         size="sm"
@@ -283,6 +278,54 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
       >
         ×
       </Button>
+      {/* How deep it is cut: the one field that says so, named by the kind of cut, with where its number comes from and
+          a reset that is always there – closed, with its reason, while the part has no depth of its own. Every state of
+          it is the same height (a part that is not cut keeps the place), so nothing in the row moves with the depth. */}
+      {depth === null ? (
+        <div className="cam-depth" data-testid="cam-depth" data-find="cam-depth" data-source="none">
+          <span className="cam-depth-source cam-depth-none">{t('cam.depthNone')}</span>
+        </div>
+      ) : (
+        <div
+          className="cam-depth"
+          data-testid="cam-depth"
+          data-find="cam-depth"
+          data-word={depth.word}
+          data-source={depth.source}
+        >
+          <span className="cam-depth-label" aria-hidden="true">
+            {t(DEPTH_CAPTION[depth.word])}
+          </span>
+          <span className="cam-depth-field">
+            {/* An own depth is the value of the field; with none the number it would have is the placeholder – focusing
+                or leaving the field writes nothing, only typing does */}
+            <NumberField
+              bare
+              label={{ text: t(DEPTH_NAME[depth.word], { n }) }}
+              value={item.depth}
+              min={0.01}
+              placeholder={depthText(depth.inherited)}
+              describedBy={sourceId}
+              onChange={(value) => cam.setItem(item.id, { depth: value })}
+            />
+            <span className="text-muted-foreground text-sm">{t('cam.deep')}</span>
+          </span>
+          <Button
+            variant="outline"
+            className="cam-depth-reset"
+            aria-label={t('cam.depthResetOf', { word: t(DEPTH_CAPTION[depth.word]), n })}
+            data-testid="cam-depth-reset"
+            disabled={!depth.own}
+            reason={depthResetReason(depth)}
+            onClick={() => cam.setItem(item.id, { depth: undefined })}
+          >
+            {t('cam.depthReset')}
+          </Button>
+          <span id={sourceId} className="cam-depth-source" title={depthSourceText(depth)}>
+            {depthSourceText(depth)}
+          </span>
+        </div>
+      )}
       {through(item.kind) || hasCorners(item) || hasDirection(item) || sided || showTool ? (
         <div className="cam-options">
           {sided ? (
@@ -706,12 +749,21 @@ export function CamCard() {
               ))}
           </NativeSelect>
         </Field>
+        {/* The depth every part is cut to that has none of its own and none from its colour – for a cut, and for an
+            engraving beside it (the two are told apart by their words) */}
         <div className="grid grid-cols-2 gap-2">
           <NumberField
             label="cam.depth"
+            find="cam-default-depth"
             value={settings.depth}
             min={0.01}
             onChange={(depth) => depth !== undefined && set({ depth })}
+          />
+          <NumberField
+            label="cam.engraveDepth"
+            value={settings.engraveDepth}
+            min={0.01}
+            onChange={(engraveDepth) => engraveDepth !== undefined && set({ engraveDepth })}
           />
           <NumberField
             label="cam.feed"
@@ -734,12 +786,6 @@ export function CamCard() {
         <Fold title={t('cam.advanced')} testId="cam-advanced" find="cam-advanced">
           <div className="contents">
             <div className="grid grid-cols-2 gap-2">
-              <NumberField
-                label="cam.engraveDepth"
-                value={settings.engraveDepth}
-                min={0.01}
-                onChange={(engraveDepth) => engraveDepth !== undefined && set({ engraveDepth })}
-              />
               <NumberField
                 label="cam.allowance"
                 value={settings.allowance}

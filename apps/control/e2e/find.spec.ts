@@ -7,6 +7,7 @@ import {
   openApp,
   openDemo,
   openJog,
+  partKind,
   sent,
   stageMode,
   stageTool,
@@ -611,7 +612,7 @@ test('the toolpath entries lead to something that is there: the cards of the dra
   // A pocket selected alone: its way in, the width of the hole and the order are in its panels – nothing was pressed
   const add = page.getByTestId('cam-add');
   await add.getByRole('button', { name: 'Rechteck', exact: true }).click();
-  await page.getByLabel('Bearbeitung Kontur 1', { exact: true }).selectOption({ label: 'Tasche' });
+  await (await partKind(page, 1)).selectOption({ label: 'Tasche' });
   await find(page, 'eintauchen', 'Eintauchen', 'Zeichnen/CAM');
   await landed(page, 'cam-path-entry');
   await expect(page.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
@@ -620,7 +621,7 @@ test('the toolpath entries lead to something that is there: the cards of the dra
   await landed(page, 'cam-order');
   await faded('cam-order');
   // …and the step of a hole in the panel of the hole
-  await page.getByLabel('Bearbeitung Kontur 1', { exact: true }).selectOption({ label: 'Bohren' });
+  await (await partKind(page, 1)).selectOption({ label: 'Bohren' });
   await find(page, 'spanbrechen', 'Spanbrechen (mm)', 'Zeichnen/CAM');
   await landed(page, 'cam-path-peck');
   // nothing reached the machine or the program by going there

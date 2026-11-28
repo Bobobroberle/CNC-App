@@ -145,8 +145,9 @@ describe('the colours in the workspace', () => {
 
     it('shows the depth of the colour where the part has none of its own: the placeholder is the colour’s', () => {
       render(<CamCard />);
-      const depth = (n: number) =>
-        screen.getByRole<HTMLInputElement>('textbox', { name: t('cam.depthOf', { n }) });
+      // (the field is named by the kind of cut: a cut-out is "Frästiefe", the engraved text "Gravurtiefe")
+      const depth = (n: number, key: 'cam.depthOf' | 'cam.depthEngraveOf' = 'cam.depthOf') =>
+        screen.getByRole<HTMLInputElement>('textbox', { name: t(key, { n }) });
       expect(depth(1).placeholder).toBe('6');
       act(() => {
         cam().setColor('a', [plate, text]);
@@ -154,7 +155,7 @@ describe('the colours in the workspace', () => {
       });
       expect(depth(1).placeholder).toBe('3');
       // the engraved text: the colour's engraving depth
-      expect(depth(2).placeholder).toBe('0,5');
+      expect(depth(2, 'cam.depthEngraveOf').placeholder).toBe('0,5');
     });
 
     it('names the colour in the direction and the cutter where the colour decides', () => {
@@ -397,8 +398,10 @@ describe('the colours in the workspace', () => {
         cam().openTabs(plate);
       });
       const panel = screen.getByTestId('cam-tabs');
-      // (its field is named by its label, "Anzahl")
-      const count = within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Anzahl' });
+      // (its field is named by its label, "Anzahl Stege")
+      const count = within(panel).getByRole<HTMLInputElement>('textbox', {
+        name: t('cam.tabCountField'),
+      });
       expect(count.placeholder).toBe('2');
       type(count, '5');
       expect(items().find((i) => i.id === plate)!.tabSpec?.count).toBe(5);
@@ -482,7 +485,7 @@ describe('the colours alone, in the card of the selection', () => {
 
 describe('what the log says of a colour a file could not give', () => {
   it('names the colour and the value in words; a whole table as "Farben"; a setting as before', () => {
-    expect(droppedName('colors.a.depth')).toBe('Farbe A: Tiefe (mm)');
+    expect(droppedName('colors.a.depth')).toBe('Farbe A: Frästiefe (mm)');
     expect(droppedName('colors.b.engraveDepth')).toBe('Farbe B: Gravurtiefe (mm)');
     expect(droppedName('colors.c.climb')).toBe('Farbe C: Laufrichtung');
     expect(droppedName('colors.d.toolId')).toBe('Farbe D: Werkzeug');

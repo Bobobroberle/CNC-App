@@ -2753,8 +2753,8 @@ export const en: DictionaryShape = {
         'No colour given yet: select a part and pick one under “Colour” above. Then it shows here.',
       parts: 'Parts: {n}',
       hiddenParts: 'of those hidden: {n}',
-      depth: 'Depth (mm)',
-      depthOf: 'Depth (mm) of colour {letter}',
+      depth: 'Cutting depth (mm)',
+      depthOf: 'Cutting depth (mm) of colour {letter}',
       engraveDepth: 'Engraving depth (mm)',
       engraveDepthOf: 'Engraving depth (mm) of colour {letter}',
       direction: 'Direction',
@@ -2796,7 +2796,25 @@ export const en: DictionaryShape = {
     textLabel: 'Text "{text}"',
     manyLabel: '{n} × {what}',
     operation: 'Operation of contour {n}',
-    depthOf: 'Depth of contour {n} (mm)',
+    depthOf: 'Cutting depth of contour {n} (mm)',
+    depthDrillOf: 'Drilling depth of contour {n} (mm)',
+    depthEngraveOf: 'Engraving depth of contour {n} (mm)',
+    // How deep a part is cut, by the kind of cut: the visible caption of its field and what is said under it
+    depthWord: { mill: 'Cutting depth', drill: 'Drilling depth', engrave: 'Engraving depth' },
+    depthTitle: 'Cutting depth',
+    depthSource: {
+      drawing: 'As the drawing: {mm} mm',
+      color: 'As colour {letter}: {mm} mm',
+      ownDrawing: 'Own value · the drawing has {mm} mm',
+      ownColor: 'Own value · colour {letter} has {mm} mm',
+    },
+    depthReset: 'Reset',
+    depthResetOf: '{word}, contour {n}: reset',
+    depthResetNot: {
+      drawing: 'No own value entered – the value of the drawing is in force.',
+      color: 'No own value entered – the value of colour {letter} is in force.',
+    },
+    depthNone: 'Not cut – this part has no depth.',
     deep: 'mm',
     relief: 'Corners of contour {n}',
     reliefs: {
@@ -2821,9 +2839,9 @@ export const en: DictionaryShape = {
     tabMode: 'How the tabs of part {n} are spread',
     tabAuto: 'Automatic',
     tabManual: 'By hand',
-    tabCountField: 'Number',
-    tabWidthField: 'Width (mm)',
-    tabHeightField: 'Height (mm)',
+    tabCountField: 'Number of tabs',
+    tabWidthField: 'Tab width (mm)',
+    tabHeightField: 'Tab height (mm)',
     tabCountOf: 'Number of tabs of part {n}',
     tabWidthOf: 'Tab width of part {n} (mm)',
     tabHeightOf: 'Tab height of part {n} (mm)',
@@ -2841,7 +2859,7 @@ export const en: DictionaryShape = {
     tabsClose: 'Close',
     tabTooMany: 'Too many contours to place by hand: at most {max} tabs. The tabs stay automatic.',
     tabNote:
-      'The width is the material that stays on the part (the cutter lifts over it by its diameter on top). Empty fields take the defaults under "Advanced".',
+      'The width is the material that stays on the part (the cutter lifts over it by its diameter on top). Empty fields take the defaults under "Advanced". The tab height is the material that stays at the tab – not a cutting depth.',
     tabAvoid: 'Avoid corners',
     tabAvoidOf: 'Tabs of part {n}: avoid corners',
     tabAvoidNote:
@@ -2855,8 +2873,8 @@ export const en: DictionaryShape = {
     suggest: 'Suggest values from tool and material',
     suggestNeedsMaterial:
       'For suggestions choose the material under "Prepare" first – or enter own cutting values on the tool',
-    depth: 'Depth (mm)',
-    engraveDepth: 'Engraving depth (mm)',
+    depth: 'Default cutting depth (mm)',
+    engraveDepth: 'Default engraving depth (mm)',
     allowance: 'Finishing allowance (mm, 0 = off)',
     stepdown: 'Depth per pass (mm)',
     feed: 'Feed (mm/min)',
@@ -4077,8 +4095,12 @@ export const en: DictionaryShape = {
         'save project, save drawing, back up, project file, back up the drawing, to the stick, copy of the drawing',
       importFile:
         'dxf, svg, import, read a file, vector, inkscape, load a drawing, fusion, freecad, contour from file',
+      camDepth:
+        'cutting depth, drilling depth, engraving depth, depth, how deep, depth of a part, own depth, reset depth, z, bearbeitungstiefe, frästiefe, bohrtiefe, gravurtiefe, schnitttiefe, tiefe',
+      camDefaultDepth:
+        'default cutting depth, default engraving depth, default depth, depth for all parts, depth of the drawing, how deep to cut, depth, z, bearbeitungstiefe, standard-frästiefe, standard-gravurtiefe',
       camHow:
-        'operation, contour, cut out, outside, inside, pocket, pockets, drill, drilling, engrave, depth, cutting depth, feed, how to cut, profile, on the line',
+        'operation, bearbeitungstiefe, contour, cut out, outside, inside, pocket, pockets, drill, drilling, engrave, depth, cutting depth, feed, how to cut, profile, on the line',
       tabs: 'tabs, holding tabs, hold-bridges, bridges, keep the part in place, so the part does not fly away, tab width, tab height, number of tabs, estlcam, spread automatically, anbindung, haltestege, stege',
       tabsPlace:
         'place tabs, tabs by hand, put tabs, manual tabs, move tabs, delete tabs, tap to add a tab, hold-bridges, place bridges, estlcam, stege setzen',
@@ -4119,7 +4141,7 @@ export const en: DictionaryShape = {
       camUngroup:
         'ungroup, ungroup parts, take apart, split a group, pick single contours, single contours of a file, gruppierung aufheben, release group',
       camColors:
-        'colour groups, color groups, colour group, colours, colors, group, layer, layers, depth per colour, depth per color, tool per colour, tool per color, direction per colour, tabs per colour, processing group, estlcam, assign by colour, cut by colour, farbgruppen, farben, ebene, tiefe je farbe, werkzeug je farbe',
+        'colour groups, color groups, colour group, colours, colors, group, layer, layers, bearbeitungstiefe, depth per colour, depth per color, tool per colour, tool per color, direction per colour, tabs per colour, processing group, estlcam, assign by colour, cut by colour, farbgruppen, farben, ebene, tiefe je farbe, werkzeug je farbe',
       camColor:
         'colour, color, assign a colour, assign a color, give a colour, pick a colour, colour a part, colour the part, orange, lime, turquoise, pink, letter a, layer, assign layer, farbe, farbe zuweisen, teil einfärben, ebene zuweisen',
       tabsAvoid:

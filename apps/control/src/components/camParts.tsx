@@ -27,6 +27,8 @@ export function NumberField({
   bare = false,
   disabled = false,
   reason,
+  describedBy,
+  find,
 }: {
   label: MessageKey | { text: string };
   /** Undefined shows the placeholder: the value is left to a default */
@@ -39,6 +41,10 @@ export function NumberField({
   /** Cannot be typed into – `reason` says why, on a tap (a disabled field takes none itself) */
   disabled?: boolean;
   reason?: string;
+  /** The id of the element that says more about the value (where it comes from): the input is described by it */
+  describedBy?: string;
+  /** The anchor of the quick search (`data-find`) of the field – not with `bare`, which has no wrapper of its own */
+  find?: string;
 }) {
   const [text, setText] = useState(value === undefined ? '' : shown(value));
   const taken = useRef(value);
@@ -58,6 +64,7 @@ export function NumberField({
       type="text"
       inputMode="decimal"
       aria-label={bare ? name : undefined}
+      aria-describedby={describedBy}
       value={text}
       disabled={disabled}
       placeholder={placeholder}
@@ -85,7 +92,7 @@ export function NumberField({
     );
   if (bare) return field;
   return (
-    <Field>
+    <Field data-find={find}>
       <FieldLabel>{name}</FieldLabel>
       {field}
     </Field>

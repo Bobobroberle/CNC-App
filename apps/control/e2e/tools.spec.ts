@@ -9,6 +9,8 @@ import {
   jobView,
   openApp,
   openDemo,
+  partDepth,
+  partKind,
   seedTools,
 } from './helpers';
 
@@ -39,7 +41,7 @@ async function drawPlateAndCircle(page: Page) {
   const cam = page.getByTestId('cam-card');
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('on');
+  await (await partKind(cam, 2)).selectOption('on');
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
   return cam;
 }
@@ -235,8 +237,8 @@ test('on the simulated machine the two cutters cut as wide as they are: the engr
     'Y unten (mm)': '60',
   });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '90', 'Y Mitte (mm)': '90' });
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('on');
-  await cam.getByLabel('Tiefe Kontur 1 (mm)').fill('3');
+  await (await partKind(cam, 2)).selectOption('on');
+  await (await partDepth(cam, 1)).fill('3');
   // (the tool the app made has an id of its own: the field is told by what it says)
   await field(cam, 2).selectOption({ label: 'T4 V-Fräser 60° (Ø 3,0)' });
   // The demo's own program lies on the table: the drawing goes there on the tap (and not before)

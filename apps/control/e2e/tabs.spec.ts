@@ -120,8 +120,8 @@ test('shows the tabs on the table, in their width, and takes values of their own
     'true',
   );
   const count = panel.getByRole('textbox', { name: /^Anzahl/ });
-  const width = panel.getByRole('textbox', { name: /^Breite/ });
-  const height = panel.getByRole('textbox', { name: /^Höhe/ });
+  const width = panel.getByRole('textbox', { name: /^Stegbreite/ });
+  const height = panel.getByRole('textbox', { name: /^Steghöhe/ });
   await expect(count).toHaveAttribute('placeholder', '4');
   await expect(width).toHaveAttribute('placeholder', '6');
   await expect(height).toHaveAttribute('placeholder', '2');
@@ -152,7 +152,7 @@ test('shows the tabs on the table, in their width, and takes values of their own
   // The program lifts the cutter there – and only there (a single pass and a straight plunge, so the
   // tabs stand at one height)
   await cam.getByText('Erweitert', { exact: true }).click();
-  await cam.getByLabel('Zustellung (mm)', { exact: true }).fill('6');
+  await cam.getByLabel('Zustellung je Durchgang (mm)', { exact: true }).fill('6');
   await cam.getByLabel('Rampe (°, 90 = senkrecht)', { exact: true }).fill('90');
   await expect(table).toHaveAttribute('data-drawing-tabs', /"w":10/);
   const program = await drawnProgram(page);
@@ -186,9 +186,9 @@ test('puts tabs by hand: a tap on the line sets one, a drag moves it along, a ta
   const panel = cam.getByTestId('cam-tabs');
   await cam.getByTestId('cam-tabs-open').click();
   await panel.getByRole('textbox', { name: /^Anzahl/ }).fill('2');
-  await panel.getByRole('textbox', { name: /^Breite/ }).fill('10');
+  await panel.getByRole('textbox', { name: /^Stegbreite/ }).fill('10');
   await cam.getByText('Erweitert', { exact: true }).click();
-  await cam.getByLabel('Zustellung (mm)', { exact: true }).fill('6');
+  await cam.getByLabel('Zustellung je Durchgang (mm)', { exact: true }).fill('6');
   await cam.getByLabel('Rampe (°, 90 = senkrecht)', { exact: true }).fill('90');
   await restingTable(page);
   await expect

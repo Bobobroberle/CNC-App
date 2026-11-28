@@ -672,7 +672,7 @@
 
 .cam-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem 0.75rem;
   padding: 0.625rem 0.75rem;
@@ -827,12 +827,58 @@
   white-space: nowrap;
 }
 
+/* How deep the part is cut: its name (the word of the kind of cut), the field with its reset, and where the number comes
+   from – three lines of a fixed height each, so the block is as tall for every kind (a part that is not cut keeps the
+   place and says so) and every state of the depth (the drawing's, a colour's, its own): nothing in the row moves
+   with it. The words are the plain text colour: the muted one is 3.6:1 on the fill of a selected row. */
 .cam-depth {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1.25rem var(--target) 1.25rem;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: var(--text-sm);
+}
+
+.cam-depth-label {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-depth-field {
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  font-size: var(--text-sm);
   white-space: nowrap;
+}
+
+.cam-depth-reset {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* One line, cut short where the row is narrow (the whole sentence is its title) */
+.cam-depth-source {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  overflow: hidden;
+  line-height: 1.25rem;
+  color: var(--foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A part that is not cut has no field: its sentence stands where the field would */
+.cam-depth-none {
+  grid-row: 2;
 }
 
 .cam-depth [data-slot='input-control'] {

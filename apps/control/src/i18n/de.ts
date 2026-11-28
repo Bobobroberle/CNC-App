@@ -2792,8 +2792,8 @@ export const de = {
         'Noch keine Farbe vergeben: ein Teil auswählen und oben bei „Farbe“ eine wählen. Dann steht sie hier.',
       parts: 'Teile: {n}',
       hiddenParts: 'davon ausgeblendet: {n}',
-      depth: 'Tiefe (mm)',
-      depthOf: 'Tiefe (mm) von Farbe {letter}',
+      depth: 'Frästiefe (mm)',
+      depthOf: 'Frästiefe (mm) von Farbe {letter}',
       engraveDepth: 'Gravurtiefe (mm)',
       engraveDepthOf: 'Gravurtiefe (mm) von Farbe {letter}',
       direction: 'Laufrichtung',
@@ -2836,7 +2836,25 @@ export const de = {
     textLabel: 'Text „{text}“',
     manyLabel: '{n} × {what}',
     operation: 'Bearbeitung Kontur {n}',
-    depthOf: 'Tiefe Kontur {n} (mm)',
+    depthOf: 'Frästiefe Kontur {n} (mm)',
+    depthDrillOf: 'Bohrtiefe Kontur {n} (mm)',
+    depthEngraveOf: 'Gravurtiefe Kontur {n} (mm)',
+    // How deep a part is cut, by the kind of cut: the visible caption of its field and what is said under it
+    depthWord: { mill: 'Frästiefe', drill: 'Bohrtiefe', engrave: 'Gravurtiefe' },
+    depthTitle: 'Frästiefe',
+    depthSource: {
+      drawing: 'Wie die Zeichnung: {mm} mm',
+      color: 'Wie Farbe {letter}: {mm} mm',
+      ownDrawing: 'Eigener Wert · die Zeichnung hat {mm} mm',
+      ownColor: 'Eigener Wert · Farbe {letter} hat {mm} mm',
+    },
+    depthReset: 'Zurücksetzen',
+    depthResetOf: '{word}, Kontur {n}: zurücksetzen',
+    depthResetNot: {
+      drawing: 'Kein eigener Wert eingetragen – es gilt der Wert der Zeichnung.',
+      color: 'Kein eigener Wert eingetragen – es gilt der Wert von Farbe {letter}.',
+    },
+    depthNone: 'Nicht fräsen – dieses Teil hat keine Tiefe.',
     deep: 'mm',
     relief: 'Ecken Kontur {n}',
     reliefs: {
@@ -2861,9 +2879,9 @@ export const de = {
     tabMode: 'Verteilung der Haltestege von Teil {n}',
     tabAuto: 'Automatisch',
     tabManual: 'Von Hand',
-    tabCountField: 'Anzahl',
-    tabWidthField: 'Breite (mm)',
-    tabHeightField: 'Höhe (mm)',
+    tabCountField: 'Anzahl Stege',
+    tabWidthField: 'Stegbreite (mm)',
+    tabHeightField: 'Steghöhe (mm)',
     tabCountOf: 'Anzahl der Stege von Teil {n}',
     tabWidthOf: 'Stegbreite von Teil {n} (mm)',
     tabHeightOf: 'Steghöhe von Teil {n} (mm)',
@@ -2882,7 +2900,7 @@ export const de = {
     tabTooMany:
       'Zu viele Konturen für das Setzen von Hand: höchstens {max} Stege. Die Stege bleiben automatisch.',
     tabNote:
-      'Die Breite ist das Material, das am Teil stehen bleibt (der Fräser hebt sich darüber noch um seinen Durchmesser). Leere Felder nehmen die Standardwerte unter „Erweitert“.',
+      'Die Breite ist das Material, das am Teil stehen bleibt (der Fräser hebt sich darüber noch um seinen Durchmesser). Leere Felder nehmen die Standardwerte unter „Erweitert“. Die Steghöhe ist das Material, das am Steg stehen bleibt – keine Frästiefe.',
     tabAvoid: 'Ecken meiden',
     tabAvoidOf: 'Stege von Teil {n}: Ecken meiden',
     tabAvoidNote:
@@ -2896,10 +2914,10 @@ export const de = {
     suggest: 'Werte aus Werkzeug und Material vorschlagen',
     suggestNeedsMaterial:
       'Für Vorschläge erst unter „Vorbereiten“ das Material wählen – oder am Werkzeug eigene Schnittwerte eintragen',
-    depth: 'Tiefe (mm)',
-    engraveDepth: 'Gravurtiefe (mm)',
+    depth: 'Standard-Frästiefe (mm)',
+    engraveDepth: 'Standard-Gravurtiefe (mm)',
     allowance: 'Schlichtzugabe (mm, 0 = aus)',
-    stepdown: 'Zustellung (mm)',
+    stepdown: 'Zustellung je Durchgang (mm)',
     feed: 'Vorschub (mm/min)',
     plungeFeed: 'Eintauchen (mm/min)',
     rpm: 'Drehzahl (1/min)',
@@ -4146,8 +4164,12 @@ export const de = {
         'projekt speichern, zeichnung speichern, sichern, projektdatei, zeichnung sichern, auf den stick, kopie der zeichnung, backup der zeichnung',
       importFile:
         'dxf, svg, importieren, datei einlesen, vektor, inkscape, zeichnung laden, fusion, freecad, import, vector, kontur aus datei',
+      camDepth:
+        'frästiefe, bohrtiefe, gravurtiefe, bearbeitungstiefe, schnitttiefe, tiefe, wie tief, tiefe eines teils, tiefe je teil, eigene tiefe, tiefe zurücksetzen, z, depth, cutting depth, engraving depth',
+      camDefaultDepth:
+        'standard-frästiefe, standard-gravurtiefe, standardtiefe, tiefe für alle teile, bearbeitungstiefe, frästiefe, gravurtiefe, tiefe der zeichnung, wie tief fräsen, tiefe, z, default depth',
       camHow:
-        'operation, bearbeitung, kontur, ausschneiden, außen, innen, tasche, taschen, pocket, bohren, drill, gravieren, tiefe, frästiefe, vorschub, wie fräsen, außenkontur, innenkontur, auf der linie',
+        'operation, bearbeitung, bearbeitungstiefe, kontur, ausschneiden, außen, innen, tasche, taschen, pocket, bohren, drill, gravieren, tiefe, frästiefe, vorschub, wie fräsen, außenkontur, innenkontur, auf der linie',
       tabs: 'haltestege, stege, tabs, anbindung, anbindungen, haltenasen, brücken, bridges, hold-bridges, teil festhalten, damit das teil nicht wegfliegt, stegbreite, steghöhe, anzahl der stege, estlcam, automatisch verteilen',
       tabsPlace:
         'stege setzen, stege von hand, haltestege platzieren, manuell setzen, stege verschieben, stege löschen, stege antippen, tabs manuell, anbindung setzen, estlcam',
@@ -4189,7 +4211,7 @@ export const de = {
       camUngroup:
         'gruppierung aufheben, gruppe auflösen, gruppe trennen, einzelne konturen, konturen einzeln wählen, aus einer datei einzeln wählen, aufteilen, ungroup, entgruppieren',
       camColors:
-        'farbgruppen, farbgruppe, farben, gruppe, ebene, ebenen, layer, tiefe je farbe, tiefe pro farbe, werkzeug je farbe, werkzeug pro farbe, laufrichtung je farbe, stege je farbe, bearbeitungsgruppe, estlcam, farbzuordnung, nach farbe fräsen, color groups, colour groups, layers',
+        'farbgruppen, farbgruppe, farben, gruppe, ebene, ebenen, layer, bearbeitungstiefe, tiefe je farbe, tiefe pro farbe, werkzeug je farbe, werkzeug pro farbe, laufrichtung je farbe, stege je farbe, bearbeitungsgruppe, estlcam, farbzuordnung, nach farbe fräsen, color groups, colour groups, layers',
       camColor:
         'farbe, farbe zuweisen, farbe vergeben, farbe wählen, teil einfärben, einfärben, farbe geben, orange, limette, türkis, rosa, buchstabe a, color, colour, assign colour, assign color, ebene zuweisen, layer zuweisen',
       tabsAvoid:

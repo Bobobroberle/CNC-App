@@ -7,6 +7,7 @@ import {
   numberIn,
   onStage,
   openDemo,
+  partKind,
   tableSpot,
   startJob,
 } from './helpers';
@@ -118,8 +119,8 @@ test('a series from the table picture: blanks found, one refused, one left out, 
     'X Mitte (mm)': '30',
     'Y Mitte (mm)': '8',
   });
-  await cam.getByLabel('Bearbeitung Kontur 1').selectOption('on');
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('drill');
+  await (await partKind(cam, 1)).selectOption('on');
+  await (await partKind(cam, 2)).selectOption('drill');
 
   // One entry, then a short sequence: find the blanks, check the motif, cut.
   await entry.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' }).click();

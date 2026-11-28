@@ -545,6 +545,29 @@ describe('finding a function with another word', () => {
     expect(top('fräser')).toContain('toolLibrary');
   });
 
+  it('finds the depth of a cut by the operator’s own word "Bearbeitungstiefe", in both languages, on the entries that lead to a depth field', () => {
+    // the field of a part and the drawing's own value first, then the cards they sit in
+    const leading = ['camDepth', 'camDefaultDepth', 'camHow', 'camColors'];
+    for (const id of leading) {
+      for (const words of [de.find.words, en.find.words] as Record<string, string>[]) {
+        expect(
+          words[id]!.split(',').map((w) => w.trim()),
+          id,
+        ).toContain('bearbeitungstiefe');
+      }
+    }
+    expect(top('bearbeitungstiefe', 4)).toEqual(leading);
+    expect(first('Bearbeitungstiefe')).toBe('camDepth');
+    expect(first('frästiefe')).toBe('camDepth');
+    expect(first('gravurtiefe')).toBe('camDepth');
+    expect(first('standard-gravurtiefe')).toBe('camDefaultDepth');
+    // …and lands where the field is: the first row of the list, the card of the list with nothing drawn
+    expect(commandById('camDepth')!.anchor).toEqual(['cam-depth', 'cam-how']);
+    expect(commandById('camDefaultDepth')!.anchor).toEqual(['cam-default-depth']);
+    expect(titleOf(commandById('camDepth')!)).toBe('Frästiefe');
+    expect(titleOf(commandById('camDefaultDepth')!)).toBe('Standard-Frästiefe (mm)');
+  });
+
   it('takes a typing mistake', () => {
     expect(first('nulpunkt')).toBe('toolZero');
     expect(first('refrenzfahrt')).toBe('homing');

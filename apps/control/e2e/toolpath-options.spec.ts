@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, drawThreePlates, inReach, openApp, restingTable } from './helpers';
+import { drawShape, drawThreePlates, inReach, openApp, partKind, restingTable } from './helpers';
 
 /**
  * The toolpath options of the drawing, set with the real controls and read from the program the workspace saves:
@@ -100,8 +100,8 @@ async function drawing(page: Page) {
 /** The flat 6 mm cutter of the workshop's list (the first of the list is a flat 8 mm one): the numbers below are its. */
 const flat6 = (cam: Locator) => cam.locator('[data-find="cam-tool"] select').selectOption('t3');
 
-const setKind = (cam: Locator, n: number, kind: string) =>
-  cam.getByLabel(`Bearbeitung Kontur ${n}`, { exact: true }).selectOption({ label: kind });
+const setKind = async (cam: Locator, n: number, kind: string) =>
+  (await partKind(cam, n)).selectOption({ label: kind });
 
 /** Opens a fold of the card of the selection by its heading, if it is closed. */
 async function unfold(fold: Locator, title: string) {
@@ -118,7 +118,7 @@ test('tabs off the corners: the marks on the table are the places the program li
   await flat6(cam);
   // one pass: the cutter is up at the height of the tabs (z −4) only where it goes over a tab
   await unfold(cam.getByTestId('cam-advanced'), 'Erweitert');
-  await cam.getByRole('textbox', { name: 'Zustellung (mm)' }).fill('6');
+  await cam.getByRole('textbox', { name: 'Zustellung je Durchgang (mm)', exact: true }).fill('6');
   await restingTable(page);
   await cam.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
   const panel = cam.getByTestId('cam-tabs');
@@ -585,7 +585,7 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
   // in the card above the list – the row stays where it is
   await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await cam.getByRole('button', { name: /^3\. / }).click();
-  const kind = cam.getByLabel('Bearbeitung Kontur 3', { exact: true });
+  const kind = await partKind(cam, 3);
   await kind.scrollIntoViewIfNeeded();
   for (const label of ['Tasche', 'Bohren', 'Außen']) {
     const before = await rowTop(cam, 3);
@@ -628,10 +628,7 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
   await expect(panel).toHaveCount(0);
 
   // The order: the first number makes no card taller and no row different; every control of the panel is in reach
-  for (const n of [1, 2, 3])
-    await cam
-      .getByLabel(`Bearbeitung Kontur ${n}`, { exact: true })
-      .selectOption({ label: 'Tasche' });
+  for (const n of [1, 2, 3]) await (await partKind(cam, n)).selectOption({ label: 'Tasche' });
   await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await cam.getByRole('button', { name: /^2\. / }).click();
   const fold = cam.getByTestId('cam-arrange').getByTestId('cam-order');

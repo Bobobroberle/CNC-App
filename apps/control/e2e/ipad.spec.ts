@@ -16,6 +16,7 @@ import {
   openApp,
   openDemo,
   openJog,
+  partKind,
   rested,
   restingTable,
   seedCamera,
@@ -1282,7 +1283,7 @@ test('a series: a finger on a blank leaves it out or takes it in, a finger that 
   const cam = page.getByTestId('cam-card');
   await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '30', 'Höhe (mm)': '12' });
-  await cam.getByLabel('Bearbeitung Kontur 1').selectOption('on');
+  await (await partKind(cam, 1)).selectOption('on');
   await page.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' }).click();
   await page.getByRole('button', { name: 'Auf dem Tisch-Bild suchen' }).click();
   await expect(page.getByTestId('series-found')).toHaveText('6 Rohlinge gefunden');
@@ -1968,7 +1969,7 @@ test('the cutter of a part: a full target in reach under a finger – a choice m
   const cam = page.getByTestId('cam-card');
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('on');
+  await (await partKind(cam, 2)).selectOption('on');
   const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
   const rows = cam.getByTestId('cam-contours').getByRole('listitem');
   const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
@@ -2038,7 +2039,7 @@ test('the colours: full targets in reach under a finger – a colour gives its p
     .tap();
   const card = page.getByTestId('cam-color-a');
   for (const control of [
-    card.getByRole('textbox', { name: 'Tiefe (mm) von Farbe A', exact: true }),
+    card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe A', exact: true }),
     card.getByRole('combobox', { name: 'Laufrichtung von Farbe A', exact: true }),
     card.getByRole('combobox', { name: 'Werkzeug von Farbe A', exact: true }),
   ]) {
@@ -2048,12 +2049,12 @@ test('the colours: full targets in reach under a finger – a colour gives its p
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
   // A finger on the depth gets the app's number pad, which knows the field's name and its unit from the label ("(mm)")
-  const depth = card.getByRole('textbox', { name: 'Tiefe (mm) von Farbe A', exact: true });
+  const depth = card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe A', exact: true });
   const pad = page.locator('[data-slot="numpad"]');
   await expect(pad).toHaveCount(0);
   await depth.tap();
   await expect(pad).toBeVisible();
-  await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Tiefe (mm) von Farbe A');
+  await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Frästiefe (mm) von Farbe A');
   await expect(pad).toContainText('mm');
   // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
   await page.waitForTimeout(500);

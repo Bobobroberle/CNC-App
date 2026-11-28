@@ -508,6 +508,36 @@ export async function drawShape(
   }
 }
 
+/** Where to look for a part's controls: the whole page or the drawing workspace. */
+type PartScope = Page | Locator;
+
+/**
+ * Makes part `n` (1-based, its number in the list) the part whose machining – kind and depth – is edited next.
+ * Today every row of the list carries its own kind select and depth field, so there is nothing to select first and
+ * this does nothing: the specs went through it so that a later change of where those two live is made HERE and in
+ * `partKind` / `partDepth`, not at every call. (Where it will select, it has to be idempotent: a tap on the name of
+ * the row that is the one selected lets go of it.)
+ */
+export async function selectPart(_scope: PartScope, _n: number): Promise<void> {
+  // (nothing to do while the fields are in the rows)
+}
+
+/** The select that says how part `n` is cut (outside, inside, pocket …), the part selected first. Exact name. */
+export async function partKind(scope: PartScope, n: number): Promise<Locator> {
+  await selectPart(scope, n);
+  return scope.getByLabel(`Bearbeitung Kontur ${n}`, { exact: true });
+}
+
+/**
+ * The field of part `n` that holds how deep it is cut, the part selected first. Matched by what every name of it
+ * ends in – the word in front is the kind's ("Frästiefe", "Bohrtiefe", "Gravurtiefe") – so it finds the field
+ * whatever the part is cut as.
+ */
+export async function partDepth(scope: PartScope, n: number): Promise<Locator> {
+  await selectPart(scope, n);
+  return scope.getByRole('textbox', { name: new RegExp(`tiefe Kontur ${n} \\(mm\\)$`, 'i') });
+}
+
 /**
  * Three plates in the drawing workspace, each its own thing, by hand (x from, y from, x to, y to):
  *   1: 0 0 40 20      2: 100 40 130 70      3: 60 100 110 110

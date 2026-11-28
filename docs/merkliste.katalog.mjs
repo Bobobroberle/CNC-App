@@ -1340,6 +1340,23 @@ add('cam', 'Komfort', [
   ],
 ]);
 
+// Umbau des CAM-Panels, Stufe 0: wie tief ein Teil gefräst wird, eindeutig benannt (und was dabei offen blieb)
+add('cam', 'Komfort', [
+  [
+    'cam-ux9',
+    'Tiefe eines Teils eindeutig benannt',
+    'Welches Feld die Bearbeitungstiefe festlegt, war nicht zu sehen: ein Feld ohne Beschriftung in der Zeile des Teils, und in der Karte der ganzen Zeichnung „Tiefe (mm)“, unter „Erweitert“ „Gravurtiefe“ und „Zustellung“ – alles „Tiefe“. Gebaut: Das Feld heißt nach der Bearbeitung Frästiefe (außen, innen, Tasche), Bohrtiefe oder Gravurtiefe – sichtbar über dem Feld und im Namen („Frästiefe Kontur 3 (mm)“). Darunter steht in Worten, woher die Zahl kommt, gelesen aus effective() und nicht ein zweites Mal gerechnet: „Wie die Zeichnung: 6 mm“, „Wie Farbe A: 8 mm“ oder, bei einem eigenen Wert, „Eigener Wert · die Zeichnung hat 6 mm“ (bzw. „Farbe A hat …“). „Zurücksetzen“ ist immer da, ausgegraut mit dem Grund, solange das Teil keinen eigenen Wert hat; ein Teil mit „Nicht fräsen“ behält den Platz seines Feldes, kein Zustand ändert die Höhe der Zeile (gemessen in e2e/depth.spec.ts, ohne Scroll-Verankerung, am Tablet, am Desktop und im 800 × 600-Blatt). Die Werte der ganzen Zeichnung heißen „Standard-Frästiefe“ und „Standard-Gravurtiefe“ (nebeneinander, nicht mehr unter „Erweitert“), die Zustellung „Zustellung je Durchgang“, die Stegfelder „Anzahl Stege“, „Stegbreite“, „Steghöhe“ (mit dem Satz, dass die Steghöhe das Material am Steg ist und keine Frästiefe) und die Farbfelder „Frästiefe (mm) von Farbe A“. Das Suchwort „Bearbeitungstiefe“ führt zu den Feldern. Das Feld zeigt die geltende Zahl weiter nur als blassen Platzhalter, nicht als Text: der Zahlenblock der App hängt an den Text an, eine 8 über einer gezeigten 6 gäbe 68. Gemessen am Bau (Tablet-Panel, vier Teile): jede Zeile der Liste ist 104 px höher geworden (300/244/186/128 → 404/348/290/232 px), die Liste ist länger, bis Art und Tiefe aus den Zeilen in eine feste Leiste ziehen – das ist noch nicht gebaut. Nicht an einem echten iPad geprüft.',
+    'klein',
+    { done: true },
+  ],
+  [
+    'cam-ux10',
+    'Zurücksetzen der Tiefe als eigener Schritt',
+    'Wird eine eigene Tiefe getippt und gleich darauf „Zurücksetzen“ gedrückt (oder das Feld geleert), ist das für „Rückgängig“ ein Schritt mit dem Tippen davor: Änderungen eines Feldes hintereinander werden zusammengefasst (festgehalten in test/camDepthPanel.test.tsx). Rückgängig bringt dann den Stand vor dem Tippen zurück, nicht die getippte Zahl. Ob das Zurücksetzen ein eigener Schritt sein soll, ist offen und nicht gebaut.',
+    'klein',
+  ],
+]);
+
 export const ITEMS = A.map((it, i) => ({ ...it, order: i }));
 export const KINDS = {
   vorhanden: 'vorhanden',

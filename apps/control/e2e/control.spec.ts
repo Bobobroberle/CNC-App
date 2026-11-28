@@ -20,6 +20,8 @@ import {
   openApp,
   openDemo,
   openJog,
+  partDepth,
+  partKind,
   rested,
   restingTable,
   seedCamera,
@@ -2459,11 +2461,13 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   // Only the cutting values that matter show; the rest is under "Erweitert".
   await expect(cam.getByLabel('Werkzeug')).toBeVisible();
-  await expect(cam.getByLabel('Tiefe (mm)', { exact: true })).toBeVisible();
+  await expect(cam.getByLabel('Standard-Frästiefe (mm)', { exact: true })).toBeVisible();
+  // … the engraving depth beside it – not under "Erweitert": the two defaults of a depth are told apart by their words
+  await expect(cam.getByLabel('Standard-Gravurtiefe (mm)', { exact: true })).toBeVisible();
   await expect(cam.getByLabel('Vorschub (mm/min)', { exact: true })).toBeVisible();
-  await expect(cam.getByLabel('Zustellung (mm)', { exact: true })).toBeHidden();
+  await expect(cam.getByLabel('Zustellung je Durchgang (mm)', { exact: true })).toBeHidden();
   await cam.getByText('Erweitert', { exact: true }).click();
-  await expect(cam.getByLabel('Zustellung (mm)', { exact: true })).toBeVisible();
+  await expect(cam.getByLabel('Zustellung je Durchgang (mm)', { exact: true })).toBeVisible();
   // A 100 × 60 plate with a Ø 20 hole in the middle.
   // One tap each: the plate lies with its corner on the work zero, the hole in its middle.
   await drawShape(page, 'Rechteck');
@@ -2473,9 +2477,9 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
   const list = page.getByTestId('cam-contours');
   await expect(list).toContainText('Rechteck 100 × 60 mm');
   await expect(list).toContainText('Kreis Ø 20 mm');
-  await expect(cam.getByLabel('Bearbeitung Kontur 1')).toHaveValue('outside');
-  await expect(cam.getByLabel('Bearbeitung Kontur 2')).toHaveValue('inside');
-  await cam.getByLabel('Bearbeitung Kontur 2').selectOption('pocket');
+  await expect(await partKind(cam, 1)).toHaveValue('outside');
+  await expect(await partKind(cam, 2)).toHaveValue('inside');
+  await (await partKind(cam, 2)).selectOption('pocket');
   // While drawing, the steps of the job are out of the way …
   await expect(page.getByRole('group', { name: 'Ablauf' })).toHaveCount(0);
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
@@ -2538,7 +2542,7 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
     ),
   });
   await expect(cam).toContainText('Zeichnung: schild');
-  await expect(cam.getByLabel('Bearbeitung Kontur 2')).toHaveValue('drill');
+  await expect(await partKind(cam, 2)).toHaveValue('drill');
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
   await expect(page.getByTestId('job-dashboard')).toContainText('schild.nc');
 });
@@ -2581,8 +2585,8 @@ test('engraves a text on a sign: from the words to the program in the Job room',
   const list = page.getByTestId('cam-contours');
   await expect(list).toContainText('2. Text „Größe 5 ☺“');
   // Text is engraved on its line, 1 mm deep unless told otherwise.
-  await expect(cam.getByLabel('Bearbeitung Kontur 2')).toHaveValue('on');
-  const depth = cam.getByLabel('Tiefe Kontur 2 (mm)');
+  await expect(await partKind(cam, 2)).toHaveValue('on');
+  const depth = await partDepth(cam, 2);
   await expect(depth).toHaveAttribute('placeholder', '1');
   await depth.fill('0,8');
   await expect(cam.getByTestId('cam-selected')).toContainText('Text „Größe 5 ☺“');
@@ -2635,10 +2639,10 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
   await expect(list).toContainText('Kontur 40 × 20 mm');
   await expect(list).toContainText('Kreis Ø 8 mm');
   // Outline outside, slot inside, the hole drilled with the 8 mm cutter, the open curve engraved.
-  await expect(cam.getByLabel('Bearbeitung Kontur 1')).toHaveValue('outside');
-  await expect(cam.getByLabel('Bearbeitung Kontur 2')).toHaveValue('inside');
-  await expect(cam.getByLabel('Bearbeitung Kontur 3')).toHaveValue('drill');
-  await expect(cam.getByLabel('Bearbeitung Kontur 4')).toHaveValue('on');
+  await expect(await partKind(cam, 1)).toHaveValue('outside');
+  await expect(await partKind(cam, 2)).toHaveValue('inside');
+  await expect(await partKind(cam, 3)).toHaveValue('drill');
+  await expect(await partKind(cam, 4)).toHaveValue('on');
   // The whole file is selected: millimetres from the viewBox, y upwards.
   expect(await selectedBox(page)).toEqual([0, 0, 120, 60]);
 
@@ -2866,7 +2870,7 @@ test('the drawing is a drawing tool: one click adds, handles change, keys delete
   // A circle is added into the selected plate and keeps its middle when its size is typed.
   await drawShape(page, 'Kreis', { 'Durchmesser (mm)': '30' });
   await expect.poll(() => selectedBox(page)).toEqual([60.9, 0, 90.9, 30]);
-  await expect(cam.getByLabel('Bearbeitung Kontur 2')).toHaveValue('inside');
+  await expect(await partKind(cam, 2)).toHaveValue('inside');
 
   // None of these keys ever went to the machine.
   expect((await sent(page)).filter((l) => /\$J|G0|G1/.test(l))).toEqual([]);

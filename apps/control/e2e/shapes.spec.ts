@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, openApp, rested, restingTable } from './helpers';
+import { drawShape, openApp, partKind, rested, restingTable } from './helpers';
 
 /**
  * The further basic shapes ("Weitere Grundformen": ellipse, star, gear, spiral) and the radius of each corner of a
@@ -89,9 +89,8 @@ test('four more shapes are folded away in the add card – one tap puts each on 
   near(await size(page), [56.52, 53.04]);
 
   // cut as the other shapes are: outside (with tabs) for the three closed ones, the spiral as a line
-  const kind = (n: number) => cam.getByLabel(`Bearbeitung Kontur ${n}`, { exact: true });
-  for (const n of [1, 2, 3]) await expect(kind(n)).toHaveValue('outside');
-  await expect(kind(4)).toHaveValue('on');
+  for (const n of [1, 2, 3]) await expect(await partKind(cam, n)).toHaveValue('outside');
+  await expect(await partKind(cam, 4)).toHaveValue('on');
   await expect(cam.getByRole('button', { name: 'Stege von Teil 4 einstellen' })).toHaveCount(0);
   await expect(cam.getByRole('button', { name: 'Stege von Teil 1 einstellen' })).toBeVisible();
 

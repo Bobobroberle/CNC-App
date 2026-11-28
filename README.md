@@ -403,8 +403,13 @@ das CAM zu sehen.
       fremden Schriften stehen in der App unter _Einstellungen → Maschine → Schriften und Lizenzen_.
   - _2 · Wie wird gefräst?_ – die Liste der Teile: je Teil _Außen_, _Innen_, _Linie gravieren_,
     _Tasche_, _Bohren_ oder _Nicht fräsen_ (Bohren: passend zum Fräser wird in einem Zug gebohrt, ein
-    größeres Loch mit einer Helix; offene Konturen lassen sich nur gravieren), eine eigene Tiefe und
-    ein × zum Entfernen. Für das eine gewählte Teil gibt die Karte der Auswahl, wo es gilt, drei weitere
+    größeres Loch mit einer Helix; offene Konturen lassen sich nur gravieren), die Tiefe und
+    ein × zum Entfernen. Das Tiefenfeld heißt nach der Bearbeitung _Frästiefe_ (außen, innen, Tasche),
+    _Bohrtiefe_ oder _Gravurtiefe_; darunter steht in Worten, woher die Zahl kommt – _Wie die Zeichnung: 6 mm_,
+    _Wie Farbe A: 8 mm_ oder, bei einem eigenen Wert, _Eigener Wert · die Zeichnung hat 6 mm_ (bzw. _Farbe A hat …_) –,
+    und _Zurücksetzen_ nimmt den eigenen Wert weg (der Knopf ist immer da und ausgegraut, solange es keinen gibt).
+    Ein leeres Feld zeigt die Zahl, die dann gilt, nur blass; angezeigt oder verlassen wird nichts eingetragen.
+    Ein Teil mit _Nicht fräsen_ hat keine Tiefe; seine Zeile bleibt gleich hoch. Für das eine gewählte Teil gibt die Karte der Auswahl, wo es gilt, drei weitere
     Wahlen (alle eingeklappt, bis man sie braucht): bei einer _Tasche_ das _Eintauchen_ – _Rampe_ (wie
     immer), _Helix_ (mit der Lochbreite; passt sie mit Schlichtzugabe nicht in die Tasche, wird mit der
     Rampe eingetaucht und ein Hinweis unter _Ansehen und übergeben_ sagt es: „Gefräst, aber anders als
@@ -416,8 +421,8 @@ das CAM zu sehen.
     liegt vor ihr bleiben immer. Weitere Wahl nur, wo sie gilt: _Haltestege_ (bei Außen und Innen; an festen
     Stellen der gezeichneten Kontur, Schruppen und Schlichten heben an denselben Stellen; mit dem
     Häkchen – oder mit _Stege einstellen_ in der Zeile des Teils – erscheint bei diesem Teil ein Feld für
-    seine Stege (es schiebt keine andere Zeile weg und schließt mit _Schließen_): _Anzahl_, _Breite_ und _Höhe_
-    je Teil – leer gilt der Standardwert unter _Erweitert_ – und _Automatisch_ (gleichmäßig verteilt)
+    seine Stege (es schiebt keine andere Zeile weg und schließt mit _Schließen_): _Anzahl Stege_, _Stegbreite_ und _Steghöhe_
+    je Teil (die Steghöhe ist das Material, das am Steg stehen bleibt – keine Frästiefe) – leer gilt der Standardwert unter _Erweitert_ – und _Automatisch_ (gleichmäßig verteilt)
     oder _Von Hand_ mit _Stege setzen_: antippen setzt einen Steg auf die Kontur, ziehen verschiebt
     ihn entlang der Kontur, einen Steg antippen nimmt ihn weg; _Ecken meiden_ rückt einen gleichmäßig
     verteilten Steg, der den Fräser über eine Ecke heben würde, auf das nächste gerade Stück – kleine
@@ -427,10 +432,11 @@ das CAM zu sehen.
     – _Ecken rund_, _Ecken frei (diagonal)_ (Dogbone) oder _Ecken frei (längs)_ (T-Bone), damit ein
     eckiges Teil hineinpasst; nur bei Konturen mit Innenecken – und die Seite, _Vorderseite_ oder
     _Rückseite_ (nur bei beidseitigen Teilen). _Zeichnung leeren_ nimmt alles weg (auch das lässt
-    sich zurücknehmen). Darunter Werkzeug (aus der Werkzeugliste), Tiefe und Vorschub; _Werte aus
+    sich zurücknehmen). Darunter Werkzeug (aus der Werkzeugliste), _Standard-Frästiefe_, _Standard-Gravurtiefe_ (was ein Teil ohne eigene
+    oder Farb-Tiefe nimmt) und Vorschub; _Werte aus
     Werkzeug und Material vorschlagen_ braucht das Material aus Job → _Vorbereiten_; unter
-    _Erweitert_ Gravurtiefe, Schlichtzugabe (0 = aus; schruppen, dann ein Schlichtgang in voller
-    Tiefe), Zustellung, Eintauchen, Drehzahl, Rampe (90° = senkrecht), Bahnabstand Tasche, Sichere
+    _Erweitert_ Schlichtzugabe (0 = aus; schruppen, dann ein Schlichtgang in voller
+    Tiefe), _Zustellung je Durchgang_ (die Tiefe eines Durchgangs, nicht des Schnitts), Eintauchen, Drehzahl, Rampe (90° = senkrecht), Bahnabstand Tasche, Sichere
     Höhe, Standard-Stegbreite, Standard-Steghöhe, Standard-Anzahl Stege je Kontur (die Werte, die
     ein Teil ohne eigene nimmt), _Standard: Stege meiden Ecken_, _Gleichlauf (sonst Gegenlauf)_ und
     _Fahrwege kürzen_ (ordnet die Schnitte einer Art so, dass die Eilgänge kürzer werden; nie länger als
@@ -455,8 +461,8 @@ das CAM zu sehen.
     der Zeile des Teils steht eine kleine Marke mit dem Buchstaben, auf dem Tisch-Bild der Umriss in der Farbe und
     der Buchstabe am Teil – der Buchstabe sagt die Farbe, die Farbe stimmt nur zu. Was eine Farbe einstellt, steht
     in der Karte _Farbgruppen_ unter der Liste (zugeklappt, bis man sie öffnet; sie zeigt nur Farben, die ein Teil
-    trägt): _Tiefe_, _Gravurtiefe_, _Laufrichtung_, _Werkzeug_ und unter _Mehr Optionen_ die Vorgaben der Haltestege
-    (_Anzahl_, _Breite_, _Höhe_). Leere Felder gelten wie in der Zeichnung; was ein Teil selbst eingestellt hat
+    trägt): _Frästiefe_, _Gravurtiefe_, _Laufrichtung_, _Werkzeug_ und unter _Mehr Optionen_ die Vorgaben der Haltestege
+    (_Anzahl Stege_, _Stegbreite_, _Steghöhe_). Leere Felder gelten wie in der Zeichnung; was ein Teil selbst eingestellt hat
     (eigene Tiefe, Laufrichtung, Werkzeug, Stege), geht vor der Farbe. Eine Farbe stellt **nicht** die Art der Bearbeitung,
     Stege an/aus oder die Ecken ein, und die Reihenfolge der Schnitte ist keine Sache der Farbe. Eine Farbe ohne
     Werte ändert das Programm nicht. Ein V-Fräser als Werkzeug einer Farbe gilt nur für Gravur und Bohren (andere
