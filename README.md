@@ -312,6 +312,13 @@ das CAM zu sehen.
       Fräsbahn kommt beim Loslassen. Tipp auf eine Linie wählt aus (ein Text lässt sich an seinem
       Rahmen greifen), Tipp daneben lässt los; innerhalb einer Form verschiebt der Finger die
       Ansicht, und ein zweiter Finger lässt das gegriffene Teil los.
+      Hat ein Tipp oder ein Griff auf dem Tisch ein Teil gewählt, scrollt das Panel von selbst einmal so, dass der Name
+      der Karte der Auswahl und ihre erste Zeile mit Zahlen zu sehen sind – nicht, solange ein Finger auf dem Panel liegt oder
+      etwas gehalten wird; ein Tipp auf den Namen oder den Haken einer Zeile der Liste scrollt nie (die Zeile bleibt unter dem
+      Finger, die Karte steht dann oberhalb). Art und Tiefe des Teils stehen in der _Auswahlleiste_ ganz oben im Panel, immer im
+      Bild. Gemessen im Browser-Test (`e2e/camflow.spec.ts`: Tablet 1138 × 712, Desktop 1280 × 720, das Blatt 800 × 600; dasselbe
+      mit Touch-Emulation im letzten Fall von `e2e/ipad.spec.ts`, iPad quer 1180 × 820): ein Tipp auf ein Teil auf dem Tisch, danach Art, Tiefe und die ersten Maße in Reichweite, eine
+      Tiefe und eine Breite getippt – ohne dass eine Hand scrollt; nicht an einem echten iPad.
     - **In Zahlen:** Unter den Formen stehen die Werte des gewählten Teils – seine eigenen Maße
       (Breite, Höhe, Eckenradius, Durchmesser, Länge, Löcher quer/hoch mit Lochabstand, Text und
       Schrifthöhe …), Lage (X links und Y unten, bei Kreis und Langloch die Mitte) und Winkel. Jede

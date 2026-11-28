@@ -445,12 +445,53 @@ Was der erste Abend an der echten Maschine (Pi 192.168.0.198 → Jackpot 192.168
 - An der echten Maschine ist nichts davon geprüft; das Speichern in die config.yaml zuerst mit
   Vergleich und Neustart prüfen (docs/erste-schritte.md).
 
+## Umbau des CAM-Panels: Auswahl zuerst (Stufen 0–4, erledigt)
+
+Anlass waren zwei Sätze des Betreibers: Wer im CAM ein gezeichnetes Teil anklickt, muss im Menü rechts so lange scrollen, bis das
+Feld zum Bearbeiten wieder zu sehen ist – und es ist nicht eindeutig, welche Eingabe die Bearbeitungstiefe festlegt. Entschieden
+wurde nach drei Entwürfen und drei Gutachten: ein scrollendes Panel, keine Seitenwechsel, kein Eingriff in die Bühne (im CAM
+bleiben nur das CAM und die Statusleiste). Fünf Stufen, jede mit eigenem Commit und grünem `pnpm check`:
+
+- **Stufe 0 – die Wörter.** Das Tiefenfeld heißt nach der Bearbeitung _Frästiefe_, _Bohrtiefe_ oder _Gravurtiefe_ und sagt in Worten,
+  woher die Zahl kommt (_Wie die Zeichnung: 6 mm_, _Eigener Wert · die Zeichnung hat 6 mm_); _Zurücksetzen_ ist immer da. Die Werte der
+  ganzen Zeichnung heißen _Standard-Frästiefe_ und _Standard-Gravurtiefe_, die Zustellung _Zustellung je Durchgang_, die Stegfelder
+  _Anzahl Stege_, _Stegbreite_, _Steghöhe_ (`lib/camDepth.ts`, `e2e/depth.spec.ts`).
+- **Stufe 1 – die Karte nach dem Tipp auf den Tisch.** Hat eine Geste auf dem Tisch eine andere, nicht leere Auswahl hinterlassen,
+  scrollt das Panel einmal so, dass der Name der Karte der Auswahl unter dem angehefteten Kopf liegt – nie aus dem Panel heraus,
+  nie von Tasten, nie bei einem aufliegenden Finger (`lib/camReveal.ts`, `e2e/camreveal.spec.ts`). Die Karte ist verdichtet: Name,
+  Maße, Duplizieren/Löschen, Alles auswählen/Auswahl umkehren, die drei Betriebsarten als Schalter in einer Reihe.
+- **Stufe 2 – die Auswahlleiste.** Art und Tiefe stehen in einer Leiste im angehefteten Kopf des Panels, in jedem Zustand gleich hoch,
+  und gelten für das gewählte Teil oder für alle gewählten Teile auf einmal (`components/CamBar.tsx`, `setItems` im Store: ein Schritt
+  für _Rückgängig_). Die Zeilen der Liste sagen nur noch in Worten, wie ihr Teil gefräst wird (`e2e/bar.spec.ts`).
+- **Stufe 3 – der Zahlenblock ersetzt.** Öffnet er auf einem Feld mit Text, ist der Text ausgewählt: die erste Ziffer ersetzt ihn, eine neue
+  Tiefe über einer eigenen 8 gibt 5 und nicht mehr 85 (`lib/numpad.ts`, zwei Fälle in `e2e/ipad.spec.ts`).
+- **Stufe 4 – gemessen als ein Ablauf.** `e2e/camflow.spec.ts` (Tablet 1138 × 712, Desktop 1280 × 720, das Blatt 800 × 600) und der letzte
+  Fall von `e2e/ipad.spec.ts` (iPad quer 1180 × 820, echte Touches über CDP): ein Tipp auf ein Teil auf dem Tisch, Art, Tiefe und
+  Maße in Reichweite, eine Tiefe und eine Breite getippt, das Programm ist so tief wie getippt, **null Scroll-Gesten**; dazu der Weg
+  über den Namen einer Zeile und die Zustände „verschieden“, Gravur neben Fräsungen und „Nicht fräsen“.
+
+Abweichungen und Kosten, bewusst:
+
+- Der angeheftete Kopf mit der Leiste kostet am Tablet 150 von 572 px des Panels (26 %), auch wenn nichts gewählt ist.
+- Ein Tipp auf den Namen oder den Haken einer Zeile zeigt die Karte nicht (die Zeile muss unter dem Finger bleiben): Art und Tiefe
+  stehen dann in der Leiste, die Maße liegen oberhalb. Nur ein Tipp auf den Tisch holt die Karte.
+- Die Zeilen der Liste sind am Tablet 240–300 px hoch; eine Liste mit vielen Teilen ist lang, und eine Zeile zu finden heißt, die
+  Liste zu scrollen (das ist nicht die Beschwerde, aber es bleibt).
+- Die Datei eines Imports ist eine Gruppe: die Leiste ändert alle ihre Konturen, einzelne erst nach „Gruppierung aufheben“.
+- Im Blatt am Maschinen-Bildschirm (800 × 600) stehen Art und Tiefe in der einen Zeile des Kopfes und sind schon bei „halb“ zu
+  bedienen; „voll“ deckt den Tisch zu, dort ist kein Tipp auf den Tisch möglich. Schmaler als 700 px scrollt der Kopf bei „halb“ mit.
+
+Nicht geprüft: ein echtes iPad (Safari: `position: sticky` im Panel, die Auswahlliste des Systems, der Zahlenblock über dem Kopf; im
+Browser-Test steht Chromium mit abgeschalteter Scroll-Verankerung dafür), der Maschinen-Bildschirm, englische Texte in diesen Breiten
+und was ein Bediener an der Werkbank daraus macht. Was nicht gebaut ist, steht mit Grund in der Merkliste (`docs/merkliste.md`, Gruppe
+„Umbau des CAM-Panels: nicht gebaut“).
+
 ## Abnahme je Bildschirm (DESIGN.md §11)
 
 Jeder Bildschirm wurde bei 1280 × 800 und 800 × 600 (dazu iPad quer 1180 × 820 und Telefon
 390 × 780, einmal im hellen Theme) gegen die Liste „Abnahme je Screen“ geprüft – an den Bildern und
 durch die Tests in `apps/control/e2e` (`areas.spec.ts`, `steps.spec.ts`, `control.spec.ts`,
-`ipad.spec.ts`, `usability.spec.ts`).
+`ipad.spec.ts`, `usability.spec.ts`, für das CAM-Panel `camflow.spec.ts`).
 
 Die Kriterien:
 
@@ -514,10 +555,11 @@ Die Abweichungen und ihr Grund:
 
 ### Usability-Ziele (§11), gemessen
 
-| Kriterium                                    | Ziel | Gemessen                                      |
-| -------------------------------------------- | ---- | --------------------------------------------- |
-| Bekannter Job von Start bis „Fräsen starten“ | ≤ 8  | **6 Interaktionen** (`e2e/usability.spec.ts`) |
-| Pause                                        | 1    | **1** (PAUSE oben rechts, oder die Leertaste) |
+| Kriterium                                                             | Ziel            | Gemessen                                                                                |
+| --------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
+| Bekannter Job von Start bis „Fräsen starten“                          | ≤ 8             | **6 Interaktionen** (`e2e/usability.spec.ts`)                                           |
+| Pause                                                                 | 1               | **1** (PAUSE oben rechts, oder die Leertaste)                                           |
+| Teil im CAM auf dem Tisch antippen: Art, Tiefe und Maße in Reichweite | 0 Scroll-Gesten | **0** (`e2e/camflow.spec.ts`: 3 Tipps und 1 Taste, dabei Tiefe 9 und Breite 55 getippt) |
 
 Der Weg mit sechs Interaktionen: _Zuletzt verwendet_ auf Start → Karte des Jobs → ③ Einrichten →
 „X/Y wiederherstellen“ (Halten) → ⑤ Fräsen → „Fräsen starten“ (Halten). Gezählt ist jeder Tipp und
@@ -525,6 +567,12 @@ jedes Halten an einer verbundenen Maschine, deren Z-Nullpunkt noch stimmt. Muss 
 werden, kommen der Wechsel nach „Antasten“, die Kachel und das Halten des Tastzyklus dazu (neun,
 gezählt am Ablauf, nicht im Test gemessen);
 ohne Verbindung noch der Weg zur Verbindung und „Verbinden“.
+
+Das CAM-Panel hat sein eigenes Ziel, gemessen als Ablauf (`e2e/camflow.spec.ts`; siehe den Abschnitt „Umbau des CAM-Panels“):
+ein Tipp auf ein Teil auf dem Tisch, danach Art, Tiefe und die Maße des Teils erreichbar, **ohne dass eine Hand scrollt**. Das
+Testwerkzeug tippt nur auf die Mitte eines Bedienelements, das es vorher als erreichbar gemessen hat (innerhalb des Panels und von
+nichts verdeckt); ein Element außer Reichweite lässt den Test scheitern, statt dass der Test dorthin scrollt. Gezählt sind Tipps und
+Tasten; Wheel-Drehungen und Finger-Züge, die die Seite erreichen, zählt ein Zuhörer (null).
 
 ## Was noch offen ist
 

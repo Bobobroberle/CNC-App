@@ -2492,3 +2492,179 @@ test.describe('the machine screen (800 × 600), touched', () => {
     await barUnderAFinger(page);
   });
 });
+
+/**
+ * The operator's complaint about the drawing workspace as one flow, by finger (the table flow of e2e/camflow.spec.ts with the
+ * mouse): a finger on a part of the table, and what the hand needs next – the kind and the depth in the bar, the card's name and
+ * its numbers – is in reach with no scroll; the depth and the width are typed on the app's own number pad, a second touch of the
+ * depth replaces the number (the pad opens on it selected), and the program is cut to what was typed. Every touch is a real
+ * touch through the DevTools protocol and goes to the middle of a control that was measured as in reach before it; the panel
+ * is at the end of its length when the hand starts (anchoring off, as Safari has it), a page-level listener counts the wheel
+ * turns and the finger drags that reach the page, and the panel's scroll position at the end is the one it came to rest at.
+ */
+test('the drawing by finger: a part on the table, then its depth and its width on the number pad – no scroll gesture, the second touch replaces the number', async ({
+  page,
+}) => {
+  await openApp(page);
+  const cam = await drawThreePlates(page);
+  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
+  const arrange = cam.getByTestId('cam-arrange');
+  const bar = cam.getByTestId('cam-bar');
+  const panel = page.locator('.panel-body');
+  const touch = await Touch.on(page);
+  await restingTable(page);
+  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-selected');
+  await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => {
+    const seen = { wheel: 0, touchmove: 0 };
+    (window as unknown as { __scrolled: typeof seen }).__scrolled = seen;
+    addEventListener('wheel', () => (seen.wheel += 1), { capture: true, passive: true });
+    addEventListener('touchmove', () => (seen.touchmove += 1), { capture: true, passive: true });
+  });
+  const scrolls = () =>
+    page.evaluate(() => {
+      const s = (window as unknown as { __scrolled: { wheel: number; touchmove: number } })
+        .__scrolled;
+      return s.wheel + s.touchmove;
+    });
+
+  /** A finger on the middle of a control that has to be in reach – the hand scrolls nothing to get there */
+  const reachAndTouch = async (control: Locator, what: string) => {
+    const where = await inReach(page, control, panel);
+    expect(where.inside && where.reached, `${what} is out of reach: ${JSON.stringify(where)}`).toBe(
+      true,
+    );
+    const at = await centre(control);
+    await touch.tap(at.x, at.y);
+    return where;
+  };
+  const scrollTop = () => panel.evaluate((el) => el.scrollTop);
+  const settled = async () => {
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const now = await scrollTop();
+        const same = now === last;
+        last = now;
+        return same;
+      })
+      .toBe(true);
+    return last;
+  };
+  const lowest = async () => {
+    const download = page.waitForEvent('download');
+    await cam.getByRole('button', { name: 'Als .nc speichern' }).dispatchEvent('click');
+    const text = readFileSync(await (await download).path(), 'utf8');
+    const z = [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    return { deepest: Math.min(...z), z };
+  };
+
+  // 1 · a finger on plate A of the table (three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110)
+  const at = await tableSpot(page, { x: 20, y: 10 });
+  expect(await onStage(page, at), 'plate A is on the stage').toBe(true);
+  expect((await lowest()).deepest).toBe(-6);
+  await touch.tap(at.x, at.y);
+  await expect(bar).toHaveAttribute('data-numbers', '1');
+  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
+  // the card is brought into view by itself (its name, and the first row of numbers)
+  const card = () =>
+    page.evaluate(() => {
+      const span = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      };
+      return {
+        head: span(document.querySelector('.workspace-head'))!,
+        room: span(document.querySelector('.panel-body'))!,
+        title: span(document.querySelector('[data-reveal="card"] [data-reveal="title"]')),
+        field: span(
+          document.querySelector('[data-reveal="card"] [data-reveal="fields"] [data-slot="field"]'),
+        ),
+      };
+    });
+  await expect
+    .poll(async () => {
+      const m = await card();
+      const inView = (s: { top: number; bottom: number } | null) =>
+        s !== null && s.top >= m.head.bottom - 0.5 && s.bottom <= m.room.bottom + 0.5;
+      return inView(m.title) && inView(m.field);
+    })
+    .toBe(true);
+  const rest = await settled();
+  // kind and depth: full targets in reach
+  const kind = bar.getByRole('combobox');
+  const depth = bar.getByRole('textbox');
+  for (const [name, control] of [
+    ['the kind', kind],
+    ['the depth', depth],
+  ] as const) {
+    const where = await inReach(page, control, panel);
+    expect(where.box.height, `${name} is a full target`).toBeGreaterThanOrEqual(47.5);
+    expect(where.inside && where.reached, `${name} ${JSON.stringify(where)}`).toBe(true);
+  }
+  await expect(bar.locator('.cam-bar-who')).toHaveText('Bearbeitung · Teil 1');
+  await expect(cam.getByTestId('cam-bar-source')).toHaveText('Wie die Zeichnung: 6 mm');
+
+  // 2 · a finger on the depth: the pad, 8 – the part is cut to 8 mm
+  const pad = page.locator('[data-slot="numpad"]');
+  const shown = pad.locator('[data-slot="numpad-value"]');
+  const key = (name: string) => pad.locator(`[data-key="${name}"]`);
+  const press = async (name: string) => {
+    const at = await centre(key(name));
+    await touch.tap(at.x, at.y);
+  };
+  const done = async () => {
+    const at = await centre(pad.locator('[data-slot="numpad-done"]'));
+    await touch.tap(at.x, at.y);
+    await expect(pad).toHaveCount(0);
+  };
+  // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
+  const open = async (control: Locator, what: string) => {
+    await reachAndTouch(control, what);
+    await expect(pad).toBeVisible();
+    await expect(control).toBeFocused();
+    await page.waitForTimeout(500);
+  };
+  await open(depth, 'the depth');
+  await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Frästiefe Kontur 1 (mm)');
+  await press('8');
+  await expect(depth).toHaveValue('8');
+  await done();
+  expect((await lowest()).deepest).toBe(-8);
+
+  // 3 · a second touch of the depth: the 8 is selected, the 5 replaces it – an own 5, not 85; the program is 6 deep again
+  //     (A is 5, B and the plate beyond keep the drawing's 6)
+  await open(depth, 'the depth again');
+  await expect(shown).toHaveText('8');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  await press('5');
+  await expect(depth).toHaveValue('5');
+  await done();
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
+    'Außen · 5 mm tief',
+  );
+  const program = await lowest();
+  expect(program.deepest).toBe(-6);
+  expect(program.z).toContain(-5);
+
+  // 4 · a finger on the width: the pad opens on the 40 selected, 5 and 5 – the plate is 55 wide
+  const width = arrange.getByLabel('Breite (mm)', { exact: true });
+  await open(width, 'the width');
+  await expect(shown).toHaveText('40');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  await press('5');
+  await press('5');
+  await expect(width).toHaveValue('55');
+  await done();
+  const box = ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '')
+    .split(',')
+    .map(Number) as [number, number, number, number];
+  expect(Math.round((box[2] - box[0]) * 100) / 100).toBe(55);
+
+  // …and in all of it no wheel turned, no finger dragged, and the panel did not move
+  expect(await scrolls()).toBe(0);
+  expect(await scrollTop(), 'the panel stayed where it came to rest').toBe(rest);
+});
