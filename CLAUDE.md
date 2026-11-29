@@ -1247,7 +1247,7 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   in strips with a lag of 0.3 s ± 40 ms and holds each dot to where a scan by stops puts it, in both directions, ends a scan by cancel and
   by PAUSE, and gives up on a board out of focus. **Measured on the simulator** (stock LowRider values): the time model
   (`scanEstimate`: trapezoid times with the machine's acceleration, one rule for both ways) reproduces a scan by stops of the demo's
-  725 × 290 mm area to 2 % (202 s against 198 s); in strips it forecasts about ×1.5 at "Normal", ×2 at "Schnell" there, nothing at
+  725 × 290 mm area to 2 % (202 s against 198 s – measured BEFORE the scale probe; the estimate now adds the probe's stops, and that sum was held only on `restwait.spec`'s 8-picture scan: 30.4 s promised against 27.6 s taken, 10.1 % over, tablet, one run – the gate is 15 % and does not tell the estimator's 0.8 s from none – `scanScale.test.ts` recomputes the sum with the seconds passed in, the app's `PROBE_ESTIMATOR_SECONDS` is pinned by no test; the big area was not measured again); in strips it forecasts about ×1.5 at "Normal", ×2 at "Schnell" there, nothing at
   "Sanft" or for areas under about 300 × 300 mm. **What the code cannot do and the tests cannot show (one list):** a table that
   repeats itself with a pitch the clock's error can cover (a pattern of about 10 mm or less seen through a search of ±5 mm) – one
   picture off by a period is placed a period away, and both chains agree, because they share the clock; a plain board with no
@@ -1326,6 +1326,53 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   (`stopRestSeconds`, `restMs`). **The pre-stop test** (`e2e/restwait.spec.ts`; simulator camera `noise`, `frozen`, `flat`, `shown`): every picture is
   held, as the app reads it, against where the tool rests (< 0.02 mm) at lags 0 / 0.15 / 0.4 / 0.8 s, a lag that jumps to 1 s at the stop and a camera
   that freezes at every stop. **What that test does not reach:** the simulator shows a lag jump as a stall (its picture time never goes back) and, once `now − lag` has passed it, as *older scenes with fresh noise* – which is a camera replaying an earlier stop. **Measured (the "said once" test prints it): learned at 0.15 s, then 5 s late from the stop of the fifth picture: of 8 pictures 2 were taken as `adaptive` – early, 0.56 and 0.83 s after Idle – and lay 52 mm (one hop) from the tool; the replayed stop satisfied `moved`, calm and the reports, and the bogus flush went into the learner.** The fixed pause would have been as wrong there (the camera shows an old stop), so it is no worse than before, but the evidence rule is not proof against a camera seconds late; the tests cover 0–1 s. The guards `moved`, `positionCalm` (`REPORTS`, `ON_TARGET`) and the learned wait are held one by one by `test/restWait.test.ts` (its `World` has `still`, slow and ringing reports; each was deleted in turn and a test failed), and a plain wait and a calm told by the clock are shown to take a pre-stop picture on the same model – the millimetres once quoted for them came from a one-off run that is not kept. **Limits, the first pinned by a test:** on a learned camera a picture that shows nothing of the move – a board with no texture, or a camera later than the hop plus the fixed pause – is taken at the fixed pause and can be from before the stop; and a camera seconds late can pass an older stop as evidence (above). The app cannot tell either from this stop (Merkliste `tim-j`: the change in the picture would have to be tied to this hop). Numbers and what stays unknown: `docs/scan.md`.
+- **The scale of the scanned surface – measured before a scan by stops** (`lib/scaleMeasure.ts` the estimator, `lib/scanScale.ts` the decisions,
+  `lib/scaleProbe.ts` the driver, `scale*`/`cameraNow()`/`nominalZ()` in `store/photomap.ts`; `docs/scan.md` "Der Maßstab der gescannten Fläche"): the
+  calibration holds at the distance the plate lay at; a Z zero or a stock that moves the surface away makes every shift between two pictures shorter than
+  the placement expects (the operator's recording: 237 px where 347 were expected, 0.68 – every feature of an overlap on the map twice). **The one rule:** a
+  scan by stops (precise or not) drives to two or three stops inside its plan's hull, takes a PAIR of pictures at each (the stop counts only if the two are the
+  same picture within 0.35 px: `steadyPair`; up to two more looks), measures the shift of the content between the stops along X and Y from the REPORTED
+  positions (`measureSteps`: a generator that yields in slices of a few ms; the probe's own blocks – preparing a picture, the steadiness check – are tens of ms
+  each on the development machine and have a `turn()` and a cancel check after each; the machine stands at rest during every one of them. **PAUSE and NOT-HALT
+  during a probe were not exercised** – only a cancel and a link lost are) and, if the answer is clear and outside the dead band,
+  **plans and lays with s × pxPerMm**. The probe's hops are the longest whose pair answers every s up to 1.5 **and two coarse steps beyond it** (`hopFor`: the
+  estimator refuses a best sample at the last answerable one, `edge-high`, so without the reserve a true 1.5 was refused on the Y hop – `test/scaleMeasure.test.ts`
+  recovers 0.55–1.5 at the hops `probePlan` really gives). Never for strips (they read the map's factor where the map has one), **never for a `<video>`** (the browser's own
+  camera: `e2e/control.spec.ts` counts the sent moves), never where the plan has no room or the pictures cannot be read – then no extra motion and the
+  calibration, said once in the log. The probe pictures are never laid on the map and never go through the `RestWaiter`. **The factor is owned by the MAP**
+  (`usePhotoMap.scale` `{factor, z}`, z = the nominal machine Z `cal.focusHeight + wco[2]` – the surface's distance moves with the Z zero, not with the stored
+  height –, `cameraNow()` = `scaled(settings.camera, f)`, the same object at 1): `visibleFrame`, `lay` (transform AND extent box), `addPicture`, `solveAndLay`
+  and the auto-tiler read it; a picture is never laid at a scale known not to fit the height (`mayLay`); it is **never written to the settings, never synced,
+  never touches the calibration** and goes with `clear()` and a changed calibration. What the live picture does (tap tools, series measuring, jig tags, sections,
+  outlines) stays on the calibration – the warning says so. **Decisions** (`SCALE_RULES`, each with its evidence in a comment): range 0.5–1.6; two axes must agree
+  within 5 % and a correction needs the mean off by 3 % and each axis by 2 %; one axis alone needs 5 %; inside the band the target is exactly 1. **`reconcile`**
+  (pure, every cell of the table tested) says what the map does with the outcome: an empty map takes the factor, a map at the calibration is cleared only for a
+  clear deviation, a map with a factor keeps it within the band, a map made at another height is always cleared – before the first picture, and a cancelled or
+  failed probe leaves the map alone. **The plan needs the factor at once; the map does not:** the factor is set at once, but the clearing, the log lines and
+  `lastScale` wait for the FIRST picture (`beforeFirstPicture`, run by `addPicture`/`lay`), and the scan's `finally` puts the old scale back where none was laid – a
+  scan that lays nothing (a link lost after the last stop, a hold, a failed move) leaves the map, its scale and the panel's line as they were (the probe also
+  ends a scan as failed when the link or the Idle state is gone before anything is decided). A scan passes ITS camera to `lay` (the strip solver's), so a link lost
+  half-way cannot lay the rest of a segment at the calibration while it was solved at the map's factor. `clear()` also takes `lastScale` away. **Messages:** an applied deviation is a warning (`photomap.scaleFarther|Nearer`, group `scanScale`; the hint sentence from
+  10 % of the percent that is SHOWN); "not measured" (`scaleNote`: `unclear` – the calibration; `kept` – the map's factor, its own line) and "cleared" are lines for
+  the log only. The warning says what was measured and that it FITS a surface further from or nearer to the camera than when the scale was calibrated – or a machine
+  that travels another distance than reported (the probe cannot tell them apart); the reason groups are `texture`, `range` (edge-low/high: outside what the probe
+  answers, 0.6–1.5), `shift` (a picture that moved otherwise than expected, a hop too short), `disagree`, `room`, `unreadable`. A map made at another Z zero
+  that takes no pictures says so in the panel (`scaleMismatch()`, a quiet line). **Recording:** `options.scale` `{factor, source, applied, reason}` on every scan (`TraceRecorder.setScale`),
+  `probe` pictures (the accepted one per stop – not `rest`/`anchor`), the note `scale`; `meta.camera.pxPerMm` stays the calibrated value and `scripts/analyze-scan.py`
+  multiplies by the scan's factor. **Simulator:** `lowriderCameraLag.scale` (default 1, e2e only). Measured: the estimator on the operator's five pictures
+  (0.686 / 0.681 / 0.681, every wrong claim on them refused – `test/scaleMeasureReal.test.ts`), the whole probe driver on them (`test/scaleProbeReal.test.ts`: an
+  X pair and a Y pair as one-axis probes through the real preparation at k = 1/3 – with the prefilter sized without `k` all three true pairs are refused), the probe on
+  the simulator's blanks scene (`e2e/scale.spec.ts`: the factors, the pictures laid, the map made at 0.68 held against the map made at the calibration's scale cell by
+  cell, a link lost at the last stop, a Z zero that moved). **Not measured, and limits:** the probe's precision at its short hops on a real camera; a real iPad's run time; the operator's table
+  (the ghosts being gone is not shown); one place (the hull's centre) – a bland or periodic spot gives no value; the thresholds rest on five pictures of one
+  board and synthetic sweeps; it cannot tell the camera's magnification from the machine's real travel (39 mm moved where 40 are believed is read as 0.975),
+  and it cannot fix lens distortion (the outer rim window cannot see a change confined to the ring beyond the 0.7 window: pinned in `scaleMeasure.test.ts`), parallax, a tilted or warped surface or parts at several heights (one scalar per map); **a deviation inside the dead band is not corrected and not warned of – up to about 1.7 mm of doubled feature at the scan's 57 mm step for two axes (3 %), 2.9 mm for one axis (5 %)**; a camera that shows one old frame twice
+  looks steady (the steady thresholds, 0.35 px and a correlation of 0.5, were set on synthetic noise and are NOT measured against a real sensor); strips on a surface off by more than 0.5 % still give up (`MAX_SCALE_ERROR`) and the refill by stops lays at the map's factor. Merkliste group
+  "Maßstab der Fläche". Tests: `scaleMeasure`, `scaleMeasureReal` (fixture `test/fixtures/scale`: the pictures are the operator's own, kept as 8-bit luminance only –
+  the JPEGs are not in the repo, the `.z` files are the source of record and pinned by sha-256; the script in the header documents how they were made and cannot be re-run
+  from the tree), `scaleProbeReal`, `scanScale`, `scaleProbe`, `photomapScale` (nominal Z, `cameraNow`, `scaleMismatch`, the calibration change, `clear()`),
+  `photoMapScalePanel`, `scanTrace`, `messages`, `e2e/scale.spec.ts`, `e2e/strips.spec.ts` (the recording holds the `probe` pictures, `options.scale` and the `scale` note),
+  `e2e/restwait.spec.ts` (the estimate with the probe).
 - **Recording a scan for analysis** (`lib/scanTrace.ts`, `store/scanTrace.ts`, the checkbox and the buttons in the photo map panel,
   `scripts/analyze-scan.py`): the lag of the camera, its blur at speed and what the real table gives to fit pictures by cannot be
   tested here, so a scan can be **recorded** and the file worked through away from the machine (`python3 scripts/analyze-scan.py

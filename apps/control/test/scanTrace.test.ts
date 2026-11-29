@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CameraCalibration } from '../src/lib/camera';
 import {
   TRACE_FORMAT,
+  TRACE_VERSION,
   TraceRecorder,
   packTrace,
   traceFileName,
@@ -108,6 +109,42 @@ describe('a recording of a scan', () => {
     const bare = new TraceRecorder(() => 0, {});
     bare.setClock('browser');
     expect(bare.snapshot().meta.clock).toBe('browser');
+  });
+
+  it("says the scale each scan planned and laid with, in its options – never in the meta; a 'probe' picture round-trips", () => {
+    const rec = new TraceRecorder(() => 0, { camera: { pxPerMm: 10 } });
+    rec.beginScan({}, 'stops', { precise: true });
+    rec.setScale({ factor: 0.68, source: 'measured', applied: true, reason: null });
+    rec.addFrame(
+      { kind: 'probe', t: 1, width: 2, height: 1, k: 1, codec: 'rgba', spindle: { x: 1, y: 2 } },
+      new Uint8Array(8),
+    );
+    rec.beginScan({}, 'stops');
+    rec.setScale({ factor: 1, source: 'calibrated', applied: false, reason: 'score' });
+    const f = rec.snapshot();
+    expect(f.version).toBe(TRACE_VERSION);
+    expect(f.scans[0]!.options).toEqual({
+      precise: true,
+      scale: { factor: 0.68, source: 'measured', applied: true, reason: null },
+    });
+    expect(f.scans[1]!.options.scale).toEqual({
+      factor: 1,
+      source: 'calibrated',
+      applied: false,
+      reason: 'score',
+    });
+    // the calibration in the meta is the calibrated one, whatever a scan used
+    expect(f.meta).toEqual({ camera: { pxPerMm: 10 } });
+    expect(f.frames[0]!.kind).toBe('probe');
+    expect(f.frames[0]!.file).toBe('probe/00001.rgba');
+    const back = unpackTrace(packTrace(f, rec.files))!;
+    expect(back.file.frames[0]!.kind).toBe('probe');
+    expect(back.file.scans[0]!.options.scale).toEqual(f.scans[0]!.options.scale);
+    expect(back.files.get('probe/00001.rgba')).toHaveLength(8);
+    // before any scan there is nothing to put it on
+    const bare = new TraceRecorder(() => 0, {});
+    bare.setScale({ factor: 1, source: 'calibrated', applied: false });
+    expect(bare.snapshot().scans).toEqual([]);
   });
 
   it('is full at its cap: more pictures are counted and left out, the numbers stay', () => {

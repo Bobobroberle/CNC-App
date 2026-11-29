@@ -16,7 +16,12 @@ export const TRACE_MAX_BYTES = 40e6;
 /** A picture on the screen later than this after the one before it is a stall of the page, worth knowing about */
 export const GAP_MS = 30;
 
-export type TraceFrameKind = 'rest' | 'anchor' | 'run' | 'dense';
+/**
+ * `probe`: a picture of the scale probe at one of its stops (a scan by stops measures the scale of the surface before it
+ * plans) – NOT a picture at rest of the scan: the analyzer counts `rest` and `anchor` frames with a spindle as pictures
+ * at rest, and a probe picture lies at a place the scan does not lay anything.
+ */
+export type TraceFrameKind = 'rest' | 'anchor' | 'run' | 'dense' | 'probe';
 
 /** The stamp the Pi put on a camera picture: its clock, the time in seconds in it, and the header it was read from */
 export interface TraceStamp {
@@ -136,6 +141,15 @@ export class TraceRecorder {
     this.file.meta.clock = known === undefined || known === kind ? kind : 'mixed';
     const scan = this.file.scans[this.file.scans.length - 1];
     if (scan) scan.options = { ...scan.options, clock: kind };
+  }
+
+  /**
+   * The scale the scan that began last planned and laid with (`options.scale`): every scan says it, also `factor` 1. Never in
+   * the meta – the recorder is made once per recording, and the scans of it may be made at different heights.
+   */
+  setScale(info: { factor: number; source: string; applied: boolean; reason?: string | null }) {
+    const scan = this.file.scans[this.file.scans.length - 1];
+    if (scan) scan.options = { ...scan.options, scale: { ...info } };
   }
 
   get scans(): number {

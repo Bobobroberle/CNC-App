@@ -57,7 +57,7 @@ type Handle = {
       clear(): void;
       scanArea(area: Area, options?: { precise?: boolean }): Promise<boolean>;
       cancelScan(): void;
-      scan: { done: number; total: number } | null;
+      scan: { done: number; total: number; probing?: boolean } | null;
     };
     picture(): {
       gray: Uint8Array;
@@ -71,6 +71,8 @@ type Handle = {
     estimate(area: Area): { stops: { count: number; seconds: number } | null } | null;
   };
   lowriderCameraLag: {
+    /** real px/mm of the picture over the believed (1 = as it was) */
+    scale?: number;
     ms: number;
     jitterMs: number;
     blurPx: number;
@@ -303,6 +305,12 @@ test('a scan cancelled while it waits for the picture of a stop lays no picture 
     // the machine hops to the first point and stops; the first points keep the fixed pause (0.85 s), so 0.4 s after it rests the
     // scan is in the middle of the wait
     const give = performance.now() + 30_000;
+    // the scan first probes the scale of the surface with a few stops of its own (they are no pictures of the map): wait for that
+    // to be over, then for the machine's first hop of the scan itself
+    while (w.lowriderMap.store().scan?.probing) {
+      await new Promise((r) => setTimeout(r, 5));
+      if (performance.now() > give) throw new Error('the probe never ended');
+    }
     let moved = false;
     for (;;) {
       await new Promise((r) => setTimeout(r, 5));

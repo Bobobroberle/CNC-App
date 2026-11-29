@@ -1493,6 +1493,88 @@ add('cam', 'Umbau des CAM-Panels: nicht gebaut', [
   ],
 ]);
 
+add('scan', 'Maßstab der Fläche', [
+  [
+    'scale-a',
+    'Maßstab der gescannten Fläche messen, bevor ein Scan mit Halt plant',
+    'Gebaut (lib/scaleMeasure, scanScale, scaleProbe; store/photomap: scale, cameraNow): Ein Scan mit Halt – genau oder nicht, nicht in Fahrt, nicht mit der Kamera des Geräts – fährt vor dem ersten Bild zu zwei oder drei Halten in der Mitte des Scanbereichs, nimmt an jedem zwei Bilder (dasselbe Bild auf 0,35 px, sonst bis zu zwei weitere), misst den Versatz des Inhalts aus den gemeldeten Positionen in X und Y und plant und legt mit Faktor × Pixel je Millimeter, wenn der Wert klar außerhalb eines Totbands liegt (3 % / je Achse 2 % bei zwei Achsen, 5 % bei einer). Die Karte besitzt den Faktor je Soll-Z, nie die Einstellungen; eine Karte in anderem Maßstab oder anderer Höhe wird erst unmittelbar vor dem ersten Bild geleert – ein Scan, der kein Bild legt, ändert nichts. Die Strecken sind die längsten, deren Paar jeden Maßstab bis 1,5 und zwei grobe Schritte darüber beantwortet (30,3 / 16,4 mm auf der Kamera des Betreibers). Gemessen: auf den fünf echten Bildern des Betreibers 0,6860 / 0,6807 / 0,6805 bei den Scan-Schritten (die ganze Probe darauf ein-achsig in test/scaleProbeReal), alle 72 Fehlbehauptungen darauf abgelehnt; im Simulator mit 50-facher Geschwindigkeit (Rohlinge der Serie, Kamera mit unbekanntem Maßstab, ein Lauf) Faktor 0,6801 bei 0,68, 1,1101 bei 1,11, genau 1 bei 1 (gemessen 1,0015 / 0,9986), die bei 0,68 entstandene Karte gegen die bei 1 entstandene Zelle für Zelle 0,9997 (mit abgewandelter Pixelablage 0,6305), kein Wert und keine Warnung auf leerem Tisch und auf der Kalibriertafel. Nicht gemessen: die Genauigkeit der kurzen Strecken an einer echten Kamera, die Ruheschwellen gegen echtes Sensorrauschen, Pause und NOT-HALT während der Probefahrt, ein iPad, der Tisch des Betreibers – ob die Geisterbilder weg sind, zeigt nur ein neuer Scan mit Aufzeichnung (docs/scan.md).',
+    'klein',
+    { done: true },
+  ],
+  [
+    'scale-b',
+    'Die Maßstab-Probe an der echten Maschine prüfen',
+    'Einen Scan mit Halt mit Aufzeichnung auf dem Tisch des Betreibers fahren und mit dem Auswerter lesen: Was meldet stats.scale (erwartet etwa 0,68 wie in der Aufzeichnung), sind die Geisterbilder auf der Karte weg, wie viele Bilder je Halt braucht die echte Kamera (probeLooks), was kostet die Probefahrt an Zeit? Dabei Pause und NOT-HALT während der Probefahrt drücken (nur ein Abbruch und ein Verbindungsabriss sind im Simulator geprüft) und die Ruheschwellen (0,35 px, Korrelation 0,5) gegen das echte Sensorrauschen ansehen.',
+    'aufgabe',
+  ],
+  [
+    'scale-c',
+    'Verzeichnung des Objektivs korrigieren',
+    'Die Kamera hat ein sehr weites Objektiv (dunkler, gekrümmter Rand, starke Randabdunkelung). Der Maßstab ist nur der beste einzelne für das mittlere 0,7-Fenster; ein Maßstab, der sich nur im Ring jenseits davon ändert, wird nicht gesehen (als Grenze im Test festgehalten). Auf den echten Paaren unterscheiden sich die Hälften um 1,1–2,6 %; 2,5 % sind bei 57 mm etwa 1,4 mm (gerechnet, als Doppelbild nicht gemessen). Eine Entzerrung wäre ein eigenes Modell. Nicht gebaut.',
+    'forschung',
+  ],
+  [
+    'scale-d',
+    'Parallaxe der Kamera bei nicht senkrechter Achse',
+    'Steht die Kameraachse nicht senkrecht, verschiebt sich ihr Bild mit der Höhe der Fläche nicht nur im Maßstab. Nicht gemessen, nicht gebaut.',
+    'forschung',
+  ],
+  [
+    'scale-e',
+    'Ein Maßstab je Höhe für einen Tisch mit mehreren Ebenen',
+    'Die Karte hat einen Wert, gemessen an einer Stelle. Ein Tisch mit Rohlingen verschiedener Dicke oder ein schiefer Tisch bräuchte ein Modell (ein Wert je Höhe oder Neigung). Nicht gebaut.',
+    'gross',
+  ],
+  [
+    'scale-f',
+    'Anbieten, auf der gescannten Fläche neu zu kalibrieren',
+    'Weicht der Maßstab um mehr als 10 % ab, rät die Warnung, die Kamera auf der Fläche zu kalibrieren; ein Knopf, der das Kalibrierfenster dort öffnet, fehlt.',
+    'klein',
+  ],
+  [
+    'scale-g',
+    'Scans in Fahrt mit gemessenem Maßstab',
+    'Streifen messen nicht: sie nehmen den Faktor der Karte, wo sie einen für diese Höhe hat; auf einer Fläche, die um mehr als 0,5 % abweicht, geben sie weiter auf, und die Nachholrunde legt im Faktor der Karte. Eine Probefahrt für Streifen fehlt.',
+    'klein',
+  ],
+  [
+    'scale-h',
+    'Zweiter Probeplatz oder die Diagonale A–C für mehr Ausbeute',
+    'Die Probe misst an einer Stelle (Mitte des Scanbereichs). Von vier echten Paaren wurde eines als zu blass abgelehnt: ein blasser oder periodischer Platz gibt keinen Wert. Ein zweiter Platz oder das Paar A–C könnte mehr Tische beantworten.',
+    'klein',
+  ],
+  [
+    'scale-i',
+    'Nahtprüfung nach dem Scan',
+    'Nach dem Scan das erste Nachbarpaar in X und Y beim vorhergesagten Versatz einpassen und den Rest aufzeichnen: so wäre an jedem Scan zu sehen, ob die Karte stimmt, auch wo die Probe nichts messen konnte.',
+    'klein',
+  ],
+  [
+    'scale-j',
+    'Die Werkzeuge auf dem Live-Bild im Maßstab der Fläche',
+    'Hinfahren, Messen, Rohlinge, Marker und die Umrisse auf dem Tisch rechnen auf dem Live-Bild weiter mit der Kalibrierung und liegen auf einer Fläche mit anderem Maßstab um denselben Anteil daneben; die Warnung sagt es. Gebaut ist nur die Karte.',
+    'klein',
+  ],
+  [
+    'scale-k',
+    'Kameras des Geräts (<video>) prüfen',
+    'Das Bild der eigenen Kamera des Browsers wird nicht geprobt (es wartet auf sein nächstes Bild statt auf eine Zeit; e2e/control.spec zählt die gesendeten Fahrten). Eine Probe dort bräuchte einen anderen Weg, die Ruhe des Bildes zu erkennen.',
+    'klein',
+  ],
+  [
+    'scale-l',
+    'Totband: was im Band liegt, wird weder korrigiert noch gewarnt',
+    'Zwei Achsen unter 3 % Abweichung (Mittel) und eine Achse unter 5 % ändern nichts: bei dem Schritt von 57 mm sind das bis zu etwa 1,7 mm (zwei Achsen) oder 2,9 mm (eine Achse) Doppelbild ohne Warnung (gerechnet). Ein engeres Band oder eine stille Zeile mit der Zahl wäre nur mit Messungen an der echten Kamera zu begründen. Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'scale-m',
+    'Die Aufbereitung der Probe-Bilder in kleinere Blöcke teilen',
+    'Zwei Bilder aufbereiten und die Ruheprüfung laufen je Halt am Stück (40–42 ms auf dem Entwicklungsrechner, ein Bild 17–21 ms); die App gibt nach jedem Bild und nach der Prüfung ab. Kleinere Scheiben bräuchten ein Auftrennen von Hochpass und Weichzeichnen; nur sinnvoll, wenn sich auf dem iPad zeigt, dass Pause oder NOT-HALT in diesen Blöcken spürbar warten.',
+    'klein',
+  ],
+]);
+
 export const ITEMS = A.map((it, i) => ({ ...it, order: i }));
 export const KINDS = {
   vorhanden: 'vorhanden',

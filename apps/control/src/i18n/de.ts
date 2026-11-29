@@ -562,6 +562,14 @@ export const de = {
         action:
           'Den Job zu Ende laufen lassen – oder in Fräsen beenden („Job abbrechen“, zwischen zwei Teilen „Restliche Teile abbrechen“) – und es dann noch einmal versuchen.',
       },
+      scanScale: {
+        cause:
+          'Die gescannte Fläche liegt in anderer Entfernung zur Kamera als bei der Kalibrierung des Maßstabs (anderer Z-Nullpunkt, anderes Material, andere Kamerahöhe) – oder die Maschine fährt eine andere Strecke als gemeldet; beides sieht für die Messung gleich aus.',
+        effect:
+          'Dieser Scan hat mit dem gemessenen Maßstab geplant und gelegt (ein Wert für die ganze Karte; Verzeichnung des Objektivs und eine Fläche in mehreren Höhen bleiben). Was auf dem Live-Bild gemessen oder angetippt wird (Hinfahren, Messen, Rohlinge und Marker nachmessen), rechnet auf dieser Fläche weiter mit der Kalibrierung und liegt um denselben Anteil daneben.',
+        action:
+          'Die Kamera auf der Fläche kalibrieren, die gescannt wird (Einstellungen → Kamera), oder den Z-Nullpunkt auf diese Fläche legen – die Kamerahöhe zählt von dort. „Aktuelle Höhe übernehmen“ nicht verwenden, ohne den Maßstab neu zu messen.',
+      },
       scanTiming: {
         cause:
           'Nach dem Halt der Maschine hat sich das Bild der Kamera noch verändert, als die Wartezeit zu Ende war: die Kamera ist später als erwartet, oder die Maschine schwingt nach.',
@@ -3840,6 +3848,43 @@ export const de = {
     scanLost: 'Scan abgebrochen: Die Verbindung zur Steuerung ist abgerissen.',
     restUnsure:
       '{count} von {total} Bildern wurden aufgenommen, während sich das Kamerabild noch veränderte. Sie liegen auf der Karte, können dort aber verwischt oder verschoben sein.',
+    scaleFarther:
+      'Gemessener Maßstab {factor} × der kalibrierte, also {percent} % kleiner. Das passt zu einer Fläche, die weiter von der Kamera entfernt liegt als bei der Kalibrierung des Maßstabs – oder zu einer Maschine, die eine andere Strecke fährt als gemeldet. Der Scan rechnet mit dem gemessenen Maßstab.',
+    scaleNearer:
+      'Gemessener Maßstab {factor} × der kalibrierte, also {percent} % größer. Das passt zu einer Fläche, die näher an der Kamera liegt als bei der Kalibrierung des Maßstabs – oder zu einer Maschine, die eine andere Strecke fährt als gemeldet. Der Scan rechnet mit dem gemessenen Maßstab.',
+    scaleHint:
+      'Das ist deutlich: die Kamera auf der Fläche kalibrieren, die gescannt wird (Einstellungen → Kamera), oder den Z-Nullpunkt auf diese Fläche legen – die Kamerahöhe zählt von dort. „Aktuelle Höhe übernehmen“ nicht verwenden, ohne den Maßstab neu zu messen.',
+    scaleUnclear:
+      'Maßstab der Fläche nicht geprüft ({why}) – der Scan rechnet mit der Kalibrierung.',
+    scaleKept:
+      'Maßstab der Fläche nicht neu geprüft ({why}) – der Scan rechnet mit dem Maßstab der Karte ({factor} ×).',
+    scaleChanged: 'Der Maßstab dieses Scans weicht von dem der Karte ab – Fotokarte geleert.',
+    heightChanged:
+      'Die Karte entstand bei einem anderen Z-Nullpunkt (anderer Abstand zur Kamera) – Fotokarte geleert.',
+    scale: {
+      title: 'Maßstab dieses Scans',
+      probing: 'Maßstab der Fläche wird geprüft …',
+      applied:
+        'Gemessen: {factor} × kalibriert ({percent} % {direction}) – der Scan hat damit geplant und gelegt.',
+      checked: 'Geprüft: {percent} % Abweichung, unter {band} % – es gilt die Kalibrierung.',
+      map: 'Von der Karte übernommen: {factor} × kalibriert (derselbe Z-Nullpunkt).',
+      mismatch:
+        'Die Karte entstand bei einem anderen Z-Nullpunkt: Es kommen keine Bilder dazu – Karte leeren oder neu scannen.',
+      unclear: 'Nicht geprüft ({why}) – es gilt die Kalibrierung.',
+      direction: { smaller: 'kleiner', larger: 'größer' },
+      why: {
+        texture:
+          'zu wenig Struktur, ein sich wiederholendes Muster oder ein Bild, das nicht zur Ruhe kam',
+        range:
+          'der Wert lag außerhalb von 0,6–1,5, dem Bereich, den die Probefahrt sicher beantwortet, oder die Maschine fuhr nicht so weit wie gemeldet',
+        shift:
+          'das Bild verschob sich anders als erwartet (quer zur Fahrt oder weiter als gesucht), oder die Strecke war zu kurz für eine Aussage',
+        disagree: 'X und Y widersprachen sich',
+        room: 'im Scanbereich war kein Platz für die Probefahrt',
+        unreadable:
+          'das Bild dieser Kamera lässt sich nicht ausmessen (Kamera des Geräts oder Stream ohne Freigabe)',
+      },
+    },
     stripsNeedPixels:
       'Das Kamerabild lässt sich nicht auslesen (Stream ohne Freigabe) – der Scan läuft mit Halt für jedes Bild.',
     stripsGiveUp:

@@ -4,6 +4,7 @@ import { clockChoiceText, clockLostText, stampSourceText } from '../lib/clockTex
 import { streamIsPis, type Takeover } from '../lib/cameraControls';
 import { formatNumber, parseNumber } from '../lib/format';
 import type { Rect } from '../lib/photomap';
+import { scaleLine } from '../lib/scanScale';
 import { MIN_LAG_SPEED, blurAtSpeed, maxSpeedForBlur } from '../lib/strips';
 import { crosshairPoint, focusError, useCamera } from '../store/camera';
 import { CameraFailureError, useCameraControls } from '../store/cameraControls';
@@ -13,6 +14,7 @@ import {
   mapBlocker,
   minutes,
   scanEstimate,
+  scaleMismatch,
   scanPoints,
   stripSpeed,
   tempoSpeed,
@@ -63,6 +65,24 @@ function defaultArea(): Rect {
 
 const round = (v: number) => Math.round(v * 10) / 10;
 
+/** The words of the scale line (`scaleLine` says which) */
+function scaleWords(line: NonNullable<ReturnType<typeof scaleLine>>): string {
+  switch (line.kind) {
+    case 'applied':
+      return t('photomap.scale.applied', {
+        factor: formatNumber(line.factor, 2),
+        percent: line.percent,
+        direction: t(`photomap.scale.direction.${line.smaller ? 'smaller' : 'larger'}`),
+      });
+    case 'checked':
+      return t('photomap.scale.checked', { percent: line.percent, band: line.band });
+    case 'map':
+      return t('photomap.scale.map', { factor: formatNumber(line.factor, 2) });
+    case 'unclear':
+      return t('photomap.scale.unclear', { why: t(`photomap.scale.why.${line.group}`) });
+  }
+}
+
 /** The photo map under Fahren → Kamera: how many pictures lie on the table, clear, scan an area. */
 export function PhotoMapPanel() {
   const tiles = usePhotoMap((s) => s.tiles);
@@ -72,6 +92,9 @@ export function PhotoMapPanel() {
   const stripsBad = usePhotoMap((s) => s.stripsBad);
   const exposureMs = usePhotoMap((s) => s.exposureMs);
   const lastClock = usePhotoMap((s) => s.lastClock);
+  const lastScale = usePhotoMap((s) => s.lastScale);
+  // the plan and the estimate are made at the scale the map owns: the panel follows it
+  usePhotoMap((s) => s.scale);
   // what the last scan by stops applied as its pause: the estimate counts it
   usePhotoMap((s) => s.restMs);
   const trace = useScanTrace();
@@ -89,6 +112,8 @@ export function PhotoMapPanel() {
     return { minX: round(a.minX), minY: round(a.minY), maxX: round(a.maxX), maxY: round(a.maxY) };
   });
   const blocker = mapBlocker();
+  // a map made at another Z (the zero moved since) takes no pictures: said where the map is shown
+  const mismatch = scaleMismatch();
 
   const machineArea: Rect | null = wco
     ? {
@@ -156,6 +181,9 @@ export function PhotoMapPanel() {
     });
   // The exposure holds the run back where the blur it allows is below what the tempo asks for
   const capped = exposureMs > 0 && maxSpeedForBlur(exposureMs) < tempoSpeed(tempo);
+  // One quiet line of what the last scan did about the scale of the surface (never a control, never a warning here)
+  const line = scaleLine(lastScale);
+  const scaleText = line ? scaleWords(line) : null;
   const field = (key: keyof Rect, label: Parameters<typeof t>[0]) => (
     <Field>
       <FieldLabel>{t(label)}</FieldLabel>
@@ -381,6 +409,22 @@ export function PhotoMapPanel() {
           ) : null}
         </div>
       ) : null}
+      {scaleText && !scan ? (
+        <div
+          className="text-muted-foreground text-sm"
+          data-testid="scan-scale"
+          data-source={lastScale!.source}
+          data-kind={line!.kind}
+        >
+          <p className="text-foreground font-medium">{t('photomap.scale.title')}</p>
+          <p data-testid="scan-scale-line">{scaleText}</p>
+        </div>
+      ) : null}
+      {mismatch && !scan ? (
+        <p className="text-muted-foreground text-sm" data-testid="scan-scale-mismatch">
+          {t('photomap.scale.mismatch')}
+        </p>
+      ) : null}
       {!connected ? (
         <p className="text-muted-foreground text-sm">{t('photomap.notConnected')}</p>
       ) : null}
@@ -428,18 +472,28 @@ export function PhotoMapPanel() {
       </Field>
       {scan ? (
         <>
-          <p className="tabular-nums" data-testid="scan-progress">
-            {t(scan.unit === 'strips' ? 'photomap.scanningStrips' : 'photomap.scanning', {
-              done: scan.done,
-              total: scan.total,
-              minutes: minutes(
-                scan.done > 0
-                  ? ((Date.now() - scan.startedAt) / 1000 / scan.done) * (scan.total - scan.done)
-                  : ((scan.unit === 'strips'
-                      ? estimate?.strips?.seconds
-                      : estimate?.stops?.seconds) ?? 0),
-              ),
-            })}
+          <p
+            className="tabular-nums"
+            data-testid="scan-progress"
+            data-probing={scan.probing ? '1' : undefined}
+          >
+            {scan.probing
+              ? t('photomap.scale.probing')
+              : t(scan.unit === 'strips' ? 'photomap.scanningStrips' : 'photomap.scanning', {
+                  done: scan.done,
+                  total: scan.total,
+                  minutes: minutes(
+                    scan.done > 0
+                      ? ((Date.now() - scan.startedAt) / 1000 / scan.done) *
+                          (scan.total - scan.done)
+                      : // before the first picture: the estimate of what is left – the probe, which is over by now, is not in it
+                        ((scan.unit === 'strips'
+                          ? estimate?.strips?.seconds
+                          : estimate?.stops
+                            ? estimate.stops.seconds - estimate.stops.probeSeconds
+                            : 0) ?? 0),
+                  ),
+                })}
           </p>
           <Progress max={scan.total} value={scan.done} />
           <Button variant="outline" onClick={cancelScan}>

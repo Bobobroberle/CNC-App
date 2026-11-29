@@ -161,6 +161,16 @@ export const traceTime = () => (active && recorder ? recorder.t() : 0);
 /** The recording's time of a moment on the page's clock (`performance.now()`), or 0 when nothing is recorded. */
 export const traceTimeOf = (pageMs: number) => (active && recorder ? recorder.at(pageMs) : 0);
 
+/** Says which scale the scan that began planned and laid with (`options.scale`, every scan). */
+export function traceScale(info: {
+  factor: number;
+  source: string;
+  applied: boolean;
+  reason?: string | null;
+}) {
+  if (active) recorder?.setScale(info);
+}
+
 /** Says which clock the scan that began runs on (`meta.clock`; `mixed` where a recording holds both). */
 export function traceClock(kind: string) {
   if (active) recorder?.setClock(kind);

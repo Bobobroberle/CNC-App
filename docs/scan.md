@@ -172,6 +172,125 @@ Kamera lassen sich nur an der Maschine messen.
 Bei Abweichungen über 0,5 mm bitte den Diagnosebericht speichern (Service → Meldungen) und mit dem Tempo, der Fläche und dem
 Befund aus Schritt 3 weitergeben. (Der Bericht enthält die Zeilen des Protokolls, nicht die Zahlen des Scans.)
 
+## Der Maßstab der gescannten Fläche
+
+**Warum.** Die Kalibrierung der Kamera (Pixel je Millimeter) gilt in dem Abstand, in dem die Kalibriertafel lag. Legt der Z-Nullpunkt oder das
+Werkstück die Fläche weiter von der Kamera weg (oder näher heran), stimmt der Maßstab nicht mehr – und die App legt die Bilder eines Scans an Stellen ab,
+an denen sie nicht liegen. Der Fall des Betreibers (Tisch „Mit Halt (genau)“, Schrauben und Astlöcher zwei- bis dreimal im Abstand von etwa 12 mm):
+der Inhalt verschob sich zwischen Nachbarn in X um etwa 237 px, wo die Kalibrierung 347 px erwartet – Verhältnis 0,68 (in Y 138 gegen 197,5 px: 0,70).
+Mit dem erwarteten Maßstab liegen die Bilder 347 px auseinander, wo sie wirklich 237 px auseinanderliegen: jedes Merkmal im Überlapp steht doppelt
+(110 px = 18 mm in X, 60 px = 10 mm in Y).
+
+**Was ein Scan mit Halt jetzt tut** (mit und ohne „genau“; nicht in Fahrt, nicht mit der Kamera des Geräts):
+
+1. Vor dem ersten Bild fährt die Kamera zu **zwei oder drei Halten** in der Mitte des Scanbereichs (X: A → B, Y: B → C). Die Strecke ist je Achse die
+   längste, bei der das Paar noch jeden Maßstab von 0,6 bis 1,5 beantwortet (die Fenster der beiden Bilder müssen sich noch zu einem Viertel überdecken, das
+   innere halbe Fenster zu einem Zehntel) **und zwei grobe Schritte darüber hinaus**: der Schätzer lehnt ein bestes Muster am letzten beantwortbaren Maßstab ab
+   („edge-high“, der wahre Wert kann dahinter liegen) – ohne diese Reserve wurde ein wahrer Maßstab von 1,5 an der Y-Strecke abgelehnt. Auf der Kamera des
+   Betreibers sind das 30,3 mm in X und 16,4 mm in Y, auf der des Simulators 34 und 25,5 mm (gerechnet mit `probePlan`). Ist im Scanbereich dafür kein Platz,
+   entfällt die Probefahrt.
+2. An jedem Halt werden **zwei Bilder** im Abstand von 0,4 s aufgenommen; der Halt zählt nur, wenn es dasselbe Bild ist (auf 0,35 px). Ein Bild, das
+   noch auf dem Weg ist, wird verworfen und höchstens zweimal nachgenommen. Gemessen wird von den **gemeldeten** Positionen, nicht von den befohlenen.
+3. Aus dem Versatz des Bildinhalts zwischen den Halten (Hochpass, Kreuzkorrelation, feine Suche, Gegenprobe mit beiden Hälften und mit Innen- und
+   Außenfenster) ergibt sich, um welchen Faktor die Kamera auf dieser Fläche schärfer ist als kalibriert. **Mehr als ein Wert wird nie geraten:** zu wenig
+   Struktur, ein sich wiederholendes Muster (die Kalibriertafel selbst!), ein Bild, das nicht zur Ruhe kam, oder X und Y, die sich widersprechen – dann gilt
+   die Kalibrierung, im Protokoll einmal gesagt.
+4. Der Faktor wird nur benutzt, wenn er klar außerhalb eines **Totbands** liegt: beide Achsen gemessen – Mittel mindestens 3 % und jede Achse
+   mindestens 2 % daneben, beide höchstens 5 % (des Mittels) voneinander; nur eine Achse – mindestens 5 %. Innerhalb des Bands bleibt es bei 1,000 genau.
+   Dann **plant und legt** der Scan mit Faktor × Pixel je Millimeter: ein anderes Raster, andere Bildgröße auf dem Tisch. **Was im Band liegt, wird nicht
+   korrigiert und nicht gewarnt:** bei dem Schritt von 57 mm bis zu etwa 1,7 mm Doppelbild bei zwei Achsen (3 %), bis zu etwa 2,9 mm bei einer Achse (5 %)
+   (gerechnet: 57 mm × 0,03 und × 0,05). Ein Messfehler der Probefahrt von 2–3 % lässt bei 57 mm ebenfalls 1–2 mm stehen.
+5. **Die Karte besitzt den Faktor**, zu der Kamerahöhe (der Soll-Z der Maschine: Kamerahöhe plus Z-Nullpunkt), in der sie entstand – nie die
+   Einstellungen, nie die Kalibrierung, nie auf den Pi. Ein zweiter Scan in derselben Höhe übernimmt ihn, wenn er sich nicht um 3 % unterscheidet; weicht
+   er ab oder ist die Höhe eine andere, wird die Karte vor dem ersten Bild geleert (Protokollzeile). Ein Bild wird nie in einem Maßstab abgelegt, der nicht
+   zur Höhe passt (auch nicht von der automatischen Kachelung); steht der Z-Nullpunkt anders als bei der Karte, sagt das Panel es in einer stillen Zeile
+   („Es kommen keine Bilder dazu – Karte leeren oder neu scannen“). **Ein Scan, der kein Bild legt** (Verbindung nach dem letzten Halt verloren, Pause,
+   ein Fahrbefehl, der nicht ausgeführt wurde), **ändert nichts**: das Leeren der Karte, die Protokollzeilen und die Zeile im Panel kommen erst unmittelbar
+   vor dem ersten Bild; der Faktor selbst wird sofort gesetzt (die Planung braucht ihn) und am Ende zurückgesetzt, wo nichts gelegt wurde. Reißt die
+   Verbindung oder verlässt die Maschine „Bereit“, bevor die Probefahrt etwas entscheidet, endet der Scan als gescheitert.
+6. Weicht der angewendete Faktor ab, ist das eine **Warnung**: gemessener Maßstab, und dass das zu einer Fläche passt, die weiter von der Kamera entfernt
+   (oder näher) liegt als bei der Kalibrierung des Maßstabs – **oder zu einer Maschine, die eine andere Strecke fährt als gemeldet** (die Probefahrt kann beides
+   nicht trennen, die Warnung behauptet die Ursache nicht). Dazu der Hinweis, dass das Live-Bild und alles, was darauf gemessen oder angetippt wird, bei der
+   Kalibrierung bleibt und um denselben Anteil danebenliegt, und dass die Karte **einen** Wert für die ganze Fläche hat (Verzeichnung des Objektivs und eine
+   Fläche in mehreren Höhen bleiben). Ab 10 % (der angezeigten Prozentzahl) kommt der Rat dazu: die Kamera auf der gescannten Fläche kalibrieren oder den
+   Z-Nullpunkt auf diese Fläche legen – die Kamerahöhe zählt von dort; „Aktuelle Höhe übernehmen“ nicht verwenden, ohne den Maßstab neu zu messen. Alles
+   andere – nicht gemessen, im Band, aus der Karte – steht nur im Protokoll und als stille Zeile im Panel; ein Scan, der mit dem Maßstab der Karte legt, weil
+   die Probefahrt nichts maß, sagt das mit dem Faktor der Karte und nicht „es gilt die Kalibrierung“. Die Gründe, warum nichts gemessen wurde, heißen im Panel:
+   zu wenig Struktur · außerhalb von 0,6–1,5 (was die Probefahrt sicher beantwortet) · das Bild verschob sich anders als erwartet oder die Strecke war zu kurz ·
+   X und Y widersprachen sich · kein Platz · Bild nicht auswertbar.
+
+**Gemessen** (nur was gelaufen ist):
+
+- *Auf den echten Bildern des Betreibers* (fünf Bilder von 640 × 360, `test/scaleMeasureReal.test.ts`): bei den Schritten des Scans (56,86 mm in X,
+  32,4 mm in Y) 0,6860 (5→6), 0,6807 (6→7) und 0,6805 (8→9), Querversatz unter 1 px; die Hälften unterscheiden sich um 2,50 %, 2,55 % und 1,06 %, Innen-
+  und Außenfenster weichen höchstens 0,94 % von der Antwort des ganzen Fensters ab; das Paar 7→8 wird als zu blass abgelehnt (grobe Korrelation 0,180 gegen
+  0,20). Alle 72 falschen Behauptungen auf den fünf Bildern (andere Paare, umgekehrte Richtungen, X gegen Y) werden abgelehnt; die größte grobe Korrelation
+  einer falschen Behauptung ist 0,139, die kleinste eines angenommenen Treffers 0,294 (6→7) – die Schwellen sind an diesen fünf Bildern **eines** Brettes
+  gesetzt, nicht an einem zweiten Tisch geprüft (ein früherer Prototyp-Lauf mit 466 Versuchen ist nicht aufbewahrt und wird nicht zitiert). **Die Bilder:** die
+  JPEGs der Aufnahme sind nicht im Repo, nur ihre 8-Bit-Helligkeit als `test/fixtures/scale/pic5–9.gray.z`, festgehalten durch ihren sha-256 im Test; das
+  Skript im Kopf des Tests beschreibt, wie sie gemacht wurden, und lässt sich aus dem Baum nicht wiederholen. Ein Paar braucht auf dem Rechner der Entwicklung
+  78–87 ms; die längste Scheibe von `measureSteps` (sie gibt nach höchstens 16 groben Verschiebungen und nach jeder Zeile der feinen Suche ab) war 2,9 ms
+  (ein früherer Lauf nannte 7 ms; beide: Entwicklungsrechner, Warmlaufen eingeschlossen). **Die Probefahrt hat größere Blöcke ohne Abgabe:** das Aufbereiten
+  eines Bildes (Hochpass und Weichzeichnen) 17–21 ms (der erste Lauf 34 ms), zwei Bilder und die Ruheprüfung zusammen 40–42 ms; die App gibt nach jedem Bild
+  und nach der Prüfung ab. Die Maschine steht dabei; **Pause und NOT-HALT während einer Probefahrt sind nicht geprüft** (nur ein Abbruch und ein Verbindungsabriss).
+  Ein iPad ist nicht gemessen. Die ganze Probefahrt auf diesen Bildern (`test/scaleProbeReal.test.ts`, ein-achsig, weil sich die fünf Bilder nicht zu einer
+  Kette mit drei Halten fügen): 0,686 (5→6), 0,681 (8→9 und 6→7); mit der Vorfilterung ohne den Verkleinerungsfaktor `k` werden alle drei Paare abgelehnt.
+- *Auf synthetischen Tischen* (`test/scaleMeasure.test.ts`; weißes gleichverteiltes Rauschen mit festem Startwert, kein Kameramodell): Maßstäbe von 0,55 bis
+  1,5 **an den Strecken, die `probePlan` wirklich gibt**, auf 1,5 % genau (in X und in Y; vorher getestet mit festen 31 und 17 mm, die nicht die des Plans
+  waren), auch mit anderer Vignette oder Belichtung der beiden Bilder, bei Bildbreiten 320, 480 und 640. Mit Sensorrauschen (σ 20–30, Kontrast 0,3) an den
+  Strecken des Plans gaben in einem Lauf (84 Versuche über 7 Maßstäbe, 2 Rauschstärken, 3 Startwerte, X und Y) 45 einen Wert und 39 wurden abgelehnt; kein
+  falscher Wert, mittlerer Fehler 0,53 %, größter 1,95 % – ein einmaliger Lauf, **nicht** von einem Test festgehalten (der Test hält 3 % fest). Abgelehnt:
+  ein leerer Tisch, Gitter mit 8 und 10 mm Teilung, Streifen quer zur Fahrt, dasselbe Bild zweimal, Bilder ohne Überlapp, ein Querversatz von mehr als 8 px,
+  ein Bild, dessen Mitte einen anderen Maßstab hat als der Rand, zwei Hälften, die um mehr als 5 % auseinanderliegen. **Als Grenze festgehalten:** ein
+  Maßstab, der sich nur im Ring jenseits des mittleren 0,7-Fensters ändert, wird nicht gesehen.
+- *Auf dem Simulator* (`e2e/scale.spec.ts`, Rohlinge der Serie, Kamera mit einem der App unbekannten Maßstab, `lowriderCameraLag.scale`; **der Simulator läuft dort
+  mit 50-facher Geschwindigkeit – die Zeiten sind im Wesentlichen die Wartezeiten, ohne Anfahrt**; ein Lauf, Tablet-Projekt, die Zahlen sind Ausgabe, nicht
+  Grenzen des Tests, der nur |x−1| < 0,01, |Faktor−0,68| < 0,03 und weniger als 0,7 × 16 Bilder verlangt): Maßstab 1 – gemessen 1,0015 in X und 0,9986 in Y (das
+  sind die Abweichungen der Mechanik des Simulators), Faktor genau 1, Strecken 34 und 25,5 mm, 16 Bilder, Probelauf 6,2–6,4 s; 0,68 – gemessen 0,6810 und 0,6791,
+  Faktor 0,6801, 9 Bilder statt 16, Probelauf 6,9–7,0 s; 1,11 – Faktor 1,1101; ohne „genau“ (mit dem adaptiven Warten) bei 0,68 derselbe Faktor 0,6801.
+  Eine Kamera, die 0,8 s zu spät zeigt: je Halt zwei Bilder, Faktor 1; 1,5 s zu spät: je Halt drei Bilder. Ein leerer Tisch: kein Wert, Kalibrierung, keine
+  Warnung. Die Kalibriertafel (Gitter mit 10 mm Teilung): kein Wert („margin“), der Faktor bleibt 1 – **dieser Fall schützt vor falschen Treffern; eine App
+  ohne Probe besteht ihn auch**. **Wo die Bilder liegen:** die Karte, die bei 0,68 entstand, wird Zelle für Zelle (2 mm) gegen die Karte gelegt, die bei Maßstab 1
+  entstand (12 875 gemeinsame Zellen): Korrelation 0,9997. Mit einer vorübergehenden Abwandlung, die nur die Pixel in `lay` mit der Kalibrierung statt mit dem
+  gemessenen Faktor ablegte (Ausdehnung, Plan, Faktor und Protokoll blieben beim gemessenen), kam 0,6305 heraus – nur dieser Fall wurde rot, alle anderen Prüfungen
+  der Datei blieben grün; die Schwelle des Tests ist 0,95. **Verbindung nach dem letzten Halt verloren:** die Verbindung wird 450 ms nach dem dritten Halt
+  getrennt, während die Probefahrt noch läuft (der Lauf meldet „Fenster getroffen“: 3 Halte gesehen, Probefahrt noch an); der Scan scheitert, die Karte (9 Bilder),
+  ihr Maßstab und die Zeile im Panel bleiben, wie sie waren. Mit einer Abwandlung, die den Maßstab sofort entscheidet und anwendet und die Verbindung vor der
+  Entscheidung nicht prüft, ging dieselbe Karte auf 0 Bilder (rot). **Ein verschobener Z-Nullpunkt** unter einer Karte mit Maßstab: das Panel sagt es, auf der
+  Höhe der neuen Kamera kommt kein Bild dazu, der nächste Scan leert die Karte vor dem ersten Bild und sagt, warum. **Ein Scan, der nichts messen kann, über einer
+  Karte mit Maßstab** legt im Maßstab der Karte und sagt es mit dem Faktor der Karte.
+
+**Zeitschätzung:** Die Schätzung eines Scans mit Halt enthält jetzt die Probefahrt (die Wege über die Halte statt gerade zum ersten Punkt, je Halt Einschwingen, zwei Bildverzögerungen und die 0,4 s Wartezeit, dazu 0,8 s für die Auswertung – ein Wert, der **nicht** einzeln gemessen, sondern so angesetzt ist, dass die Schätzung nicht unterschreitet). Gemessen nur an dem Scan von acht Bildern in `e2e/restwait.spec.ts` (Kalibriertafel, Simulator in Echtzeit): versprochen 30,4 s, gebraucht 27,6 s (Tablet, ein Lauf; frühere Läufe: 30,6 gegen 27,7 s und, Desktop, 27,6 s), also 10,1 % zu viel; die Grenze des Tests ist 15 % – **der Test unterscheidet die 0,8 s der Auswertung nicht** (ohne sie wären es 7–8 % zu viel und er bliebe grün); die Summe der Probefahrt wird in `test/scanScale.test.ts` nachgerechnet, aber mit der Auswertungszeit als Argument – die Konstante `PROBE_ESTIMATOR_SECONDS` der App (`store/photomap.ts`) ist von **keinem** Test festgehalten. Was oben über die Zeiten für die ganze Tischfläche (725 × 290 mm) steht, stammt von **vor** der Probefahrt und ist nicht neu gemessen.
+
+**Was nicht gemessen ist:** wie genau die kurzen Strecken der Probefahrt an einer **echten Kamera** messen (an den echten Bildern nur bei den langen Schritten des
+Scans, 56,9 und 32,4 mm, nicht bei den 30 und 16 mm der Probefahrt; synthetisch siehe oben); die Verzögerung und das Zittern einer echten Kamera bei der Probefahrt;
+**die Ruheschwellen** (0,35 px und eine Korrelation von 0,5 für „dasselbe Bild“) – sie sind an synthetischem Rauschen gesetzt, nicht an dem Sensorrauschen einer echten
+Kamera; **Pause und NOT-HALT während einer Probefahrt** (geprüft sind nur ein Abbruch und ein Verbindungsabriss im Simulator); die Laufzeit auf einem iPad; andere
+Tische als dieses eine Brett. **Ob die Geisterbilder auf dem Tisch des Betreibers damit verschwunden sind, ist nicht gezeigt** – das zeigt nur ein neuer Scan mit
+Aufzeichnung. Mehrere Schwellen (Hälften 5 %, Mindestkorrelation 0,2, inneres Randfenster) sind durch Tests an einzelnen Eingaben festgehalten, aber
+nicht gegen mehr als diese fünf Bilder geprüft; **nicht** von einem Test festgehalten sind die Mindestkorrelation 0,1 der Hälften und das äußere Randfenster (es entscheidet nie allein).
+
+**Was sie nicht kann:**
+
+- *Verzeichnung des Objektivs* (die Kamera hat ein sehr weites Objektiv): gesucht wird der beste einzelne Maßstab für das mittlere 0,7-Fenster; die
+  Randprüfungen sehen manche Änderungen nicht (ein Ring außerhalb des 0,7-Fensters kann die Antwort nicht ändern und wird nicht gesehen). Auf den echten
+  Paaren unterscheiden sich die Hälften um 1,1–2,6 % und das Innenfenster vom ganzen um bis zu 0,94 %; 2,5 % Unterschied sind bei 57 mm etwa 1,4 mm
+  (gerechnet, als Doppelbild nicht gemessen).
+- *Parallaxe*, wenn die Kameraachse nicht senkrecht steht; eine Fläche, die nicht eben ist oder in mehreren Höhen liegt (ein Wert je Karte, gemessen an
+  **einer** Stelle, der Mitte des Scanbereichs); eine Kamera, die ein altes Bild zweimal zeigt, sieht ruhig aus; eine mehrere Sekunden zu späte Kamera ebenso.
+- Sie kann die **Vergrößerung der Kamera nicht von der wirklichen Fahrstrecke der Maschine unterscheiden**: wo die Maschine 39 mm fährt und die App 40
+  glaubt, liest sie 0,975.
+- *Das Live-Bild und seine Werkzeuge* (Hinfahren, Messen, Rohlinge und Marker nachmessen, die Umrisse auf dem Tisch) bleiben bei der Kalibrierung.
+- *Scans in Fahrt* messen nicht: sie nehmen den Faktor der Karte, wo sie einen für diese Höhe hat; auf einer Fläche, die um mehr als 0,5 % abweicht, geben sie
+  weiterhin auf, und die Nachholrunde legt im Faktor der Karte (1 auf einer leeren). *Kameras des Geräts* (`<video>`) werden nicht geprüft.
+- Leere oder sich wiederholende Tische geben **keinen Wert**; die Kalibrierung gilt dann, im Protokoll einmal gesagt.
+
+**So prüfst du es an der Maschine:** einen Scan mit Halt mit eingeschalteter Aufzeichnung fahren („Scan für die Auswertung aufzeichnen“), die Karte ansehen (Doppelbilder?) und
+mit dem Auswerter lesen: `python3 scripts/analyze-scan.py datei.zip` nennt unter „Scale of the surface“ den Faktor je Scan (`options.scale` in
+`trace.json`; `note scale` hält je Halt die Positionen und je Achse Wert, Punktzahl, Rand-/Hälftenprüfung und Grund). Danach denselben Bereich mit
+einem Scan vergleichen, nachdem der Maßstab der Kamera auf dieser Fläche neu kalibriert wurde (Einstellungen → Kamera; die Probefahrt lässt sich nicht
+abschalten). Die Probe-Bilder der Halte stehen als `probe/…` in der Datei.
+
 ## Aufzeichnung für die Auswertung
 
 Was deine Kamera wirklich tut – Verzögerung, Unschärfe bei Tempo, die Struktur deines Tisches –, lässt sich nur an der Maschine messen. Dafür

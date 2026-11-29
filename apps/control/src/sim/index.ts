@@ -270,8 +270,13 @@ let running = false;
  * `frozen` – the camera delivers nothing new (the canvas stays as it was); `flat` – a table with nothing on it to see
  * (one even colour). `shown` is what the canvas shows right now – where the tool was in the picture, machine mm – and
  * is written by the simulator, for the tests to hold a picture taken by the app against where the tool really rests.
+ *
+ * And `scale` (1 = as it was): the real px/mm of the picture over the px/mm the app believes (`SIM_CAMERA.pxPerMm`, which the
+ * demo copies as its calibration and the simulator card prints) – 0.68 is a surface farther from the camera than the plate was,
+ * as on the operator's table. A constant factor on the picture, no model of Z; the app has to find out by itself.
  */
 export const simulatorCameraLag = {
+  scale: 1,
   ms: 0,
   jitterMs: 0,
   blurPx: 0,
@@ -414,7 +419,8 @@ function paint(
   const sim = simulator();
   const tool = late ?? sim.physical(mpos);
   const cam = { x: tool.x + SIM_CAMERA.offset.x, y: tool.y + SIM_CAMERA.offset.y };
-  const s = SIM_CAMERA.pxPerMm;
+  const k = simulatorCameraLag.scale;
+  const s = SIM_CAMERA.pxPerMm * (Number.isFinite(k) && k > 0 ? k : 1);
   const { width: w, height: h } = SIM_CAMERA;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // MDF spoilboard

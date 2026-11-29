@@ -143,6 +143,7 @@ describe('what a line of the log becomes', () => {
       'limit',
       'jobLocked',
       'scanTiming',
+      'scanScale',
       'sync',
       'done',
       'general',
@@ -160,6 +161,18 @@ describe('what a line of the log becomes', () => {
     // pictures taken while the camera's picture still changed: a warning about the map, not about the camera's measuring
     expect(groupOf('photomap.restUnsure')).toBe('scanTiming');
     expect(levelOfLog('error', 'photomap.restUnsure')).toBe('warning');
+    // an applied deviation of the scan's scale is a warning of its own group; "not checked" and "cleared" are lines for the log only
+    for (const key of ['photomap.scaleFarther', 'photomap.scaleNearer']) {
+      expect(groupOf(key)).toBe('scanScale');
+      expect(levelOfLog('error', key)).toBe('warning');
+    }
+    for (const key of [
+      'photomap.scaleUnclear',
+      'photomap.scaleChanged',
+      'photomap.heightChanged',
+    ]) {
+      expect(levelOfLog('info', key)).toBeNull();
+    }
     // a step jog dropped for want of a machine at rest: advice that stays in the centre, nothing blocked
     expect(levelOfLog('info', 'drive.notAtRest')).toBe('hint');
     expect(groupOf('drive.notAtRest')).toBe('general');

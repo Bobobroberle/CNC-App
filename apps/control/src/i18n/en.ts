@@ -554,6 +554,14 @@ export const en: DictionaryShape = {
         action:
           'Let the job finish – or end it in Fräsen (“Abort job”, between two parts “Cancel the remaining parts”) – and try again.',
       },
+      scanScale: {
+        cause:
+          'The scanned surface is at another distance from the camera than when the scale was calibrated (another Z zero, another material, another camera height) – or the machine travels another distance than reported; for the measurement the two look alike.',
+        effect:
+          'This scan planned and laid with the measured scale (one value for the whole map; lens distortion and a surface at several heights remain). What is measured or tapped on the live picture (driving there, measuring, re-measuring blanks and markers) still works from the calibration on this surface and is off by the same share.',
+        action:
+          'Calibrate the camera on the surface that is scanned (Settings → Camera), or put the Z zero on this surface – the camera height counts from there. Do not use “Use current height” without measuring the scale again.',
+      },
       scanTiming: {
         cause:
           'After the machine stopped, the camera picture was still changing when the wait was over: the camera is later than expected, or the machine rings.',
@@ -3787,6 +3795,41 @@ export const en: DictionaryShape = {
     scanLost: 'Scan stopped: the connection to the controller was lost.',
     restUnsure:
       '{count} of {total} pictures were taken while the camera picture was still changing. They are on the map, but may be blurred or shifted there.',
+    scaleFarther:
+      'Measured scale {factor} × the calibrated one, so {percent} % smaller. That fits a surface that is further from the camera than when the scale was calibrated – or a machine that travels another distance than reported. The scan works with the measured scale.',
+    scaleNearer:
+      'Measured scale {factor} × the calibrated one, so {percent} % larger. That fits a surface that is nearer to the camera than when the scale was calibrated – or a machine that travels another distance than reported. The scan works with the measured scale.',
+    scaleHint:
+      'That is a lot: calibrate the camera on the surface that is scanned (Settings → Camera), or put the Z zero on this surface – the camera height counts from there. Do not use “Use current height” without measuring the scale again.',
+    scaleUnclear: 'Scale of the surface not checked ({why}) – the scan works with the calibration.',
+    scaleKept:
+      "Scale of the surface not checked again ({why}) – the scan works with the map's scale ({factor} ×).",
+    scaleChanged: "This scan's scale differs from the map's – photo map cleared.",
+    heightChanged:
+      'The map was made at another Z zero (another distance from the camera) – photo map cleared.',
+    scale: {
+      title: "This scan's scale",
+      probing: 'Checking the scale of the surface …',
+      applied:
+        'Measured: {factor} × calibrated ({percent} % {direction}) – the scan planned and laid with it.',
+      checked: 'Checked: {percent} % off, under {band} % – the calibration applies.',
+      map: 'Taken over from the map: {factor} × calibrated (same Z zero).',
+      mismatch:
+        'The map was made at another Z zero: no pictures are added – clear the map or scan again.',
+      unclear: 'Not checked ({why}) – the calibration applies.',
+      direction: { smaller: 'smaller', larger: 'larger' },
+      why: {
+        texture: 'too little texture, a repeating pattern, or a picture that did not come to rest',
+        range:
+          'the value lay outside 0.6–1.5, the range the probe answers reliably, or the machine did not travel as far as reported',
+        shift:
+          'the picture moved differently than expected (across the move, or further than searched), or the move was too short to say anything',
+        disagree: 'X and Y contradicted each other',
+        room: 'there was no room for the probe move in the scan area',
+        unreadable:
+          "this camera's picture cannot be measured (the device's camera, or a stream without permission)",
+      },
+    },
     stripsNeedPixels:
       'The camera picture cannot be read (stream without permission) – the scan stops for every picture.',
     stripsGiveUp:

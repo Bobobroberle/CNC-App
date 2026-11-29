@@ -15,6 +15,25 @@ import {
 } from '../lib/frameStamp';
 import { isRelayUrl } from '../lib/link';
 import { companionBase } from '../lib/companion';
+import { scaleProbe, type ProbeDeps, type ProbeInput, type ProbeResult } from '../lib/scaleProbe';
+import {
+  calibratedResult,
+  deviationWords,
+  decideScale,
+  layMismatch,
+  planFactor,
+  probePlan,
+  probeSeconds,
+  reasonGroup,
+  reconcile,
+  SCALE_RULES,
+  sameHeight,
+  scaleNote,
+  scaled,
+  type MapScale,
+  type ProbePlan,
+  type ScaleResult,
+} from '../lib/scanScale';
 import { COVERED, FlatField, Mosaic, type Frame, type MosaicChunk } from '../lib/mosaic';
 import {
   boundsOf,
@@ -90,6 +109,7 @@ import {
   traceGap,
   traceNote,
   tracePicture,
+  traceScale,
   traceStamp,
   traceTimeOf,
   tracing,
@@ -107,6 +127,8 @@ export interface ScanProgress {
   startedAt: number;
   /** What is counted: pictures taken one after the other, or strips run through */
   unit: 'pictures' | 'strips';
+  /** The scale of the surface is being measured: the scan has not begun to take pictures (the panel says so instead of "picture 0 of N") */
+  probing?: boolean;
 }
 
 /** How an area is scanned: by running along strips without stopping, or picture by picture with a stop each */
@@ -150,6 +172,14 @@ interface PhotoMapStore {
    * rest to the picture, ms), null before one – the panel's estimate uses it in place of the fixed pause (`stopRestSeconds`)
    */
   restMs: number | null;
+  /**
+   * The scale of the scanned surface the MAP was laid with – real px/mm over the calibrated – and the nominal machine Z it holds
+   * at (`nominalZ()`); null: the map is at the calibration. Never in the settings, never synced. Non-null only while the map has
+   * pictures or a scan is under way (`scanArea` and `clear` see to it).
+   */
+  scale: MapScale | null;
+  /** What the last scan did about the scale (for the panel; null before one) */
+  lastScale: ScaleResult | null;
   setMode(mode: ScanMode): void;
   setTempo(tempo: ScanTempo): void;
   setExposure(ms: number): void;
@@ -350,10 +380,51 @@ function picture(): { el: CameraPicture; width: number; height: number } | null 
   return width && height ? { el, width, height } : null;
 }
 
+/**
+ * The nominal machine Z the camera looks from: the camera height (a WORK Z, where the plate was measured) plus the Z zero – the
+ * same expression the scan's Z move uses. The surface's distance from the camera moves with it, which is why the map's scale is
+ * keyed on this and not on the camera height. Null without a calibrated height or a status.
+ */
+export function nominalZ(): number | null {
+  const height = useWorkshop.getState().settings.camera.focusHeight;
+  const status = useMachine.getState().status;
+  return height === null || !status ? null : height + (status.wco[2] ?? 0);
+}
+
+/**
+ * The camera as the map is laid with now: the calibration, at the factor the map owns where it has one for this height.
+ * At factor 1 it is the settings' own object – nothing else may change at 1. The live picture's tools stay on the plain
+ * calibration (`settings.camera`): the surface they measure on is not known to be the map's.
+ */
+export function cameraNow(): CameraSettings {
+  const cal = useWorkshop.getState().settings.camera;
+  const { scale } = usePhotoMap.getState();
+  const z = nominalZ();
+  return scaled(cal, scale && z !== null && sameHeight(scale.z, z) ? scale.factor : 1);
+}
+
+/**
+ * The map has a scale made at another nominal Z than the machine's now (the Z zero moved): no picture is laid on it until it is
+ * cleared or the Z is as it was – the panel says so. False where the height cannot be told (no status).
+ */
+export function scaleMismatch(): boolean {
+  const { scale } = usePhotoMap.getState();
+  const z = nominalZ();
+  return scale !== null && z !== null && layMismatch(scale, z);
+}
+
+/** Whether a picture may be laid on the map now: not where it has a scale made at another height (it would not fit it) */
+function mayLay(): boolean {
+  const { scale } = usePhotoMap.getState();
+  if (!scale) return true;
+  const z = nominalZ();
+  return z !== null && !layMismatch(scale, z);
+}
+
 /** Usable frame size in mm, or null without a picture. */
 export function visibleFrame(): { width: number; height: number } | null {
   const p = picture();
-  return p ? visibleSize(useWorkshop.getState().settings.camera, p) : null;
+  return p ? visibleSize(cameraNow(), p) : null;
 }
 
 /** Scan raster for a machine box with the current camera, or null without a picture. */
@@ -386,9 +457,25 @@ export function freshFrame(el: CameraPicture): Promise<void> {
 /** A camera picture read as pixels, shrunk by `k` */
 type Read = { frame: Frame; k: number };
 
-/** Lays a read picture onto the map as taken with the spindle at `sp` (machine XY). */
-function lay(read: Read, sp: Point) {
-  const cal = useWorkshop.getState().settings.camera;
+/**
+ * What a scan does to the map just before its FIRST picture is laid – clear what lies there of another scale or height, say what
+ * the scale probe found – and not before: a scan that lays nothing (a link lost, a hold, a failed move) leaves the map, its scale
+ * and the panel's line as they were. Null where nothing is pending. Set by `scanArea`, run once by `addPicture` and `lay`.
+ */
+let beforeFirstPicture: (() => void) | null = null;
+function commitScale() {
+  const run = beforeFirstPicture;
+  beforeFirstPicture = null;
+  run?.();
+}
+
+/**
+ * Lays a read picture onto the map as taken with the spindle at `sp` (machine XY). `cal` is the camera the pictures of this
+ * scan are placed with: a scan passes the one it solved with, so that a link lost half-way (`cameraNow` then falls back to the
+ * calibration: no status, no height) cannot place the rest of a segment at another scale than it was solved at.
+ */
+function lay(read: Read, sp: Point, cal: CameraSettings = cameraNow()) {
+  commitScale();
   const { frame, k } = read;
   // Blended into the map: the weights of a frame fade out towards its edges, its brightness is matched to
   // what lies there already and the vignette of the lens is taken out.
@@ -507,9 +594,69 @@ function stopFeed(): number {
   return Math.min(2000, useJob.getState().profile.jogFeed.xy);
 }
 
+/** The wait between the two pictures of a probe stop, ms: a late picture on its way shows as two that differ */
+export const STEADY_MS = 400;
+/**
+ * What the estimator costs the scan, s: two pairs of the 640 px frames (about 0.1 s each in node), the pictures prepared for
+ * them and the steadiness checks. SET so that the estimate does not fall short, not measured on its own (see docs/scan.md): only
+ * the estimate as a whole was held to the scan's time (`e2e/restwait.spec.ts`, simulator); a real iPad is not measured.
+ */
+export const PROBE_ESTIMATOR_SECONDS = 0.8;
+
+/** Seconds a probe stop costs at rest: settle, the picture's lag, the steadiness wait, another lag, the report that says "stopped" */
+function probePauseSeconds(): number {
+  return (
+    (useWorkshop.getState().settings.calibration.settleMs +
+      FRAME_LAG_MS +
+      STEADY_MS +
+      FRAME_LAG_MS) /
+      1000 +
+    0.2
+  );
+}
+
+/** Whether pixels can be read from an element, kept per element (a stream from another origin stays unreadable) */
+const readable = new WeakMap<CameraPicture, boolean>();
+function canRead(el: CameraPicture): boolean {
+  let ok = readable.get(el);
+  if (ok === undefined) {
+    ok = readFrame(el) !== null;
+    readable.set(el, ok);
+  }
+  return ok;
+}
+
+const isVideo = (el: CameraPicture) =>
+  typeof HTMLVideoElement !== 'undefined' && el instanceof HTMLVideoElement;
+
+/** What the scale probe is asked: the plan's points and the picture as `readFrame` would make it (null without a picture) */
+function probeInputFor(points: readonly Point[]): ProbeInput | null {
+  const pic = picture();
+  if (!pic) return null;
+  const k = Math.min(1, FRAME_PX_MAX / pic.width);
+  const video = isVideo(pic.el);
+  const width = Math.max(1, Math.round(pic.width * k));
+  return {
+    points,
+    video,
+    readable: !video && canRead(pic.el),
+    frame: { width, height: Math.max(1, Math.round(pic.height * k)), k: width / pic.width },
+  };
+}
+
+/**
+ * The stops a scan by stops over `points` would probe at, or null where it would not run (a `<video>`, pictures that cannot be
+ * read, no room in the plan). The calibration is the plain one – the unknown scale is what is being measured.
+ */
+function probePlanFor(input: ProbeInput): ProbePlan | null {
+  if (input.video || !input.readable) return null;
+  const cal = useWorkshop.getState().settings.camera;
+  return probePlan(input.points, { ...cal, pxPerMm: cal.pxPerMm * input.frame.k }, input.frame);
+}
+
 export interface ScanEstimate {
   /** Pictures, strips and the seconds each way takes; strips are null where the area is too short for them */
-  stops: { count: number; seconds: number } | null;
+  stops: { count: number; seconds: number; probeSeconds: number } | null;
   strips: { count: number; seconds: number } | null;
 }
 
@@ -522,14 +669,27 @@ export function scanEstimate(area: Rect, tempo: ScanTempo): ScanEstimate {
   const points = planScan(area, visible);
   const strips = planStrips(area, visible);
   const hop = stopFeed() / 60;
+  const input = probeInputFor(points);
+  const probe = input ? probePlanFor(input) : null;
+  // the scale probe a scan by stops makes first, under exactly the conditions it runs under (not for strips, not for a <video>)
+  const probeCost = probe
+    ? probeSeconds(probe, start, points[0]!, {
+        speed: hop,
+        accel,
+        pauseSeconds: probePauseSeconds(),
+        estimatorSeconds: PROBE_ESTIMATOR_SECONDS,
+      })
+    : 0;
   return {
     stops: {
       count: points.length,
-      seconds: estimateStops(points, start, {
-        speed: hop,
-        accel,
-        restSeconds: stopRestSeconds(points.length),
-      }),
+      seconds:
+        estimateStops(points, start, {
+          speed: hop,
+          accel,
+          restSeconds: stopRestSeconds(points.length),
+        }) + probeCost,
+      probeSeconds: probeCost,
     },
     strips: strips
       ? {
@@ -662,6 +822,12 @@ export interface ScanStats {
      */
     points: string[];
   };
+  /** What the scan did about the scale of the surface (`lastScale` of the map is the same) */
+  scale: ScaleResult;
+  /** What the scale probe cost, ms (0: it did not run) */
+  probeMs: number;
+  /** Pictures the probe took at each of its stops (2 to 4: more where a picture was still on its way) */
+  probeLooks: number[];
   /** Per strip: pictures taken, reached by the chain from the start and by the one from the end, placed */
   detail: {
     offered: number;
@@ -813,7 +979,9 @@ async function solveAndLay(
   speed: number,
   clock: ScanClock,
 ): Promise<StripResult> {
-  const cal = useWorkshop.getState().settings.camera;
+  // the map's scale where it has one for this height: a strip scan on a surface off by more than 0.5 % still gives up
+  // (`MAX_SCALE_ERROR`), and what it lays lies at the map's factor
+  const cal = cameraNow();
   const alongOf = (r: Rest) =>
     strip.axis === 'x' ? r.spindle.x + cal.offsetX : r.spindle.y + cal.offsetY;
   const across = strip.axis === 'x' ? a.spindle.y + cal.offsetY : a.spindle.x + cal.offsetX;
@@ -876,12 +1044,12 @@ async function solveAndLay(
       // one picture at a time, the screen and the buttons (PAUSE, NOT-HALT) get their turn between them
       for (const [i, v] of sol.along.entries()) {
         if (v === null) continue;
-        lay(kept[i]!.read, at(v));
+        lay(kept[i]!.read, at(v), cal);
         samples.push({ predicted: frames[i]!.predicted, actual: v, speed: frames[i]!.speed });
         await turn();
         if (cancelled) break;
       }
-      lay(b.read, b.spindle);
+      lay(b.read, b.spindle, cal);
       // the scatter is of the lag the run was predicted with: taken before the lag learns from this very run
       const noise = timingNoiseMs(stripLag, samples);
       const lag = lagFromCorrections(
@@ -914,6 +1082,23 @@ async function solveAndLay(
         noise: null,
       };
   }
+}
+
+/** What the recording keeps of one axis of the scale probe */
+function axisNote(a: ProbeResult['axes']['x']): Record<string, unknown> {
+  const fit = a.fit;
+  return {
+    s: a.reading.s,
+    reason: a.reading.reason,
+    score: fit?.score ?? null,
+    margin: fit?.margin ?? null,
+    dx: fit?.dx ?? null,
+    dy: fit?.dy ?? null,
+    lateral: fit?.lateral ?? null,
+    halves: fit?.halves ?? null,
+    rim: fit?.rim ?? null,
+    answerable: a.answerable,
+  };
 }
 
 /** What a recording of a scan is told about the camera and the machine (never an address or a login). */
@@ -1349,6 +1534,8 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
   stripsBad: false,
   lastClock: null,
   restMs: null,
+  scale: null,
+  lastScale: null,
 
   setMode(mode) {
     set({ mode, stripsBad: false });
@@ -1381,8 +1568,11 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
   addPicture(el, sp) {
     const { width, height } = pictureSize(el);
     if (!width || !height) return false;
+    // never lay at a scale known not to fit: the map was made at another camera height
+    if (!mayLay()) return false;
+    commitScale();
     const p = { el, width, height };
-    const cal = useWorkshop.getState().settings.camera;
+    const cal = cameraNow();
     const box = boundsOf(frameCorners(cal, sp, p, EXTENT_CROP));
     const read = readFrame(el);
     if (read) {
@@ -1413,7 +1603,8 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
     mosaic.clear();
     // An emptied map stays empty until the camera moves on, instead of refilling on the spot.
     lastTileAt = crosshairPoint();
-    set((s) => ({ tiles: 0, version: s.version + 1, extent: null }));
+    // the line the panel keeps of the last scan's scale goes with the map it was about
+    set((s) => ({ tiles: 0, version: s.version + 1, extent: null, scale: null, lastScale: null }));
   },
 
   async scanArea(area, options = {}) {
@@ -1428,12 +1619,22 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
       addLog('error', t(`photomap.${blocker}`));
       return false;
     }
-    const points = scanPoints(area);
-    const visible = visibleFrame();
+    // the plan is made at the map's factor where it has one for this height (`cameraNow`), the offsets and the camera
+    // height are the calibration's
+    const firstPoints = scanPoints(area);
+    const firstVisible = visibleFrame();
     const status = useMachine.getState().status;
-    if (!points || !visible || !status) return false;
+    if (!firstPoints || !firstVisible || !status) return false;
+    let points = firstPoints;
+    let visible = firstVisible;
     const { settings } = useWorkshop.getState();
     const cal = settings.camera;
+    const zRun = cal.focusHeight! + (status.wco[2] ?? 0);
+    const planned = planFactor(get(), zRun);
+    // what the map owns before this scan: put back where the scan lays nothing (the plan below needs the new factor early)
+    const scale0 = get().scale;
+    let scaleDecided = false;
+    let scaleCommitted = false;
     const { profile } = useJob.getState();
     const feed = stopFeed();
     const settle = settings.calibration.settleMs;
@@ -1457,8 +1658,15 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
     }
     cancelled = false;
     const startedAt = Date.now();
-    const tiles0 = get().tiles;
-    traceBegin(() => traceMeta(visible), area, strips ? 'strips' : 'stops', {
+    let tiles0 = get().tiles;
+    // A scan by stops measures the scale of the surface before it plans (`lib/scaleProbe.ts`), where it can: not for strips, not
+    // for a <video>, not where the pictures cannot be read or the plan has no room. Decided here, never later.
+    const probeInput = strips ? null : probeInputFor(points);
+    const probe = probeInput ? probePlanFor(probeInput) : null;
+    // the recording says the calibration as it is (`meta.camera.pxPerMm` stays exact): the picture's visible size at it
+    const calPic = picture();
+    const visibleCal = calPic ? visibleSize(cal, calPic) : visible;
+    traceBegin(() => traceMeta(visibleCal), area, strips ? 'strips' : 'stops', {
       precise: !!options.precise,
       tempo: get().tempo,
       strips: strips ?? null,
@@ -1469,6 +1677,7 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
         total: strips ? strips.length : points.length,
         startedAt,
         unit: strips ? 'strips' : 'pictures',
+        ...(probe ? { probing: true } : {}),
       },
     });
     let ok = true;
@@ -1488,6 +1697,9 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
       clockLost: null,
       stamp: null,
       timingNoiseMs: null,
+      scale: calibratedResult(zRun),
+      probeMs: 0,
+      probeLooks: [],
       rest: {
         adaptive: 0,
         fixed: 0,
@@ -1570,11 +1782,152 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
       get().addTile();
       return true;
     };
+    // where the progress of the pictures counts from (after the probe, which is no picture)
+    let progressStart = startedAt;
+    // the probe's way to the machine and the camera (never lays a picture: only the pictures that stand for a stop are recorded)
+    const probeDeps: ProbeDeps = {
+      cal,
+      move: async (at) => (await moveMachine(at, feed)) && (await settled(at)) !== null,
+      async look(first) {
+        if (first) await wait(settle);
+        else await wait(STEADY_MS);
+        const now = picture();
+        if (!now) return null;
+        await freshFrame(now.el);
+        const sp = spindle();
+        const read = readFrame(now.el);
+        return sp && read ? { read, spindle: sp } : null;
+      },
+      cancelled: () => cancelled,
+      turn,
+      keep: (look) => traceFrame('probe', look.read, { spindle: look.spindle }),
+      note: traceNote,
+    };
+    // What the probe found, decided and reconciled with the map. The PLAN needs the factor now (so it is set now, and put back
+    // by the `finally` where no picture is laid); the clearing of an old map of another scale or height, the log and the panel's
+    // line wait for the first picture (`beforeFirstPicture`): a scan that lays nothing changes nothing the operator can see.
+    const settleScale = (result: ProbeResult | null) => {
+      const decision = result
+        ? decideScale(result.axes.x.reading, result.axes.y.reading)
+        : { measured: null, target: null, reason: null, inBand: false };
+      const skipped = result?.end === 'skipped' ? result.skipped : null;
+      const reason = skipped ?? decision.reason;
+      const rec = reconcile(get(), zRun, decision.target);
+      scaleDecided = true;
+      set({ scale: rec.owns });
+      const x = result?.axes.x;
+      const y = result?.axes.y;
+      const scale: ScaleResult = {
+        factor: rec.factor,
+        source: rec.source,
+        inBand: decision.inBand,
+        reason,
+        x: x?.reading.s ?? null,
+        y: y?.reading.s ?? null,
+        scores: { x: x?.fit?.score ?? null, y: y?.fit?.score ?? null },
+        hopsMm: result?.plan?.hops ?? { x: null, y: null },
+        probeStops: result && result.end === 'done' ? result.stops.length : 0,
+        z: zRun,
+        mapCleared: rec.clear,
+      };
+      stats.scale = scale;
+      stats.probeLooks = result?.stops.map((x) => x.looks) ?? [];
+      traceScale({ factor: rec.factor, source: rec.source, applied: rec.factor !== 1, reason });
+      traceNote('scale', {
+        stops: result?.stops ?? [],
+        hops: result?.plan?.hops ?? null,
+        axes: result
+          ? {
+              x: axisNote(result.axes.x),
+              y: axisNote(result.axes.y),
+            }
+          : null,
+        decision,
+        reason,
+        reconcile: { factor: rec.factor, source: rec.source, clear: rec.clear, owns: rec.owns },
+        z: zRun,
+      });
+      beforeFirstPicture = () => {
+        scaleCommitted = true;
+        if (rec.clear) {
+          // the old pictures are of another scale or another height
+          get().clear();
+          set({ scale: rec.owns });
+          tiles0 = 0;
+          addLog(
+            'info',
+            t(rec.clear === 'scale' ? 'photomap.scaleChanged' : 'photomap.heightChanged'),
+          );
+        }
+        set({ lastScale: scale });
+        const kind = scaleNote(rec.source, rec.factor, reason);
+        if (kind === 'applied') {
+          // the surface is not where the plate was: the scan went on with the measured scale – the live picture's tools did not
+          const { percent, smaller } = deviationWords(rec.factor);
+          const text = t(smaller ? 'photomap.scaleFarther' : 'photomap.scaleNearer', {
+            factor: formatNumber(rec.factor, 2),
+            percent,
+          });
+          addLog(
+            'error',
+            percent >= SCALE_RULES.CLEAR * 100 ? `${text} ${t('photomap.scaleHint')}` : text,
+            smaller ? 'photomap.scaleFarther' : 'photomap.scaleNearer',
+          );
+        } else if (kind === 'unclear' || kind === 'kept') {
+          // nothing measured (or the axes disagreed): the log says what the scan went on with – a plain table is no warning
+          const why = t(`photomap.scale.why.${reasonGroup(reason!)}`);
+          addLog(
+            'info',
+            kind === 'kept'
+              ? t('photomap.scaleKept', { why, factor: formatNumber(rec.factor, 2) })
+              : t('photomap.scaleUnclear', { why }),
+            'photomap.scaleUnclear',
+          );
+        }
+      };
+    };
     try {
       // Camera height first: only there does the scale fit.
       if (blocker === 'offHeight') {
         const z = cal.focusHeight! + (status.wco[2] ?? 0);
         ok = (await moveMachine({ z }, profile.jogFeed.z)) && (await settled({ z })) !== null;
+      }
+      // The scale of the surface: measured by the probe (stops only), decided, and reconciled with what the map owns – before
+      // the first picture, so the map is one scale. A cancelled or failed probe decides nothing and leaves the map alone.
+      if (ok && !cancelled) {
+        let result: ProbeResult | null = null;
+        if (probeInput) {
+          const probeStart = performance.now();
+          result = await scaleProbe(probeInput, probeDeps);
+          stats.probeMs = performance.now() - probeStart;
+          if (result.end === 'failed') ok = false;
+        }
+        if (ok && !cancelled && result?.end !== 'cancelled') {
+          // the probe ends at a stop: a link lost or a hold since the last picture is a scan that failed – no scale is decided on it
+          const m = useMachine.getState();
+          if (m.connection !== 'connected') {
+            ok = false;
+            end = 'lost';
+          } else if (m.status?.state !== 'Idle') {
+            ok = false;
+            end = 'held';
+          }
+        }
+        if (ok && !cancelled && result?.end !== 'cancelled') {
+          settleScale(result);
+          if (!strips && (probe || planFactor(get(), zRun) !== planned)) {
+            // what was planned at another factor is made anew; the progress starts over (the probe's time stays in `stats.seconds`)
+            if (planFactor(get(), zRun) !== planned) {
+              points = scanPoints(area)!;
+              visible = visibleFrame()!;
+              traceNote('plan', { points, factor: planFactor(get(), zRun) });
+            }
+            progressStart = Date.now();
+            set({
+              scan: { done: 0, total: points.length, startedAt: progressStart, unit: 'pictures' },
+            });
+          }
+        }
       }
       if (strips && ok && !cancelled) {
         // The clock is chosen once for the scan, all or nothing (`chooseScanClock`): reports and pictures both on the
@@ -1737,12 +2090,15 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
           if (!ok || cancelled) break;
           ok = await stopAt(p);
           if (!ok || cancelled) break;
-          set({ scan: { done: i + 1, total: points.length, startedAt, unit: 'pictures' } });
+          set({
+            scan: { done: i + 1, total: points.length, startedAt: progressStart, unit: 'pictures' },
+          });
         }
       }
     } finally {
       // every way out of the scan ends here (cancel, hold, alarm, lost link, an error): the stream is closed on all of them
       closeStream();
+      beforeFirstPicture = null;
       const count = get().tiles - tiles0;
       stats.seconds = (Date.now() - startedAt) / 1000;
       stats.lag = stripLag;
@@ -1755,6 +2111,13 @@ export const usePhotoMap = create<PhotoMapStore>((set, get) => ({
       traceEnd({ ok, end, cancelled, count, stats });
       set({
         scan: null,
+        // a scale belongs to pictures: where the scan laid none (cancelled, failed) the map is as it was – and an empty map is at
+        // the calibration
+        ...(scaleDecided && !scaleCommitted
+          ? { scale: get().tiles === 0 ? null : scale0 }
+          : get().tiles === 0
+            ? { scale: null }
+            : {}),
         // what the estimate counts per picture: what this scan applied once it had learned – or the fixed pause where it learned nothing
         ...(rest && ok && !cancelled && stopsTaken > LEARN_NEED
           ? { restMs: stats.rest.meanMs }
@@ -1817,7 +2180,7 @@ export function startPhotoMap(): () => void {
     }
     idleSince ??= Date.now();
     const store = usePhotoMap.getState();
-    if (store.scan || mapBlocker() !== null) return;
+    if (store.scan || mapBlocker() !== null || !mayLay()) return;
     const settle = useWorkshop.getState().settings.calibration.settleMs;
     if (Date.now() - idleSince < settle + FRAME_LAG_MS) return;
     const here = crosshairPoint();
@@ -1849,6 +2212,8 @@ export function startPhotoMap(): () => void {
     cal = next;
     // another scale, height or turn: the frames look different, what was learned of the lens goes
     if (changed) flat.reset();
+    // the scale was measured against the old calibration: it goes with it, also where no picture lies yet
+    if (changed) usePhotoMap.setState({ scale: null });
     if (changed && usePhotoMap.getState().tiles > 0) {
       usePhotoMap.getState().clear();
       useMachine.getState().addLog('info', t('photomap.calibrationChanged'));

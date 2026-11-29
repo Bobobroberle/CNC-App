@@ -90,7 +90,7 @@ type Handle = {
     streams(): number;
   };
   lowriderPiClock?: PiSetup;
-  lowriderCameraLag: { ms: number; jitterMs: number; blurPx: number };
+  lowriderCameraLag: { scale?: number; ms: number; jitterMs: number; blurPx: number };
   lowriderSimulator: { state: string; mpos: { x: number; y: number; z: number } };
 };
 
@@ -262,7 +262,7 @@ function expectNoAddressOrLogin(zip: Record<string, Uint8Array>, userAgent: stri
   expect(names).toContain('trace.json');
   expect(names.length).toBeGreaterThan(10);
   expect(
-    names.filter((n) => !/^(trace\.json|(rest|anchor|run|dense)\/\d{5}\.jpg)$/.test(n)),
+    names.filter((n) => !/^(trace\.json|(rest|anchor|run|dense|probe)\/\d{5}\.jpg)$/.test(n)),
   ).toEqual([]);
 }
 
@@ -1041,7 +1041,7 @@ test('a recording of a stops scan and a strip scan with a late camera: one file 
   const zip = unzipSync(new Uint8Array(readFileSync(out)));
   const trace = JSON.parse(strFromU8(zip['trace.json']!)) as {
     format: string;
-    scans: { n: number; mode: string }[];
+    scans: { n: number; mode: string; options: { scale?: Record<string, unknown> } }[];
     reports: { t: number; state: string }[];
     stamps: { t: number }[];
     frames: { file: string; kind: string; codec: string }[];
@@ -1051,6 +1051,11 @@ test('a recording of a stops scan and a strip scan with a late camera: one file 
   };
   expect(trace.format).toBe('lowrider-scan-trace');
   expect(trace.scans.map((s) => s.mode)).toEqual(['stops', 'strips']);
+  // what each scan did about the scale of the surface: the plate is no ruler (a lattice), so the calibration stood – and the
+  // recording says so for both (the strip scan does not probe: it decides nothing and says the calibration)
+  for (const sc of trace.scans)
+    expect(sc.options.scale).toMatchObject({ factor: 1, source: 'calibrated', applied: false });
+  expect(trace.scans[0]!.options.scale!.reason).not.toBeNull();
   // the machine's reports, with the Jog of the runs in them, and a stamp for every new picture of the camera
   expect(trace.reports.length).toBeGreaterThan(40);
   expect(trace.reports.some((r) => r.state === 'Jog')).toBe(true);
@@ -1061,6 +1066,12 @@ test('a recording of a stops scan and a strip scan with a late camera: one file 
   expect(count('anchor')).toBeGreaterThanOrEqual(4);
   expect(count('run')).toBeGreaterThan(8);
   expect(count('dense')).toBeGreaterThan(40);
+  // the scale probe of the scan with stops: the picture that stands for each of its three stops, and one event each – the scan
+  // in strips does not probe
+  expect(count('probe')).toBe(3);
+  expect(trace.events.filter((e) => e.kind === 'probe-stop')).toHaveLength(3);
+  // …and what each scan decided (a note of its own, with the stops, the axes and the reason)
+  expect(trace.events.filter((e) => e.kind === 'scale')).toHaveLength(2);
   expect(trace.frames.every((f) => f.codec === 'jpeg' && zip[f.file] !== undefined)).toBe(true);
   // what the solver was given and answered, pointing at pictures that are in the file
   const solved = trace.events.filter((e) => e.kind === 'solved');

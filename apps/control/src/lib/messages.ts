@@ -74,6 +74,7 @@ export type MessageGroup =
   | 'limit'
   | 'jobLocked'
   | 'scanTiming'
+  | 'scanScale'
   | 'sync'
   | 'done'
   | 'general';
@@ -122,6 +123,9 @@ const GROUP_OF_KEY: Record<string, MessageGroup> = {
   'photomap.scanLost': 'connection',
   // A picture taken while the camera's picture still changed: nothing failed, the map is less sure at those places
   'photomap.restUnsure': 'scanTiming',
+  // The surface is at another distance from the camera than the plate was: this scan measured it and laid the map with it
+  'photomap.scaleFarther': 'scanScale',
+  'photomap.scaleNearer': 'scanScale',
   'calibration.moveFailed': 'motion',
   'drive.atLimit': 'limit',
   'drive.limited': 'limit',

@@ -122,6 +122,16 @@ def resample_to_grid(gray, pose, cal, scale, grid):
     return np.asarray(out, dtype=np.float32)
 
 
+def scan_factor(trace, n):
+    """The scale of the surface the scan `n` planned and laid with (real px/mm over the calibrated; 1.0 for a file from before the
+    scale probe, or a scan that measured nothing): `meta.camera.pxPerMm` is always the calibrated one."""
+    for sc in trace.get('scans', []):
+        if sc.get('n') == n:
+            f = (sc.get('options') or {}).get('scale', {}).get('factor')
+            return float(f) if isinstance(f, (int, float)) and f > 0 else 1.0
+    return 1.0
+
+
 # ---------- the analysis ----------
 
 def stats(values):
@@ -187,7 +197,7 @@ def follow_run(trace, files, run, meta):
     if len(dense) < 8:
         return None
     w, h = dense[0]['width'], dense[0]['height']
-    ppm = cam['pxPerMm'] * w / pic['width']
+    ppm = cam['pxPerMm'] * scan_factor(trace, run['scan']) * w / pic['width']
     axis = run['send']['axis']
     t, pos, seg, peaks, sharp = [], [], [], [], []
     key = None          # the picture the next ones are measured against: shifts under a pixel are not measurable
@@ -411,8 +421,11 @@ def placement_errors(trace, files, meta, runs_):
                 half = 0.3 * min(vis['width'], vis['height'])
                 nx = ny = int(2 * half / g)
                 grid = (mid[0] - half, mid[1] - half, nx, ny, g)
-                a = resample_to_grid(gray(f), cross, cam, f['k'] if f['k'] else 1.0, grid)
-                b = resample_to_grid(gray(r), rc, cam, r['k'] if r['k'] else 1.0, grid)
+                # each picture at the scale of the scan it belongs to (the factor the scan laid with, 1.0 where it measured none)
+                cam_a = {**cam, 'pxPerMm': cam['pxPerMm'] * scan_factor(trace, f['scan'])}
+                cam_b = {**cam, 'pxPerMm': cam['pxPerMm'] * scan_factor(trace, r['scan'])}
+                a = resample_to_grid(gray(f), cross, cam_a, f['k'] if f['k'] else 1.0, grid)
+                b = resample_to_grid(gray(r), rc, cam_b, r['k'] if r['k'] else 1.0, grid)
                 valid = ~np.isnan(a) & ~np.isnan(b)
                 if valid.mean() < 0.5:
                     continue
@@ -471,6 +484,11 @@ def summary(report):
     lines.append(f"Stalls of the page over 30 ms: {t['screen_stalls']['n']} (longest {t['screen_stalls']['longest_ms']} ms)")
     if t['jog'].get('send_to_first_Jog_report_ms'):
         lines.append(f"Jog start to the first 'Jog' report: {t['jog']['send_to_first_Jog_report_ms']} ms")
+    scales = report.get('scan_scales') or []
+    if scales:
+        parts = [f"scan {x['scan']}: {x['factor']:.3f}" + (f" ({x['source']})" if x.get('source') else '') for x in scales]
+        lines.append("Scale of the surface the scans planned and laid with (real px/mm over the calibrated; 1.000 = the calibration; "
+                     "positions below use it): " + ', '.join(parts))
     c = report.get('clocks') or {}
     if c.get('meta_clock'):
         lines.append(f"Clock the scans ran on: {c['meta_clock']} ('pi': reports and pictures stamped by the Pi; "
@@ -552,10 +570,14 @@ def main():
     trace, files = load(args.trace)
     meta = trace['meta']
     report = {'created': trace['createdAt'], 'scans': [{'n': s['n'], 'mode': s['mode']} for s in trace['scans']],
-              'frames': {k: sum(1 for f in trace['frames'] if f['kind'] == k) for k in ('rest', 'anchor', 'run', 'dense')},
+              'frames': {k: sum(1 for f in trace['frames'] if f['kind'] == k) for k in ('rest', 'anchor', 'run', 'dense', 'probe')},
               'dropped': trace['dropped']}
     report['timing'] = timing(trace)
     report['clocks'] = clocks(trace)
+    # what each scan planned and laid with: the factor of the scale probe (absent in older files: 1.0)
+    report['scan_scales'] = [{'scan': sc['n'], 'factor': scan_factor(trace, sc['n']),
+                              **{k: v for k, v in ((sc.get('options') or {}).get('scale') or {}).items() if k != 'factor'}}
+                             for sc in trace['scans']]
     runs_ = runs(trace)
     report['runs'] = []
     for run in runs_:

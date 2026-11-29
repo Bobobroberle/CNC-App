@@ -159,8 +159,14 @@ function FindStep() {
 
       {scan ? (
         <>
-          <p className="tabular-nums" data-testid="series-scan">
-            {t('series.find.scanning', { done: scan.done, total: scan.total })}
+          <p
+            className="tabular-nums"
+            data-testid="series-scan"
+            data-probing={scan.probing ? '1' : undefined}
+          >
+            {scan.probing
+              ? t('photomap.scale.probing')
+              : t('series.find.scanning', { done: scan.done, total: scan.total })}
           </p>
           <Progress max={scan.total} value={scan.done} />
           <Button variant="outline" onClick={series.cancel}>

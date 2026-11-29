@@ -46,7 +46,69 @@ export interface Shot {
   vignette?: number;
   /** Brightness of this picture */
   exposure?: number;
+  /** Sensor noise: standard deviation of a white noise added to every channel (grey levels); none by default */
+  noise?: number;
+  /** Seed of that noise: two pictures of one place differ in it (default 1) */
+  seed?: number;
 }
+
+/** A seeded uniform random sequence in [0, 1) (mulberry32) – the same numbers on every machine */
+export function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Adds seeded white noise of `sigma` grey levels (the same on all three channels) to a frame; the frame itself where sigma is 0 */
+export function addNoise(f: Frame, sigma: number, seed = 1): Frame {
+  if (!(sigma > 0)) return f;
+  const r = rng(seed);
+  const d = new Uint8ClampedArray(f.data);
+  for (let i = 0; i < d.length; i += 4) {
+    const g = Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()) * sigma;
+    d[i] = d[i]! + g;
+    d[i + 1] = d[i + 1]! + g;
+    d[i + 2] = d[i + 2]! + g;
+  }
+  return { data: d, width: f.width, height: f.height };
+}
+
+export type Table = (x: number, y: number) => [number, number, number];
+
+/** A table with nothing on it: one colour. The estimator must answer nothing. */
+export const plainTable: Table = () => [150, 130, 100];
+
+/** A lattice of dots with the given period (mm) in both directions: periodic, so a shift is ambiguous by a period */
+export const latticeTable =
+  (period: number): Table =>
+  (x, y) => {
+    const fx = (((x / period) % 1) + 1) % 1;
+    const fy = (((y / period) % 1) + 1) % 1;
+    const d = Math.hypot(fx - 0.5, fy - 0.5) * period;
+    const v = d < period * 0.25 ? 60 : 200;
+    return [v, v * 0.9, v * 0.8];
+  };
+
+/** Stripes across X with the given period (mm): the texture runs along Y, a shift along Y shows nothing */
+export const stripesTable =
+  (period: number): Table =>
+  (x) => {
+    const v = (((x / period) % 1) + 1) % 1 < 0.5 ? 70 : 200;
+    return [v, v * 0.9, v * 0.8];
+  };
+
+/** The same table with its deviation from the mean colour scaled by `c` (0.3: a faint, low-contrast surface) */
+export const withContrast =
+  (table: Table, c: number): Table =>
+  (x, y) => {
+    const [r, g, b] = table(x, y);
+    return [150 + (r - 150) * c, 130 + (g - 130) * c, 100 + (b - 100) * c];
+  };
 
 export function renderFrame(
   cal: CameraCalibration,
@@ -76,5 +138,7 @@ export function renderFrame(
       data[o + 3] = 255;
     }
   }
-  return { data, width: w, height: h };
+  return shot.noise
+    ? addNoise({ data, width: w, height: h }, shot.noise, shot.seed ?? 1)
+    : { data, width: w, height: h };
 }
