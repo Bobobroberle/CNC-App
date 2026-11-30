@@ -47,3 +47,20 @@ Messen vor dem Bau: 600 Geister pro Tastendruck, Ziehen von 600 gewählten Teile
 ## Ungetestet
 
 Zwei-Finger-Schieben auf dem Maschinenbildschirm, Safari auf dem iPad, ein Feld aus 200 Langlöchern mit Vorschau, die englischen Beschriftungen in den neuen Breiten.
+
+## Bau freigegeben (30.11.2026): Stufen und Annahmen
+
+Der Betreiber hat „bau drauf los“ gesagt, Stand 2 M als Basis, das Raster als allgemeine Funktion mit Vorschau ohne Verzögerung, alles flüssig inklusive der Ist-Position, und alle Punkte der Ideenliste (die Einträge mit ★) übernommen. Spiegeln gibt es schon (an Ort und Stelle, ↔ und ↕); die Spiegelkopie kommt als Rang 7 des Katalogs.
+
+**Annahmen, wo er nicht geantwortet hat (Empfehlung übernommen, er kann sie ändern):** Panel in der CAM zu, Eigenschaften und Teile als Schubladen auf Wunsch; das kurze Wort neben dem Tiefenwert bleibt; die Symbol-Ausnahme in DESIGN.md mit Hinweiszeile, Name beim langen Drücken und einem Schalter „Beschriftungen zeigen“; Einrichten erst nach der CAM.
+
+**Stufen:**
+1. Flüssig und Raster: Fräsen mit laufendem Job, Bearbeitungsweg der CAM, Zeichnen des Tisches, Statusbericht 10 Hz und das Positionskreuz, Override 10–200 %, das Raster als allgemeine Funktion mit lebender Vorschau (Grenze 600), die Kachel „Lochraster“ entfällt.
+2. Gesten: Rahmen statt Chips, nur das ausgewählte Teil lässt sich greifen, Ansichtsknöpfe, Trefferanzeige beim Ziehen des Rahmens (cam-sel15), Geräte-Einstellung „ein Finger: Rahmen | Ansicht“.
+3. Layout M: Symbolspalte links, feste Eigenschaftsleiste, Streifen unten mit Hinweiszeile, Schubladen, Zielgrößen 44/48 px, einzeiliger Kopf auf dem Maschinenbildschirm, DESIGN.md anpassen.
+4. Nullpunkt-Modell: beschriftetes Achsenkreuz, Halten statt Tippen, ein Ablauf, „Bezugspunkt der Zeichnung“.
+5. CAD-Kern 1: Punktfang (★), Entwurf sichern (★), Verschieben um Maß, Bezugspunkt, Rohteil im CAM (★) und Ausrichten am Rohteil (★ cam-sel11), Spiegelkopie.
+6. CAD-Kern 2: Versatzkontur (★ cam-cont2), Verbinden, Vereinigen und Abziehen, Linienzug (★ cam-draw1), in freie Konturen umwandeln, Knoten.
+7. Die übrigen ★: Anordnen im Kreis (cam-arr1), Reihenfolge durch Ziehen (cam-arr4), Schriftmuster (cam-font1), Ausgabe SVG/DXF (cam-io1), Planfräsen (cam-path10), Fase mit V-Fräser (cam-path15), Anfahrbögen (cam-path3), Trochoidal (cam-path9), Tasten für Gruppieren und Ausrichten (cam-sel10), Teile sperren (cam-sel5), gleiche Art wählen (cam-sel7), Zeit und Materialverbrauch (cam-sim2), Scan-Geschwindigkeit vorab messen (scan-a).
+
+Jede Stufe: Umsetzung durch Agenten, unabhängige Prüfung, `pnpm check`, ganzer e2e-Lauf, Commit, Push, Zip und Prüfsumme, Merkliste, Bericht.
