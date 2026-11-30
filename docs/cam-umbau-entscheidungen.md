@@ -1,0 +1,49 @@
+# CAM wie ein CAD-Programm: Entscheidungen des Betreibers (Stand 30.11.2026)
+
+Gesammelt im Gespräch, **noch nichts gebaut**. Vor jedem Bau gilt DESIGN.md §11.3 (Layouts braucht die Freigabe des Betreibers). Die Layoutseite mit den maßstäblichen Zeichnungen ist das Artefakt „CAM Layout-Varianten“ (https://claude.ai/artifact/LpMnY4pdsx7beiEc84LxRV, Stand 2). Die Zahlen darin sind aus den gemessenen Kästen der gebauten App gerechnet (Tablet 1138 × 712, Maschinenbildschirm 800 × 600, iPad hochkant 820 × 1180), nicht am fertigen Bild gemessen.
+
+## Beschlossen
+
+1. **Bedienung der Tischfläche.** Ein Tipp wählt aus. Ein Zug von etwas, das kein ausgewähltes Teil und kein Griff ist, zieht einen Rahmen. Nur ein ausgewähltes Teil oder ein Griff lässt sich greifen und verschieben. Die Ansicht bewegt man mit zwei Fingern, dem Mausrad, der mittleren Maustaste und mit festen Knöpfen (Hand, Plus, Minus, Einpassen). Die Leertaste scheidet aus, sie ist PAUSE. Die Chips „Mehrfach“ und „Rahmen“ entfallen; Umschalt/Strg bleibt am Rechner. In der Code-Lage ist „nur ein ausgewähltes Teil lässt sich greifen“ heute **nicht** gebaut: `TableView.grab` wählt ein Teil schon beim Aufsetzen und verschiebt es.
+2. **Mehrfach anordnen.** Lebende Vorschau (Geister auf dem Tisch) für Spalten × Reihen × Abstand. Obergrenze **600 Elemente insgesamt**, darüber wird abgelehnt, der Hinweis nennt die Zahlen. Nach dem Raster ist **nichts** ausgewählt (nicht das ganze Ergebnis).
+3. **Positionskreuz auf dem Tisch.** Schneller (Statusberichte 10 Hz statt 200 ms Abfrage), nie über die gemeldete Position hinaus gerechnet.
+4. **Override.** Der Bereich von FluidNC, 10–200 %, wird übernommen (heute 50–150 % nach DESIGN.md §5). Die Bemerkung „bei 190 % gestoppt“ ist ungeklärt.
+5. **Nullpunkte.** Ein Modell mit zwei Nullpunkten: Maschinen-Nullpunkt und Nullpunkt. Die Zeichnung hat keinen dritten. Beschriftetes Achsenkreuz („Nullpunkt G54“) auf dem Tisch, graue Pfeile mit farbigen Buchstaben X und Y. Das CAM-Werkzeug heißt „Bezugspunkt der Zeichnung“ und zeigt nur, wo die Teile liegen; die Maschine schreibt weiter nur Einrichten. Die Nullpunkt-Knöpfe, die heute per Tippen schreiben, werden Halten-Knöpfe. Fund: nach „Ziel antippen“ stehen zwei Halten-Knöpfe für denselben Punkt auf dem Bildschirm, die an **verschiedene** Stellen schreiben (`ZeroTool.tsx` gegen `SetZeroCard.tsx`).
+6. **„G-Code erzeugen“** wandert in den Streifen unten rechts.
+7. **Layout M** (aus den Entwürfen A, B, C gemischt): Zeichenwerkzeuge links als Symbolspalte, eine feste Eigenschaftsleiste oben (die heutige Auswahlleiste, nur verschoben), Hand/Plus/Minus/Einpassen rechts, Streifen unten (Hinweiszeile, Nullpunkt, Fangen, Anzeigen, Probleme, Teile, „G-Code erzeugen“), Teile-Liste und Eigenschaftenfenster als Schubladen auf Wunsch. Keine Mini-Leiste am Teil (in einem Feld aus 200 Langlöchern eine Fehlbedienung).
+8. **Symbole statt Text** für die Zeichenelemente. Die Eigenschaften in einem schmalen Fenster nach dem Vorbild von Estlcam: Name links, Wert rechts, darunter ein Raster aus Symbolknöpfen. Die farbigen Wertfelder von Estlcam werden nicht übernommen (Farbe bleibt bedeutungstragend).
+9. **Zielgrößen ohne Handschuhe.** Der Betreiber trägt keine Handschuhe; die Handschuhe in DESIGN.md §1 und §11 und in der Projektbeschreibung sind nicht seine Angabe. **44 px** für Symbolleisten und Fenster auf Tablet und Desktop (bisher 48), **48 px** auf dem Maschinenbildschirm (bisher 56). Nichts darunter. Das schließt Jog-Tasten und Bedienelemente der Maschine ein: für PAUSE, NOT-HALT und die gehaltenen Knöpfe ist das eigens zu prüfen, bevor die Zahl dort gilt.
+
+10. **Werkzeugleiste** links senkrecht auf dem Tablet, unten als Band auf dem Maschinenbildschirm (ok). **Kopf** auf dem Maschinenbildschirm in der CAM einzeilig (dem Betreiber war es egal; Empfehlung übernommen, abweichend von DESIGN.md §4: dort muss die Statusleiste überall gleich sein). **Ein Finger auf leerer Fläche zieht den Rahmen**, mit der Geräte-Einstellung „ein Finger: Rahmen | Ansicht“ als Rückfall (ja).
+
+## Gezeichnet, Antwort steht aus
+
+- Panel in der CAM: zu (Eigenschaften und Teile als Schubladen auf Wunsch, 60 % freie Bildfläche am Tablet) oder dauerhaft als Spalte (43 %; die Leiste oben verliert dann Fräser und Duplizieren an die Spalte). Die Zeichnungen stehen in der Layoutseite, Stand 3.
+- Das kurze Wort neben dem Tiefenwert („Standard“, „Farbe A“, „eigener Wert“, „verschieden“, „nicht gefräst“; dazu das Zurücksetzen bei einem eigenen Wert), damit klar ist, woher die Zahl kommt. Gezeichnet in sechs Zuständen.
+- Einrichten mit derselben Platzidee: die beiden Kopfzeilen des Bildes (118 px) werden schwebende Symbolleisten, die Spalte rechts 320 statt 384 px, der Ablauf „Nullpunkt setzen“ mit dem Halten-Knopf und die Fußleiste mit Jog bleiben. Bild 41 % statt 30 %. Skizze, nicht gebaut.
+
+## Offen (nach der Antwort des Betreibers erst beschließen)
+
+- Ausnahme in DESIGN.md §7 („Icons immer mit Label“) für die Zeichenwerkzeuge: der Name steht in der Hinweiszeile, sobald die Funktion gewählt ist, beim langen Drücken und mit einem Schalter „Beschriftungen zeigen“.
+- „Bei 190 % gestoppt“: wo stand der Override, was hat gebremst?
+
+## Was beim Bau in DESIGN.md und CLAUDE.md anzupassen ist
+
+- §5 Override 10–200 %; §7 Icons (neue Ausnahme für die Zeichenwerkzeuge); Zielgrößen 44/48 px (`--target` in `theme.css`, `shell.css`; die Tests prüfen ≥ 47.5 und ≥ 55.5 px: 18 e2e-Dateien und `test/theme.test.ts`); §4 und `shellParts('cam')`: die CAM bekommt Leisten auf dem Bild (ein Teil `chrome`); die Regel „in der CAM nur das CAM und die Statusleiste“ wird umformuliert; die Dateien `docs/ipad.md` und CLAUDE.md zum Ein-Finger-Schieben.
+- Die Quick-Search-Anker (`cam-multi`, `cam-draw` als letzte Anker der Ketten) und die Regeln `revealDecision` R1–R7, die feste Kopfhöhe `--cam-pinned` und die gehaltene Zeile `hold()` ändern sich.
+
+## Reihenfolge, wie sie die Prüfer empfohlen haben
+
+0. Obergrenze 600 mit Ablehnung, Vorschau für Raster (aus einem eigenen Zustand, nie aus `generate()`), beschriftete Nullpunkt-Marker. Keine Layoutänderung.
+1. Gesten (Rahmen statt Chips, Ziehen wie beschlossen, Doppeltipp zum Einpassen weiterreichen, mittlere Maustaste, Ansichtsknöpfe).
+2. Feste Auswahlleiste (mit den Einsätzen für Einpassen, `tableBox`, `inViewSpot` nur für die CAM).
+3. Symbolspalte und Ansichtsknöpfe, dann die rechte Gruppe mit Anordnen-Palette.
+4. Teile-Schublade mit Gruppen gleicher Teile.
+5. Nullpunkt-Werkzeug, nur „Lesart 1“ (zeigt, wo die Teile liegen), Beschriftungen im DRO, Halten statt Tippen.
+6. Später: „Gruppe betreten“ für DXF-Konturen, Schublade standardmäßig zu, ein echtes Raster-Objekt (Projektformat).
+
+Messen vor dem Bau: 600 Geister pro Tastendruck, Ziehen von 600 gewählten Teilen, `generate()` für 600 Teile (gemessen sind bisher nur 300 Umrisse mit Stegen: 256 ms), der Maschinenbildschirm als ganzer Kasten (bisher aus zwei Sheet-Zeilen abgeleitet, jetzt gemessen: 776 × 383 px bei zweizeiligem Kopf).
+
+## Ungetestet
+
+Zwei-Finger-Schieben auf dem Maschinenbildschirm, Safari auf dem iPad, ein Feld aus 200 Langlöchern mit Vorschau, die englischen Beschriftungen in den neuen Breiten.
