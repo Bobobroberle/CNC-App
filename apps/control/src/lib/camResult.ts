@@ -56,8 +56,11 @@ export const RESULT_SLICE_MS = 8;
  * edit that gave it a new line. A part above it waits for the next slice (`fill`), which `TableView` runs in a timer: the
  * edit answers first, the line follows a frame later. The clock cannot cut one contour short, so a part is kept out by
  * what it is made of. Measured (node, one machine, compute only – a tablet is slower): a contour of 140 points – a gear
- * – 10 to 25 ms with the 3 mm cutter, 1 000 points about 30 ms, 5 000 points 0.25 to 0.4 s; a typed digit that changes
- * a part of 1 500 points waited 20 to 160 ms for its line before.
+ * – 10 to 25 ms with the 3 mm cutter, 1 000 points about 30 ms, 5 000 points 0.25 to 0.4 s (a spiky outline 3 to 6 s, `RESULT_MAX_POINTS`
+ * in the library); a typed digit that changes a part of 1 500 points waited 20 to 160 ms for its line before. Measured again on
+ * the final build (headless Chromium, software raster, 12 digits typed into the width of one outline of 1 500 points, the handler
+ * until React has flushed): median 77 ms outside and 106 ms inside with this cap, 138 and 203 without it – the program of that edit is
+ * most of what is left.
  */
 export const RESULT_INLINE_POINTS = 150;
 

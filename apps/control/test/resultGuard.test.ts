@@ -21,6 +21,13 @@ const code = (file: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/[^\n]*/g, '');
 
+/**
+ * A module specifier that is the line of the result: `from '…camResult'`, with or without the `.ts`, in either quote, a bare
+ * `import '…'`, a dynamic `import('…')` or a `require('…')` – the ways a file can reach it.
+ */
+const NAMES_IT =
+  /(?:from\s*|import\s*\(?\s*|require\s*\(\s*)(['"])(?:\.\.?\/)+(?:lib\/)?camResult(?:\.tsx?)?\1/;
+
 const src = join(__dirname, '..', 'src');
 const all = sources(src);
 const rel = (file: string) => relative(src, file).split('\\').join('/');
@@ -28,10 +35,34 @@ const rel = (file: string) => relative(src, file).split('\\').join('/');
 describe('who uses the line of the result', () => {
   it('is the table view and the shapes it draws – nothing else imports the module', () => {
     const importers = all
-      .filter((file) => /from '(?:\.\.?\/)+(?:lib\/)?camResult'/.test(code(file)))
+      .filter((file) => NAMES_IT.test(code(file)))
       .map(rel)
       .sort();
     expect(importers).toEqual(['components/TableView.tsx', 'render/shapes.ts']);
+  });
+
+  it('the pattern that finds an importer sees every way to import: from, a .ts extension, a dynamic import(), a double quote', () => {
+    for (const line of [
+      `import { x } from '../lib/camResult';`,
+      `import type { x } from './camResult';`,
+      `import { x } from '../lib/camResult.ts';`,
+      `import { x } from "../lib/camResult";`,
+      `export { x } from '../lib/camResult';`,
+      `const m = await import('../lib/camResult');`,
+      `const m = import("./camResult.ts");`,
+      `import '../lib/camResult';`,
+      `const m = require('../lib/camResult');`,
+    ]) {
+      expect(NAMES_IT.test(line), line).toBe(true);
+    }
+    for (const line of [
+      `import { x } from '../lib/camResults';`,
+      `import { x } from '../lib/camResultCache';`,
+      `import { x } from '../lib/myCamResult';`,
+      `const camResult = 1;`,
+    ]) {
+      expect(NAMES_IT.test(line), line).toBe(false);
+    }
   });
 
   it('is the one module that asks the library for it', () => {

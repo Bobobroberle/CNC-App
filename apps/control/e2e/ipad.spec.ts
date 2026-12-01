@@ -2260,6 +2260,12 @@ test('measuring by finger: a double tap fits or zooms the view and takes its fir
   await touch.tap(b.x, b.y);
   await expect.poll(async () => (await measured())?.b).toEqual({ x: 130, y: 70 });
   const pair = await measured();
+  // The view the drawing left is the fitted one (a part that grows into the room the legend takes fits it anew), so
+  // "a view that is not the whole table's" is made here: one press of the zoom-out button
+  await page
+    .getByTestId('view-cluster')
+    .getByRole('button', { name: 'Verkleinern', exact: true })
+    .tap();
   const before = await restingTable(page);
 
   // A double tap on a free spot is not two points: the first tap is taken back – A and B are as they were – and

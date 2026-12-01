@@ -25,7 +25,11 @@ import { poly } from './resultSupport';
 
 vi.mock('../src/offset', async (original) => {
   const real = await original<typeof import('../src/offset')>();
-  return { ...real, strokeLine: vi.fn(real.strokeLine), offsetPolygons: vi.fn(real.offsetPolygons) };
+  return {
+    ...real,
+    strokeLine: vi.fn(real.strokeLine),
+    offsetPolygons: vi.fn(real.offsetPolygons),
+  };
 });
 
 const bands = vi.mocked(offset.strokeLine);
@@ -204,9 +208,10 @@ describe('a point beyond Clipper’s range is no part: nothing, before Clipper i
   it('5e12 and 1e13 mm – where Clipper reports a range error with a blocking alert – give nothing', () => {
     for (const x0 of [5e12, 1e13, 1e300]) {
       offsets.mockClear();
-      expect(finishedLoops({ contour: square(x0), kind: 'outside', toolDiameter: 6 }), `${x0}`).toEqual(
-        [],
-      );
+      expect(
+        finishedLoops({ contour: square(x0), kind: 'outside', toolDiameter: 6 }),
+        `${x0}`,
+      ).toEqual([]);
       expect(finishedPart({ contour: square(x0), kind: 'inside', toolDiameter: 6 })).toEqual({
         loops: [],
         stretches: [],
@@ -220,10 +225,17 @@ describe('a point beyond Clipper’s range is no part: nothing, before Clipper i
     const EDGE = 1e9;
     expect(RESULT_MAX_COORDINATE).toBe(EDGE);
     for (const x0 of [EDGE - 50, -EDGE]) {
-      expect(finishedLoops({ contour: square(x0), kind: 'outside', toolDiameter: 6 }), `${x0}`).toHaveLength(1);
+      expect(
+        finishedLoops({ contour: square(x0), kind: 'outside', toolDiameter: 6 }),
+        `${x0}`,
+      ).toHaveLength(1);
     }
-    expect(finishedLoops({ contour: square(EDGE - 49), kind: 'outside', toolDiameter: 6 })).toEqual([]);
-    expect(finishedLoops({ contour: square(-EDGE - 1), kind: 'outside', toolDiameter: 6 })).toEqual([]);
+    expect(finishedLoops({ contour: square(EDGE - 49), kind: 'outside', toolDiameter: 6 })).toEqual(
+      [],
+    );
+    expect(finishedLoops({ contour: square(-EDGE - 1), kind: 'outside', toolDiameter: 6 })).toEqual(
+      [],
+    );
     const high = poly([0, EDGE + 1], [50, EDGE + 1], [25, EDGE + 50]);
     expect(finishedLoops({ contour: high, kind: 'outside', toolDiameter: 6 })).toEqual([]);
     const low = poly([0, -EDGE - 1], [50, -EDGE - 1], [25, -EDGE + 50]);
@@ -251,7 +263,7 @@ describe('the grid of the drawn line is what keeps the search short: a count of 
   const outside = circle(5000, 101);
 
   it('a point looks at a few segments, not at all of them: a fraction of points × segments, hand-set at 1/50', () => {
-    const probe: GridProbe = { examined: 0 };
+    const probe: GridProbe = { examined: 0, built: 0 };
     const near = distanceToDrawn(drawn, probe);
     for (const p of outside) expect(near(p)).toBe(Infinity);
     // 5 000 points × 5 000 segments is 25 000 000: the grid looks at the segments of a point's cell (about 40)
@@ -260,7 +272,7 @@ describe('the grid of the drawn line is what keeps the search short: a count of 
   });
 
   it('is the same for stretchesOf, which asks it for every vertex and every middle of a segment of the loops', () => {
-    const probe: GridProbe = { examined: 0 };
+    const probe: GridProbe = { examined: 0, built: 0 };
     const stretches = stretchesOf([outside], drawn, probe);
     // (1 mm from the drawn line all the way round: one closed stretch)
     expect(stretches).toHaveLength(1);
@@ -269,8 +281,39 @@ describe('the grid of the drawn line is what keeps the search short: a count of 
     expect(probe.examined).toBeLessThan((2 * 5000 * 5000) / 50);
   });
 
+  it.each([
+    ['wide', (x: number, y: number) => ({ x, y })],
+    ['tall', (x: number, y: number) => ({ x: y, y: x })],
+  ])(
+    'the grid has at most 512 cells along an axis however long the drawing is (%s): two segments of a kilometre take 2 × 513 places, not 2 × 130 000',
+    (_, at) => {
+      // two edges a kilometre long and 0.2 mm apart, and a tiny circle of 5 000 segments at one end: the cell that suits the
+      // segments (about 8 mm) would be 130 000 columns (rows), and each long edge would take every one of them
+      const long = [at(0, 0), at(1e6, 0), at(1e6, 0.2), at(0, 0.2)];
+      const small = circle(5000, 0.05).map((p) => at(p.x, p.y));
+      const probe: GridProbe = { examined: 0, built: 0 };
+      const near = distanceToDrawn([long, small], probe);
+      // the places: the long edges 513 cells each at most, the short ones one to four cells; no more than 50 000 in all
+      expect(probe.built).toBeGreaterThan(5000);
+      expect(probe.built).toBeLessThan(50_000);
+      // … and the grid still answers: a point on the long edge, one 0.04 off it, one far away
+      expect(near(at(5e5, 0))).toBeCloseTo(0, 12);
+      expect(near(at(7e5, 0.04))).toBeCloseTo(0.04, 12);
+      expect(near(at(5e5, 3))).toBe(Infinity);
+    },
+  );
+
+  it('counts what it builds: one place per segment and cell, nothing for a drawing with no segment', () => {
+    const none: GridProbe = { examined: 0, built: 0 };
+    expect(distanceToDrawn([], none)(poly([0, 0], [1, 1], [2, 0]).points[0]!)).toBe(Infinity);
+    expect(none.built).toBe(0);
+    const some: GridProbe = { examined: 0, built: 0 };
+    distanceToDrawn([poly([0, 0], [10, 0], [10, 10]).points], some);
+    expect(some.built).toBeGreaterThanOrEqual(3);
+  });
+
   it('a point on the drawn line is found at once, and a line that is not asked about counts nothing', () => {
-    const probe: GridProbe = { examined: 0 };
+    const probe: GridProbe = { examined: 0, built: 0 };
     const near = distanceToDrawn(drawn, probe);
     expect(near(drawn[0]![0]!)).toBeCloseTo(0, 12);
     expect(probe.examined).toBeGreaterThan(0);

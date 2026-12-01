@@ -20,6 +20,7 @@ import { SNAP_PX, type SnapGuide } from '../lib/camSnap';
 import { placeNear, tabNear } from '../lib/camTabs';
 import { provideTableBox } from '../lib/tableBox';
 import { provideViewControl } from '../lib/viewControl';
+import { inView, type Clear } from '../lib/viewFit';
 import { formatNumber, formatSigned } from '../lib/format';
 import {
   LEGEND_ROOM,
@@ -935,6 +936,20 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     grid.textContent = written;
     return legendRoomFor(bottom);
   };
+  /**
+   * Where the legend's box lies over the picture now, in the picture's pixels – null where it is not laid out (hidden at a short
+   * half rest). The view stays across an edit only while no part of the job lies under it (`lib/viewFit.ts` `inView`).
+   */
+  const legendClear = (): Clear | null => {
+    const box = legendBox.current;
+    if (!box || box.offsetHeight === 0) return null;
+    return {
+      left: box.offsetLeft,
+      top: box.offsetTop,
+      right: box.offsetLeft + box.offsetWidth,
+      bottom: box.offsetTop + box.offsetHeight,
+    };
+  };
   // "Einpassen" fits the copies of a raster that is being typed too – only when it is asked for: typing never moves the view
   const fitted = () =>
     fitViewport(
@@ -1623,12 +1638,13 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     const remade = lastFit.current.paths !== paths;
     lastFit.current = { fitRequest, paths };
     // While drawing, a part that was moved or changed stays where the eye left it,
-    // as long as the whole job is still in view at a size one can work with.
+    // as long as the whole job is still in view at a size one can work with – and none of it has grown under the legend's box
+    // (a view that was fitted keeps the room free; one that stayed while the drawing grew into it is fitted anew).
     const steady =
       remade &&
       (drawingRef.current !== null || seriesOpenRef.current) &&
       vp !== null &&
-      inView(vp, fitExtent.current);
+      inView(vp, fitExtent.current, legendClear());
     if (vp && (userMoved.current || steady)) {
       viewportRef.current = { ...vp, width: size.width, height: size.height, dpr: size.dpr };
     } else {
@@ -1727,17 +1743,6 @@ const boundsExtent = (b: { minX: number; minY: number; maxX: number; maxY: numbe
   minV: b.minY,
   maxV: b.maxY,
 });
-
-/** The extent lies in the view and fills at least a third of its width or height. */
-function inView(vp: Viewport, e: Extent | null): boolean {
-  if (!e) return false;
-  const left = vp.originX + e.minU * vp.scale;
-  const right = vp.originX + e.maxU * vp.scale;
-  const top = vp.originY - e.maxV * vp.scale;
-  const bottom = vp.originY - e.minV * vp.scale;
-  const inside = left >= 0 && right <= vp.width && top >= 0 && bottom <= vp.height;
-  return inside && (right - left >= vp.width / 3 || bottom - top >= vp.height / 3);
-}
 
 function boxExtent(b: { min: { x: number; y: number }; max: { x: number; y: number } }): Extent {
   return { minU: b.min.x, maxU: b.max.x, minV: b.min.y, maxV: b.max.y };

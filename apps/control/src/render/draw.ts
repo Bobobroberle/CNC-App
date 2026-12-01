@@ -616,6 +616,7 @@ export function drawTable(
     | 'drawingMarqueeHits'
     | 'drawingGuides'
     | 'sections'
+    | 'photos'
   >,
   c: Colors,
   labels = true,
@@ -624,6 +625,9 @@ export function drawTable(
   ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
   if (labels) drawScale(ctx, vp, c);
   setWorld(ctx, vp);
+  // A photo of the board lies under the drawing and the lines are light: they get a rim of the table's ground so they read over
+  // any wood (`RIM`). Without a photo the ground is all there is under them, a rim would only wipe the grid beside the line
+  const rim = scene.photos != null && needsRim(c);
   const px = (n: number) => n / vp.scale;
   const box = (e: Extent) => [e.minU, e.minV, e.maxU - e.minU, e.maxV - e.minV] as const;
   if (scene.workspace) {
@@ -680,8 +684,14 @@ export function drawTable(
     layers.tabs.release();
   }
   if (statics) {
-    paintStatic(ctx, vp, bitmaps?.shapes, bitmaps?.moving, statics.shapes.id, (g, gvp) =>
-      drawShapes(g, gvp, statics.shapes, c),
+    // (the key of the bitmap says whether it has the rim: a first picture of the board makes it anew)
+    paintStatic(
+      ctx,
+      vp,
+      bitmaps?.shapes,
+      bitmaps?.moving,
+      rim ? `${statics.shapes.id}r` : statics.shapes.id,
+      (g, gvp) => drawShapes(g, gvp, statics.shapes, c, rim),
     );
   }
   drawShapes(
@@ -694,6 +704,7 @@ export function drawTable(
       colored: scene.drawingColored ?? [],
     },
     c,
+    rim,
   );
   if (scene.flipLine) {
     // The flip line: dash-dot, like a centre line.
@@ -709,6 +720,8 @@ export function drawTable(
   }
   // The copies a raster would make lie under the selection – the original's line stays the one that reads first
   if (scene.drawingPreview) drawGhosts(ctx, vp, scene.drawingPreview, c);
+  // The rim of the selected parts' result line lies under the selection's line, never over it (the line itself follows it)
+  if (rim && scene.drawingResult) drawResultRim(ctx, vp, scene.drawingResult, c);
   if (scene.drawingSelected) {
     // Selected for arranging: the accent, as for every selection.
     ctx.strokeStyle = c.live;
@@ -869,7 +882,7 @@ function paintStatic(
   vp: Viewport,
   cache: LayerCache | undefined,
   moving: boolean | undefined,
-  key: number,
+  key: number | string,
   draw: (ctx: CanvasRenderingContext2D, vp: Viewport) => void,
 ): void {
   if (!cache) {
@@ -881,20 +894,91 @@ function paintStatic(
 }
 
 /**
+ * How far a rim reaches beyond a line on each side, px: the table's ground, so that a line reads over the photo of a board whatever
+ * the wood is. 1.5 px like the colour groups' (`drawShapes`): a 1 px line on a screen of one device pixel to the px lies across two
+ * of them, and a rim of 1 px left the dark ribbon 3:1 against the wood at best and the line 1.3:1 against the ribbon (measured on the
+ * demo's wood, DPR 1, `docs`: 6.4:1 and 4.7:1 at 1.5). **Only where a photo lies under the table and the lines are light** (`needsRim`).
+ */
+export const RIM = 1.5;
+
+/** The relative luminance of a plain `#rgb` or `#rrggbb` colour (WCAG), NaN for anything else: the stage's colours are plain hex, a canvas cannot read `color-mix` */
+export function luminanceOf(color: string): number {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return NaN;
+  const hex = m[1]!.length === 3 ? [...m[1]!].map((d) => d + d).join('') : m[1]!;
+  const lin = (i: number) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+}
+
+/**
+ * Whether the lines of the drawing are lighter than the ground (the dark theme): over a photo of a light wood they are 1.1–1.3:1
+ * against it and want a dark rim. The light theme's lines are dark – 3:1 and more against the same wood on their own – and a light rim
+ * only thins a 1 px line of them at one device pixel to the px (measured: the line against mid-tone wood fell from 3.2 to 2.2:1), so
+ * they have none. False where the colours are no plain hex.
+ */
+export const needsRim = (c: Pick<Colors, 'tool' | 'bg'>): boolean =>
+  luminanceOf(c.tool) > luminanceOf(c.bg);
+
+/** The pattern of a rim: each dash `RIM` px longer at both ends (the gap that much shorter), so the halo runs round a dash and a dot, not only along them */
+const rimPattern = (pattern: readonly number[]): number[] =>
+  pattern.map((n, i) => (i % 2 === 0 ? n + 2 * RIM : Math.max(n - 2 * RIM, 0.5)));
+
+/**
+ * The rim of one line: the ground, `RIM` px wider on each side, with the line's own dash pattern widened (`rimPattern`) and
+ * started `RIM` px early – or solid where the line is. Leaves no dash behind, and the join round as the lines have it.
+ */
+function strokeRim(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  path: Path2D,
+  width: number,
+  dash: readonly number[] | null,
+  c: Colors,
+): void {
+  const px = (n: number) => n / vp.scale;
+  ctx.strokeStyle = c.bg;
+  ctx.lineWidth = px(width + 2 * RIM);
+  // (a bevel where the line turns, not a round join: 4 px wide it is the same to the eye, and 65 000 vertices of the result line of
+  // 600 gears stroked with round joins cost a tap on a part 57 ms of its longest task, with bevels 34 – measured, software raster)
+  ctx.lineJoin = 'bevel';
+  if (dash) {
+    ctx.setLineDash(rimPattern(dash).map(px));
+    ctx.lineDashOffset = px(RIM);
+  }
+  ctx.stroke(path);
+  ctx.lineJoin = 'round';
+  if (dash) {
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+  }
+}
+
+/**
  * The lines of a set of parts, in the order they lie over each other: the plain outline, the hidden parts (faint and
- * dashed – they are not cut), each colour group's outline on a rim of the ground and the back of a two-sided part, dashed.
- * Sets its own line state: it is also drawn on a bitmap of its own, which starts from the defaults.
+ * dashed – they are not cut), each colour group's outline on a rim of the ground and the back of a two-sided part, dashed. With
+ * `rim` (a photo lies under the table) the plain outline, the plain back and the result line have a rim as the colour groups
+ * do – all rims first, so that none wipes a line of the set. Sets its own line state: it is also drawn on a bitmap of its own,
+ * which starts from the defaults.
  */
 function drawShapes(
   ctx: CanvasRenderingContext2D,
   vp: Viewport,
   shapes: DrawingShapes,
   c: Colors,
+  rim = false,
 ): void {
   const px = (n: number) => n / vp.scale;
   setWorld(ctx, vp);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'butt';
+  if (rim) {
+    if (shapes.outline) strokeRim(ctx, vp, shapes.outline, 1, null, c);
+    if (shapes.back) strokeRim(ctx, vp, shapes.back, 1, BACK_DASH, c);
+    if (shapes.result) strokeRim(ctx, vp, shapes.result, RESULT_WIDTH, PHANTOM, c);
+  }
   if (shapes.outline) {
     ctx.strokeStyle = c.tool;
     ctx.lineWidth = px(1);
@@ -926,7 +1010,7 @@ function drawShapes(
     // The back, seen through the part: dashed, like a hidden edge in a drawing.
     ctx.strokeStyle = c.tool;
     ctx.lineWidth = px(1);
-    ctx.setLineDash([px(5), px(4)]);
+    ctx.setLineDash(BACK_DASH.map(px));
     ctx.stroke(shapes.back);
     ctx.setLineDash([]);
   }
@@ -935,7 +1019,7 @@ function drawShapes(
     if (!g.back) continue;
     ctx.strokeStyle = c.bg;
     ctx.lineWidth = px(5);
-    ctx.setLineDash([px(5), px(4)]);
+    ctx.setLineDash(BACK_DASH.map(px));
     ctx.stroke(g.back);
     ctx.strokeStyle = c.groups[g.color];
     ctx.lineWidth = px(2);
@@ -943,6 +1027,28 @@ function drawShapes(
     ctx.setLineDash([]);
   }
   if (shapes.result) drawResultLine(ctx, vp, shapes.result, c);
+}
+
+/** The dash of the back of a two-sided part, px */
+const BACK_DASH: readonly number[] = [5, 4];
+
+/** How wide the line of the result is, px */
+const RESULT_WIDTH = 1.5;
+
+/**
+ * The rim of the line of the result (`strokeRim`): under the line, and for the selected parts under their selection's line too
+ * – `drawTable` draws it first and the line after the selection, so the rim never wipes the violet.
+ */
+function drawResultRim(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  result: Path2D,
+  c: Colors,
+): void {
+  setWorld(ctx, vp);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  strokeRim(ctx, vp, result, RESULT_WIDTH, PHANTOM, c);
 }
 
 /**
@@ -962,7 +1068,7 @@ function drawResultLine(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'butt';
   ctx.strokeStyle = c.tool;
-  ctx.lineWidth = px(1.5);
+  ctx.lineWidth = px(RESULT_WIDTH);
   ctx.setLineDash(PHANTOM.map(px));
   ctx.stroke(result);
   ctx.setLineDash([]);

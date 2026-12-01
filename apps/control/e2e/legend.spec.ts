@@ -664,6 +664,100 @@ test('the view after drawing three plates is the fitted view, and no plate lies 
   expect(top.y - fitted.box.y).toBeGreaterThanOrEqual(m.legend.bottom);
 });
 
+test('a part that grows up into the legend’s box by its fields fits the view anew: after no edit does a part lie under the box, and the view is the fitted one', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openCam(page);
+  await drawShape(page, 'Zahnrad');
+  // the gear and its finished contour: the box is two rows (61 px) at the width of both projects
+  const rows: string[] = [];
+  for (const y of [100, 140, 170, 200, 230]) {
+    // each plate lies above the last one – 200 is where the view that stayed would leave it at 10 px from the top (measured on
+    // the build without the rule: the box over the part's upper edge at 200 and at 230)
+    await drawShape(page, 'Rechteck', {
+      'Breite (mm)': '30',
+      'Höhe (mm)': '20',
+      'X links (mm)': '20',
+      'Y unten (mm)': String(y),
+    });
+    const g = await restingTable(page);
+    const m = await layout(page);
+    // the box of the plate just drawn (it is the one selected): minU, minV, maxU, maxV in mm
+    const [minU, , maxU, maxV] = (
+      (await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? ''
+    )
+      .split(',')
+      .map(Number) as [number, number, number, number];
+    const left = g.originX + minU * g.scale;
+    const right = g.originX + maxU * g.scale;
+    const top = g.originY - maxV * g.scale;
+    rows.push(`y ${y}: top ${top.toFixed(1)}, box bottom ${m.legend.bottom.toFixed(1)}`);
+    // (the part's own box, which lies a cutter's radius inside the toolpath the fit keeps room for)
+    const spans = left < m.legend.right && right > m.legend.left;
+    if (spans)
+      expect(
+        top,
+        `the plate at y ${y} lies under the legend: ${rows.join('; ')}`,
+      ).toBeGreaterThanOrEqual(m.legend.bottom);
+  }
+  // and the view the edits left is the one "Einpassen" makes – a double tap then zooms in first (the first tap of a pair
+  // is taken back and the view answers), as it does after the plates of the other cases
+  const resting = await restingTable(page);
+  await page
+    .getByTestId('view-cluster')
+    .getByRole('button', { name: 'Einpassen', exact: true })
+    .click();
+  const fitted = await restingTable(page);
+  expect(Math.abs(fitted.scale - resting.scale), rows.join('; ')).toBeLessThan(0.01);
+});
+
+test('a part dropped under the legend’s box by a drag: the view stays while the finger holds it, and fits anew on release – the part then lies below the box', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await openApp(page);
+  await drawThreePlates(page);
+  const before = await restingTable(page);
+  // the third plate (60…110 × 100…110) lies at the top and is the one selected: press on its lower line at a quarter of its width
+  const from = await tableSpot(page, { x: 72.5, y: 100 });
+  const plateTop = async () => {
+    const g = await tableGeometry(page);
+    const maxV = Number(
+      ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '').split(
+        ',',
+      )[3],
+    );
+    return { g, top: g.originY - maxV * g.scale };
+  };
+  const start = await plateTop();
+  const box = await layout(page);
+  expect(start.top, 'the plate starts below the box').toBeGreaterThanOrEqual(box.legend.bottom);
+  // (no double tap: the press comes after the time a second tap of a pair needs)
+  await page.waitForTimeout(400);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y - 50, { steps: 14 });
+  // held: the picture is the finger's – the plate follows it up under the box, the view does not move
+  const held = await plateTop();
+  // (the plate's toolpath – the cutter's radius, 4 mm, beyond its upper edge – is what the view's rule asks about: it lies under the
+  // box and still inside the picture, so a view that stays leaves it there; a drag of 70 px would put it outside the picture, which
+  // fits anew on any build)
+  const reach = held.top - 4 * held.g.scale;
+  expect(reach, 'held: the plate’s toolpath lies under the box, inside the picture').toBeLessThan(
+    box.legend.bottom,
+  );
+  expect(reach).toBeGreaterThan(0);
+  expect(Math.abs(held.g.scale - before.scale)).toBeLessThan(0.001);
+  await page.mouse.up();
+  // released: the program is made anew and the view with it – the plate no longer lies under the box
+  await expect
+    .poll(async () => (await plateTop()).top, { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(box.legend.bottom);
+  const after = await restingTable(page);
+  expect(after.scale, 'the view fitted anew: further out').toBeLessThan(before.scale);
+});
+
 /* ---------- the colours ---------- */
 
 const rgb = (hex: string) => {

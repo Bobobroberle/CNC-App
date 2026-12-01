@@ -127,6 +127,10 @@ let nextId = 1;
  * as much as a part: it is the one that is drawn many times – a stroke each, a part is one path; a stretch of the result
  * is a short dashed piece of a path of its own, as much work to stroke as a tab). Measured with slots of four tabs each,
  * 1280 × 720 at 2.25 pixels per px, software canvas: 50 slots (250) hold 60 frames a second straight, 200 (1 000) 45, 400 25.
+ * **The stretches are counted because of 380 gear pockets** (a part each, no tabs: 380 – under the line – and 7 600 stretches):
+ * panned with the middle button, 32 frames a second with 13 to 17 long tasks of 54 to 60 ms when only parts and tabs counted, 60 with
+ * none when the stretches count too, and 60 with no result line at all (desktop project, headless Chromium, software raster, two runs
+ * each; 200 gear pockets – 4 000 stretches – held 46 straight before).
  */
 export const HEAVY_AT = 400;
 

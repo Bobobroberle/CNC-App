@@ -134,10 +134,14 @@ const TANGENT = 0.002;
  * The most points (the contour's and its islands') `finishedLoops` takes: above it the answer is nothing, so that a
  * drawing of a hundred thousand points is not worked out again on every edit. **The cap counts points, not work.**
  * Measured (node, one machine, compute only – a tablet is slower): outlines with short edges – a polygonised circle,
- * a traced bitmap – 60 points 1 ms, 1 000 points 31 ms, 2 000 points 70 ms, 5 000 points 0.24 to 0.4 s; but a spiky
- * outline costs about what the program itself costs for it: 5 000 points of a star with 2 500 thin spikes 3.5 s (D 3)
- * to 7 s (D 8), almost all of it the offset `toolpaths` makes too. What the cutter's size adds on top of that is
- * bounded by `RESULT_MAX_WORK` and `RESULT_MAX_WALKED` below.
+ * a traced bitmap – 60 points 1 ms, 1 000 points 31 ms, 2 000 points 70 ms, 5 000 points 0.24 to 0.4 s. **The worst case is a
+ * spiky outline**, and one call cannot be cut short: a star of 5 000 points with 2 500 thin spikes took `finishedPart` 3.4 s
+ * with a cutter of 3 mm and 6.1 s with 8 mm (outside; inside the same within 0.5 s), of which the offset of the loops – the one
+ * `toolpaths` makes too – is 2.8 s and 5.7 s: the result costs the program's offset and a little more (0.3 to 0.6 s), and the
+ * whole program for that outline takes 7.1 s and 12.4 s – so the line is never the slow part of such an edit. `TableView` keeps
+ * it out of the render of the edit (`RESULT_INLINE_POINTS` in `lib/camResult.ts`), but the main thread is as blocked in the
+ * timer that makes it as in the render. What the cutter's size adds on top is bounded by `RESULT_MAX_WORK` and
+ * `RESULT_MAX_WALKED` below.
  */
 export const RESULT_MAX_POINTS = 5000;
 
@@ -242,7 +246,7 @@ export function tightWork(loops: readonly (readonly Point[])[], radius: number):
     });
     // how many tight vertices lie up to the vertex k of the middle copy, counting from its first
     const upTo = [0];
-    for (let k = 0; k < 3 * n; k++) upTo.push(upTo[k]! + (tight[(k % n)] ? 1 : 0));
+    for (let k = 0; k < 3 * n; k++) upTo.push(upTo[k]! + (tight[k % n] ? 1 : 0));
     const far = windows(Math.PI * radius);
     for (let i = 0; i < n; i++) {
       if (tight[i]) work += upTo[far.hi[i]! + 1]! - upTo[far.lo[i]!]!;
@@ -347,7 +351,8 @@ export function finishedLoops(input: FinishInput): Point[][] {
   const islands = kind === 'pocket' ? (input.islands ?? []) : [];
   const points = contour.points.length + islands.reduce((n, island) => n + island.length, 0);
   if (points > RESULT_MAX_POINTS) return [];
-  if (!contour.points.every(inRange) || !islands.every((island) => island.every(inRange))) return [];
+  if (!contour.points.every(inRange) || !islands.every((island) => island.every(inRange)))
+    return [];
   const r = toolDiameter / 2;
   // The loops the cutter's centre walks, as `cut()` makes them
   const outline = ccw(contour.points);
@@ -422,6 +427,8 @@ const GRID_MAX = 512;
  */
 export interface GridProbe {
   examined: number;
+  /** How many places in the grid's cells the segments take together: what building it costs, in memory and in time */
+  built: number;
 }
 
 /**
@@ -461,6 +468,7 @@ export function distanceToDrawn(
     for (let row = top; row <= bottom; row++) {
       for (let column = first; column <= last; column++) {
         const key = row * columns + column;
+        if (probe) probe.built++;
         const held = cells.get(key);
         if (held) held.push(segment);
         else cells.set(key, [segment]);

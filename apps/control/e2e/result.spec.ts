@@ -268,6 +268,48 @@ test('a drag works nothing out: the part that is held has no line until the fing
   expect(after.find((l) => l.part === second.part)).toEqual(second);
 });
 
+test('a pocket whose island is carried has no line until the finger lets go: the island moves under it, and the line made for the old place would be a wrong one', async ({
+  page,
+}) => {
+  await openCam(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '100', 'Höhe (mm)': '60' });
+  await (await partKind(cam(page), 1)).selectOption('pocket');
+  await cutter(page, 't3');
+  // an island in it: a part cut on its line (an engraving) – the pocket goes round whatever lies in it
+  await drawShape(page, 'Rechteck', {
+    'Breite (mm)': '40',
+    'Höhe (mm)': '24',
+    'X links (mm)': '30',
+    'Y unten (mm)': '18',
+  });
+  await (await partKind(cam(page), 2)).selectOption('on');
+  await expect.poll(async () => (await lines(page))?.length).toBe(1);
+  await expect(table(page)).not.toHaveAttribute('data-result-pending');
+  const g = await restingTable(page);
+  const [pocketLine] = (await lines(page))! as [Line];
+  // the island is tapped first, then pressed on its bottom line clear of its handles, and carried
+  const tap = await tableSpot(page, { x: 40, y: 18 });
+  expect(await onStage(page, tap)).toBe(true);
+  await page.mouse.click(tap.x, tap.y);
+  await expect.poll(() => selectedBox(page)).toEqual([30, 18, 70, 42]);
+  await page.mouse.move(tap.x, tap.y);
+  await page.mouse.down();
+  await page.mouse.move(tap.x + 6, tap.y);
+  await page.mouse.move(tap.x + 6 + 10 * g.scale, tap.y - 4 * g.scale, { steps: 6 });
+  // held: the island has moved (the box of the selection says so) and the pocket that goes round it has no line – it is not the
+  // pocket's own part that is held, only its island, which the line is made from
+  const moving = await rested(page, () => selectedBox(page));
+  expect(moving[0]).toBeGreaterThan(33);
+  expect(await lines(page)).toBeNull();
+  await page.mouse.up();
+  // let go: the pocket has its line again, made for the island where it lies now
+  await expect.poll(async () => (await lines(page))?.length).toBe(1);
+  const after = (await lines(page))!;
+  expect(after[0]!.part).toBe(pocketLine.part);
+  // (the island lies well inside the pocket, so its walls – and the arcs at the corners of the line – are where they were)
+  expect(after[0]!.stretches).toBe(pocketLine.stretches);
+});
+
 /** Three plates as a project file: cut as holes with a dogbone relief – their line reaches past the drawn walls */
 function plates() {
   const rect = (x0: number, y0: number, x1: number, y1: number, id: number) => ({
