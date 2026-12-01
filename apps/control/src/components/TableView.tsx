@@ -1326,7 +1326,12 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   // "Einpassen" on the same picture glides there; everything else jumps.
   const lastFit = useRef({ fitRequest, paths });
   useEffect(() => {
-    userMoved.current = false;
+    // The program the drawing makes anew after an edit is no new job (loading it counts a fit request too, but the picture
+    // under the hand is the same): a view the operator moved – zoomed in on a detail, say – stays where it is. A request for
+    // the whole picture on the same program ("Einpassen") and a program that is not the drawing's own bring it back.
+    const again =
+      lastFit.current.paths !== paths && (drawingRef.current !== null || seriesOpenRef.current);
+    if (!again) userMoved.current = false;
   }, [fitRequest, paths]);
   useEffect(() => {
     if (size.width === 0) return;

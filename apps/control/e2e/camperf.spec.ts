@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { drawShape, openApp, partDepth } from './helpers';
+import {
+  drawShape,
+  drawThreePlates,
+  openApp,
+  partDepth,
+  rested,
+  tableGeometry,
+  tableSpot,
+} from './helpers';
 
 /**
  * A large drawing makes its program after the edit, not in it (`setProgramScheduler`, `lib/camDefer.ts`): the drawing and
@@ -72,4 +80,26 @@ test('the program of the last edit is on the table when the drawing workspace is
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   await expect(page.getByTestId('cam-card')).not.toHaveAttribute(PENDING, '');
   expect(Math.min(...zs(await saved(page)))).toBe(-1.5);
+});
+
+test('a view zoomed in on a detail stays where it is when the drawing makes its program anew', async ({
+  page,
+}) => {
+  await openApp(page);
+  const cam = await drawThreePlates(page);
+  await expect(cam).not.toHaveAttribute(PENDING, '');
+  const view = async () => (await page.getByTestId('table-view').getAttribute('data-view')) ?? '';
+  const fitted = await tableGeometry(page);
+  // the wheel zooms in on the first plate: the three plates are no longer all in view
+  const spot = await tableSpot(page, { x: 20, y: 10 });
+  await page.mouse.move(spot.x, spot.y);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -500);
+  const zoomed = await rested(page, view);
+  expect(Number(zoomed.split(',')[0])).toBeGreaterThan(fitted.scale * 1.8);
+  // an edit that makes the program anew – and a moment for it to land (it is made after the edit, 150 ms and more)
+  const field = await partDepth(cam, 1);
+  await field.fill('4,5');
+  await expect(cam).not.toHaveAttribute(PENDING, '');
+  await page.waitForTimeout(600);
+  expect(await rested(page, view)).toBe(zoomed);
 });

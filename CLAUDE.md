@@ -358,9 +358,12 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   against the glide build (that run was stopped). Tests: `glide`, `liveLayer`, `live` (13 hand mutations of `glide.ts`, `useLiveLayer.ts` and `live.ts`, all
   killed), `e2e/status.spec.ts` (tablet and desktop: the cross glides to each report – never leads, never goes back, about 6 distinct drawn places between two
   reports, worst lead ≤ 0.0006 mm –, a reduced-motion control – drawn equals reported –, and follow – not glided, the cross exactly mid-view).
-  **Known:** while drawing, a regenerated program refits the view unless the whole job is still in view (`steady` in `TableView`), so a view zoomed in on a detail
-  jumps back to the fitted view 150–300 ms after an edit (the deferral of the program moved the jump later; it was in the edit before); it is to be fixed in the
-  next pass.
+  **A view the operator moved stays when the drawing makes its program anew:** loading a program counts a fit request too, so every regenerate used to refit the
+  view unless the whole job was still in view (`steady` in `TableView`) – a view zoomed in on a detail jumped back to the fitted picture after every edit (150–300 ms
+  later once the program was deferred; it was in the edit before). Now the first effect of the fit (`TableView`, above `lastFit`) keeps `userMoved` when only `paths`
+  changed while the drawing or the series flow is open; "Einpassen" on the same program (`paths` unchanged), a first picture and any place without the drawing still
+  refit. `e2e/camperf.spec.ts` ("a view zoomed in on a detail stays where it is …", tablet and desktop; red on the old rule: the scale went back from 7.15 to 3.45).
+  Not tested: the series flow's own regenerates by a finger, a real iPad.
   **`store/track.ts` publishes through `publish()`:** it notifies only if a field differs and keeps the SAME `live`/`position` object for the same numbers –
   readers compare by identity (Stage3D, the live layer, `ZGauge`). Before, every report and every log line made a `setState` and rendered the table, the 3D
   picture, `LiveTiles` and the gauge with nothing moved. A reader that counted notifications is changed with it: the job history's `DeviationRecorder`
