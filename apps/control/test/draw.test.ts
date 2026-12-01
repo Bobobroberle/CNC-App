@@ -13,6 +13,7 @@ import {
   type Viewport,
   viewable,
 } from '../src/render/draw';
+import { LEGEND_ROOM, legendRoomFor } from '../src/lib/legend';
 
 const job = { minU: 0, maxU: 300, minV: 0, maxV: 180 };
 
@@ -53,6 +54,32 @@ describe('fitViewport', () => {
     // With room, the picture still keeps clear.
     const roomy = fitViewport(job, 700, 420, 1, corner);
     expect(roomy.scale).toBeLessThan(fitViewport(job, 700, 420, 1).scale);
+  });
+
+  it('keeps the room the legend needs at the top: 64 px unless it is told another', () => {
+    // two rows of 14 px text end 60 px below the top of the picture, three 83 (`e2e/legend.spec.ts` measures both)
+    expect(LEGEND_ROOM).toBe(64);
+    for (const [top, room] of [
+      [undefined, LEGEND_ROOM],
+      [LEGEND_ROOM, LEGEND_ROOM],
+      [legendRoomFor(83), 88],
+    ] as const) {
+      const vp = fitViewport(job, 520, 320, 1, undefined, top);
+      const [, above] = worldToScreen(vp, job.maxU, job.maxV);
+      expect(above).toBeGreaterThanOrEqual(room - 0.1);
+    }
+    // the larger room costs picture where the height decides, and nowhere else
+    const tall = fitViewport(job, 520, 320, 1, undefined, 88);
+    const plain = fitViewport(job, 520, 320, 1);
+    expect(tall.scale).toBeLessThan(plain.scale);
+    expect(tall.scale).toBeCloseTo((320 - 32 - 88) / 180, 6);
+    expect(plain.scale).toBeCloseTo((320 - 32 - LEGEND_ROOM) / 180, 6);
+    expect(fitViewport(job, 520, 320, 1, undefined, undefined).scale).toBe(plain.scale);
+    // a wide, low extent is limited by its width: the room at the top changes nothing
+    const wide = { minU: 0, maxU: 600, minV: 0, maxV: 40 };
+    expect(fitViewport(wide, 520, 420, 1, undefined, 88).scale).toBe(
+      fitViewport(wide, 520, 420, 1).scale,
+    );
   });
 
   it('falls back to a 100 mm square around the zero without an extent', () => {

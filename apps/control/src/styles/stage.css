@@ -164,7 +164,8 @@
  * do; it is a size container of its own, so that the cluster asks how much picture there is and not how big the
  * window is – `.stage-canvas` keeps the containment it has.
  *
- * A column in the top right corner (clear of the legend, which keeps 172 px at its right) while four buttons fit
+ * A column in the top right corner (clear of the legend, which keeps its right edge a button's width and 1.5rem from
+ * the picture's: `.legend[data-cluster]`) while four buttons fit
  * under one another; a row in the bottom right corner where they do not (the machine's screen at the sheet's half
  * rest leaves the picture about 184 px). A condition of a container query cannot read `--target`, so the threshold is
  * the column at the largest token: 4 × 3.5rem + 3 gaps + 2 margins = 264 px (`test/viewClusterCss.test.ts` holds it
@@ -543,13 +544,20 @@
   }
 }
 
-/* What the colours of the path mean */
+/*
+ * What the lines and colours of the picture mean (`components/StageLegend.tsx`, `lib/legend.ts`).
+ *
+ * Over the picture (`.legend`) it keeps clear of what lies in the top right corner: its right edge stays
+ * `--legend-right` from the picture's right edge – 164 px where the other view's inset sits (the 172 px that were
+ * always there, less the 8 px the box starts from the left), and in the drawing workspace the column of the view's
+ * buttons: its width and the two margins (`data-cluster`, 16 px between). `--legend-left` is where a column of tools
+ * on the left would move it.
+ */
 .legend {
   position: absolute;
-  left: 0.5rem;
+  left: var(--legend-left, 0.5rem);
   top: 0.5rem;
-  /* clear of the corner inset */
-  max-width: calc(100% - 172px);
+  max-width: calc(100% - var(--legend-left, 0.5rem) - var(--legend-right, 164px));
   display: flex;
   flex-wrap: wrap;
   gap: 2px 0.75rem;
@@ -558,36 +566,123 @@
   background: var(--material);
   -webkit-backdrop-filter: var(--material-blur);
   backdrop-filter: var(--material-blur);
-  font-size: 0.8125rem;
+  /* 14 px, DESIGN.md §7: no smaller text */
+  font-size: 0.875rem;
   pointer-events: none;
 }
 
-.legend i {
+.legend[data-cluster] {
+  --legend-right: calc(var(--target) + 1.5rem);
+}
+
+/* The same list in another place (a popover): no box, no frosted glass */
+.legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+/*
+ * The swatch of an entry is the line it stands for, in the colour of its token (`--swatch`, never an opacity): the
+ * pattern is the line's own – solid, dashed, dotted, or the phantom line of the result (a long dash and two dots, the
+ * canvas's [10, 3, 1.5, 3, 1.5, 3] at about two thirds, so that one period fits the 16 px). Every swatch has the same box
+ * – 3 px for the selection and the toolpath – and a line the picture draws thin (the drawn line is 1 px, the finished contour
+ * 1.5, a colour group 2) has a swatch of 2: it looks like the line it names, and still reads at 16 px.
+ */
+.legend-swatch {
   display: inline-block;
   width: 16px;
-  height: 3px;
+  height: var(--swatch-h, 3px);
   margin-right: 6px;
   vertical-align: middle;
+  --swatch: var(--stage-text);
 }
 
-.legend-rapid {
-  border-top: 2px dashed var(--stage-rapid);
+.legend-swatch[data-thin] {
+  --swatch-h: 2px;
 }
 
-.legend-air {
-  background: var(--stage-air);
+.legend-swatch[data-line='solid'] {
+  background: var(--swatch);
 }
 
-.legend-cut {
-  background: var(--stage-cut);
+.legend-swatch[data-line='dash'] {
+  border-top: 2px dashed var(--swatch);
 }
 
-.legend-done {
-  background: var(--stage-done);
+.legend-swatch[data-line='dotted'] {
+  border-top: 2px dotted var(--swatch);
 }
 
-.legend-current {
-  background: var(--stage-current);
+.legend-swatch[data-line='phantom'] {
+  background: linear-gradient(
+      90deg,
+      var(--swatch) 6px,
+      transparent 6px 8px,
+      var(--swatch) 8px 10px,
+      transparent 10px 12px,
+      var(--swatch) 12px 14px,
+      transparent 14px
+    )
+    top / 100% var(--swatch-h, 2px) no-repeat;
+}
+
+.legend-swatch[data-color='select'] {
+  --swatch: var(--stage-select);
+}
+
+.legend-swatch[data-color='muted'] {
+  --swatch: var(--stage-muted);
+}
+
+.legend-swatch[data-color='rapid'] {
+  --swatch: var(--stage-rapid);
+}
+
+.legend-swatch[data-color='air'] {
+  --swatch: var(--stage-air);
+}
+
+.legend-swatch[data-color='cut'] {
+  --swatch: var(--stage-cut);
+}
+
+.legend-swatch[data-color='done'] {
+  --swatch: var(--stage-done);
+}
+
+.legend-swatch[data-color='current'] {
+  --swatch: var(--stage-current);
+}
+
+.legend-swatch[data-color='a'] {
+  --swatch: var(--stage-group-a);
+}
+
+.legend-swatch[data-color='b'] {
+  --swatch: var(--stage-group-b);
+}
+
+.legend-swatch[data-color='c'] {
+  --swatch: var(--stage-group-c);
+}
+
+.legend-swatch[data-color='d'] {
+  --swatch: var(--stage-group-d);
+}
+
+/*
+ * The colour groups in use: after the word, each a swatch and its letter – the letter says the group. Plain inline content like
+ * the other entries (a flex box here made the row 4 px taller and set the letters below the baseline of the word).
+ */
+.legend-group {
+  white-space: nowrap;
+  margin-left: 0.5rem;
+}
+
+.legend-group .legend-swatch {
+  margin-right: 4px;
 }
 
 /* The tool's height beside the picture */

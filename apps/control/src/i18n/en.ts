@@ -26,6 +26,15 @@ export const en: DictionaryShape = {
   stage: {
     live: 'Live view',
     legend: 'Legend',
+    // The lines of the drawing on the table (`lib/legend.ts`); the toolpath's five colours are `job.legend*`
+    legendDrawn: 'Drawing',
+    legendSelected: 'selected',
+    legendHidden: 'hidden',
+    legendBack: 'back side',
+    legendGroups: 'Colour groups',
+    // The line of the part as the cutter leaves it (only where it differs from the drawn line): the word is the whole explanation
+    legendResult: 'Finished contour (cutter Ø {d} mm)',
+    legendResultMany: 'Finished contour (radius per cutter)',
     zGauge: 'Z level',
     grid: 'Grid {mm} mm',
     mode: 'Stage view',

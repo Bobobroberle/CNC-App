@@ -27,6 +27,15 @@ export const de = {
   stage: {
     live: 'Live-Ansicht',
     legend: 'Legende',
+    // The lines of the drawing on the table (`lib/legend.ts`); the toolpath's five colours are `job.legend*`
+    legendDrawn: 'Zeichnung',
+    legendSelected: 'ausgewählt',
+    legendHidden: 'ausgeblendet',
+    legendBack: 'Rückseite',
+    legendGroups: 'Farbgruppen',
+    // The line of the part as the cutter leaves it (only where it differs from the drawn line): the word is the whole explanation
+    legendResult: 'Fertige Kontur (Fräser Ø {d} mm)',
+    legendResultMany: 'Fertige Kontur (Radius je Fräser)',
     zGauge: 'Z-Pegel',
     grid: 'Raster {mm} mm',
     mode: 'Ansicht der Bühne',

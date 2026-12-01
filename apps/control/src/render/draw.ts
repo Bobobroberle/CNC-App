@@ -101,6 +101,12 @@ export interface Scene {
   /** The parts that are hidden (not cut): faint and dashed, in the muted colour – never the colour of a fault */
   drawingHidden?: Path2D | null;
   /**
+   * What the selected parts' cut leaves where it differs from the drawn line (`lib/camResult.ts`): the part as the cutter
+   * makes it – rounded at the corners it cannot reach into, filled where it does not fit. Phantom line (`PHANTOM`), over the
+   * selection's own line (the rest's is in `drawingStatic`, under it).
+   */
+  drawingResult?: Path2D | null;
+  /**
    * The parts that have a colour (`lib/camGroups.ts`): each colour its own outline, 2 px in the colour on a rim of the
    * table's ground (so it reads on a photo), the back of a two-sided part dashed like the others'. The plain
    * outline (`drawing`) is left to the parts without one.
@@ -176,7 +182,15 @@ export interface DrawingShapes {
   back: Path2D | null;
   hidden: Path2D | null;
   colored: readonly ColoredOutline[];
+  /** The line of the result (the part as the cutter leaves it) where it differs from the drawn one; drawn over all the others */
+  result?: Path2D | null;
 }
+
+/**
+ * The pattern of the line of the result, px: a long dash and two dots (the ISO "phantom line", the one of a part's outline
+ * as it is after the cut). No other line of the table has it: `test/drawResult.test.ts` collects every pattern drawn.
+ */
+export const PHANTOM: readonly number[] = [10, 3, 1.5, 3, 1.5, 3];
 
 /**
  * The parts that are not selected: their shapes and their tabs, each with a number that is the same for as long as
@@ -348,7 +362,8 @@ export function blendViewport(a: Viewport, b: Viewport, t: number): Viewport {
  * Viewport that shows `extent` with a margin. `corner` is a box in the top
  * right corner that should stay clear (the stage's inset): the extent goes
  * beside it or below it, whichever leaves it larger – unless that would
- * cost more than 40 % of its size.
+ * cost more than 40 % of its size. `top` is the room kept at the top for the
+ * legend: two rows of it, 64 px (`lib/legend.ts` `LEGEND_ROOM`).
  */
 export function fitViewport(
   extent: Extent | null,
@@ -356,13 +371,13 @@ export function fitViewport(
   height: number,
   dpr: number,
   corner: { width: number; height: number } = { width: 0, height: 0 },
+  top = 64,
 ): Viewport {
   const e = extent ?? { minU: 0, maxU: 100, minV: 0, maxV: 100 };
   const w = Math.max(e.maxU - e.minU, 1);
   const h = Math.max(e.maxV - e.minV, 1);
-  // Keep the legend at the top of the view clear of the job.
+  // Keep the legend at the top of the view clear of the job: `top` is the room it needs (`lib/legend.ts` `LEGEND_ROOM`)
   const margin = 32;
-  const top = 64;
   const fit = (right: number, above: number) => {
     const availW = width - 2 * margin - right;
     const availH = height - margin - above;
@@ -588,6 +603,7 @@ export function drawTable(
     | 'drawing'
     | 'drawingBack'
     | 'drawingHidden'
+    | 'drawingResult'
     | 'drawingColored'
     | 'drawingLetters'
     | 'flipLine'
@@ -708,6 +724,8 @@ export function drawTable(
     ctx.stroke();
     ctx.setLineDash([]);
   }
+  // What the selected parts' cut leaves lies over their selection line (and under the tabs and handles that follow)
+  if (scene.drawingResult) drawResultLine(ctx, vp, scene.drawingResult, c);
   // The tabs of the parts that are not selected lie over the selection's line (from their own bitmap), the selection's own over them
   if (statics && statics.tabs.bars.length > 0) {
     paintStatic(ctx, vp, bitmaps?.tabs, bitmaps?.moving, statics.tabs.id, (g, gvp) =>
@@ -924,6 +942,30 @@ function drawShapes(
     ctx.stroke(g.back);
     ctx.setLineDash([]);
   }
+  if (shapes.result) drawResultLine(ctx, vp, shapes.result, c);
+}
+
+/**
+ * What the cutter leaves of a part, where that is not the drawn line: the phantom line, in the colour of the drawn line – the
+ * pattern and the bit more width say it is another one. Over everything else of its parts; for the parts that are selected over
+ * their selection line too (`drawTable`: with a small cutter the two lie a pixel or two apart, and the selection's 2.5 px
+ * would hide it).
+ */
+function drawResultLine(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  result: Path2D,
+  c: Colors,
+): void {
+  const px = (n: number) => n / vp.scale;
+  setWorld(ctx, vp);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = c.tool;
+  ctx.lineWidth = px(1.5);
+  ctx.setLineDash(PHANTOM.map(px));
+  ctx.stroke(result);
+  ctx.setLineDash([]);
 }
 
 /** A box smaller than this on the screen, CSS px, has no letter: it would hide the part it names */

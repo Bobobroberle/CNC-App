@@ -21,6 +21,13 @@ import { placeNear, tabNear } from '../lib/camTabs';
 import { provideTableBox } from '../lib/tableBox';
 import { provideViewControl } from '../lib/viewControl';
 import { formatNumber, formatSigned } from '../lib/format';
+import {
+  LEGEND_ROOM,
+  legendResultOf,
+  legendRoomFor,
+  NO_RESULT,
+  type LegendResult,
+} from '../lib/legend';
 import { jigsWithTag, tagCorners, tagLabel } from '../lib/jigs';
 import { CHUNK_MM, frameCorners } from '../lib/photomap';
 import {
@@ -68,6 +75,7 @@ import { useCam, type DragHints } from '../store/cam';
 import { useCamArray } from '../store/camArray';
 import { useCamCutters } from '../store/camTools';
 import { drawnTabMarks } from '../lib/camTools';
+import { RESULT_SLICE_MS, resultCache } from '../lib/camResult';
 import { colorOf, colorsInUse, tabDefaultsOf } from '../lib/camGroups';
 import { useClampHits, useWorkFixtures } from '../store/clamps';
 import { cameraElement, pictureSize, useCamera } from '../store/camera';
@@ -78,14 +86,17 @@ import { cameraCalibrated, mapChunks, usePhotoMap } from '../store/photomap';
 import { useSeries, useSeriesLoaded, useSeriesPlan } from '../store/series';
 import { useStageTools } from '../store/tools';
 import { useTrack } from '../store/track';
+import { useJobUnderWay } from '../store/underway';
 import { useUi } from '../store/ui';
 import { useWorkshop } from '../store/workshop';
 import { mm } from './camParts';
 import { provideLoupe } from './Loupe';
+import { StageLegend } from './StageLegend';
 import { activeTool, grabStage, tapStage } from './StageTools';
 import { askingForReveal } from './tableReveal';
 import { usePanZoom, type StageViewHost } from './usePanZoom';
 import { useArrayPreview, type PreviewCause } from './useArrayPreview';
+import { useLegendEntries } from './useLegendEntries';
 import { useLiveLayer, type LiveBits } from './useLiveLayer';
 import { useSectionsOverlay } from './useSectionsOverlay';
 
@@ -97,6 +108,9 @@ const SETTLE_MS = 150;
  * it, so a pan shows no empty strip until it has gone that far, and are scaled over a factor of two either way.
  */
 const DRAWING_LAYER = { margin: 0.25, scale: [0.5, 2], strict: true } as const;
+
+/** The plan of the result's lines is made from the selection only while a finger holds it: otherwise from this */
+const NOBODY: ReadonlySet<number> = new Set();
 
 /**
  * A job of this many chunks of moves (256 each – about 5 000 moves) has its layer made with room around the view too: drawing it
@@ -252,6 +266,37 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
 
   // What of the drawing is the same while a selection moves: kept between the renders below (`render/shapes.ts`)
   const staticShapes = useRef(new StaticShapes());
+  // The line of the result (the part as the cutter leaves it, `lib/camResult.ts`): what is worked out stays with the contour it
+  // was worked out for – in the page's own cache (`resultCache`), so it survives this view being mounted anew. Nothing is
+  // worked out while a finger holds the selection (only then is the selection part of what the plan is made from); after an
+  // edit that gives many parts a new result, or one of a large part, the rest is made in slices between the frames
+  // (`resultTick` brings the picture once they are all done)
+  const [resultTick, setResultTick] = useState(0);
+  const holding = held !== null;
+  const resultPlan = useMemo(() => {
+    if (!drawingOpen || !project || !top) return null;
+    return resultCache.plan({
+      items: project.items,
+      plan: cutters,
+      twoSided: project.twoSided,
+      selected: holding
+        ? new Set(project.items.filter((i) => isSelected(i, selected)).map((i) => i.id))
+        : NOBODY,
+      held: holding,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `resultTick`: the slices made since are found again; `selected`: only while held
+  }, [drawingOpen, project, top, cutters, holding ? selected : null, holding, resultTick]);
+  const resultsPending = resultPlan ? resultPlan.pending() : 0;
+  useEffect(() => {
+    if (!resultPlan || resultPlan.pending() === 0) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const slice = () => {
+      if (resultPlan.fill(RESULT_SLICE_MS) > 0) timer = setTimeout(slice, 0);
+      else setResultTick((n) => n + 1);
+    };
+    timer = setTimeout(slice, 0);
+    return () => clearTimeout(timer);
+  }, [resultPlan]);
   // The drawing being edited, whatever program lies on the table: it is drawn over the picture and
   // taken by the finger as long as the drawing workspace shows – also while another program runs.
   const drawing = useMemo(() => {
@@ -360,12 +405,33 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     // handles sit there)
     const cut = project.items.filter((i) => i.hidden !== true);
     const colorGroups = colorsInUse(cut);
-    const own = shapesOf(chosen);
+    // The lines of the result: those of the selected parts with their own shapes, those of the rest with the rest's
+    const results = resultPlan?.results() ?? [];
+    const own = shapesOf(
+      chosen,
+      results.filter((r) => chosenIds.has(r.item)),
+    );
     const rest = project.items.filter((i) => !chosenIds.has(i.id));
     const statics = staticShapes.current.staticOf(
       rest,
       marks.filter((m) => !chosenIds.has(m.item)),
+      results.filter((r) => !chosenIds.has(r.item)),
     );
+    const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
+    const resultData =
+      results.length > 0
+        ? JSON.stringify(
+            results.map((r) => ({
+              part: r.item,
+              c: r.contour,
+              kind: r.kind,
+              d: r.diameter,
+              stretches: r.stretches.length,
+              length: r4(r.length),
+              first: { x: r4(r.first.x), y: r4(r.first.y) },
+            })),
+          )
+        : undefined;
     const colorsData =
       colorGroups.length > 0
         ? JSON.stringify(
@@ -383,6 +449,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       statics: { shapes: statics.shapes, tabs: statics.tabs, heavy: statics.heavy },
       colorsData,
       hidden: own.hidden,
+      result: own.result ?? null,
+      resultData,
       hiddenBoxes: hiddenItems.length > 0 ? hiddenBoxes : undefined,
       flipLine,
       selected:
@@ -422,6 +490,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     measuring,
     measured,
     seriesOpen,
+    resultPlan,
   ]);
   const drawingRef = useRef(drawing);
   // In the drawing workspace the tap tools and the clamps are out of reach of the finger.
@@ -600,6 +669,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     drawing: drawing?.outline,
     drawingBack: drawing?.back,
     drawingHidden: drawing?.hidden,
+    drawingResult: drawing?.result,
     drawingColored: drawing?.colored,
     drawingLetters: drawing?.letters,
     flipLine: drawing?.flipLine,
@@ -620,7 +690,31 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   followRef.current = follow;
 
   const gridLabel = useRef<HTMLLIElement>(null);
+  const legendBox = useRef<HTMLUListElement>(null);
   const shownStep = useRef(0);
+  // What the legend names: the drawing's lines where the drawing shows (`lib/legend.ts`). `result` is asked of the lines that are
+  // ON the picture (`resultPlan.results()`: only a contour with a stretch has one), so the word "Fertige Kontur" is there exactly
+  // where a line of it is – a plain rectangle cut outside has none. A finger that holds the selection takes the selected parts'
+  // lines away and lines that are still being worked out are not all there: the legend keeps what it said until they are, so the
+  // entry does not blink with a drag or an edit of a big drawing.
+  const resultSettled = useRef<LegendResult>(NO_RESULT);
+  const resultSaid = useMemo(() => {
+    if (!drawingOpen || !top || !project) return NO_RESULT;
+    if (held !== null || !resultPlan || resultPlan.pending() > 0) return resultSettled.current;
+    return legendResultOf(resultPlan.results());
+  }, [drawingOpen, top, project, resultPlan, held]);
+  resultSettled.current = resultSaid;
+  // How far a job has come is on the picture – the drawing workspace names `gefahren` and `aktuell` only then. Booleans: a status
+  // report that moves the job renders nothing here
+  const jobRuns = useJobUnderWay();
+  const moved = useTrack((s) => s.done > 0);
+  const legend = useLegendEntries({
+    cam: drawingOpen && top,
+    program: analysis !== null,
+    progress: jobRuns || moved,
+    items: project?.items ?? null,
+    result: resultSaid,
+  });
   const layer = useRef(new LayerCache());
   const [drawingLayers] = useState(() => ({
     shapes: new LayerCache(DRAWING_LAYER),
@@ -711,9 +805,10 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     if (containerRef.current && containerRef.current.dataset.view !== shown) {
       containerRef.current.dataset.view = shown;
     }
-    // The grid size stands in the legend; written only when it changes.
+    // The grid size stands in the legend; written only when it changes – or where its line is empty (a legend that was
+    // mounted anew, `StageLegend`).
     const step = gridStep(vp.scale);
-    if (gridLabel.current && shownStep.current !== step) {
+    if (gridLabel.current && (shownStep.current !== step || gridLabel.current.textContent === '')) {
       shownStep.current = step;
       gridLabel.current.textContent = t('stage.grid', {
         mm: formatNumber(step, step >= 1 ? 0 : -Math.log10(step)),
@@ -822,6 +917,24 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       }),
     };
   };
+  /**
+   * The room the fit keeps at the top for the legend: 64 px where its box is one or two rows – every place, and the drawing
+   * workspace unless it names a lot (`lib/legend.ts` `LEGEND_ROOM` says where) – and where it ends lower, that. It reads the box, not the state:
+   * the entries and the picture's width decide, a tap decides nothing (what is selected is no entry). The grid's line says the
+   * size of the grid, which a zoom changes, so the box is measured with the widest it can say – the room is the same at every
+   * zoom, as the fit and the double tap that compares with it need it to be.
+   */
+  const legendRoom = (): number => {
+    const box = legendBox.current;
+    const grid = gridLabel.current;
+    // (no box, or one that is not laid out – hidden at a short half rest – keeps the room of old)
+    if (!box || !grid || box.offsetHeight === 0) return LEGEND_ROOM;
+    const written = grid.textContent;
+    grid.textContent = t('stage.grid', { mm: formatNumber(1000, 0) });
+    const bottom = box.offsetTop + box.offsetHeight;
+    grid.textContent = written;
+    return legendRoomFor(bottom);
+  };
   // "Einpassen" fits the copies of a raster that is being typed too – only when it is asked for: typing never moves the view
   const fitted = () =>
     fitViewport(
@@ -830,6 +943,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       size.height,
       size.dpr,
       cameraOnRef.current ? INSET : undefined,
+      legendRoom(),
     );
 
   /**
@@ -1590,6 +1704,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       data-drawing-tabs={drawing?.tabsData}
       data-drawing-placing={drawing?.placing ? '1' : undefined}
       data-drawing-measure={drawing?.measureData}
+      data-drawing-result={drawing?.resultData}
+      data-result-pending={resultsPending > 0 ? '' : undefined}
       data-zone={zones
         .filter((z) => z.selected)
         .map((z) => [z.box.minU, z.box.minV, z.box.maxU, z.box.maxV].map((n) => n.toFixed(1)))
@@ -1598,33 +1714,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       <canvas ref={setCanvas} data-testid="stage-canvas" />
       {/* The machine's marker and the camera's frame: a layer of its own, never takes a touch */}
       <canvas ref={liveCanvas} className="live-layer" data-testid="stage-live" aria-hidden="true" />
-      <ul className="legend" aria-label={t('stage.legend')}>
-        {analysis ? (
-          <>
-            <li>
-              <i className="legend-rapid" />
-              {t('job.legendRapid')}
-            </li>
-            <li>
-              <i className="legend-air" />
-              {t('job.legendAir')}
-            </li>
-            <li>
-              <i className="legend-cut" />
-              {t('job.legendCut')}
-            </li>
-            <li>
-              <i className="legend-done" />
-              {t('job.legendDone')}
-            </li>
-            <li>
-              <i className="legend-current" />
-              {t('job.legendCurrent')}
-            </li>
-          </>
-        ) : null}
-        <li ref={gridLabel} className="tabular-nums" />
-      </ul>
+      <StageLegend entries={legend} gridRef={gridLabel} boxRef={legendBox} cluster={drawingOpen} />
     </div>
   );
 }

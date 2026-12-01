@@ -1,14 +1,16 @@
-import {
-  bounds,
-  distance,
-  pointInPolygon,
-  signedArea,
-  type Bounds,
-  type Contour,
-  type Point,
-} from './geometry';
-import { offsetPolygons, region } from './offset';
+import { distance, pointInPolygon, signedArea, type Contour, type Point } from './geometry';
+import { offsetPolygons } from './offset';
 import { reliefCorners, type Relief, type ReliefCorner } from './relief';
+import {
+  ccw,
+  isInside,
+  islandsIn,
+  pocketWall,
+  shapeOf,
+  sideLoops,
+  spursOn,
+  type Shape,
+} from './result';
 import { improve, overridden, rapidLength, type RouteTask } from './route';
 
 export { rapidLength } from './route';
@@ -239,7 +241,6 @@ export const PROBLEM_EFFECT: Readonly<Record<Problem['code'], 'not-cut' | 'cut-d
   'order-overridden': 'cut-differently',
 };
 
-const ccw = (p: readonly Point[]) => (signedArea(p) >= 0 ? [...p] : [...p].reverse());
 const cw = (p: readonly Point[]) => [...ccw(p)].reverse();
 
 /** Depths of the passes: equal steps no deeper than `stepdown`. */
@@ -903,47 +904,12 @@ export function pocketRings(
 ): Point[][][] {
   const r = s.toolDiameter / 2;
   const levels: Point[][][] = [];
-  let ring = offsetPolygons(region(outer, islands), -(r + allowance));
+  let ring = pocketWall(outer, islands, r + allowance);
   while (ring.length > 0 && levels.length < 10_000) {
     levels.push(ring);
     ring = offsetPolygons(ring, -Math.max(0.05, s.stepover * s.toolDiameter));
   }
   return levels;
-}
-
-function centroid(points: readonly Point[]): Point {
-  const sum = points.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y }), { x: 0, y: 0 });
-  return { x: sum.x / points.length, y: sum.y / points.length };
-}
-
-/** What deciding "inside" needs of a contour, worked out once: drawings have thousands of them. */
-interface Shape {
-  contour: Contour;
-  area: number;
-  /** Its middle: where it is taken to lie */
-  centre: Point;
-  box: Bounds;
-}
-
-function shapeOf(contour: Contour): Shape {
-  return {
-    contour,
-    area: Math.abs(signedArea(contour.points)),
-    centre: contour.circle
-      ? { x: contour.circle.cx, y: contour.circle.cy }
-      : centroid(contour.points),
-    box: bounds(contour.points),
-  };
-}
-
-/** A smaller contour whose centre lies in a closed outline: an island of a pocket, something inside a part. */
-function isInside(inner: Shape, outer: Shape): boolean {
-  const p = inner.centre;
-  const b = outer.box;
-  if (inner.area >= outer.area || p.x < b.minX || p.x > b.maxX || p.y < b.minY || p.y > b.maxY) {
-    return false;
-  }
-  return pointInPolygon(p, outer.contour.points);
 }
 
 /** Where the moves of one operation lie in a program: `moves[start]` up to, not including, `moves[end]`. */
@@ -1007,17 +973,6 @@ function travelTo(shape: Shape, from: Point): number {
     Math.max(b.minX - from.x, 0, from.x - b.maxX),
     Math.max(b.minY - from.y, 0, from.y - b.maxY),
   );
-}
-
-/** The loop vertices where the cutter leaves for a corner, with where it goes. */
-function spursOn(loop: readonly Point[], corners: readonly ReliefCorner[]): Map<Point, Point> {
-  const spurs = new Map<Point, Point>();
-  for (const c of corners) {
-    // The offset keeps such a corner sharp, a few micrometres from where it belongs.
-    const vertex = loop.find((p) => distance(p, c.turn) < 0.02);
-    if (vertex) spurs.set(vertex, c.reach);
-  }
-  return spurs;
 }
 
 /** What a cut along a line needs of it whatever the tool did before (it depends on the contour and the settings only) */
@@ -1208,15 +1163,14 @@ export function toolpaths(
         at = hole(c.circle, depth, { ...s, climb }, moves, peck);
       } else if (op.kind === 'outside' || op.kind === 'inside') {
         const kind = op.kind;
-        const sign = kind === 'outside' ? 1 : -1;
         const geometry = once(sides, index, (): SideGeometry | null => {
           const outline = ccw(c.points);
-          const final = offsetPolygons([outline], sign * r);
+          const final = sideLoops(outline, kind, r);
           if (final.length === 0) return null;
           return {
             outline,
             final,
-            rough: allowance > 0 ? offsetPolygons([outline], sign * (r + allowance)) : [],
+            rough: allowance > 0 ? sideLoops(outline, kind, r + allowance) : [],
             corners: op.relief ? reliefCorners(outline, kind, r, op.relief) : [],
           };
         });
@@ -1245,12 +1199,8 @@ export function toolpaths(
         });
       } else {
         const geometry = once(pockets, index, (): PocketGeometry | null => {
-          const islands = shapes
-            .filter(
-              (o, j) => j !== op.contour && o.contour.closed && isInside(o, shapes[op.contour]!),
-            )
-            .map((o) => o.contour.points);
-          const wall = offsetPolygons(region(c.points, islands), -r);
+          const islands = islandsIn(shapes, op.contour);
+          const wall = pocketWall(c.points, islands, r);
           if (wall.length === 0) return null;
           return {
             islands,
@@ -1278,7 +1228,7 @@ export function toolpaths(
           // Where the hole, with the allowance, lies inside the pocket and clear of the islands. Without
           // a ring inside the wall's there is no place for it: the first ring would be the wall itself
           const zone = once(zones, index, () =>
-            offsetPolygons(region(c.points, islands), -(allowance + width / 2 + HELIX_MARGIN)),
+            pocketWall(c.points, islands, allowance + width / 2 + HELIX_MARGIN),
           );
           const ring = roughing[0] && turned(roughing[0]);
           const vertices = ring ? ring.filter((p) => inArea(p, zone)) : [];

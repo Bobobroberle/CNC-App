@@ -204,6 +204,109 @@ describe('the pill that carries a colour in the list', () => {
   });
 });
 
+describe.each([
+  ['dark', dark],
+  ['light', light],
+])('the swatches of the table’s legend, %s theme', (_name, theme) => {
+  const on = (fg: string, bg: string) => contrast(theme[fg]!, theme[bg]!);
+  // the lines the legend adds in the drawing workspace: the drawn line, the selection, hidden parts, the colour groups
+  // (the toolpath's five colours are the legend of old and are not held here: `--stage-rapid` is a light grey by design)
+  const SWATCHES = [
+    '--stage-text',
+    '--stage-select',
+    '--stage-muted',
+    '--stage-group-a',
+    '--stage-group-b',
+    '--stage-group-c',
+    '--stage-group-d',
+  ];
+
+  it('read at 4.5:1 on the cards the legend’s glass is made of and on the ground of the table', () => {
+    for (const name of SWATCHES) {
+      expect(on(name, '--card'), `${name} on a card`).toBeGreaterThanOrEqual(4.5);
+      expect(on(name, '--stage-bg'), `${name} on the stage`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('write the words of an entry in the text colour on the card at 7:1', () => {
+    expect(on('--foreground', '--card')).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('the legend of the table view in the style sheet', () => {
+  const stage = readFileSync(join(__dirname, '../src/styles/stage.css'), 'utf8');
+  const rules = [...stage.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map((m) => ({
+    selector: m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),
+    body: m[2]!,
+  }));
+  const rule = (selector: string) => rules.find((r) => r.selector === selector)?.body;
+
+  it('sets its words in 14 px, the smallest text of DESIGN.md §7, in the box and in the list', () => {
+    expect(rule('.legend')).toMatch(/font-size:\s*0\.875rem/);
+    expect(rule('.legend-list')).toMatch(/font-size:\s*0\.875rem/);
+  });
+
+  it('keeps its right edge clear of both the left it starts from and what lies at the right – today’s 164 px, and the column of the view’s buttons in the drawing workspace', () => {
+    const box = rule('.legend')!;
+    expect(box).toMatch(/left:\s*var\(--legend-left,\s*0\.5rem\)/);
+    expect(box).toMatch(
+      /max-width:\s*calc\(100% - var\(--legend-left,\s*0\.5rem\) - var\(--legend-right,\s*164px\)\)/,
+    );
+    // a button's width, the two margins of the column (0.5rem each side) and a gap of 1rem – read from the token
+    expect(rule('.legend[data-cluster]')).toMatch(
+      /--legend-right:\s*calc\(var\(--target\)\s*\+\s*1\.5rem\)/,
+    );
+  });
+
+  it('draws the swatch of every pattern the legend hands out, each in the colour of the token of its name', () => {
+    for (const line of ['solid', 'dash', 'dotted', 'phantom']) {
+      expect(rule(`.legend-swatch[data-line='${line}']`), line).toBeTruthy();
+    }
+    const tokens: Record<string, string> = {
+      select: '--stage-select',
+      muted: '--stage-muted',
+      rapid: '--stage-rapid',
+      air: '--stage-air',
+      cut: '--stage-cut',
+      done: '--stage-done',
+      current: '--stage-current',
+      a: '--stage-group-a',
+      b: '--stage-group-b',
+      c: '--stage-group-c',
+      d: '--stage-group-d',
+    };
+    for (const [color, token] of Object.entries(tokens)) {
+      expect(rule(`.legend-swatch[data-color='${color}']`), color).toMatch(
+        new RegExp(`--swatch:\\s*var\\(${token}\\)`),
+      );
+    }
+    // the text colour is what a swatch is without a colour of its own
+    expect(rule('.legend-swatch')).toMatch(/--swatch:\s*var\(--stage-text\)/);
+  });
+
+  it('lets no swatch fade: no opacity in any rule of it (a faint line would fall below 4.5:1)', () => {
+    for (const r of rules.filter((x) => x.selector.startsWith('.legend-swatch'))) {
+      expect(r.body, r.selector).not.toMatch(/opacity/);
+    }
+  });
+
+  it('draws the swatch of a thin line 2 px, the others 3 – one box for every pattern, so no row differs by its swatch', () => {
+    expect(rule('.legend-swatch')).toMatch(/height:\s*var\(--swatch-h,\s*3px\)/);
+    expect(rule('.legend-swatch[data-thin]')).toMatch(/--swatch-h:\s*2px/);
+    // the phantom line's stripe takes the same height, not a number of its own
+    expect(rule(`.legend-swatch[data-line='phantom']`)).toMatch(
+      /var\(--swatch-h,\s*2px\)\s*no-repeat/,
+    );
+  });
+
+  it('sets the colour groups as plain inline content like every other entry – a flex box made the row 4 px taller and the letters sit low', () => {
+    const group = rule('.legend-group')!;
+    expect(group).not.toMatch(/display:\s*(inline-)?flex/);
+    expect(group).not.toMatch(/align-items/);
+    expect(group).toMatch(/white-space:\s*nowrap/);
+  });
+});
+
 describe('the two themes', () => {
   it('use the tokens of DESIGN.md for dark', () => {
     expect(dark).toMatchObject({

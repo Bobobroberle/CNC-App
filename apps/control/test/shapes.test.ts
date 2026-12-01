@@ -1,9 +1,18 @@
 import { rectangle } from '@lowrider/cam';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CamItem } from '../src/lib/camItems';
 import { isSelected } from '../src/lib/camItems';
+import type { ContourResult } from '../src/lib/camResult';
 import type { TabMark } from '../src/lib/camTabs';
-import { barsOf, HEAVY_AT, outlineOf, shapesOf, StaticShapes } from '../src/render/shapes';
+import {
+  barsOf,
+  HEAVY_AT,
+  outlineOf,
+  resultPath,
+  shapesOf,
+  StaticShapes,
+  stretchesIn,
+} from '../src/render/shapes';
 import { useCam } from '../src/store/cam';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
@@ -26,8 +35,12 @@ class FakePath {
   closePath() {
     this.ops.push('Z');
   }
+  addPath(other: FakePath) {
+    this.ops.push(...other.ops);
+  }
 }
-const ops = (p: Path2D | null) => (p as unknown as FakePath | null)?.ops.join(' ') ?? null;
+const ops = (p: Path2D | null | undefined) =>
+  (p as unknown as FakePath | null)?.ops.join(' ') ?? null;
 
 const saved = (globalThis as { Path2D?: unknown }).Path2D;
 beforeEach(() => {
@@ -137,6 +150,96 @@ describe('the shapes of a set of parts', () => {
   });
 });
 
+/** The line of a result: stretches of points, each open or closed */
+const result = (item: number, ...stretches: { points: [number, number][]; closed?: boolean }[]) =>
+  ({
+    item,
+    contour: 0,
+    kind: 'inside',
+    diameter: 6,
+    stretches: stretches.map((s) => ({
+      points: s.points.map(([x, y]) => ({ x, y })),
+      closed: s.closed === true,
+    })),
+    length: 1,
+    first: { x: 0, y: 0 },
+  }) as ContourResult;
+
+describe('the line of the result', () => {
+  it('is one path of every stretch: an open stretch as it is, a closed one closed', () => {
+    const path = resultPath([
+      result(1, {
+        points: [
+          [0, 0],
+          [3, 0],
+          [3, 3],
+        ],
+      }),
+      result(2, {
+        points: [
+          [10, 0],
+          [13, 0],
+          [13, 3],
+        ],
+        closed: true,
+      }),
+    ]);
+    expect(ops(path)).toBe('M0,0 L3,0 L3,3 M10,0 L13,0 L13,3 Z');
+  });
+
+  it('makes the path of a result once: a path put together again – the selection changed – walks no point of it again', () => {
+    const lineTo = vi.spyOn(FakePath.prototype, 'lineTo');
+    const a = result(1, {
+      points: [
+        [0, 0],
+        [3, 0],
+        [3, 3],
+      ],
+    });
+    const b = result(2, {
+      points: [
+        [10, 0],
+        [13, 0],
+      ],
+      closed: true,
+    });
+    expect(ops(resultPath([a, b]))).toBe('M0,0 L3,0 L3,3 M10,0 L13,0 Z');
+    expect(lineTo).toHaveBeenCalledTimes(3);
+    // another set of them, in another order, and one on its own: the same pieces
+    expect(ops(resultPath([b, a]))).toBe('M10,0 L13,0 Z M0,0 L3,0 L3,3');
+    expect(ops(resultPath([a]))).toBe('M0,0 L3,0 L3,3');
+    expect(lineTo).toHaveBeenCalledTimes(3);
+    // a result that is another object – new numbers – is made anew
+    expect(ops(resultPath([{ ...a }]))).toBe('M0,0 L3,0 L3,3');
+    expect(lineTo).toHaveBeenCalledTimes(5);
+    lineTo.mockRestore();
+  });
+
+  it('is none where there is nothing: no path to stroke', () => {
+    expect(resultPath([])).toBeNull();
+    expect(shapesOf([part(1, 0)]).result).toBeNull();
+    expect(shapesOf([part(1, 0)], []).result).toBeNull();
+  });
+
+  it('is part of the shapes, apart from the outlines: a hidden or coloured part draws what it drew, the line is its own path', () => {
+    const items = [part(1, 0), part(2, 20, { color: 'a' })];
+    const line = result(1, {
+      points: [
+        [1, 1],
+        [2, 2],
+      ],
+    });
+    const plain = shapesOf(items);
+    const withLine = shapesOf(items, [line]);
+    expect(ops(withLine.result)).toBe('M1,1 L2,2');
+    expect(ops(withLine.outline)).toBe(ops(plain.outline));
+    expect(withLine.colored.map((g) => ops(g.front))).toEqual(
+      plain.colored.map((g) => ops(g.front)),
+    );
+    expect(withLine.letters).toEqual(plain.letters);
+  });
+});
+
 describe('the bars of tabs', () => {
   const mark = (item: number, x: number): TabMark => ({
     item,
@@ -237,6 +340,40 @@ describe('what is kept of the parts that are not selected', () => {
     expect(other.shapes.id).toBe(selected.shapes.id);
   });
 
+  it('keeps the bitmap of the rest while every result is the same object – and makes it anew when one is another', () => {
+    const keep = new StaticShapes();
+    const a = result(1, {
+      points: [
+        [1, 1],
+        [2, 2],
+      ],
+    });
+    const b = result(2, {
+      points: [
+        [21, 1],
+        [22, 2],
+      ],
+    });
+    const first = keep.staticOf(items, marks, [a, b]);
+    expect(ops(first.shapes.result)).toBe('M1,1 L2,2 M21,1 L22,2');
+    // a plan that is made again with the same results (the cache gives the same objects): no change
+    const again = keep.staticOf([...items], [...marks], [a, b]);
+    expect(again.shapes).toBe(first.shapes);
+    expect(again.shapes.id).toBe(first.shapes.id);
+    // a result that is another object – a cutter, a relief or an island changed it – is another picture
+    const other = keep.staticOf(items, marks, [a, { ...b }]);
+    expect(other.shapes.id).not.toBe(first.shapes.id);
+    // one result more or fewer
+    const fewer = keep.staticOf(items, marks, [a]);
+    expect(fewer.shapes.id).not.toBe(other.shapes.id);
+    expect(ops(fewer.shapes.result)).toBe('M1,1 L2,2');
+    const none = keep.staticOf(items, marks);
+    expect(none.shapes.id).not.toBe(fewer.shapes.id);
+    expect(none.shapes.result).toBeNull();
+    // the tabs do not depend on any of it
+    expect(none.tabs.id).toBe(first.tabs.id);
+  });
+
   it('carries the letters apart from the shapes and says whether the rest is heavy enough for bitmaps', () => {
     const keep = new StaticShapes();
     const some = keep.staticOf([part(1, 0, { color: 'a' })], []);
@@ -248,6 +385,27 @@ describe('what is kept of the parts that are not selected', () => {
     expect(keep.staticOf(many, [mark(1, 0)]).heavy).toBe(true);
     const tabs = Array.from({ length: HEAVY_AT }, (_, i) => mark(1, i));
     expect(keep.staticOf([], tabs).heavy).toBe(true);
+  });
+
+  it('counts the stretches of the result line too: each is a dashed piece of path to stroke – a drawing under 400 parts with many corners is heavy', () => {
+    const keep = new StaticShapes();
+    const piece = { points: [[0, 0] as [number, number], [1, 1] as [number, number]] };
+    const lines = (n: number) => [result(1, ...Array.from({ length: n }, () => piece))];
+    // one part and 398 stretches: 399, one short; one more is heavy
+    expect(stretchesIn(lines(HEAVY_AT - 2))).toBe(HEAVY_AT - 2);
+    expect(keep.staticOf([part(1, 0)], [], lines(HEAVY_AT - 2)).heavy).toBe(false);
+    expect(keep.staticOf([part(1, 0)], [], lines(HEAVY_AT - 1)).heavy).toBe(true);
+    // parts, tabs and stretches add up, over any number of results
+    const items = Array.from({ length: 100 }, (_, i) => part(i + 1, i));
+    const two = [
+      result(1, ...Array.from({ length: 150 }, () => piece)),
+      result(2, ...Array.from({ length: 149 }, () => piece)),
+    ];
+    expect(keep.staticOf(items, [], two).heavy).toBe(false);
+    expect(keep.staticOf(items, [mark(1, 0)], two).heavy).toBe(true);
+    // the same drawing without its result line is as light as ever
+    expect(keep.staticOf(items, []).heavy).toBe(false);
+    expect(stretchesIn([])).toBe(0);
   });
 });
 
