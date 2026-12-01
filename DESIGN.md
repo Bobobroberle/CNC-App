@@ -149,7 +149,7 @@ Die klassischen Rollen (Bediener, Einrichter, Service, Admin) sind hier **Aufgab
 
 **④ Prüfen** – 3D-Simulation mit echten Werkzeugdaten auf Rohteil und Nullpunkt; Zeitleiste mit Scrubber und Operationsmarken; bei Drehachse zusätzlich abgewickelte Mantelansicht. Checkliste: Verfahrweg ✓, Z-Tiefe plausibel ✓, Werkzeuge ✓, Nullpunkt ✓, Drehzahl/Vorschub in Grenzen ✓. Sekundär: Probelauf in der Luft (Z-Offset).
 
-**⑤ Fräsen** – Aus 2 m lesbar: Fortschritt %, Restzeit, aktuelle Operation. 3D-Ansicht mit Werkzeugposition, Kamerabild als Bild-in-Bild umschaltbar. Overrides für Vorschub und Spindel (50–150 %, „100 %“-Reset). Aktionen: Pause, „Nach Operation pausieren“, Job abbrechen. Am Ende: Zusammenfassung und „Nächstes Teil gleicher Job“.
+**⑤ Fräsen** – Aus 2 m lesbar: Fortschritt %, Restzeit, aktuelle Operation. 3D-Ansicht mit Werkzeugposition, Kamerabild als Bild-in-Bild umschaltbar. Overrides für Vorschub und Spindel (10–200 %, der Bereich von FluidNC; Schieber mit −10/+10 und „100 %“-Reset als ein Tipp von jedem Wert aus – die Knöpfe gehen nur bis an den Rand, aus 195 % wird 200 %, und sagen dort auf Antippen, warum sie zu sind). Aktionen: Pause, „Nach Operation pausieren“, Job abbrechen. Am Ende: Zusammenfassung und „Nächstes Teil gleicher Job“.
 
 **Jog-Panel** – XY-Kreuz, Z-Tasten, A falls aktiv; Schrittweite 0,01 · 0,1 · 1 · 10 mm · Dauerlauf; Schnellaktionen: Gehe zu Null, Parkposition, Referenzfahrt.
 

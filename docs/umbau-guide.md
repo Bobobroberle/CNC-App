@@ -228,7 +228,7 @@ in einem Schritt von Hand umschaltet, behält dort seine Wahl).
   - **Vor dem Start:** was laufen wird (Programm, geschätzte Zeit, Teile je Werkzeug), was sperrt,
     Hinweise (bereinigte Zeilen, Fräsmotor von Hand), „Rahmen abfahren“ (Halten).
   - **Während des Jobs:** Fortschritt in 72 px, Restzeit in 48 px, aktuelle Operation in 24 px;
-    Overrides für Vorschub und Spindel, 50–150 %, Schieber mit −10/+10 und „100 %“; PAUSE oben
+    Overrides für Vorschub und Spindel, 10–200 % (FluidNC), Schieber mit −10/+10 und „100 %“ (ein Tipp); die Knöpfe stoppen am Rand und sagen warum; PAUSE oben
     rechts und „Fräsen pausieren“ unten rechts, „Fräsen fortsetzen“ als kurzes Halten (damit ein
     Doppeltipp auf Pause nie fortsetzt), „Job abbrechen“ links mit Rückfrage. Eilgang-Override,
     Laufzeit, Abweichungsverlauf unter „Mehr Optionen“. 3D-Bild mit Werkzeug, Kamerabild als Bild

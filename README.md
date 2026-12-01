@@ -284,7 +284,7 @@ das CAM zu sehen.
 - _Die Zeichnung in drei kurzen Schritten_ – drei Karten von oben nach unten; die Zeichnung liegt
   dabei auf dem Tisch und lässt sich dort wie in einem Zeichenprogramm anfassen. Oben stehen neben
   _Zurück zum Job_ die Knöpfe _Rückgängig_ und _Wiederholen_ (als Symbole).
-  - _1 · Zeichnen_ – **ein Tipp** auf _Rechteck_, _Kreis_, _Langloch_, _Lochraster_ oder _Text_ legt
+  - _1 · Zeichnen_ – **ein Tipp** auf _Rechteck_, _Kreis_, _Langloch_ oder _Text_ legt
     die Form sofort auf das Tisch-Bild: in üblicher Größe, ausgewählt, dort wo man hinsieht (das
     erste Teil mit der Ecke auf dem Nullpunkt, jedes weitere mitten in das gewählte Teil, ohne
     Auswahl in die Zeichnung; liegt die Stelle nicht im Bild, in die Bildmitte). Kein Formular
@@ -307,8 +307,8 @@ das CAM zu sehen.
     - **Auf dem Tisch:** Das gewählte Teil hat Griffe – Ecken und Seiten ändern die Größe (Rechteck
       Breite/Höhe, Kreis den Durchmesser, Langloch Länge/Breite, Ellipse ihre Radien, Stern, Zahnrad und
       Spirale gleichmäßig – am Ende ihres Maßbereichs (Radius 0,25 bis 2500 mm) hören sie auf zu wachsen
-      oder zu schrumpfen und bleiben, was sie sind –, Text die Schrifthöhe, Lochraster
-      den Lochabstand, eine Datei gleichmäßig), der Punkt darüber dreht (rastet in der Nähe von
+      oder zu schrumpfen und bleiben, was sie sind –, Text die Schrifthöhe, ein Lochraster
+      aus einer alten Zeichnung den Lochabstand, eine Datei gleichmäßig), der Punkt darüber dreht (rastet in der Nähe von
       15°-Schritten ein), die Linie verschiebt. Solange man zieht, steht das Maß am Teil; die
       Fräsbahn kommt beim Loslassen. Tipp auf eine Linie wählt aus (ein Text lässt sich an seinem
       Rahmen greifen), Tipp daneben lässt los; innerhalb einer Form verschiebt der Finger die
@@ -322,12 +322,16 @@ das CAM zu sehen.
       Tiefe und eine Breite getippt – die Hand scrollt dabei nie, und jedes Ziel muss vor dem Tipp in Reichweite sein, sonst scheitert
       der Test (gemessen ist die Reichweite, nicht eine beobachtete Null an Scroll-Gesten); nicht an einem echten iPad.
     - **In Zahlen:** Unter den Formen stehen die Werte des gewählten Teils – seine eigenen Maße
-      (Breite, Höhe, Eckenradius, Durchmesser, Länge, Löcher quer/hoch mit Lochabstand, Text und
+      (Breite, Höhe, Eckenradius, Durchmesser, Länge, bei einem Lochraster aus einer alten Zeichnung
+      Löcher quer/hoch mit Lochabstand, Text und
       Schrifthöhe …), Lage (X links und Y unten, bei Kreis und Langloch die Mitte) und Winkel. Jede
       Zahl ändert das Bild sofort; gezeichnete Formen und Texte bleiben änderbar, bei einer Datei
       ändern sich Breite und Höhe zusammen. Daneben _Löschen_, _Duplizieren_, _↺ 90°_ und _↻ 90°_,
-      _Spiegeln ↔_ und _Spiegeln ↕_ und unter _Mehrfach anordnen_ Spalten × Reihen mit Abstand; ohne
-      Auswahl bietet die Karte _Alles auswählen_.
+      _Spiegeln ↔_ und _Spiegeln ↕_ und unter _Raster_ Spalten × Reihen – mit _Abstand_ (freier Raum)
+      oder _Rastermaß_ (von Mitte zu Mitte); was man tippt, erscheint sofort als gestrichelte Vorschau
+      auf dem Tisch; höchstens 600 Teile, darüber nennt der Hinweis die Zahlen; _Anwenden_ ist ein
+      Schritt für _Rückgängig_, danach ist nichts ausgewählt; ohne Auswahl bietet die Karte
+      _Alles auswählen_.
     - **Mehrere Teile (Mehrfachauswahl, Ausrichten, Verteilen, Gruppieren):** Mit dem Schalter
       _Mehrfachauswahl_ nimmt ein Tipp auf dem Tisch ein Teil in die Auswahl oder wieder heraus (ein
       Tipp daneben lässt sie, wie sie ist); das Häkchen vor jeder Zeile der Liste tut dasselbe, auch
@@ -1085,8 +1089,10 @@ jetzt läuft.
   Job, mit denselben Sperren und derselben Einschränkung (siehe dort).
 - **Während der Job läuft:** Das Feld ist aus 2 m lesbar – Fortschritt in 72 px, Restzeit in 48 px,
   die aktuelle Operation in 24 px mit der Zeile darunter und ein Balken. Darunter die **Overrides**
-  _Vorschub_ und _Spindel_: 50–150 % (FluidNC selbst nähme 10–200 %), je −10, Schieber, +10 und _100
-  %_; der Schieber sendet erst beim Loslassen, ein Punkt zeigt die Abweichung von 100 %. Wo der
+  _Vorschub_ und _Spindel_: 10–200 % (der Bereich von FluidNC), je −10, Schieber (Pfeiltasten in
+  ganzen Prozent, mit dem Finger gröber), +10 und _100 %_ (ein Tipp, von jedem Wert aus); −10 und
+  +10 gehen nur bis an den Rand (aus 195 % wird 200 %) und sagen dort auf Antippen, warum sie zu
+  sind. Der Schieber sendet erst beim Loslassen, ein Punkt zeigt die Abweichung von 100 %. Wo der
   Companion Sensoren meldet, kommen Spindellast, eine Rattern-Warnung und der Schalter für den
   adaptiven Vorschub dazu. Unter _Mehr Optionen_: _Eilgang_ 25 · 50 · 100 %, Laufzeit (beim Streamen
   die Zeilen) und der Abweichungs-Trend (_Abweichung über den Job_, mit Linie bei 0,5 mm).

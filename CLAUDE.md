@@ -24,10 +24,15 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `e2e/areas.spec.ts`, the measured usability goal of DESIGN.md §11 in `e2e/usability.spec.ts`, the panel of the drawing – the
   card after a tap on the table in `e2e/camreveal.spec.ts`, the bar of the selection in `e2e/bar.spec.ts`, the words of the depth in
   `e2e/depth.spec.ts`, and the operator's complaint as one flow (a tap on a part, then its kind, depth and numbers in reach with no
-  scroll gesture; at tablet, desktop and the 800 × 600 sheet) in `e2e/camflow.spec.ts`, by touch as the last case of `e2e/ipad.spec.ts`,
+  scroll gesture; at tablet, desktop and the 800 × 600 sheet) in `e2e/camflow.spec.ts`, by touch in the case "the drawing by finger" of `e2e/ipad.spec.ts`,
+  the raster with its ghosts, the fixed place of its buttons, its refusals and its view rule in `e2e/raster.spec.ts` (and the case "the raster by finger" of `e2e/ipad.spec.ts`), the program of a large drawing made
+  after the edit and what flushes it in `e2e/camperf.spec.ts` (a spiral of 40 turns is a large drawing with one part; the spec waits on `data-program-pending` of
+  `cam-card`), the table painted from bitmaps against the table painted straight in `e2e/drawlayers.spec.ts`, the machine's marker as a layer of its own and the
+  table picture resting under status reports, the cross gliding to each report (and not gliding under reduced motion or "Folgen") in `e2e/status.spec.ts`,
   connecting through the Pi, why it fails and coming back by itself in `e2e/connection.spec.ts`,
   FluidNC's limits on the simulator in `e2e/limits.spec.ts`, press and result feedback in
-  `e2e/feedback.spec.ts`). A test
+  `e2e/feedback.spec.ts`). `e2e/control.spec.ts` "finds the companion" expects the page on `localhost`: a build served on `127.0.0.1` for
+  a private run fails that case (three partial runs met it; none saw another failure from the address). A test
   holds a button with `hold`/`pressAndHold` (`e2e/helpers.ts`): they keep it down until its bar
   is full, never for a fixed time only; `goTo` unfolds the deeper levels of a step's panel).
   The preview server serves `dist` as it is: after a change run `pnpm build` (or `pnpm check`)
@@ -41,6 +46,8 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
 - `gcode-core`, `fluidnc-client`, `workshop` and `cam` must stay at 100 % coverage (enforced by vitest
   thresholds): parser errors and wrong toolpaths are crash risks at the machine.
 - Libraries are consumed as TypeScript source (`exports` → `src/index.ts`); there is no library build.
+- `lib/format.ts`: `formatNumber`, `formatField` and `formatPlain` keep one `Intl.NumberFormat` per language and set of options (`toLocaleString` made one per
+  call: 27 % of the CAM list's render at 200 slots); same text as `toLocaleString` (`format.test.ts` compares both languages).
 - Diagnostics use stable `DiagnosticCode`s; the UI translates them. New codes need a German text
   (checked by `apps/control/test/i18n.test.ts`).
 - **`DESIGN.md` is binding and newer than the brief**: where it and an older rule disagree, the
@@ -147,8 +154,15 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
     length. **The sections flow is not covered:** every section is a program of its own under its own file name
     (`sectionFileName`), so for `lastTool` it is another job and its first part asks nothing though the last tool of
     the section before is in the spindle (pinned in `startHook.test.ts`). See the Merkliste entry cam-path23). While a job
-    runs: figures in 48–72 px, `Override` (50–150 %, `clampOverride`; a slider never without ±
-    and "100 %"), pause as the primary action, going on as a hold, abort through `AbortDialog`.
+    runs: figures in 48–72 px, `Override` (10–200 %: `OVERRIDE_RANGE` is built from the client library's `OVERRIDE_MIN`/`OVERRIDE_MAX`,
+    so what the app asks for is never changed by `overrideBytes`; `clampOverride`; − and + move by `OVERRIDE_STEP` = 10 and stop at the ends – a value just
+    inside an end goes to the end with single-percent bytes, 195 → 200 – and, closed, carry the reason with the number (`overrides.atLowest|atHighest`);
+    "100 %" is one tap from any value and closed only at 100 % (`overrides.atHundred`); the slider has step 1 – the keys give single percents, a finger
+    about 1.5 % per pixel in the 125 px of the side column (read from the box at tablet size, 0.38 % in the 800 × 600 sheet) – and sends on release;
+    a slider never without ± and "100 %"; there is no touch route to a single percent in the side column; tests `override.test.tsx`, `run.test.ts`
+    – every percent reachable through the byte planner on the simulator –, `e2e/steps.spec.ts`; **not verified:** the controller's behaviour at 10 % and
+    200 % – the spindle override above its configured maximum – on a real FluidNC, only the simulator and the library's byte planner; the remark "stopped
+    at 190 %" stays unexplained, nothing in the code names such a limit), pause as the primary action, going on as a hold, abort through `AbortDialog`.
     At the end `useRun.summary` and "Nächstes Teil: gleicher Job" (`nextPiece` – it starts
     nothing). A connection lost during a job sets `useMachine.lostInJob` → `CriticalLayer`
     (acknowledged by the operator; **after a connection lost during a job the app never reconnects by
@@ -172,6 +186,41 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
     something else), operations from `lib/operations.ts` – only what the program itself names,
     nothing guessed; the checklist is the readiness list (`depth`, `tools`, `limits` are its
     its checks).
+  - **The travel check is prepared once, not once per caller** (`travelViolations` in `lib/workspace.ts`, asked by `useReadiness`, `SdCard`,
+    `WorkspaceCheck` and the sections flow; signature and answer are what one whole pass over the program from `mpos` with the work offset in every
+    coordinate system gives). It is prepared once per (program text, work offset, rotary axis, travel) – a changed one of them prepares anew, a moved
+    machine never does: the program is run once from an unknown start (NaN); the lines up to the last move that the start decides (`head`, usually the
+    approach) are kept, everything after it is checked once (`tail`); for every start only the head runs again, from the real position, and its
+    violations are joined with the tail's in the order a whole pass would give. **A head that runs differently from the real start** (an arc the start
+    makes impossible – found by comparing the number of segments and the diagnostics) **or a start that decides more than half of the lines** (G91 from the
+    start, an axis never set) **gives the whole pass for that start** (once per distinct whole-mm start, shared by the callers). At most 48 plans and
+    16 million characters of program text are kept, the returned array is shared and read only; `useReadiness` takes its text from one
+    `checkedText(lines)` (`store/readiness.ts`; it calls `repairedText`, below) so that every caller finds the same prepared program by identity. The
+    module-level singletons (`checkedLines`, the plans) keep the text of a closed job alive until the next program replaces it – bounded, not a leak.
+    **The equivalence with the old whole pass is argued from reading the interpreter and held by tests, not proved:** `test/travelPlan.test.ts` compares
+    with a copy of the old pass (14 fixed programs × rotary × offsets × travels × starts, 600 random programs, the mutations of the plan key, the join
+    and the head all killed), `test/readinessTravel.test.tsx` counts parse and interpret calls for five callers, and two reviews fuzzed 72 000 and 135 000
+    comparisons against the old code without a mismatch (G28/G30, probe cycles with real contact and macros are outside what was fuzzed). **Measured**
+    (headless Chromium, software raster, no GPU, the simulator running a 200-slot job; a throwaway harness that is not in the repo, so the absolute
+    numbers do not transfer): Tisch 3.0 → 59.6 fps (idle 60), Prüfen 2.7 → 59.4, at 400 slots 1.4 → 59.9 – **the idle rate is met for Tisch; for the 3D
+    picture it is not**: an isolated build at 5 Hz reached 43.8 fps (idle 49.9), the combined tree at 10 Hz 31.6 and 38.3 against 60 idle, with 80 long
+    tasks in 8 s – app JS was about 7 % of that window (the cost is native software GL; Stage3D renders and rewrites its surface per report, below).
+    Before, every whole-mm move parsed and interpreted the program once per caller (72.7 % of main-thread time in one profile). **The first prepare
+    of a program still costs about 240–390 ms at 200 slots (node)**; a CAM regenerate while connected pays it once, before it paid it once per caller.
+    Not covered: a program that never sets an axis or moves by G91 from the start runs the whole check per distinct whole-mm start (no slower than
+    before); `JobTracker.locate` (`lib/tracking.ts`) searches all segments at every report while the tool is more than 2 mm off the path (7–14 ms per
+    report at 400 slots in node).
+  - **`preparedFor` and `repairedText`** (`lib/prepare.ts`): `preparedFor(fileName, lines, kinematics)` is answered from the job store's analysis where
+    that proves the answer (`rememberAnalysis`/`analysedHere` in `store/job.ts` `load` and `reanalyseProgram`, kept per `lines` array in a WeakMap): no
+    diagnostics at all (so no G43 and no refused line), no rotary axis, the same kinematics object, `ensureModalPreamble(text).added` false, no `\r` in
+    the text, and one part by `toolChangeStarts(analysis.events)` (`packages/gcode-core/src/repair.ts`: where a part of a job starts – a mid-job change to
+    another tool; a change before the first move is the mounted tool; `splitAtToolChanges` uses it too) – the one part is the program itself, its time
+    `analysis.timeline.total`, no errors. Anything else – a repair, a preamble, several tools, a rotary machine, a profile changed in place by
+    `limits.ts`, lines put there without an analysis – is `prepareJob` as before. `repairedText(lines)` is the same shortcut for the travel check's
+    `removeToolLengthTable`. `ensureModalPreamble` reads lines one at a time up to the first move (the same answer as the whole parse, tested against it);
+    `analyzeProgram` parses once and takes `lineCount` from the parsed lines. Cost at 200 slots before: `prepareJob` 629 ms per edit in node. Tests:
+    `prepareFast` (deep-equal with `prepareJob` over the edge cases, the library's work counted; a review compared 4 000 random programs through the
+    real `useJob.load` without a mismatch), the new cases of `header` and `repair` in `packages/gcode-core`.
 - Shell (`App.tsx`, DESIGN.md §4): `StatusBar` (the same on every screen: state badge with icon and
   word, X Y Z (A), spindle, feed, connection, messages flag, PAUSE, NOT-HALT) · `NavRow` (Start,
   the six tabs, quick search, the menu with the tool list and the console – its button carries the open area's name) ·
@@ -240,7 +289,8 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
 - Motion (Apple fluid-interface rules): springs from `apps/control/src/lib/spring.ts`, starting from
   the on-screen value so every motion can be grabbed; press feedback instant, release eased; honour
   `prefers-reduced-motion` / `-transparency` / `-contrast`. Never animate NOT-HALT or alarms, never
-  delay a machine command for an animation, momentum only for the view, never for machine motion.
+  delay a machine command for an animation, momentum only for the view, never for machine motion. The one motion the app adds to the machine's own is the
+  glide of the cross on the table (`lib/glide.ts`, "What the table picture paints"): display only, linear over one report interval, never beyond the newest report.
 - Touch (iPad home-screen app, `docs/ipad.md`): the stage views share one gesture layer
   (`lib/gesture.ts` + `components/usePanZoom.ts`: pan, pinch, double tap, momentum, soft limits) –
   gestures move views, never the machine. Anything held to move or confirm registers in
@@ -269,6 +319,101 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   Z as height above the work zero; everything that checks or draws them goes through
   `lib/clamps.ts` / `store/clamps.ts`. Snapping on the live picture (`lib/markers.ts` holes,
   `lib/corner.ts` workpiece corner/edge) must stay strict: no clear feature, no snap.
+- **What the table picture paints, and what a status report costs** (`components/TableView.tsx`, `render/`, `store/track.ts`; stage 1 of the CAM rebuild,
+  `docs/cam-umbau-entscheidungen.md`; the rate of the reports is under "Connecting"): **The live layer** – the machine's marker, the camera's frame and how far the job has come – is a second canvas over the table picture (`<canvas
+  class="live-layer" data-testid="stage-live">`, `pointer-events: none`, never `stage-canvas`): `render/live.ts` (pure painters and `LiveLayer`, which clears
+  only the rectangle it painted last) and `components/useLiveLayer.ts`. A report that moves the machine or the job's progress (`useTrack` `live` is a new
+  object only then; `done`/`index`/`t` are numbers) asks for ONE animation frame, a burst asks for the same one (the glide, below, keeps asking while the cross is short of its report); no React render, no repaint of the table
+  picture. **The table picture's own frames call `paintLive()` at their END – every paint path of `TableView.paint()` must, also any cached or early-return
+  one –** because the view moves under the layer; with "Folgen" on a report schedules the whole picture (the view moves with it). `TableView` feeds the scene
+  `done` quantised to whole chunks (`CHUNK_SIZE`) and `current`, `live`, `footprint` as null – the layer paints the rest. `drawProgress` is stroke for
+  stroke what `drawOverlay` painted (`test/live.test.ts` pins it; `drawOverlay`'s own progress code stays for the tests and is no longer used by the table: an
+  intended change to the overlay's progress or tool painting changes those parity tests with it); the marker is `drawToolMark` (`draw.ts`), shared with the
+  simulated tool. The layer lies above the selection handles and the gap numbers (it lay under them: at most 1 level of difference in 155 antialiased
+  pixels, measured) and the done-colour partial stroke of the current chunk above the clamp-warning strokes (before: below; the 4–7 px rim still shows).
+  `wco` is selected by its numbers (`useShallow`: the simulator brings a new array with every report).
+  **The glide of the cross** (`lib/glide.ts`, pure: `glidePoint`, `snapReason`, `Glider`; driven only by `components/useLiveLayer.ts` – `test/glide.test.ts` holds
+  that nothing else imports it; display only). While the machine is in Run, Jog or Home (`GLIDE_STATES`) the live layer draws the cross not at the newest report but
+  on the straight line from where it was drawn when that report arrived to the report, reaching it exactly one report interval (`STATUS_INTERVAL_MS`, 100 ms) after
+  the report came – linear, not eased (an ease would pulse the speed ten times a second). **It is never extrapolated:** the drawn point lies on the segment old drawn
+  point → newest report (clamped per axis between the two), so it never passes the newest report and never shows a place the machine has not reported; a late
+  report finds it waiting at the previous one; a report before the glide is over continues from where the cross is drawn (no jump). **The price is a lag of one report
+  interval behind the newest report at a steady speed** (100 mm/s → 10 mm; 50 ms more on average than the stepping cross had – derived from the interval; the e2e
+  at 50 mm/s measured a worst lag of 4.8–5.1 mm, one 5 mm step); at a stop the cross may jump forward by the remaining lag (at most one interval of travel). **No glide
+  – the report is shown at once:** the first report, or the first after the position was lost; every state but Run, Jog and Home (Idle, Hold, Door, Alarm, Check,
+  unknown); reduced motion; "Folgen" (the view is centred on the reported position – passed as `follow: () => followRef.current` – follow stays stepped); a clock that
+  went back; and a step above `maxJumpMm` = two intervals at the highest rate the limits card allows (`LIMIT_RANGE.maxRate.max` 20 000 mm/min → 66.7 mm at 10 Hz: a
+  zero that moved, a homing that set the position or a broken link is no motion to hide). One `requestAnimationFrame` loop of the layer's own runs only while the
+  cross is short of its report (a report starts it, the paint at the report ends it; a burst of reports only moves the target; one frame per burst) and never
+  repaints the table picture; the A axis steps (prepared only). **What keeps the REPORTED position:** the DRO, the tap tools, `DeviationRecorder`, the settle and rest
+  logic, the job's progress tip (the green tip leads the cross by up to one interval of travel, about 1–2 mm at cutting feed) and the 3D marker; the danger colour
+  reads the reported height (a glide never delays the warning); the camera's frame is shifted by (drawn − reported), so frame and cross never part. The live canvas
+  carries `data-reported` and `data-drawn` ("x,y,z" mm, work coordinates, 3 decimals), written in the same paint and removed when the machine goes. **Measured**
+  (headless Chrome, software raster, no GPU, 1138 × 712, a 200-slot program, the simulator moving at 100 mm/s in Run): live-layer JS 0.1 ms median per paint (p95
+  0.2–0.3 ms), 59.4–59.9 paints a second against 9.6–9.7 at 10 Hz, no long task – **but the main thread on the quiet CAM table view was busier by about 10 points
+  at DPR 2.25 (12.5 → 23.2 %) and by 3 at DPR 1**: the extra is the canvas flush and composite of every extra frame (about 1.7 ms of main thread each), not JS; on a
+  GPU or an iPad it is not measured; levers if it matters, none built: cap the glide at 30 Hz, a smaller live canvas, skip sub-pixel paints. **Not verified:** the
+  Home state (included, never exercised); real WLAN jitter (the glide lasts the fixed 100 ms, not the measured spacing: a late report shows as a brief stall at the
+  report, an early one as a faster slide; the simulator has almost none); a GPU, an iPad or Safari, 120 Hz; the ipad project and the strips and restwait specs
+  against the glide build (that run was stopped). Tests: `glide`, `liveLayer`, `live` (13 hand mutations of `glide.ts`, `useLiveLayer.ts` and `live.ts`, all
+  killed), `e2e/status.spec.ts` (tablet and desktop: the cross glides to each report – never leads, never goes back, about 6 distinct drawn places between two
+  reports, worst lead ≤ 0.0006 mm –, a reduced-motion control – drawn equals reported –, and follow – not glided, the cross exactly mid-view).
+  **Known:** while drawing, a regenerated program refits the view unless the whole job is still in view (`steady` in `TableView`), so a view zoomed in on a detail
+  jumps back to the fitted view 150–300 ms after an edit (the deferral of the program moved the jump later; it was in the edit before); it is to be fixed in the
+  next pass.
+  **`store/track.ts` publishes through `publish()`:** it notifies only if a field differs and keeps the SAME `live`/`position` object for the same numbers –
+  readers compare by identity (Stage3D, the live layer, `ZGauge`). Before, every report and every log line made a `setState` and rendered the table, the 3D
+  picture, `LiveTiles` and the gauge with nothing moved. A reader that counted notifications is changed with it: the job history's `DeviationRecorder`
+  (`store/recorder.ts`) samples at every status report, so a dwell still counts as often as the reports it lasts and mean, p95 and trend stay comparable with
+  older records (`samples` doubles with the rate; shown nowhere) – it relies on `startTrackingEngine()` running before `startRecorder()`, as in `main.tsx`
+  (`test/recorderSamples.test.ts`); `test/trackStore.test.ts` holds "still there" notifies nobody (5 of 6 cases fail with the guard off). **`Stage3D.update()`**
+  asks for a WebGL frame only if the tool's position object or `done` differs from what it set last (`tracked`; null forces a re-set – after a rebuilt
+  scene, a changed tool): a report that says "still there" costs nothing (GL draws a second at rest 40 → 0 at 200 slots, software GL). **Not fixed:** a tool that
+  moves still renders the whole frame – in software GL the main thread is saturated while a job runs (99.9 % busy, 5 of 10 reports a second processed at
+  200 slots, n = 1) – and the per-report JS of the 3D view (`stepRemoval` rewrites the height-field surface, the `pathColors` subscription runs once per
+  report, about 140 ms of JS a second by one reviewer's estimate, now at twice the rate); whether a real GPU follows a moving tool at 10 Hz is unmeasured.
+  **`MiniMap`** refreshes every `STATUS_INTERVAL_MS` and skips the redraw when nothing it draws from changed: `drawnFrom` is a string of the machine position
+  and work offset, the photo map's `version`, the analysis, the profile and the camera settings (by object identity, `idOf`), the camera picture's WIDTH, the
+  canvas size and the device pixel ratio – **no test covers it**: an input added to `draw()` and left out of that key would freeze the overview without a
+  message, and a picture whose height alone changes does not redraw either. **Measured** at 200 slots (headless Chromium, software raster, DPR 2.25; not a
+  GPU, not an iPad): a machine standing 5 → 0 table paints a second, main thread busy 15–17 % → 3–4 % at twice the report rate (the old code at 10 Hz:
+  26–33 %); one marker paint 0.10 ms median; with a program loaded and the machine moving, 8 full table paints a second before (the marker moved
+  `index`/`t`/`done`) → about 0.2. Scan timing at the new rate: the Pi clock's timing noise in `e2e/strips.spec.ts` 1.3 ms (1.4 ms at 5 Hz, one isolated rerun each), the pause
+  estimate in the photo map section; the other lag, noise and placement figures there were measured at the old rhythm and were not repeated – a Pi-clock run has the same
+  15 reports a second, a browser-clock run has 10 where it had 5. **Not verified:** a real Pi, Jackpot
+  or FluidNC at 10 Hz, more than one device on the relay, Safari and an iPad, a GPU.
+  **The table's bitmaps** (`render/layer.ts` `LayerCache`, `render/shapes.ts`; DRAW-PERF): **`LayerCache`** makes its bitmap `margin` (a share of the view)
+  larger on every side, in whole device pixels, so a pan shows no bare strip until it has gone past the margin; `strict` redraws at once when the view leaves
+  it; a strict layer that gets no margin because the view is too big (`MAX_LAYER_PIXELS` = 14 M; it first gets the margin that fits, none below
+  `MIN_MARGIN` 0.05) behaves like the job's layer. A bitmap moved without a change of scale is copied at whole device pixels (2 ms against 12 ms at a
+  fractional offset, 2560 × 1602 canvas). **A layer with a margin is not redrawn when the view rests after a pan inside the margin, so it can differ from a
+  straight drawing by up to half a device pixel** (the implementer's choice; the exact alternative – redraw the cheap drawing bitmaps, about 20 ms at 200
+  slots, when a pan ends – costs a small hitch; `e2e/drawlayers.spec.ts` compares with a tolerance after a pan and per pixel at rest after a zoom); a layer
+  without a margin is redrawn at rest. Zoom: the stale bitmap is scaled and redrawn when the view rests; smoothing goes off for the rest of a zoom when the
+  middle of the last 6 frames of the page (`ZoomFrames`, a `requestAnimationFrame` probe that runs only while pictures are scaled) is over 22 ms – a wheel's
+  notches, being slower than frames, do not count. `release()` gives the memory back when the table unmounts or no drawing is shown. **The job's layer:**
+  its key is the paths plus the rapids switch (`cachedDoneCount` is no longer in it); the chunks that are done are `appended` to the bitmap
+  (`drawDoneChunks`), not drawn all again at every 256 moves – a smaller count (the job started over) redraws all; a job of at least `HEAVY_JOB_CHUNKS` = 20
+  chunks (about 5 000 moves) has a margin of 0.25; `drawJobLayer` (the loupe) is `drawJobBase` plus all done chunks. **A big drawing:** the `drawing` memo of
+  `TableView` splits the drawing into the parts that are selected and the rest. The selection's own shapes (`shapesOf(chosen)`: plain outline, hidden, colour
+  groups, back) and tab bars are built anew with every change and drawn straight every frame. The rest is kept by `StaticShapes` (`render/shapes.ts`, one per
+  table view) as the same objects with a number for as long as the unselected item objects are the same – `drag().move` keeps them – and the tab marks are
+  the same (`itemTabMarks` keeps those per part), so a finger moving one part neither builds those paths nor draws their bitmaps again (`test/shapes.test.ts`
+  drags with the real store). A rest of at least `HEAVY_AT` = 400 parts plus tabs (`DrawingStatic.heavy`; a tab counts like a part) is painted from two
+  bitmaps, `LayerCache({ margin: 0.25, scale: [0.5, 2], strict: true })` – one for the rest's outline, hidden, colour groups and back, one for its tabs; a
+  lighter drawing is drawn straight (`HEAVY_AT` rests on two points, N = 50 straight at 60 fps and N = 200 straight at 34–45; N = 100 was not measured).
+  The z-order is the straight table's: rest shapes, the selection's own shapes, flip line, selection, the rest's tabs, the selection's tabs and grips, guides,
+  marquee, letters; the job's layer over all of it. It differs from the old table only where outlines overlap pixelwise: all rims of a kind before all tab
+  lines (tabs are four strokes for all tabs of a kind, two paths: bars and ticks), and the selected parts' own shapes after the unselected ones' (before:
+  plain, hidden, colours by kind). **`globalThis.lowriderDirectDraw = true` is a test switch like `window.lowriderSimulator`** (read once per frame in
+  `TableView.paint()`; `e2e/drawlayers.spec.ts` sets it with `addInitScript` for the second page it compares with): the drawing is painted straight AND the
+  job's layer gets no margin. Memory is computed, not measured on a device: three bitmaps of up to 14 M device pixels each; a review read about 74 MB of
+  canvases for a heavy drawing and a heavy job at 1280 × 720, DPR 2.25 (about 17 MB before); iPad Safari's canvas ceiling is untested. **Measured** (Galaxy Tab S4
+  profile 1138 × 712 at DPR 2.25, software raster, project files of N slots with four tabs each; before → now, fps): pan N = 200 29 → 58.6, N = 400 21 → 60;
+  wheel zoom 49 → 58.5 and 36 → 57.9; pinch 41.6 → 49.5 (target 55 missed at N = 200) and 31 → 48; dragging one unselected part with the panel off 22.5 → 59.3
+  and 12.3 → 60; N = 50 is 59–60 in every build. Still one block on the main thread: the sharp redraw at the end of a zoom and a pan beyond the margin (120–180 ms
+  at 200 slots, 330–370 ms at 400); a change of selection costs the next frame 20–30 ms more at 200 slots (both bitmaps are redrawn). Tests: `layerCache`,
+  `shapes`, `drawLayers`, `e2e/drawlayers.spec.ts`. **Not verified:** Safari, an iPad, any GPU canvas, the machine's own touch screen.
 - CAM (`packages/cam`; workspace `components/CamCard.tsx` with `CamAdd` and `CamArrange`, state in
   `store/cam.ts`): the workspace is a direct drawing tool in one short sequence – Zeichnen (one tap
   adds a shape, a text or a file; the selection's numbers and actions right below) → Wie (operation,
@@ -295,7 +440,9 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   the table a finger takes a part by its line (a text by its box, a small selected part anywhere in
   its frame) and a tap selects; inside a shape the finger moves the view. The toolpath is made anew
   when the finger lets go, not while it moves; a drawing with nothing to cut takes its job off the
-  stage (`useJob.unload`).
+  stage (`useJob.unload`). **`itemAt` (`lib/camItems.ts`)** keeps per contour, in WeakMaps, the box around its points and the size of its area (a contour is never changed,
+  a moved part has new ones) and skips a contour whose box is further off than the best distance so far, and a polygon whose box does not hold the point – same answers, ties
+  included (`test/camItemAt`: 3 600 comparisons with a copy of the old function); 287 → 8 µs a call at 200 slots, 764 → 15 µs at 400 (node).
   **The drawing never changes the program under a job that is under way** (`jobUnderWay()` in
   `store/underway.ts`, pure `underwayOf`: a part running from the SD card, a stream, an upload, a multi-tool job
   waiting between its parts, a job the link was lost under until the operator has seen it, **or the controller itself
@@ -310,7 +457,35 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   drawing that is `ahead` goes on the table by itself only where nothing is loaded and the end was seen while
   connected; the program of a finished job stays – with its summary, also when the drawing is emptied (`offStage`) –
   until that tap, **as long as the drawing was ahead of it**; a drawing that did not change during the job follows
-  the edits as always. **Project files** (`lib/camProject.ts`, `saveProject`/`openProject` in `store/cam.ts`, buttons "Projekt
+  the edits as always.
+  **Large drawings make their program after the input event** (`lib/camDefer.ts`, `setProgramScheduler` in `store/cam.ts`, `lib/programScheduler.ts` installed by
+  `main.tsx`; without a scheduler – the default, and in every test that reads the program right after an edit – and for every small drawing the program is
+  made in the edit, as ever). A drawing is large when the weight of the contours that are cut – each contour its points plus `CONTOUR_COST` 40 – is above
+  `DEFER_WEIGHT` 2000 (about 45 ms of `generate()` on the development machine; slots, circles and rectangles of any number measured 22–26 ms per thousand –
+  a tablet is slower, so it waits from fewer parts; a spiral of 40 turns counts as large though its program is short). `update()` puts the drawing into the
+  store and its step into `past` at once (the bar, the rows and the table's outlines answer in the event); only `generate` waits: `later()` schedules
+  `flushProgram()` – after the next painted frame for a discrete edit, `TYPING_MS` (250) after the last one for an edit of a field (`remember(…, field)`;
+  `remake({ typing: true })` for the cutting values), never beyond `MAX_WAIT_MS` (1000) since the first. One run makes the program of the drawing as it is
+  then. **It waits only where making it now equals making it then:** scheduler installed, place `cam`, no job under way, the drawing not `ahead`, the table
+  empty or the drawing's own – otherwise the edit makes its program at once, so that `mayLoad` decides in the order of the edits. Never for `take` (the
+  hand-over) and never for `openProject` (`update(items, null, false, true)`: it relies on `generate` throwing to put everything back). **What makes the
+  waiting program first (flush, never cancel):** `generate()` itself (hand-over, `remake`, the series' `close`), `flushProgram()`, any change of place (a
+  subscription on `useUi`), `close()`, `openProject`, `moveInOrder` (it reads `cutOrder`), the series' `begin()`, the workspace's "Als .nc speichern", and
+  `setProgramScheduler` (replaced or removed). `useCam.programPending` is `data-program-pending` on `cam-card`; the e2e waits on it. **Stale until the run:**
+  the toolpath on the table, `problems`, `cutOrder` and the notes (one frame, or 250 ms plus the run while a number is typed). **The run itself is moved, not
+  gone:** it is still O(program), about 450–650 ms of main thread at 200 slots, about 1 s at 400 (a review: 444–534 ms, 677 ms connected to the simulator,
+  where `useReadiness` prepares the new program for the travel check); typing no longer queues behind it (6 digits 100 ms apart: handler 6–16 ms each, timers
+  late by 0–3 ms, then one run). The handlers meet their goals at 200 slots (array click 183–257 ms, typed digit 9–14 ms, tap on a slot 13–19 ms, drag move
+  5–6 ms; before 1.7–2.4 s, 1.3–2.2 s, 88–100 ms, 81–100 ms), **except** dragging with everything selected (19–20 ms a step, goal 16; 41 ms at 400 slots; only
+  sketch and text parts gain – imported contours still redraw every row) and applying a big raster (below). Not done: sliced `interpret`/`estimateTime` or a
+  Worker (the next step), a lazy `analysis.timeline` (`useJobProgress` reads it in a selector at every store update), a virtualised list of rows (mounting
+  200 rows costs about 120 ms). Measured in headless Chromium with software raster on a loaded machine, a throwaway harness, never on a device. Tests:
+  `camDeferred` (equivalence with in-order runs through a manual scheduler – program, problems, `cutOrder` by row, flip and tool notes, `ahead`, table,
+  steps of undo, the two-sided plan – every flush point and every case that stays synchronous; mutations checked by hand), `e2e/camperf.spec.ts`.
+  **Not verified:** whether 250 ms before the toolpath follows a typed number is right for the operator; a series or flip flow with a program waiting beyond
+  the unit cases (series `begin` flushes; flip actions are reached through a place change); two windows; a real job under way during a pending run (unit-tested
+  with a fake `fileJob`).
+  **Project files** (`lib/camProject.ts`, `saveProject`/`openProject` in `store/cam.ts`, buttons "Projekt
   speichern" in "Ansehen und übergeben" and "Projekt öffnen …" under the shapes): the drawing (sketches, contours as `source` +
   `placement` – never the derived `contours` –, how each part is cut, the two-sided state, the cutting settings) as
   `*.lowrider.json`, format `lowrider-cam-project` version 1 (version 2 where a part names a cutter or a colour group is in use – "Several tools" and "Colour groups" below). Reading is strict and refuses with stable codes (`too-large`,
@@ -564,7 +739,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   at tablet 1138 × 712 and desktop 1280 × 720 (the two projects run the file); the same on the 800 × 600 sheet (tablet project only) with the half rest – the bar in the head row, the card's name in view, a 9 typed (−9) – and "Größer" (one tap: the sheet at its largest covers the table, so no tap on the table there) after which the card's name and its width are in reach and the width is typed (4 taps, 1 key, 0 scroll gestures – counted the same way);
   **a part picked from the list** (the names of rows 3, 2 and 1 in turn): the bar names the part at once, the kind and the number of its depth are the ones the row says in words, the row stays within 0.5 px under the finger, the bar is in reach – and the card stays ABOVE the list, so the measures are still a scroll away after a tap on a name (B1: the row must not move; only a tap on the table brings the card, above) –
   the list itself is scrolled to each row first by the test (`Hand.find`, counted apart: a row of the list is 240–300 px tall at tablet size, measured 298 / 298 / 242, so a hand scrolls the list to find one; that is walking the list, not the complaint); **the states that say "no"** with the bar in reach at the foot of the panel: several parts that differ ("verschieden" for kind and depth, one number typed is the depth of all, one step of undo),
-  an engraving beside cuts (the depth read-only, the reason shown on a tap of the closed field, the reset still works), "Nicht fräsen" (no depth, the reason shown the same way, the program's smallest X goes from below 0 to above 40 – part A is gone – and back with the kind). **How the reason is shown, and how it is measured:** a closed field puts `data-reason` on a wrapper (`NumberField`; the input itself has `pointer-events: none`, and a sentence that already describes it is its description, not said twice), a closed button carries `data-reason`, and the app's `ReasonLayer` shows it as a hint of its own (`data-testid="reason-hint"`) on a tap – at a place below the status bar (`reasonPlace`, `page.top`: never over PAUSE or NOT-HALT). The hint is in the page ONLY while it is shown, so the specs ask `reasonHint(page)` (`toHaveCount(0)` before the tap; `expectReadableHint` after it: the words, not cut, wholly inside the window, covering neither PAUSE nor NOT-HALT; `e2e/helpers.ts`; `inReach` counts the wrapper of a closed field as the control's own place). The old checks could not fail: the words of the old `Reason` bubble sat in the page all the time (`sr-only`, which Playwright calls visible), `camflow.spec.ts` read the class and `bar.spec.ts` asked `toBeVisible()` – with a mouse the old bubble also opened on the pointer's arrival, so a click case did not show that a TAP opened it. **Before this fix** a one-off probe (1180 × 820, Chromium's touch emulation) had found that a touch on the closed depth of a part that is not cut did not open that bubble, and the review found, in the real app by touch, that a disabled `Button` or `HoldButton` outside a `Reason` never showed its reason at all – the `HoldButton` "Referenzfahrt" on Start without a connection, and "Rückgängig" and "Wiederholen" in the CAM head with nothing drawn (a disabled button has `pointer-events: none`, the hit test skips it): `ReasonLayer` now also looks at the disabled controls whose box holds the point (`disabledAt` in `lib/reason.ts` – only where the tap went to an ancestor of the control, under no sibling laid over it, inside every clipping ancestor; `test/reasonDisabledAt.test.ts` with laid boxes, jsdom has no layout). **Measured by touch** (`e2e/ipad.spec.ts`, "a closed button or field says why on a finger", 1180 × 820 and in the 800 × 600 describe; real touches through CDP): undo with nothing drawn, the bar's reset, the closed depth of "Nicht fräsen", the long reason of an engraving beside cuts – the hint shows, whole, not over PAUSE or NOT-HALT, and **no number pad opens on a closed field**; in the wide row the words "nicht gefräst" / "nur lesbar" stand beside the field. **Not measured:** a `HoldButton` (no case taps one – the very case the review saw failing is the one no test taps after the fix; it has `data-reason` and shares the code path, read not run), Safari / a real iPad (Chromium touch emulation only); the fixing agent did not build a mutated app to see the new cases red – the evidence is a throwaway probe: with `data-reason` taken from the page the same taps produce no hint, and the hit test skips the disabled button; the old touch behaviour was not re-run on the old build (catalog `cam-ux18`). **The flow by touch** (the last case of `e2e/ipad.spec.ts`, 1180 × 820, real touches through CDP, the app's own pad): a finger on plate A, the bar and the card in reach, a finger on the depth – the pad is titled "Frästiefe Kontur 1 (mm)" – 8, and a second touch of the field replaces it (5, not 85: the program's deepest Z −8, then −6 with a −5 in it), a finger on the width – 40 selected, 5 and 5 – 55 wide; no wheel,
+  an engraving beside cuts (the depth read-only, the reason shown on a tap of the closed field, the reset still works), "Nicht fräsen" (no depth, the reason shown the same way, the program's smallest X goes from below 0 to above 40 – part A is gone – and back with the kind). **How the reason is shown, and how it is measured:** a closed field puts `data-reason` on a wrapper (`NumberField`; the input itself has `pointer-events: none`, and a sentence that already describes it is its description, not said twice), a closed button carries `data-reason`, and the app's `ReasonLayer` shows it as a hint of its own (`data-testid="reason-hint"`) on a tap – at a place below the status bar (`reasonPlace`, `page.top`: never over PAUSE or NOT-HALT). The hint is in the page ONLY while it is shown, so the specs ask `reasonHint(page)` (`toHaveCount(0)` before the tap; `expectReadableHint` after it: the words, not cut, wholly inside the window, covering neither PAUSE nor NOT-HALT; `e2e/helpers.ts`; `inReach` counts the wrapper of a closed field as the control's own place). The old checks could not fail: the words of the old `Reason` bubble sat in the page all the time (`sr-only`, which Playwright calls visible), `camflow.spec.ts` read the class and `bar.spec.ts` asked `toBeVisible()` – with a mouse the old bubble also opened on the pointer's arrival, so a click case did not show that a TAP opened it. **Before this fix** a one-off probe (1180 × 820, Chromium's touch emulation) had found that a touch on the closed depth of a part that is not cut did not open that bubble, and the review found, in the real app by touch, that a disabled `Button` or `HoldButton` outside a `Reason` never showed its reason at all – the `HoldButton` "Referenzfahrt" on Start without a connection, and "Rückgängig" and "Wiederholen" in the CAM head with nothing drawn (a disabled button has `pointer-events: none`, the hit test skips it): `ReasonLayer` now also looks at the disabled controls whose box holds the point (`disabledAt` in `lib/reason.ts` – only where the tap went to an ancestor of the control, under no sibling laid over it, inside every clipping ancestor; `test/reasonDisabledAt.test.ts` with laid boxes, jsdom has no layout). **Measured by touch** (`e2e/ipad.spec.ts`, "a closed button or field says why on a finger", 1180 × 820 and in the 800 × 600 describe; real touches through CDP): undo with nothing drawn, the bar's reset, the closed depth of "Nicht fräsen", the long reason of an engraving beside cuts – the hint shows, whole, not over PAUSE or NOT-HALT, and **no number pad opens on a closed field**; in the wide row the words "nicht gefräst" / "nur lesbar" stand beside the field. **Not measured:** a `HoldButton` (no case taps one – the very case the review saw failing is the one no test taps after the fix; it has `data-reason` and shares the code path, read not run), Safari / a real iPad (Chromium touch emulation only); the fixing agent did not build a mutated app to see the new cases red – the evidence is a throwaway probe: with `data-reason` taken from the page the same taps produce no hint, and the hit test skips the disabled button; the old touch behaviour was not re-run on the old build (catalog `cam-ux18`). **The flow by touch** (the case "the drawing by finger" of `e2e/ipad.spec.ts`, 1180 × 820, real touches through CDP, the app's own pad): a finger on plate A, the bar and the card in reach, a finger on the depth – the pad is titled "Frästiefe Kontur 1 (mm)" – 8, and a second touch of the field replaces it (5, not 85: the program's deepest Z −8, then −6 with a −5 in it), a finger on the width – 40 selected, 5 and 5 – 55 wide; no wheel,
   no drag, the panel where it came to rest. **Checked by hand, not kept in the file** (each switched off in turn on a build, the tree restored after each): with `revealDecision` never revealing for the table, the five cases that start with a tap on the table (two of the table flow, "Nicht fräsen", the sheet, the touch case) failed at "the card is in view"; with `.workspace-head` (then the drawing's head; now `.cam-workspace-head`) at `position: static` the seven flow cases of this file and the touch case failed – six of them at "the kind" of the bar being out of reach (read: the table flows, "verschieden", the engraving case, "Nicht fräsen", the sheet, the touch case), the list case already at finding row 3 below the head that now moves with the panel (the test of the counter does not
   depend on it and passed); with `setItems` writing no depth seven of the eight cases that were run failed – all but "Nicht fräsen", which types no depth; with the pad's `pressKey` always called with `selected` false the touch case failed at "85" for "5". **Not measured, said so:** a real iPad (Safari's `position: sticky` in the panel, its native picker, no scroll anchoring of its own – Chromium with the anchoring turned off stands in for it), the machine's own touch screen, English strings in these widths, what an operator makes of it at the bench.
   **Selecting several, aligning, distributing, grouping** (`lib/camSelect.ts`, `lib/camArrange.ts`, `store/cam.ts`, `CamArrange.tsx`, the rows
@@ -593,8 +768,8 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `distribute`, `group` (two or more units: the parts of the selected groups get **one new id from `nextId++`**, the list keeps its order, so the
   program is the same one and `ahead` stays as it was), `ungroup` (every part of the selected groups gets a group of its own, all of them
   selected; nothing when no selected group has several parts – this is what makes the single contours of an import pickable). Copies:
-  `duplicate` and `paste` select the groups of the copies (`'all'` stays), `array` of one group stays on the original, of several selects the
-  copies. In `CamArrange`: the checkbox, all/invert, "Gruppieren"/"Gruppierung aufheben" (**the row is there only where one of the two can
+  `duplicate` and `paste` select the groups of the copies (`'all'` stays); `array` – the raster, below – leaves NOTHING selected (decision 2 of `docs/cam-umbau-entscheidungen.md`: not the original,
+  not the whole result) and returns false, with no step of undo, where its plan is refused. In `CamArrange`: the checkbox, all/invert, "Gruppieren"/"Gruppierung aufheben" (**the row is there only where one of the two can
   act** – two units or more, or a group of several contours; a single plain part has none – and a `Reason` says why the other is disabled) and the fold
   "Ausrichten und verteilen" (`data-find="cam-align"`, shown from two units; open until it is folded once and then as it was left, `useUi.depth.camAlign`)
   with six align buttons and four distribute buttons (disabled with a reason below three). **The header counts what the buttons count**: units, a group
@@ -606,10 +781,15 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   whole one and the align panel coming and going would otherwise take the next box from under the finger; Safari has no scroll anchoring, and
   Chrome's did not hold it either, measured). What lies _below_ the ticked row no longer moves with a tick either: the tab panel opens on demand only (above). **The hold covers every tap of a row that
   changes the selection or the cards above the list** – its box, its name, "Stege einstellen" (from nothing selected the card of the selection appears above the list; from a set the
-  align panel goes), the "Haltestege" box and **the eye** (`hold()` in `ItemRow`; the kind select left the row for the bar – a change of kind there is under a finger that does not move; the layout effect still runs on the whole selection *and on this row's `hidden`, its kind and its cutter (`toolId` alone moves the helix range in the card above, and the part-cutter select holds the row)*, not on this row's box only,
-  because a part that stays selected can still change the cards above it – a part of a selected set hidden leaves one to align, so the align panel goes, and shown it
-  comes back, with the selection unchanged; Safari has no scroll anchoring and Chrome's held it by chance, so `e2e/hide.spec.ts` turns `overflow-anchor` off to measure the app's own hold) – measured with a mouse click at a measured point in `e2e/tabs.spec.ts`
-  (a locator's click scrolls to the control again after the place was taken); a name tapped in the list is measured the same way in `e2e/camflow.spec.ts` (the row stays within 0.5 px under the finger, the bar names the part and says its kind and depth, nothing is scrolled after the tap – and the card stays above the list, out of reach until a tap on the table brings it: what B1 buys). **Quick search** entries `camMulti`, `camSelectAll`, `camInvert`, `camAlign`,
+  align panel goes), the "Haltestege" box and **the eye** (`hold()` in `ItemRow`; the kind select left the row for the bar – a change of kind there is under a finger that does not move; the layout effect runs on this row's own `selected`, `alone`, `hidden`, kind and cutter – **no longer on the whole selection** (every tap that changes the cards above the list changes one
+  of them for the tapped row; a row that drew again for every change of the selection cost 200 rows a render per tap) – the eye alone takes a part out of what is aligned: a part of a selected set hidden
+  leaves one to align, so the align panel goes, and shown it comes back, with the selection unchanged, and `toolId` alone moves the helix range in the card above, the part-cutter select holds the row;
+  Safari has no scroll anchoring and Chrome's held it by chance, so `e2e/hide.spec.ts` turns `overflow-anchor` off to measure the app's own hold) – measured with a mouse click at a measured point in `e2e/tabs.spec.ts`
+  (a locator's click scrolls to the control again after the place was taken); a name tapped in the list is measured the same way in `e2e/camflow.spec.ts` (the row stays within 0.5 px under the finger, the bar names the part and says its kind and depth, nothing is scrolled after the tap – and the card stays above the list, out of reach until a tap on the table brings it: what B1 buys). **`ItemRow` is `memo`'d with `sameRow`** (`CamCard.tsx`): a part that the row names by its sketch or its words and that is only moved, turned or mirrored
+  does not draw its row again (every other key of the item is compared as it stands; a mirrored placement and a part named by its contours – an import – always draw again). The row subscribes to
+  primitives only (`cutOrder[id]?.n`, not the place object, which is new with every program). Measured at 200 slots in headless Chromium (software raster): a tap on a row 96–109 → 14–17 ms,
+  a drag with everything selected 96–116 → 19–20 ms a step; `test/camRow` and `test/camRowRender` (the rows drawn for every sketch type × kind × motion: equal markup wherever `sameRow` says "same",
+  102 comparisons). **Quick search** entries `camMulti`, `camSelectAll`, `camInvert`, `camAlign`,
   `camDistribute`, `camGroup`, `camUngroup` each carry a chain ending in `cam-draw`, the card that is there with nothing drawn (`cam-select-all`
   and `cam-invert` are the buttons themselves; `test/camArrangePanel.test.tsx` and `e2e/find.spec.ts` follow the chain in an empty drawing,
   with one part and with several). **Project file: no change** – the group is a whole number per thing and `openProject` raises the counter above the file's
@@ -617,7 +797,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `camArrangeRunning` (a job under way), `camArrangePanel` (the buttons, the header, the held row, the folded panel, the search chains), `e2e/arrange.spec.ts` (the row measured on the screen at tablet size and in the 800 × 600 sheet), one touch case in `e2e/ipad.spec.ts`.
   **The card of the selection, compacted – and shown after a tap on the table** (stage 1 of the panel rebuild; catalog `cam-ux11`, `cam-ux12`): the card is name (with "Auswahl aufheben") → the measures (a text's block first) →
   "Duplizieren"/"Löschen" → "Alles auswählen"/"Auswahl umkehren" → "Gruppieren"/"Gruppierung aufheben" (where one can act) → **the three modes as chips in one row** (`ModeChips`: role checkbox, short visible word "Mehrfach" / "Rahmen" / "Messen",
-  the box's accessible name stays "Mehrfachauswahl" / "Rahmen aufziehen" / "Messen" – the word is in the name; the hint of a mode that is on and the measurement stand BELOW the row, never in it) → the fold "Fangen und Abstände" → colour, turn/mirror, align, entry/peck, order, "Mehrfach anordnen" as before.
+  the box's accessible name stays "Mehrfachauswahl" / "Rahmen aufziehen" / "Messen" – the word is in the name; the hint of a mode that is on and the measurement stand BELOW the row, never in it) → the fold "Fangen und Abstände" → colour, turn/mirror, align, entry/peck, order, and last the fold "Raster" (`CamRaster`, `data-find="cam-raster"`; it replaced "Mehrfach anordnen").
   **The panel scrolls by itself only after a gesture on the TABLE** (`lib/camReveal.ts`, pure `revealDecision`: R1 only the table; R2 not for an empty selection; R3 no hold, no second finger, no finger on the panel; R4 not at the sheet's peek, the sheet's rest is never changed; R5 only where the card's name lies outside the
   view or under the pinned head or its first row of fields is not whole in it – then the name goes 8 px under the head; R6 not while a table gesture is down; R7 only while the drawing's cards show; `test/camReveal.test.ts` holds the table of what is allowed and what never is). **Only `components/tableReveal.ts` asks** (`useCam.requestReveal`, the counter `revealTick`; `test/revealGuard.test.ts` reads the sources
   for it): it wraps the table's gesture host, takes the selection as the finger comes down (`grab` – a part on its line is selected right there) or as a tap is made, and asks when a finger that was LIFTED (not a second finger, not a lost touch) left another SET of groups that is not empty (`selectionMoved`); the comparison runs after the grab's `end(true)` and `tap()` (a microtask: the "Mehrfachauswahl"/Shift tap and the frame decide in `tap`/`end`).
@@ -739,7 +919,10 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   table), `lib/camScale.ts`, `CamAdd.tsx`, `CamArrange.tsx` `RadiiFold`): `CamItem.sketch` is an `AnySketch`; every function that makes contours, boxes, sizes
   or scales takes the wide type. **The tiles are folded away in the add card** (`cam-shapes-more`, `useUi.depth.camShapes`, closed until opened once – DESIGN.md §2:
   four tiles more would make the card of the empty drawing taller above its real actions; the quick search unfolds it for `shape-ellipse|star|gear|spiral`, which
-  carry the prefix anchor `shape-`). One tap adds the thing selected at the usual size (`addSketch`, no form); a closed one is cut **outside with tabs like any outline**
+  carry the prefix anchor `shape-`). **The row of tiles is Rechteck · Kreis · Langloch · Text · Datei (`SHAPES` = rect, circle, slot): the tile "Lochraster" is gone** – "Raster"
+  (below) makes one of any shape; the sketch type `grid` stays for drawings and files that have one (`START.grid`, `validateSketch`, the project reader in `camProject.ts`, the fields of
+  `measures('grid')`, the row label `cam.gridLabel`, the handle for the hole distance and the tab carry-over by cell all work as before; the old fixtures and `test/fixtures/old*` are untouched).
+  One tap adds the thing selected at the usual size (`addSketch`, no form); a closed one is cut **outside with tabs like any outline**
   (`defaultOperations`, nothing special-cased), **the spiral is an open contour: engraved (`on`), no tabs, no relief**. Measures are the fields of the card of
   the selection (`measures()` in `CamArrange.tsx`: ellipse `rx`/`ry`; star `points`/`outer`/`inner`; gear `teeth`/`outer`/`root`; spiral `turns`/`start`/`end`) –
   **what is typed is stored as typed and drawn as `tidySketch` holds it** (a star of 99 tips is drawn with 32 – the label of the row and the file say 32,
@@ -840,6 +1023,60 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `camRadii`. Tests: `camNest` (the pure plan: carriers, riders, equal boxes, hidden, the share used), `camNestStore` (positions equal the library's, hand-checked
   small cases, unplaced, turned boxes, riders, two-sided holes, one step of undo, nothing remembered where nothing moves, a packed part on one that stays), `camNestRunning` (a job under way),
   `camShapesPanel`, `e2e/nest.spec.ts` (the boxes read from the table: inside the stock, at least the gap apart, undo; the 800 × 600 sheet).
+  **The raster – "Raster"** (pure `lib/camCopies.ts` `arrayPlan`, draft `store/camArray.ts`, ghosts `render/ghosts.ts` `GhostMaker` + `drawGhosts` in `render/draw.ts`, hook
+  `components/useArrayPreview.ts`, panel `components/CamRaster.tsx` as the last fold of the card of the selection; library `gridOffsets(columns, rows, pitchX, pitchY, limit?)`,
+  old calls byte for byte): copies of the selection – any shape, text or group – in columns × rows, the original the first piece; **it replaced the fold "Mehrfach anordnen" and
+  the tile "Lochraster"** (a grid of holes is a circle and a raster). **One plan feeds everything:** `arrayPlan({columns, rows, mode, value}, arraySource(items, chosen))` gives the
+  offsets, the box of the result, an `overlap` flag or a refusal; the ghosts, the count line, the reason of the closed button and the store's `array(columns, rows, value, mode = 'gap')`
+  all ask it (the store makes it anew from the numbers, never from offsets the UI built: `camArray.test` holds the applied placements equal to the ghosts' offsets). `value` is the
+  room between the boxes (`gap`, default 10 mm, as ever) or the distance of the middles (`pitch`, default the larger side + 10 mm rounded up), ONE number for both directions
+  (the old hole-grid sketch had `px` and `py`); the draft keeps a number per mode. Columns and rows are whole numbers ≥ 1, a field takes at most `MAX_FIELD` 9999; **columns ×
+  rows is the count, `MAX_ELEMENTS` = 600 pieces, the original included** – counted before anything is listed (9999 × 9999 costs nothing), so a ragged last row (the old
+  21 × 20 = 401) cannot happen. **Refused – the kinds of `ArrayPlan`, with the numbers it compared where it has any:** `'over'` ("21 × 30 = 630 Teile, höchstens 600"); `'large'` (pieces ×
+  contours would exceed what a project file reads again, `MAX_ITEMS` 2000 / `MAX_POINTS` 400 000 – exported from `lib/camProject.ts`); `'far'` (**`MAX_EXTENT` = 20 000 mm**: the longer side of the
+  result, in X or Y, is beyond it – gap and pitch both count, a negative gap by its absolute value, a single column or row has no reach in that direction; the text says the size – or "über
+  1.000.000" above that, so a number of 20 or 300 digits never reaches the text – and the limit; no ghosts and no change of the view; `Infinity` as a gap or pitch is `far`, a NaN gap stays the
+  default, a NaN pitch is the `'pitch'` refusal; a single row of 600 that used to be ready is refused beyond 20 m); `'pitch'` (a pitch ≤ 0); `'single'` (one piece); `'nothing'` (only registration
+  holes selected); `'hidden'` (every selected part is hidden: an Alert with the reason, "Anwenden" closed with it, `array()` returns false, no ghosts). The panel says it in an Alert and the button
+  is closed with the same words as its reason. **The 600 count pieces, not contours** (decision): 600 pieces of a group of 5 contours would reach the file's 2000 first, and `'large'` says so;
+  whether the 600 should count contours is open (the operator's). A pitch smaller than the part is warned of (`overlap`), never refused. **What the gap is measured from** (`arraySource().box`): the
+  box of the parts in sight – registration holes and hidden parts are no edge (where every part is hidden: the box of those); a mixed selection copies its hidden parts along and measures from the
+  visible ones; hidden-only is refused like aligning leaves such a group out, although "Duplizieren" copies hidden parts (decision). `ArraySource.seen` counts the parts in sight.
+  **Ghosts:** `useCamArray` is a state of the screen of its own (open, `session`, columns, rows, mode, gap, pitch; no step of undo; it closes with another selection – `same()` compares by value
+  –, `close()`, the series flow and another place; the numbers stay); `GhostMaker.make` reads the drawing, the selection and the draft and returns the SAME object while nothing
+  changed (the path of the outline is made once per list of parts); `useArrayPreview` subscribes to both stores and hands the ghosts to `TableView` (`previewRef`, `showPreview`,
+  `data-drawing-preview` = JSON `{columns, rows, count, pitch, shape, first, last, offsets (≤ 100)}`) without a React render of the table, like the marquee and the snap guides; it
+  never calls `generate()` and never touches the program (tests). `drawGhosts` (under `drawingSelected`): one `translate` + `stroke` of the one outline path per copy, culled against
+  the view with a 3 px margin, dashed 5/4 px, 1.25 px, `--stage-select`; above `GHOST_VERTICES` (36 000 vertices in all copies, a circle counts 32) the copies are boxes in one path and
+  the panel says so (`cam-raster-boxes`). `TableView` counts the raster's `extent` in the view limits (one can zoom out to it) and in `fitted()` ("Einpassen"), through `viewable()`
+  (`render/draw.ts`: an extent that is not finite or lies beyond `MAX_VIEW_SPAN` = 1e6 mm from the origin is no place and stays out of `limits()` and `fitted()`). **The view:**
+  `useCamArray.session` is a counter, +1 on every closed → open (written atomically in `setOpen`); `TableView` keeps the session number of the opening in which a grab happened
+  (`previewTaken`, set in `host.grabbed`) and compares it: the view goes out to show ALL copies (one glide) on opening and on every typed plan (`cause: 'draft'`) that is out of
+  view, until a finger or the wheel moved the view in THAT opening – then only where no copy at all is in view; a pan or zoom from before the opening no longer counts, and a reopen
+  after a panel that closed with no ghosts is a new session. Typing never zooms in, a part that is moved or resized (`cause: 'drawing'`) never moves the view, and a refused number
+  (no ghosts for a moment) does not give the view back. **`drawGrid` and `drawScale` are count-based** (`gridRun`, `MAX_GRID_LINES` = 512: where more lines would be drawn the step becomes a
+  whole multiple of itself; a non-finite input or a multiple beyond 2^53 draws nothing) – their old loops added the step and never ended for a huge extent (the page frozen, PAUSE and
+  NOT-HALT with it; a reviewer found it with a gap of twenty digits). **Panel:** columns, rows and a field named by the mode ("Abstand (mm)" / "Rastermaß (mm)"; the field grid is
+  `1fr 1fr 1.4fr` – "Rastermaß (mm)" wrapped to two lines and moved the buttons 18 px on a switch of the mode) with a two-way switch, a one-line hint per mode, and **one place of a fixed size
+  above "Anwenden" and "Abbrechen"** (`role=status`, `data-raster`; `min-h-[8.75rem]`, 140 px): the count line "n von höchstens 600 Teilen · c × r · Ergebnis w × h mm", then the refusal,
+  else the overlap warning, else the plain notes (the boxes, and from `SLOW_FROM` = 50 added parts (`ready.made`) the muted line "Anwenden kann bei so vielen Teilen einen Moment
+  dauern.") – priority refusal > overlap > notes, so an overlap warning hides the other two; the buttons stay where they are while a number is typed or the mode is switched
+  (`e2e/raster.spec.ts` measures the offset of "Anwenden" over 11 states at tablet and desktop and in the 800 × 600 sheet: 0 px difference; a state with more to say than the place has
+  lines would move them, which that spec catches); "Anwenden" (one `remember()` + one `update()`, so the job lock, `ahead`, the holes and the flip follow as for every edit; nothing
+  selected afterwards) and "Abbrechen"; the body renders only while the panel is open. **Quick search:** `camRaster` (`['cam-raster', 'cam-multi', 'cam-draw']`, icon `grid`) replaced `shapeGrid` (anchor `shape-grid`); its
+  words in `find.words.camRaster` (de and en) carry the old ones (lochraster, lochreihe, bohrbild, mehrere löcher …) and "mehrfach anordnen", so the old words find the raster; the search
+  unfolds the fold through `registerFold`, which opens the draft and shows the ghosts. **Measured** (headless Chromium, software canvas, 1138 × 712, copies of a part of 60 vertices, all
+  in view): the script of a keystroke 0.6–0.9 ms and the script of a frame 0.3–0.5 ms; the whole main thread per typed change 29 ms at DPR 1 and 56 ms at DPR 2 for 600 copies (12 ms for 60,
+  5 ms for 2) – **the 8 ms target holds for script time only**. Applying: 20 added parts 270 ms, 100 → 757 ms, 200 → 1 189 ms, 400 → 2 366 ms, 600 → 4 123 ms, the longest single task 135 / 431 /
+  683 / 1 345 / 2 318 ms – the cost follows the parts added, not the copies; `array()` itself was not sped up: the time is the program (`generate()` ≈ 0.83 s at 400 parts: `analyzeProgram`
+  0.59, `toolpaths` 0.16), the rows of the list (Base UI `Collapsible` calls `getComputedStyle` per row), `drawImage` and GC; the panel warns from `SLOW_FROM` = 50 added parts, a number from
+  this one software-rendered run. The raster cost of the ghosts is unresolved: boxes cost the same as outlines in the same measure, so the box rule exists by
+  specification, not by a measured saving; many copies lying over each other at a large scale (a tiny pitch) are warned of, their ghost cost is neither mitigated nor measured. **Not built:**
+  separate pitches for the two directions, a raster as an object of the project file, arranging in a circle (cam-arr1), copying mirrored (rank 7), the preview as a bitmap layer. **Not
+  verified:** a real iPad, Safari, a GPU, the English strings in the panel's widths, the ghosts' dashes on a camera photo, a project saved with 2000 items and opened again (only the planner's
+  arithmetic against the reader's constants), whether 20 m and 50 parts fit real use; the view decision is covered by e2e only (the session counter is unit-tested). Tests: `camCopies`,
+  `camArray`, `ghosts`, `drawGhosts`, `arrayPreview`, `camRaster`, `transform` (cam), `e2e/raster.spec.ts` (also: the freeze case – twenty digits are refused and the page and PAUSE answer –,
+  the view before the opening – red on a mutant with the old rule –, hidden-only), the case "the raster by finger" in `e2e/ipad.spec.ts`, `e2e/find.spec.ts`.
   **Every other way to load, replace or take off the program goes through the central lock**
   in `store/job.ts` (`setProgramLock`, set by `store/underway.ts`): `load`, `loadDerived`, `unload` and
   `restoreOriginal` do nothing while a job is under way, say why (`job.locked`, its own message group `jobLocked`)
@@ -1160,7 +1397,17 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   `stamps: true` – and nothing of the Pi's clock (the answer is open to every page; the app compares stamps with the newest
   report's, never with a time from the health answer). The strip scan uses the stamps (one clock per scan, see the photo map below); `docs/companion.md`. With a companion relaying,
   "Über den Pi verbinden" is the one way in the connection card; HTTP uploads go to FluidNC's own
-  host (`fluidncHttpBase`), not the Pi.
+  host (`fluidncHttpBase`), not the Pi. **The status is asked for every `STATUS_INTERVAL_MS` = 100 ms** (10 Hz; `packages/fluidnc-client/src/connection.ts`, the
+  default of `statusIntervalMs`; it was 200 ms). It is the one number that everything counted in report spacing derives from: `store/restWait.ts` `REPORTS` =
+  ceil(200 / interval) + 1 (3 – the position still has to stand still for 200 ms), the "report that says stopped" term of `store/photomap.ts`
+  `restSeconds`/`stopRestSeconds`/`probePauseSeconds` (one interval: the estimates are 0.1 s per stop shorter), `STRIP_POLL_MS` = 2 × interval, the `MiniMap`
+  refresh. FluidNC's own auto-report (`$Report/Interval`) is not used (it writes controller settings). `settled()`, `atRest` (1.5 s), `reportOld` and
+  `PositionTrack.fit(k = 4)` count no spacing and are unchanged; the simulator answers each `?` itself and the relay forwards 1:1
+  (`apps/companion/test/statusRate.test.ts`: 3 devices × 10 Hz for a minute, in node – it says nothing of a Pi). **The relay has no throttle and no
+  back-pressure:** every device's `?` goes upstream and every report to every device (+ a STAMP frame), so N devices put N × 10 `?` a second on the Jackpot
+  (a viewer beside a scanning tablet: 20 at rest, 25 during a strip run) – unmeasured, open; and the `REPORTS` rule counts reports, not time, so with a second
+  device polling the three reports span about 100 ms. The scan trace records twice the reports in a scan by stops (a strip run is unchanged, 15 Hz). What
+  the faster status does to the pictures is in "What the table picture paints" above.
 - FluidNC's limits ("Grenzen der Steuerung", `MachineLimitsCard`, `store/limits.ts`, pure
   `lib/limits.ts`): max rate and acceleration per axis, read from `$CD`; written only at rest, by a
   hold, with `$/axes/<a>/<item>=<v>` (FluidNC validates; its planner uses the value at once), each
@@ -1216,7 +1463,9 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   the pictures waiting in memory and what one failed link can cost stay small; null – and then by stops – where the area is shorter
   than `MIN_STRIP_FRAMES` pictures). A strip: hop to its start, a **picture at rest** (the start anchor), a **`$J=` jog** (`jogMachine`:
   ends cleanly with `jogCancel`, a G1 move could not be stopped without a reset) along it, a picture at rest at its end.
-  **The clock is no ruler**: the reports come every 200 ms, the camera's picture is late by an unknown time and the network jitters –
+  **The clock is no ruler**: the reports come every 100 ms (`STATUS_INTERVAL_MS`, 10 Hz; a run on the Pi's clock asks for 5 more a second, `STRIP_POLL_MS` 200 ms, so about 15 a
+  second – the rate the figures of a Pi-clock run below were measured at, when the interval was 200 ms and the extra poll 100 ms; a run on the browser's clock has only the regular poll: its figures
+  were measured at 5 reports a second and not again at 10), the camera's picture is late by an unknown time and the network jitters –
   10 ms is 0.5 mm at 50 mm/s – so `PositionTrack` (a line through the nearest reports at the time a picture was *first seen*,
   `FrameWatch` on every screen frame; lag `stripLag`, learned from the strips with `lagFromCorrections`) is only the first guess, and
   `solveStripSteps` places the pictures by what they show: each is registered (`registerShift`: normalised correlation of grey windows
@@ -1247,7 +1496,7 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   in strips with a lag of 0.3 s ± 40 ms and holds each dot to where a scan by stops puts it, in both directions, ends a scan by cancel and
   by PAUSE, and gives up on a board out of focus. **Measured on the simulator** (stock LowRider values): the time model
   (`scanEstimate`: trapezoid times with the machine's acceleration, one rule for both ways) reproduces a scan by stops of the demo's
-  725 × 290 mm area to 2 % (202 s against 198 s – measured BEFORE the scale probe; the estimate now adds the probe's stops, and that sum was held only on `restwait.spec`'s 8-picture scan: 30.4 s promised against 27.6 s taken, 10.1 % over, tablet, one run – the gate is 15 % and does not tell the estimator's 0.8 s from none – `scanScale.test.ts` recomputes the sum with the seconds passed in, the app's `PROBE_ESTIMATOR_SECONDS` is pinned by no test; the big area was not measured again); in strips it forecasts about ×1.5 at "Normal", ×2 at "Schnell" there, nothing at
+  725 × 290 mm area to 2 % (202 s against 198 s – measured BEFORE the scale probe; the estimate now adds the probe's stops, and that sum was held only on `restwait.spec`'s 8-picture scan: 29.9 s promised against 27.2 s taken, 9.9 % over, tablet, one run at the 10 Hz report rhythm (30.4 s against 27.6 s, 10.1 %, at 5 Hz) – the gate is 15 % and does not tell the estimator's 0.8 s from none – `scanScale.test.ts` recomputes the sum with the seconds passed in, the app's `PROBE_ESTIMATOR_SECONDS` is pinned by no test; the big area was not measured again, and its 202 s against 198 s is of the 5 Hz rhythm – the estimate has been 0.1 s per stop shorter since); in strips it forecasts about ×1.5 at "Normal", ×2 at "Schnell" there, nothing at
   "Sanft" or for areas under about 300 × 300 mm. **What the code cannot do and the tests cannot show (one list):** a table that
   repeats itself with a pitch the clock's error can cover (a pattern of about 10 mm or less seen through a search of ±5 mm) – one
   picture off by a period is placed a period away, and both chains agree, because they share the clock; a plain board with no
@@ -1265,8 +1514,8 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   close; `e2e/strips.spec.ts` looks every 10 ms at how many simulated streams are open, `lowriderMap.streams()`; `lib/mjpeg.ts`, `lib/frameStamp.ts`) instead of the page's `FrameWatch`
   sampling – during the run only bytes and stamps are copied, `pickStripFrames` chooses the pictures after it (those inside the span of the
   `Jog` reports with the lag allowed for, ≥ 3 mm from the start, `MAX_STRIP_PICTURES`) and `decodeStamped` makes pixels of them one at a
-  time with `turn()` in between; the status is asked for every `STRIP_POLL_MS` (100 ms) on top of the regular poll (`useMachine.pollStatus`,
-  only a `?`) for the run only. Everything after that – anchors at rest, `registerShift`, `solveStripSteps`, the give-up gate, the
+  time with `turn()` in between; the status is asked for every `STRIP_POLL_MS` (200 ms) on top of the regular poll (100 ms; `useMachine.pollStatus`,
+  only a `?`) for the run only – 10 + 5 keeps the 15 reports a second a run always had, where 100 on top of 100 would ask a Jackpot 20 times a second, a load nobody measured. Everything after that – anchors at rest, `registerShift`, `solveStripSteps`, the give-up gate, the
   refill by stops – is unchanged. **`browser` is the old path and its code did not change** (`browserCollector` is the moved sampler).
   The Pi's clock is used only if the reports carry a stamp (`relay`), the camera is a stream of the Pi (`device`), the stamped stream opened
   and gave a picture (`stream`, with the failure code in `clockDetail` – never an address) **and** one picture of it can be made into pixels by this
@@ -1314,7 +1563,7 @@ V=…`); the login of an address ends at its **last** `@`; a name counts as a wo
   and which ustreamer version the Pi runs – `docs/scan.md` gives the two commands that tell. **Not told apart:** a stream whose first picture decodes and
   whose later ones do not (the probe then gets few pictures and sets `stripsBad`, as for a table with nothing to fit by) – only the picture the choice decodes is checked.
 - **The wait at a stop is adaptive – where the pictures give evidence** (scan by stops, `stopAt` in `scanArea`; pure `lib/calm.ts`, `store/restWait.ts`
-  `RestWaiter`/`Eye`): the picture is taken once the reports (`positionCalm`: two Idle reports within 0.02 mm) *and* the picture are calm, not after
+  `RestWaiter`/`Eye`): the picture is taken once the reports (`positionCalm`: three Idle reports within 0.02 mm – `REPORTS` = ceil(200 / `STATUS_INTERVAL_MS`) + 1, the same 200 ms of standing still that two reports 200 ms apart were) *and* the picture are calm, not after
   `settleMs + FRAME_LAG_MS`. **Evidence rule – all of it, else the fixed pause exactly as before:** the picture is looked at every 25 ms at its own
   resolution (five 48 px patches, block-averaged); only a **new frame** counts (it differs at all from the one before – a sensor has noise, a re-shown
   or stalled picture is identical, so a camera without noise, the simulator's default, is no evidence); the move must have shown in the pictures
