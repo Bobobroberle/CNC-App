@@ -106,13 +106,12 @@ import {
   type TabValue,
 } from '../lib/camTabs';
 import {
-  addGroups,
   everything,
-  groupsInRect,
   groupsOf,
   invertGroups,
   normalise,
   pruneSelection,
+  rectSelection,
   toggleGroup,
 } from '../lib/camSelect';
 import { cutPlaces, movedSeqs, rankOf, type CutPlace } from '../lib/camOrder';
@@ -347,24 +346,17 @@ interface CamStore {
   /** What the arranging acts on */
   selected: Selection;
   /**
-   * "Mehrfachauswahl" is on: a tap on a part takes its group into the selection or lets go of it, and a
-   * tap beside everything keeps the selection. A mode of the screen, not a step of the drawing.
+   * "Hand" is on: a finger or the mouse dragged anywhere on the table moves the view (a tap still selects). A mode of
+   * the screen like `measure` – no step of the drawing – and it is off when the drawing is closed; it ends "Messen".
    */
-  multi: boolean;
-  setMulti(on: boolean): void;
-  /**
-   * "Rahmen aufziehen" is on: a finger or the mouse drawn across the table draws a rectangle that takes the
-   * parts it touches on release. A mode of the screen like `multi` – not a step of the drawing – and it is
-   * off when the drawing is closed. It adds to the selection like `multi` does (or Shift/Ctrl held).
-   */
-  marquee: boolean;
-  setMarquee(on: boolean): void;
+  hand: boolean;
+  setHand(on: boolean): void;
   /**
    * "Messen" is on: a tap on the table sets the point A, the next one the point B (a third starts again), and
-   * the distance between them is read off – a mode of the screen like `multi` and `marquee`, never a step of the
-   * drawing: nothing is selected, changed or remembered by it. It clashes with the three modes that give a tap
-   * or a drag another meaning, so it ends them when it starts and any of them ends it; it is off when the
-   * drawing is closed.
+   * the distance between them is read off – a mode of the screen like `hand`, never a step of the
+   * drawing: nothing is selected, changed or remembered by it. It clashes with the modes that give a tap
+   * or a drag another meaning (the hand, putting tabs by hand), so it ends them when it starts and any of them ends it; it
+   * is off when the drawing is closed.
    */
   measure: boolean;
   /** The two points of the measurement, work mm – places on the table, not fastened to any part */
@@ -560,13 +552,12 @@ interface CamStore {
    */
   toggleSelect(group: number): void;
   /**
-   * A finger on the drawing at a work point: selects what lies there – for a
-   * tap also the shape it is inside of, for taking hold (`inside` false) only
-   * what has a line under the finger. What is selected already stays selected
-   * (everything, or the several that are picked: a finger on one takes them all);
-   * with "Mehrfachauswahl" on, a tap on a part takes it in or lets go of it.
-   * Returns whether there was something. `additive` is Shift or Ctrl held on a computer: the tap
-   * behaves as with "Mehrfachauswahl" on, without touching the switch.
+   * A tap on the drawing at a work point: selects what lies there – also the shape it is inside of
+   * (`inside`; false: only what has a line under the finger). What is selected already stays selected
+   * (everything, or the several that are picked: a tap on one of them keeps them all). Returns whether
+   * there was something. `additive` is Shift or Ctrl held on a computer: the tap takes the part in or
+   * lets go of it, the rest of the selection stays. Taking hold of a part to move it never goes through here:
+   * a press selects nothing, only a part that is selected already takes hold (`lib/camPress.ts`).
    */
   pick(
     point: { x: number; y: number },
@@ -1452,8 +1443,7 @@ export const useCam = create<CamStore>((set, get) => {
     toolNotes: [],
     selected: null,
     revealTick: 0,
-    multi: false,
-    marquee: false,
+    hand: false,
     measure: false,
     measured: NOTHING_MEASURED,
     ahead: false,
@@ -1478,8 +1468,7 @@ export const useCam = create<CamStore>((set, get) => {
         flipNotes: [],
         toolNotes: [],
         selected: null,
-        multi: false,
-        marquee: false,
+        hand: false,
         measure: false,
         measured: NOTHING_MEASURED,
         tabsOpen: null,
@@ -2025,18 +2014,15 @@ export const useCam = create<CamStore>((set, get) => {
       });
     },
     closeTabs: () => set({ tabsOpen: null, placing: null }),
-    // A tap that takes a part in or out and a drag that draws a frame are other uses of the finger than measuring
-    setMulti: (multi) =>
-      set(multi ? { multi, measure: false, measured: NOTHING_MEASURED } : { multi }),
-    setMarquee: (marquee) =>
-      set(marquee ? { marquee, measure: false, measured: NOTHING_MEASURED } : { marquee }),
+    // A drag that moves the view is another use of the finger than measuring
+    setHand: (hand) => set(hand ? { hand, measure: false, measured: NOTHING_MEASURED } : { hand }),
     // Measuring takes the finger for itself: the modes that give a tap or a drag another meaning end, and the
     // tabs that were being put by hand with them; ending it takes the points away (they are places on the table
     // that nothing keeps in step with the drawing)
     setMeasure: (measure) =>
       set(
         measure
-          ? { measure, multi: false, marquee: false, placing: null, measured: NOTHING_MEASURED }
+          ? { measure, hand: false, placing: null, measured: NOTHING_MEASURED }
           : { measure, measured: NOTHING_MEASURED },
       ),
     measurePoint(p) {
@@ -2073,9 +2059,9 @@ export const useCam = create<CamStore>((set, get) => {
     selectRect(rect, add) {
       const { project, selected } = get();
       if (!project) return;
-      const found = groupsInRect(project.items, rect);
       lastField = null;
-      set({ selected: add ? addGroups(selected, found, project.items) : normalise(found) });
+      // (the table shows the same `found` as the hits while the frame is drawn: one function, `rectSelection`)
+      set({ selected: rectSelection(selected, project.items, rect, add).selection });
     },
     selectAll() {
       get().select('all');
@@ -2094,11 +2080,9 @@ export const useCam = create<CamStore>((set, get) => {
     },
     pick(point, tolerance, inside = true, additive = false) {
       const { project, selected } = get();
-      // The switch and the keys are the one way: Shift or Ctrl on a tap does what the switch does
-      const multi = get().multi || additive;
       const hit = project && itemAt(project.items, point, tolerance, inside);
       if (!hit) return false;
-      if (multi) {
+      if (additive) {
         lastField = null;
         set({ selected: toggleGroup(selected, hit.group, project.items) });
       } else if (!isSelected(hit, selected)) {

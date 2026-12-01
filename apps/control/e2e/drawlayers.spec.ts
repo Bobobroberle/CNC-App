@@ -189,13 +189,46 @@ const topEdge = (col: number, row: number) => ({ x: col * 60 + 25, y: row * 30 +
  * Drags from a place by (dx, dy) px with the mouse and lets go at rest – a finger that stops before it lifts carries
  * the view on with no momentum, so two pages end at the same place
  */
-async function dragFrom(page: Page, from: { x: number; y: number }, dx: number, dy: number) {
+async function dragFrom(
+  page: Page,
+  from: { x: number; y: number },
+  dx: number,
+  dy: number,
+  button: 'left' | 'middle' = 'left',
+) {
   await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
+  await page.mouse.down({ button });
   for (let i = 1; i <= 12; i++)
     await page.mouse.move(from.x + (dx * i) / 12, from.y + (dy * i) / 12);
   await page.waitForTimeout(250);
-  await page.mouse.up();
+  await page.mouse.up({ button });
+}
+
+/** Where the view lies: its scale and the place of its origin on the screen (CSS px) */
+const viewOf = async (page: Page) =>
+  ((await page.getByTestId('table-view').getAttribute('data-view')) ?? '').split(',').map(Number);
+
+/**
+ * Pans the view by (dx, dy) px with the MIDDLE button of the mouse: on the table of the drawing a press with the main button
+ * draws a frame (on empty table it moves nothing), so only the middle button, two fingers, the wheel and the hand move the
+ * view there. Fails where the view did not go by that – the cases that pan to compare two pictures must not compare two
+ * views that never moved. The pan starts where the pointer leaves the 4 px tap slop, at the first of the 12 steps, so the view
+ * goes 11/12 of the way (measured: −55 and 36.6 for −60 and 40).
+ */
+async function pan(page: Page, from: { x: number; y: number }, dx: number, dy: number) {
+  const before = await viewOf(page);
+  await dragFrom(page, from, dx, dy, 'middle');
+  await restingTable(page);
+  const after = await viewOf(page);
+  expect(after[0], 'the scale stays').toBeCloseTo(before[0]!, 6);
+  expect(
+    Math.abs(after[1]! - before[1]! - (dx * 11) / 12),
+    'x: how far the view went',
+  ).toBeLessThan(1.5);
+  expect(
+    Math.abs(after[2]! - before[2]! - (dy * 11) / 12),
+    'y: how far the view went',
+  ).toBeLessThan(1.5);
 }
 
 test.describe('a big drawing painted from bitmaps', () => {
@@ -238,8 +271,7 @@ test.describe('a big drawing painted from bitmaps', () => {
     const box = (await page.getByTestId('stage-canvas').boundingBox())!;
     for (const p of [page, direct]) {
       // a pan from empty table above the drawing, 60 px to the left and 40 down – inside the margin of the bitmaps
-      await dragFrom(p, { x: box.x + box.width / 2, y: box.y + 12 }, -60, 40);
-      await restingTable(p);
+      await pan(p, { x: box.x + box.width / 2, y: box.y + 12 }, -60, 40);
       await p.waitForTimeout(500);
     }
     expect(await page.getByTestId('table-view').getAttribute('data-view')).toBe(
@@ -286,8 +318,7 @@ test.describe('a big drawing painted from bitmaps', () => {
     const verticesOfPan = async (p: Page) => {
       const box = (await p.getByTestId('stage-canvas').boundingBox())!;
       await p.evaluate(() => ((window as unknown as { __vertices: number }).__vertices = 0));
-      await dragFrom(p, { x: box.x + box.width / 2, y: box.y + 12 }, -80, 30);
-      await restingTable(p);
+      await pan(p, { x: box.x + box.width / 2, y: box.y + 12 }, -80, 30);
       await p.waitForTimeout(300);
       return p.evaluate(() => (window as unknown as { __vertices: number }).__vertices);
     };
@@ -319,10 +350,19 @@ test.describe('a big drawing painted from bitmaps', () => {
     // (a hidden plate has no tabs to tell)
     expect(before).toHaveLength(ROWS * COLUMNS - Math.floor((ROWS * COLUMNS) / 11));
     expect(before.some((m) => m.selected)).toBe(false);
-    // a finger on the line of a part that is not selected takes it: selects it and moves it
-    const spot = await tableSpot(page, topEdge(4, 5));
-    // dragged 25 px to the right: one part has moved, all others stand
+    // a TAP on the line of a part selects it (a press alone would draw a frame and move nothing) – the rest of the drawing is
+    // painted from bitmaps, and the selection's own shapes straight, so both bitmaps are made anew and the picture rests again
     const g = await restingTable(page);
+    const top = await tableSpot(page, topEdge(4, 5));
+    await page.mouse.click(top.x, top.y);
+    await expect.poll(async () => (await marks()).filter((m) => m.selected).length).toBe(1);
+    await page.waitForTimeout(400);
+    expect(await restingTable(page)).toEqual(g);
+    // then a finger on the SELECTED part takes it – a plate is 28 px on the screen here, a small selected part takes hold anywhere
+    // in its frame – at 12 mm from its left side, in the middle of its height: 22 px from the nearest handle (the corners and the
+    // middle of the top and bottom sides), where a handle reaches 8 px inside so small a frame – dragged 25 px to the right, the
+    // part has moved, all others stand
+    const spot = await tableSpot(page, { x: topEdge(4, 5).x - 13, y: topEdge(4, 5).y - 10 });
     // (Alt held: no snapping to the lines of the neighbours – 25 px is within the reach of two of them)
     await page.keyboard.down('Alt');
     await dragFrom(page, spot, 25, 0);
@@ -386,6 +426,7 @@ test.describe('the job on the table', () => {
     const near = (a: number, b: number, share = 0.01) => Math.abs(a - b) <= share * b;
     const box = (await page.getByTestId('stage-canvas').boundingBox())!;
     // a pan inside the margin: the bitmap is moved – what it holds is shown
+    const viewBefore = await viewOf(page);
     await page.mouse.move(box.x + box.width / 2, box.y + 12);
     await page.mouse.down();
     for (let i = 1; i <= 8; i++) {
@@ -394,6 +435,10 @@ test.describe('the job on the table', () => {
     await page.waitForTimeout(250);
     await page.mouse.up();
     await restingTable(page);
+    // (the view went – this table is not the drawing's: a press with the main button pans it – by 7/8 of the 30 and 20 px)
+    const viewAfter = await viewOf(page);
+    expect(Math.abs(viewAfter[1]! - viewBefore[1]! + (30 * 7) / 8)).toBeLessThan(1.5);
+    expect(Math.abs(viewAfter[2]! - viewBefore[2]! - (20 * 7) / 8)).toBeLessThan(1.5);
     await page.waitForTimeout(500);
     // (what lies at the edge of the view comes and goes by a few of a hundred)
     expect(near(await done(), finished, 0.03)).toBe(true);

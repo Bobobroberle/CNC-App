@@ -82,39 +82,31 @@ describe('selecting several things of the drawing', () => {
     expect(selected()).toEqual([a, c]);
   });
 
-  it('takes a tap on the table in or out while "Mehrfachauswahl" is on, and keeps the others otherwise', () => {
+  it('takes a tap on the table in or out with Shift or Ctrl held, and keeps the others otherwise', () => {
     // the bottom lines of the three parts
     const onA = { x: 5, y: 0 };
     const onB = { x: 40, y: 20 };
     const onC = { x: 115, y: 5 };
-    cam().setMulti(true);
-    expect(cam().pick(onA, 1)).toBe(true);
+    expect(cam().pick(onA, 1, true, true)).toBe(true);
     expect(selected()).toBe(a);
-    cam().pick(onB, 1);
-    cam().pick(onC, 1);
+    cam().pick(onB, 1, true, true);
+    cam().pick(onC, 1, true, true);
     expect(selected()).toEqual([a, b, c]);
-    cam().pick(onB, 1);
+    cam().pick(onB, 1, true, true);
     expect(selected()).toEqual([a, c]);
     // beside everything: nothing to pick
-    expect(cam().pick({ x: 70, y: 70 }, 1)).toBe(false);
+    expect(cam().pick({ x: 70, y: 70 }, 1, true, true)).toBe(false);
     expect(selected()).toEqual([a, c]);
     // inside a shape, a tap means the shape too
-    cam().pick({ x: 40, y: 25 }, 1);
+    cam().pick({ x: 40, y: 25 }, 1, true, true);
     expect(selected()).toEqual([a, b, c]);
 
-    // without it, a finger on a part of the set takes the set; on another part it takes that alone
-    cam().setMulti(false);
+    // without a key, a tap on a part of the set keeps the set; on another part it takes that alone
     cam().select([a, b]);
     expect(cam().pick(onA, 1, false)).toBe(true);
     expect(selected()).toEqual([a, b]);
     cam().pick(onC, 1, false);
     expect(selected()).toBe(c);
-    // and nothing happens to the mode when the selection goes
-    cam().setMulti(true);
-    cam().select(null);
-    expect(cam().multi).toBe(true);
-    cam().close();
-    expect(cam().multi).toBe(false);
   });
 });
 

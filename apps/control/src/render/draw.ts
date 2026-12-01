@@ -108,8 +108,14 @@ export interface Scene {
   drawingColored?: readonly ColoredOutline[];
   /** The letter of each coloured part, at its box: the letter is the carrier of the colour, the colour only the second */
   drawingLetters?: readonly ColorLetter[];
-  /** The frame a finger is drawing across the table ("Rahmen aufziehen"), work XY: dashed, in the selection colour */
+  /** The frame a finger is drawing across the table, work XY: dashed, in the selection colour */
   drawingMarquee?: Extent | null;
+  /**
+   * What that frame would take on release: the outline of those parts (one path, work XY), solid in the selection colour – the
+   * look they have once selected – and, beside the frame, how many they are (`drawingMarqueeLabel`)
+   */
+  drawingMarqueeHits?: Path2D | null;
+  drawingMarqueeLabel?: string | null;
   /** The lines a dragged part has snapped to, work XY: thin, dashed, in the selection colour – only while it is dragged */
   drawingGuides?: readonly SnapGuide[];
   /** The room from a dragged part to its neighbours, as dimension lines with their numbers – only while it is dragged */
@@ -591,6 +597,7 @@ export function drawTable(
     | 'drawingTabsGrip'
     | 'drawingStatic'
     | 'drawingMarquee'
+    | 'drawingMarqueeHits'
     | 'drawingGuides'
     | 'sections'
   >,
@@ -737,6 +744,13 @@ export function drawTable(
     ctx.setLineDash([px(6), px(4)]);
     ctx.strokeRect(...box(scene.drawingMarquee));
     ctx.setLineDash([]);
+    // The parts it would take, as they will look: over the frame's wash, solid and a little bolder than a part's own line
+    if (scene.drawingMarqueeHits) {
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = c.live;
+      ctx.lineWidth = px(2.5);
+      ctx.stroke(scene.drawingMarqueeHits);
+    }
   }
   drawLetters(ctx, vp, scene.drawingLetters, c);
   ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
@@ -1348,6 +1362,7 @@ export function drawOverlay(
   // Over the handles: a number that stands where a handle does (a gap of 0, at the middle of a side) must be read
   drawGaps(ctx, vp, scene, c);
   drawMeasure(ctx, vp, scene, c);
+  drawFrameCount(ctx, vp, scene, c);
 }
 
 /** The numbers on the drawing are set in the mono face (the bundled webfont: the table view loads it once) */
@@ -1452,6 +1467,24 @@ function drawGaps(
   }
   // What the rest of the overlay (and the next frame's table) expects
   ctx.lineCap = 'round';
+}
+
+/**
+ * How many parts the frame that is being drawn would take, in words, above the middle of its upper side – clear of the finger on
+ * a corner – and kept inside the picture. The words stay in the text colour.
+ */
+function drawFrameCount(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  scene: Pick<Scene, 'drawingMarquee' | 'drawingMarqueeLabel'>,
+  c: Colors,
+) {
+  const frame = scene.drawingMarquee;
+  const label = scene.drawingMarqueeLabel;
+  if (!frame || !label) return;
+  ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+  const [x, y] = worldToScreen(vp, (frame.minU + frame.maxU) / 2, frame.maxV);
+  tag(ctx, label, x, y - 18, vp, c, c.tool);
 }
 
 /**

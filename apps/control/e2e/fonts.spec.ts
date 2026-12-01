@@ -124,8 +124,10 @@ test('the block "Schrift" is the first thing of the card of a selected text – 
   await expect(block).toBeVisible();
   const blockTop = (await block.boundingBox())!.y;
   for (const later of [
-    cam.getByTestId('cam-multi'),
-    cam.getByTestId('cam-marquee'),
+    // (the one chip left, "Messen", and the sentence that says how several parts are taken – the chips "Mehrfach" and
+    // "Rahmen" are gone)
+    cam.getByTestId('cam-measure'),
+    cam.getByTestId('cam-frame-hint'),
     cam.getByRole('button', { name: 'Alles auswählen' }),
     cam.getByRole('button', { name: 'Duplizieren' }),
   ]) {

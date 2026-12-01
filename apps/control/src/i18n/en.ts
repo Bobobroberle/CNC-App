@@ -39,6 +39,15 @@ export const en: DictionaryShape = {
     zoomReset: 'Zoom {zoom}× – whole picture',
     wide: 'Wide view',
     wideHint: 'The stage across the full width. A tab on the rail brings the panel back.',
+    view: {
+      group: 'View of the table',
+      hand: 'Hand',
+      handHint: 'Hand: one finger or the mouse moves the view. A tap still selects.',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      noTable: 'The table is not on screen right now.',
+      handSeries: 'In the series flow one finger moves the view anyway.',
+    },
   },
   stageTools: {
     label: 'Tapping the table or the camera picture',
@@ -314,6 +323,16 @@ export const en: DictionaryShape = {
       light: 'Light',
     },
     hint: 'Dark for the workshop, light for bright light and reflections. The choice is remembered.',
+  },
+  oneFinger: {
+    title: 'One finger on empty table',
+    group: 'What one finger does on empty table',
+    frame: 'Draw a frame',
+    view: 'Move the view',
+    hintFrame: 'Draw a frame: dragging draws a frame that selects what it touches.',
+    hintView: 'Move the view: dragging moves the view, a tap still selects.',
+    always:
+      'Two fingers, the mouse wheel, the middle mouse button and the buttons of the view always pan and zoom the view, whatever is chosen here. The choice applies to the drawing on this device and is remembered.',
   },
   abort: {
     title: 'Abort the job?',
@@ -2504,6 +2523,10 @@ export const en: DictionaryShape = {
       size: '{w} × {h} mm',
       angle: '{a}°',
       place: 'X {x} · Y {y}',
+      // what a frame being drawn would take (the count beside it on the table)
+      hitsNone: 'No part',
+      hitsOne: '1 part',
+      hitsMany: '{n} parts',
     },
     importFile: 'File (DXF, SVG)',
     project: {
@@ -2643,10 +2666,11 @@ export const en: DictionaryShape = {
       hint: 'To change a part, tap it on the table or in the list.',
       all: 'Select all',
       invert: 'Invert the selection',
-      multi: 'Multi-select',
-      multiShort: 'Multi',
-      multiHint:
-        'A tap on a part takes it into the selection or out of it again. A tap beside everything leaves the selection as it is. On a computer this also works without this switch: hold Shift or Ctrl and tap.',
+      frameTitle: 'Select several parts / frame',
+      frameHint: 'Dragging on empty table draws a frame.',
+      frameKeys: 'Shift/Ctrl adds.',
+      frameHintView: 'One finger on empty table moves the view (Settings → Machine).',
+      frameKeysView: 'Shift/Ctrl + drag draws a frame.',
       aids: 'Snapping and gaps',
       snap: 'Snap',
       snapHint:
@@ -2657,10 +2681,6 @@ export const en: DictionaryShape = {
       measureShort: 'Measure',
       measureHint:
         'A tap on the table sets point A, the next tap point B, a third starts over. The points snap to corners, edge middles and circle centres (Alt key: free) and can be moved. Nothing is selected or changed by it.',
-      marquee: 'Draw a frame',
-      marqueeShort: 'Frame',
-      marqueeHint:
-        'Drag across the table: on release every part the frame touches joins the selection. With "Multi-select" on, or with Shift or Ctrl held, they are added to the selection, otherwise they replace it. Nothing is moved by it. To move or zoom the view: two fingers or the mouse wheel.',
       parts: '{n} parts',
       partsOf: '{n} parts, {m} contours',
       groupOf: 'Group of {m} contours',
@@ -4080,8 +4100,11 @@ export const en: DictionaryShape = {
       camCopy: 'Copy and paste',
       camAll: 'Select everything',
       camDeselect: 'Let go of the selection',
-      camTapAdd: 'Take a part into the selection or out of it (without "Multi-select")',
-      camBandAdd: 'Draw a frame: add to the selection',
+      camTapAdd: 'Take a part into the selection or out of it',
+      camBandAdd: 'Draw a frame that adds to the selection',
+      camFrame: 'On empty table: draw a frame, it selects what it touches',
+      viewMiddle: 'Move the view (on any table)',
+      viewWheel: 'Zoom the view in and out (on a trackpad also the two-finger pinch)',
       camSnapOff: 'Drag a part without snapping (Snap off for this drag)',
       jogXY: 'Move X and Y',
       jogZ: 'Raise and lower Z',
@@ -4101,6 +4124,8 @@ export const en: DictionaryShape = {
       space: 'Space',
       pageDown: 'Page ↓',
       wheel: 'Mouse wheel (button held)',
+      scroll: 'Mouse wheel',
+      middle: 'Middle mouse button',
       tap: 'Tap',
       drag: 'Drag',
     },
@@ -4239,10 +4264,10 @@ export const en: DictionaryShape = {
       camDone:
         'generate gcode, create g-code, generate, hand over, done, export, save as nc, download, post processor, compute toolpath',
       camUndo: 'undo, back, redo, repeat, last step back, deleted by mistake',
-      camMulti:
-        'multi-select, select several, several parts, extend the selection, mark several, tap several, shift click, ctrl click, shift tap, ctrl tap, multiple selection, mehrfachauswahl, umschalt tipp, illustrator',
-      camMarquee:
-        'draw a frame, rubber band, marquee, selection frame, drag a rectangle, lasso, select several with one drag, box select, rahmen aufziehen, auswahlrahmen',
+      camFrame:
+        'select several parts, frame, draw a frame, selection frame, rubber band, marquee, drag a rectangle, lasso, select several with one drag, box select, multi-select, select several, several parts, extend the selection, mark several, tap several, shift click, ctrl click, shift tap, ctrl tap, multiple selection, mehrfachauswahl, rahmen aufziehen, auswahlrahmen, umschalt tipp, illustrator',
+      oneFinger:
+        'one finger, finger on empty table, move the view, finger moves the view, finger draws a frame, swipe, pan, drag with one finger, frame or view, touch, tablet, ipad, ein finger, rahmen ziehen, ansicht schieben',
       camSnap:
         'snap, snapping, magnet, guides, smart guides, align while dragging, align to edge, align to middle, align to stock, alt key, option key, without snapping, fangen, einrasten, hilfslinie',
       camGaps:
@@ -4253,6 +4278,10 @@ export const en: DictionaryShape = {
         'hide part, hide, eye, eye icon, invisible, do not cut, leave a part out, visibility, ausblenden, auge, verstecken',
       camShowAll:
         'show all, unhide, show hidden parts, make everything visible, hidden parts, eye, alle einblenden, einblenden',
+      camHand:
+        'hand, hand tool, pan tool, pan mode, hand mode, grab, grab tool, grabber, grabbing hand, pan, panning, drag the table, scroll the table, handwerkzeug, greifen, verschieben',
+      camZoom:
+        'zoom, zoom in, zoom out, magnify, magnifier, magnifying glass, enlarge, shrink, bigger, smaller, closer, further away, plus, minus, plus minus, zoom plus, zoom minus, zoom buttons, zoomen, vergrößern, verkleinern, lupe',
       camSelectAll:
         'select all, mark everything, all parts, whole drawing, ctrl a, select everything',
       camInvert:

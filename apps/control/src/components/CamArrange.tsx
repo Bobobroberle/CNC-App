@@ -43,9 +43,9 @@ const SPREADS: { axis: Axis; mode: Spread; icon: IconName }[] = [
 ];
 
 /**
- * One of the three modes of the selection as a chip: the box with its tick (a state is never the colour alone), a short
- * word and the whole row as the 48 px target. The accessible name of the box is the full one – it contains the visible
- * word (WCAG 2.5.3) – and `title` says it to the mouse.
+ * A mode of the screen as a chip: the box with its tick (a state is never the colour alone), a short word and the
+ * whole row as the 48 px target. The accessible name of the box is the full one – it contains the visible word
+ * (WCAG 2.5.3) – and `title` says it to the mouse.
  */
 function ModeChip({
   find,
@@ -80,7 +80,8 @@ function ModeChip({
 /**
  * What "Messen" says under the chips: a tap on the table sets the point A, the next one B, a third starts again; the
  * distance, ΔX, ΔY and the angle stand on the picture and here. Nothing is selected, changed or remembered by it. A
- * mode of the screen like the two others – it ends them (they give a tap or a drag another meaning) and they end it.
+ * mode of the screen: it ends the hand tool and putting tabs by hand (they give a tap or a drag another meaning) and
+ * they end it.
  */
 function MeasureResult() {
   const measure = useCam((s) => s.measure);
@@ -130,40 +131,38 @@ function MeasureResult() {
 }
 
 /**
- * The three modes of the screen, side by side as chips, and under them – never in the row, so no chip moves when a
- * hint comes – what the mode that is on says:
- * - "Mehrfachauswahl": while it is on, a tap on a part – on the table – takes it into the selection or lets go of it,
- *   and a tap beside everything keeps the selection. Without it a tap picks one part alone; the checkboxes of the
- *   list work either way.
- * - "Rahmen aufziehen": while it is on, a drag across the table draws a rectangle that takes the parts it touches
- *   into the selection on release – nothing in the drawing moves meanwhile. It adds to the selection where
- *   "Mehrfachauswahl" is on (or Shift/Ctrl is held), otherwise it replaces it. The two combine: Mehrfachauswahl says
- *   what a tap and a rectangle do to the set, the rectangle says what a drag does.
- * - "Messen": see `MeasureResult`.
+ * What selecting several parts is, said in one calm sentence – no switch any more: a tap selects a part, a drag from
+ * empty table (or inside a shape, or from a part that is not selected) draws a frame that takes what it touches, and
+ * Shift/Ctrl adds on a computer. It is the one thing in this block that is always there (its words follow the device
+ * setting `useUi.oneFinger`, which is changed under Einstellungen → Maschine, never under a finger here), so nothing
+ * below it moves when a mode comes or goes; the keys are said only where a keyboard is likely (`kbd-hint`).
+ * `data-find="cam-frame"` is the place the quick search leads to for "several parts / frame" and the last stop before
+ * the card that always is (`cam-draw`) in every chain of the card of the selection.
+ */
+function FrameHint() {
+  const how = useUi((s) => s.oneFinger);
+  const view = how === 'view';
+  return (
+    <p className="text-muted-foreground text-sm" data-find="cam-frame" data-testid="cam-frame-hint">
+      <span className="font-medium text-foreground">{t('cam.arrange.frameTitle')}.</span>{' '}
+      {t(view ? 'cam.arrange.frameHintView' : 'cam.arrange.frameHint')}{' '}
+      <span className="kbd-hint">
+        {t(view ? 'cam.arrange.frameKeysView' : 'cam.arrange.frameKeys')}
+      </span>
+    </p>
+  );
+}
+
+/**
+ * The mode of the screen that is left as a chip ("Messen") with, under the row – never in it, so no chip moves when a
+ * hint comes – the way to several parts (`FrameHint`) and what the mode says when it is on (`MeasureResult`).
+ * "Mehrfach" and "Rahmen" are gone: a tap selects, a drag on empty table draws a frame, Shift/Ctrl adds.
  */
 function ModeChips() {
-  const multi = useCam((s) => s.multi);
-  const marquee = useCam((s) => s.marquee);
   const measure = useCam((s) => s.measure);
   return (
     <div className="flex flex-col gap-2" data-testid="cam-modes">
       <div className="cam-modes">
-        <ModeChip
-          find="cam-multi"
-          testId="cam-multi"
-          checked={multi}
-          onChange={(on) => useCam.getState().setMulti(on)}
-          word={t('cam.arrange.multiShort')}
-          name={t('cam.arrange.multi')}
-        />
-        <ModeChip
-          find="cam-marquee"
-          testId="cam-marquee"
-          checked={marquee}
-          onChange={(on) => useCam.getState().setMarquee(on)}
-          word={t('cam.arrange.marqueeShort')}
-          name={t('cam.arrange.marquee')}
-        />
         <ModeChip
           find="cam-measure"
           testId="cam-measure"
@@ -173,16 +172,7 @@ function ModeChips() {
           name={t('cam.arrange.measure')}
         />
       </div>
-      {multi ? (
-        <p className="text-muted-foreground text-sm" data-testid="cam-multi-hint">
-          {t('cam.arrange.multiHint')}
-        </p>
-      ) : null}
-      {marquee ? (
-        <p className="text-muted-foreground text-sm" data-testid="cam-marquee-hint">
-          {t('cam.arrange.marqueeHint')}
-        </p>
-      ) : null}
+      <FrameHint />
       <MeasureResult />
     </div>
   );

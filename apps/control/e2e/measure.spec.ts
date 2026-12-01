@@ -299,34 +299,84 @@ test('a double tap whose first tap was a finger on a point – and whose second 
   expect(await measured(page)).toMatchObject({ a: { x: 60, y: 100 }, b: null });
 });
 
-test('the modes that give a tap another meaning end it – and it ends them', async ({ page }) => {
-  const { arrange, mode, tap } = await setup(page);
-  const multi = arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' });
-  const band = arrange.getByRole('checkbox', { name: 'Rahmen aufziehen' });
+test('the modes that give a tap or a drag another meaning end one another: Messen, the Hand and putting tabs by hand', async ({
+  page,
+}) => {
+  const { cam, arrange, mode, tap } = await setup(page);
+  const hand = page.getByTestId('view-cluster').getByRole('button', { name: 'Hand', exact: true });
+  const place = cam.getByTestId('cam-tabs').getByRole('button', { name: 'Stege setzen' });
+  const placing = () => table(page).getAttribute('data-drawing-placing');
+
+  // The Hand ends measuring – and takes its points away
   await mode.check();
   await tap(1, 1);
   await expect.poll(() => measured(page)).not.toBeNull();
-  // Each of the two ends measuring, and takes its points away
-  await multi.check();
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  await hand.click();
+  await expect(hand).toHaveAttribute('aria-pressed', 'true');
   await expect(mode).not.toBeChecked();
   expect(await measured(page)).toBeNull();
-  await multi.uncheck();
+  await expect(arrange.getByTestId('cam-measure-hint')).toHaveCount(0);
+  await expect(arrange.getByTestId('cam-measure-result')).toHaveCount(0);
+  // Measuring ends the Hand, and starts without the points of before
   await mode.check();
-  await expect(multi).not.toBeChecked();
-  await band.check();
-  await expect(mode).not.toBeChecked();
-  await mode.check();
-  await expect(band).not.toBeChecked();
-  // Measuring does not stop the view from panning: a drag beside the points moves it
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  expect(await measured(page)).toBeNull();
+  await expect(arrange.getByTestId('cam-measure-hint')).toBeVisible();
+  // (it measures: the hand is off, a tap sets A again)
+  await tap(1, 1);
+  await expect.poll(async () => (await measured(page))?.a).toEqual({ x: 0, y: 0 });
+
+  // Measuring does not stop the view from panning – and draws no frame: a drag beside the points moves the view…
   const before = (await restingTable(page)).originX;
   const from = await tableSpot(page, { x: 30, y: 60 });
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 60, from.y, { steps: 6 });
+  await expect(table(page)).not.toHaveAttribute('data-drawing-marquee');
   await page.mouse.up();
   await expect.poll(async () => (await tableGeometry(page)).originX).toBeGreaterThan(before + 20);
-  // …and a plate's line is no handle: nothing was moved, nothing selected
+  // …and so does one that starts on a plate's line: that line is no handle, and nothing is selected or moved
+  const panned = (await restingTable(page)).originX;
+  const line = await tableSpot(page, { x: 20, y: 0 });
+  expect(await onStage(page, line), 'the line of plate A is on the stage').toBe(true);
+  await page.mouse.move(line.x, line.y);
+  await page.mouse.down();
+  await page.mouse.move(line.x + 40, line.y - 20, { steps: 6 });
+  await expect(table(page)).not.toHaveAttribute('data-drawing-marquee');
+  await page.mouse.up();
+  await expect.poll(async () => (await tableGeometry(page)).originX).toBeGreaterThan(panned + 15);
   expect(await selected(page)).toBeNull();
+
+  // Putting tabs by hand ends measuring – the points go with it
+  await cam.getByTestId('cam-tabs-open').first().click();
+  await cam.getByTestId('cam-tabs').getByRole('button', { name: 'Von Hand' }).click();
+  await expect(mode).toBeChecked();
+  expect(await measured(page)).not.toBeNull();
+  await place.click();
+  await expect(place).toHaveAttribute('aria-pressed', 'true');
+  expect(await placing()).toBe('1');
+  await expect(mode).not.toBeChecked();
+  expect(await measured(page)).toBeNull();
+  // …and measuring ends putting tabs by hand
+  await mode.check();
+  await expect(place).toHaveAttribute('aria-pressed', 'false');
+  expect(await placing()).toBeNull();
+  await expect(mode).toBeChecked();
+  await tap(1, 1);
+  await expect.poll(() => measured(page)).not.toBeNull();
+
+  // The control for the drags above: with Messen off the same drag from the same spot draws a frame
+  await mode.uncheck();
+  expect(await measured(page)).toBeNull();
+  const start = await tableSpot(page, { x: 30, y: 60 });
+  const origin = (await restingTable(page)).originX;
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 60, start.y, { steps: 6 });
+  await expect.poll(() => table(page).getAttribute('data-drawing-marquee')).not.toBeNull();
+  await page.mouse.up();
+  expect((await tableGeometry(page)).originX).toBe(origin);
 });
 
 async function tableGeometry(page: Page) {

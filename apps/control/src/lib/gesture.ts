@@ -77,9 +77,9 @@ export interface Modifiers {
 }
 
 /**
- * Whether Shift or Ctrl is held: the computer's way to what a touch screen has a switch for, adding to what
- * is selected without "Mehrfachauswahl". (The mouse wheel's Ctrl – a trackpad pinch – is no part of this, and
- * neither is Alt, which turns snapping off.)
+ * Whether Shift or Ctrl is held: the computer's way to add to what is selected with a tap or a frame (a touch
+ * screen has the checkboxes of the list for it). (The mouse wheel's Ctrl – a trackpad pinch – is no part of this,
+ * and neither is Alt, which turns snapping off.)
  */
 export const additive = (modifiers?: Modifiers): boolean =>
   modifiers !== undefined && (modifiers.shift || modifiers.ctrl);
@@ -339,6 +339,8 @@ export class PanZoom {
   private lastTap: { p: Point; at: number; undo: (() => void) | void } | null = null;
   private frame: number | null = null;
   private glide: Spring | null = null;
+  /** Where the glide that is running ends */
+  private glideEnd: Transform | null = null;
 
   constructor(
     private readonly host: PanZoomHost,
@@ -355,6 +357,14 @@ export class PanZoom {
   /** Coasting, springing back or gliding */
   get animating(): boolean {
     return this.frame !== null || (this.glide?.running ?? false);
+  }
+
+  /**
+   * Where a glide in progress ends, or null where none runs: a button that zooms asks it, so two presses in quick
+   * succession add up (the second starts from where the first goes, not from where it has got to).
+   */
+  get gliding(): Transform | null {
+    return this.glide?.running ? this.glideEnd : null;
   }
 
   /** Stops every motion where it is. */
@@ -466,6 +476,7 @@ export class PanZoom {
       return;
     }
     const size = this.host.size();
+    this.glideEnd = target;
     this.glide = new Spring(
       0,
       (p) => this.host.write(blendTransform(from, target, p, size)),

@@ -32,8 +32,11 @@ export interface KeySpec {
 }
 
 export type ShortcutGroup = 'general' | 'machine' | 'view' | 'drawing' | 'drive';
-/** Where a key acts: everywhere, on the machine, in the drawing workspace, while the jog panel is open */
-export type ShortcutScope = 'global' | 'machine' | 'drawing' | 'drive';
+/**
+ * Where a key acts: everywhere, on the machine, in the drawing workspace, while the jog panel is open – or (`table`, only
+ * rows of the `pointer` kind) on any table picture, with the mouse
+ */
+export type ShortcutScope = 'global' | 'machine' | 'drawing' | 'drive' | 'table';
 /** What a machine key does */
 export type MachineKey = 'pause' | 'abort';
 
@@ -50,6 +53,8 @@ export type Cap =
   | 'pageDown'
   | 'space'
   | 'wheel'
+  | 'scroll'
+  | 'middle'
   | 'tap'
   | 'drag'
   | (string & {});
@@ -160,6 +165,27 @@ export const SHORTCUTS: readonly Shortcut[] = [
     runs: 'fit',
   },
   {
+    // The middle mouse button moves the view on every table, drawing or not (`usePanZoom`): no key, no tap
+    id: 'viewMiddle',
+    group: 'view',
+    scope: 'table',
+    label: 'find.keys.viewMiddle',
+    caps: [['middle', 'drag']],
+    keys: [],
+    pointer: true,
+  },
+  {
+    // The wheel zooms the view about the pointer on every table (a trackpad's pinch comes as a wheel with Ctrl); the
+    // wheel of the jog panel is another row, `jogWheel`, and counts only while the mouse button is held there
+    id: 'viewWheel',
+    group: 'view',
+    scope: 'table',
+    label: 'find.keys.viewWheel',
+    caps: [['scroll']],
+    keys: [],
+    pointer: true,
+  },
+  {
     id: 'camDelete',
     group: 'drawing',
     scope: 'drawing',
@@ -252,8 +278,20 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: [{ key: 'Escape' }],
   },
   {
-    // A tap on a part with Shift or Ctrl held takes it into the selection or out of it – "Mehrfachauswahl" without
-    // the switch (`additive` of `lib/gesture.ts`, read from the pointer event)
+    // A drag that starts on empty table – or inside a shape, or on a part that is not selected – draws a frame that
+    // takes what it touches on release and replaces the selection (`useUi.oneFinger` 'frame', the default; with 'view'
+    // such a drag moves the view and only the row below draws a frame)
+    id: 'camFrame',
+    group: 'drawing',
+    scope: 'drawing',
+    label: 'find.keys.camFrame',
+    caps: [['drag']],
+    keys: [],
+    pointer: true,
+  },
+  {
+    // A tap on a part with Shift or Ctrl held takes it into the selection or out of it (`additive` of `lib/gesture.ts`,
+    // read from the pointer event); a plain tap selects it alone
     id: 'camTapAdd',
     group: 'drawing',
     scope: 'drawing',
@@ -266,7 +304,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     pointer: true,
   },
   {
-    // With "Rahmen aufziehen" on, Shift or Ctrl held as the frame is started adds what it touches to the selection
+    // Shift or Ctrl held as a frame is started adds what it touches to the selection (also where one finger moves the view)
     id: 'camBandAdd',
     group: 'drawing',
     scope: 'drawing',

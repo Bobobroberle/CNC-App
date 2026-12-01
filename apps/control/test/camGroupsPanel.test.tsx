@@ -442,7 +442,7 @@ describe('the colours in the workspace', () => {
       expect(COMMANDS.find((c) => c.id === 'camColors')!.anchor).toEqual(['cam-colors', 'cam-how']);
       expect(COMMANDS.find((c) => c.id === 'camColor')!.anchor).toEqual([
         'cam-color',
-        'cam-multi',
+        'cam-frame',
         'cam-draw',
       ]);
       render(
@@ -453,7 +453,7 @@ describe('the colours in the workspace', () => {
       expect(document.querySelector('[data-find="cam-colors"]')).not.toBeNull();
       // with a selection the field of the colour is there; without, the chain ends in the card that always is
       expect(document.querySelector('[data-find="cam-color"]')).toBeNull();
-      expect(document.querySelector('[data-find="cam-multi"]')).not.toBeNull();
+      expect(document.querySelector('[data-find="cam-frame"]')).not.toBeNull();
       act(() => cam().select(items()[0]!.group));
       expect(document.querySelector('[data-find="cam-color"]')).not.toBeNull();
       // with nothing drawn: no fold, the card of the list is the end of the chain

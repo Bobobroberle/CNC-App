@@ -22,6 +22,7 @@ import {
   withRecent,
   type Situation,
 } from '../src/lib/commands';
+import { provideViewControl } from '../src/lib/viewControl';
 import { useCam } from '../src/store/cam';
 import { keyActs, runCommand, useFind } from '../src/store/find';
 import { useJob } from '../src/store/job';
@@ -346,6 +347,32 @@ describe('what the search may do', () => {
     useCam.getState().close();
   });
 
+  it('goes to the buttons over the table and presses none of them: the hand keeps its state, the view is not zoomed', () => {
+    const view = { zoomBy: vi.fn(), fit: vi.fn() };
+    const take = provideViewControl(view);
+    try {
+      for (const from of ['start', 'setup', 'settings'] as const) {
+        for (const hand of [false, true]) {
+          useUi.setState({ place: from, jogOpen: false });
+          useCam.getState().setHand(hand);
+          for (const id of ['camHand', 'camZoom']) {
+            runCommand(id);
+            expect(useUi.getState().place, `${from} ${id}`).toBe('cam');
+            // a switch is shown, never switched; a button is shown, never pressed
+            expect(useCam.getState().hand, `${from} ${id}`).toBe(hand);
+            useUi.setState({ place: from });
+          }
+        }
+      }
+      expect(view.zoomBy).not.toHaveBeenCalled();
+      expect(view.fit).not.toHaveBeenCalled();
+    } finally {
+      take();
+      useCam.getState().setHand(false);
+      useCam.getState().close();
+    }
+  });
+
   it('takes tools, the stage views and the jog panel out of the drawing workspace to Einrichten', () => {
     for (const id of ['toolGoto', 'toolClamp', 'jog', 'homing']) {
       runCommand('shapeRect');
@@ -545,6 +572,159 @@ describe('finding a function with another word', () => {
     expect(top('dxf')).toEqual(['draw', 'importFile']);
     expect(top('g54')).toContain('wcs');
     expect(top('fräser')).toContain('toolLibrary');
+  });
+
+  it('finds several parts and the frame by the words of the two switches that are gone, and the device setting for one finger', () => {
+    // "Mehrfach" and "Rahmen" were switches with an entry each: now there is one entry for the sentence that says how, and
+    // every word of both finds it – first
+    for (const word of [
+      'mehrfachauswahl',
+      'rahmen aufziehen',
+      'rahmen',
+      'auswahl rahmen',
+      'mehrere markieren',
+      'umschalt tipp',
+      'marquee',
+      'rubber band',
+      'multi-select',
+      'select several',
+      'shift klick',
+    ]) {
+      expect(first(word), word).toBe('camFrame');
+    }
+    expect(commandById('camMulti')).toBeUndefined();
+    expect(commandById('camMarquee')).toBeUndefined();
+    // the setting has its own words (and its own place: Einstellungen → Maschine)
+    for (const word of [
+      'ein finger',
+      'finger',
+      'ansicht schieben',
+      'one finger',
+      'move the view',
+    ]) {
+      expect(first(word), word).toBe('oneFinger');
+    }
+    expect(top('rahmen ziehen', 2)).toEqual(['camFrame', 'oneFinger']);
+    expect(placeOf(commandById('oneFinger')!)).toBe('Einstellungen · Maschine');
+    expect(placeOf(commandById('camFrame')!)).toBe('Zeichnen/CAM');
+    expect(titleOf(commandById('camFrame')!)).toBe('Mehrere Teile wählen / Rahmen');
+  });
+
+  it('leads the setting to its card in Einstellungen → Maschine and the frame to its sentence, with chains that end in the card that always is', () => {
+    const setting = commandById('oneFinger')!;
+    expect([setting.kind, setting.place, setting.view, setting.anchor]).toEqual([
+      'go',
+      'settings',
+      'machine',
+      ['one-finger'],
+    ]);
+    expect(commandById('camFrame')!.anchor).toEqual(['cam-frame', 'cam-draw']);
+    // no chain leads to a chip that is gone, and every chain of the card of the selection ends in `cam-draw`
+    for (const c of COMMANDS) {
+      expect(c.anchor, c.id).not.toContain('cam-multi');
+      expect(c.anchor, c.id).not.toContain('cam-marquee');
+      if (c.anchor.includes('cam-frame')) expect(c.anchor.at(-1), c.id).toBe('cam-draw');
+    }
+    expect(literal.has('cam-multi')).toBe(false);
+    expect(literal.has('cam-marquee')).toBe(false);
+    expect(literal.has('cam-frame')).toBe(true);
+    expect(literal.has('one-finger')).toBe(true);
+  });
+
+  it('finds the buttons over the table – Hand, and Vergrößern/Verkleinern – by their names and the words for them, and leaves the words of the one-finger setting to the setting', () => {
+    const hand = commandById('camHand')!;
+    const zoom = commandById('camZoom')!;
+    // the label each has on screen is the name of its button – the keys of the cluster, no second wording
+    expect([hand.title, zoom.title]).toEqual(['stage.view.hand', 'stage.view.zoomIn']);
+    expect([titleOf(hand), titleOf(zoom)]).toEqual(['Hand', 'Vergrößern']);
+    expect([placeOf(hand), placeOf(zoom)]).toEqual(['Zeichnen/CAM', 'Zeichnen/CAM']);
+    for (const word of [
+      'hand',
+      'Hand',
+      'handwerkzeug',
+      'hand tool',
+      'pan tool',
+      'greifen',
+      'grab',
+      'schwenken',
+      'bild verschieben',
+      'tisch verschieben',
+    ]) {
+      expect(first(word), word).toBe('camHand');
+    }
+    // (both buttons are found by the name of the other as far as it is the same thing: Verkleinern lies next to
+    // Vergrößern, and the row says Vergrößern)
+    for (const word of [
+      'vergrößern',
+      'vergroessern',
+      'verkleinern',
+      'zoomen',
+      'zoom in',
+      'zoom out',
+      'zoom plus',
+      'zoom minus',
+      'heranzoomen',
+      'lupe',
+      'minus',
+      'plus',
+      'magnify',
+      'enlarge',
+      'shrink',
+    ]) {
+      expect(first(word), word).toBe('camZoom');
+    }
+    // "zoom" alone is Einpassen's word too ("zoom zurück", "zoom reset"): it stays first, because from Einrichten it
+    // acts where the operator is, and the zoom buttons lead into the drawing workspace
+    expect(top('zoom', 2)).toEqual(['fit', 'camZoom']);
+    expect(first('zoom reset')).toBe('fit');
+    expect(first('zoom zurück')).toBe('fit');
+    // "pan" is the word of both the hand and the setting for one finger
+    expect(findCommands('pan tool').map((c) => c.id)).not.toContain('oneFinger');
+    expect(findCommands('pan').map((c) => c.id)).toEqual(
+      expect.arrayContaining(['camHand', 'oneFinger']),
+    );
+    // the words the one-finger setting is pinned on (above) still find it first: the hand has none of them
+    for (const word of [
+      'ein finger',
+      'finger',
+      'ansicht schieben',
+      'one finger',
+      'move the view',
+    ]) {
+      expect(first(word), word).toBe('oneFinger');
+    }
+  });
+
+  it('leads Hand and Vergrößern to their own buttons over the table: one anchor each, on the button, none on Verkleinern or the group', () => {
+    for (const [id, anchor] of [
+      ['camHand', 'view-hand'],
+      ['camZoom', 'view-zoom-in'],
+    ] as const) {
+      const c = commandById(id)!;
+      // in the drawing workspace (the cluster is there whenever it is open, also with nothing drawn): the chain is
+      // the button's own anchor, the way in is `openCam()`
+      expect([c.kind, c.place, c.view, c.on, c.tool, c.jog, c.needs, c.anchor], id).toEqual([
+        'go',
+        'cam',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        [anchor],
+      ]);
+      expect(literal.has(anchor), anchor).toBe(true);
+    }
+    // Verkleinern has no anchor of its own – the search shows Vergrößern, and a marked place without a command is a failure
+    expect(literal.has('view-zoom-out')).toBe(false);
+    // the cluster's file marks exactly three buttons: Hand, Vergrößern and Einpassen (the entry `fit`)
+    const cluster = read(join(COMPONENTS, 'ViewCluster.tsx'));
+    expect([...cluster.matchAll(/data-find="([a-z0-9-]+)"/g)].map((m) => m[1])).toEqual([
+      'view-hand',
+      'view-zoom-in',
+      'fit',
+    ]);
+    expect(commandById('fit')!.anchor).toEqual(['fit']);
   });
 
   it('finds the depth of a cut by the operator’s own word "Bearbeitungstiefe", in both languages, on the entries that lead to a depth field', () => {

@@ -1196,9 +1196,9 @@
 }
 
 /*
- * The three modes of the selection – "Mehrfachauswahl", "Rahmen aufziehen", "Messen" – as chips in one row: the box
- * with its tick (the state is never the colour alone), a short word, and the whole row is the 48 px target. The
- * accessible name of the box is the full one; the hint of a mode that is on stands below the row, never in it.
+ * The mode chips of the selection – "Messen" is the one that is left since the frame and the Mehrfachauswahl became
+ * gestures – in a row: the box with its tick (the state is never the colour alone), a short word, and the whole row is the
+ * 48 px target. The accessible name of the box is the full one; the hint of a mode that is on stands below the row, never in it.
  */
 .cam-modes {
   display: grid;
@@ -1208,7 +1208,7 @@
 
 .cam-chip {
   min-height: var(--target);
-  /* tight: three chips share the panel's width (about 111 px each at tablet size) and the word is never cut short */
+  /* tight: the chips share the panel's width (the grid has three columns; about 111 px each at tablet size) and the word is never cut short */
   padding: 0 0.25rem;
   justify-content: center;
   gap: 0.375rem;

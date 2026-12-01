@@ -8,6 +8,9 @@
 > im Code** (sechs Reiter, das CAM als eigener Bereich und dort nur das CAM mit der Statusleiste, keine Kette „Weiter“, keine
 > Taste dafür); **Stufe 3 (angedockte Hauptaktion) ist gebaut** – das Dock sitzt an den Karten, die eine Hauptaktion haben (siehe
 > `docs/umbau-guide.md`).
+>
+> Das CAM wird in Stufen zu einer CAD-artigen Bedienung umgebaut (`docs/cam-umbau-entscheidungen.md`). **Stufe 2 „Gesten“ des CAM-Umbaus ist gebaut:** §4, §5, §7 und §8 sagen, was sich
+> am Tisch des CAM ändert (Rahmen statt der Schalter „Mehrfach“ und „Rahmen“, vier feste Ansichtsknöpfe). Das Layout (Symbolspalte, feste Leiste, Zielgrößen 44/48 px) ist Stufe 3 des CAM-Umbaus und noch nicht hier.
 
 ---
 
@@ -124,7 +127,7 @@ Die klassischen Rollen (Bediener, Einrichter, Service, Admin) sind hier **Aufgab
 
 - **Statusleiste** auf jedem Screen identisch. **PAUSE** (Vorschub halten) oben rechts, nie verdeckt, nie deaktiviert, solange sich etwas bewegt.
 - **Kontext-Panel** einklappbar; die Visualisierung hat Vorrang.
-- **Aktionsleiste:** links sekundär (Jog), rechts die Primäraktion des Bereichs, **wo es eine gibt** („G-Code öffnen“ in Job, „Fräsen starten“/„Fortsetzen“ in Fräsen); Einrichten, Zeichnen/CAM, Service und Einstellungen haben keine. Im **Zeichnen/CAM** gibt es keine Aktionsleiste und keinen Jog-Knopf: dort ist nur das CAM zu sehen. Die Bühne zeigt dort nur den Tisch mit der Zeichnung (Einpassen und Großbild bleiben); keine Bühnenwerkzeuge, keine Kamera-Einblendung, keine Laufleiste. PAUSE und NOT-HALT, der Alarm und die kritische Meldung bleiben.
+- **Aktionsleiste:** links sekundär (Jog), rechts die Primäraktion des Bereichs, **wo es eine gibt** („G-Code öffnen“ in Job, „Fräsen starten“/„Fortsetzen“ in Fräsen); Einrichten, Zeichnen/CAM, Service und Einstellungen haben keine. Im **Zeichnen/CAM** gibt es keine Aktionsleiste und keinen Jog-Knopf: dort ist nur das CAM zu sehen. Die Bühne zeigt dort nur den Tisch mit der Zeichnung (Großbild bleibt im Kopf der Bühne, Einpassen steht als einer der vier Ansichtsknöpfe über dem Bild, §5); keine Bühnenwerkzeuge, keine Kamera-Einblendung, keine Laufleiste. PAUSE und NOT-HALT, der Alarm und die kritische Meldung bleiben.
 
 | Breite | Verhalten |
 |---|---|
@@ -142,6 +145,8 @@ Die klassischen Rollen (Bediener, Einrichter, Service, Admin) sind hier **Aufgab
 **Start** – Maschinenzustand groß; „Als Nächstes“-Karte mit genau einer Handlungsempfehlung (z. B. „Referenzfahrt nötig“, „Job ‚Schild‘ bei 62 % unterbrochen – fortsetzen“); aktueller/letzter Job mit Fortschritt; Werkzeug- und Materialstatus; letzte Meldung mit Handlungsbedarf; Schnellzugriffe: Neuer Job, Zuletzt verwendet, Jog, Referenzfahrt.
 
 **① Job** – Karten mit Bahnvorschau, Name, Werkstückmaßen, geschätzter Laufzeit. „Zuletzt verwendet“ oben, inklusive gemerktem Nullpunkt. Drag & Drop überall, mehrere Dateien gleichzeitig; leerer Zustand = Drop-Zone mit einem Satz Erklärung. Werkstück (Maße, Material) wird hier festgelegt und liefert die Grundlage für empfohlene Schnittwerte.
+
+**Zeichnen/CAM – der Tisch** – Ein Tipp wählt aus. Ein Zug von etwas, das kein gewähltes Teil und kein Griff ist (leere Fläche, das Innere einer Form, die Linie eines nicht gewählten Teils), zieht einen **Rahmen**: beim Ziehen zeigt der Tisch, welche Teile er beim Loslassen nähme, und ihre Zahl; beim Loslassen ersetzt er die Auswahl (Umschalt/Strg am Rechner: er fügt hinzu). Ein Druck wählt nichts – erst tippen, dann ziehen: nur ein gewähltes Teil oder ein Griff lässt sich fassen, und alles Gewählte wandert zusammen. Die Ansicht bewegen zwei Finger, das Mausrad, die mittlere Maustaste und **vier feste Knöpfe über dem Bild: Hand** (ein Finger schiebt die Ansicht, ein Tipp wählt weiter aus), **Vergrößern, Verkleinern, Einpassen**; ein Doppeltipp passt ein. Die Leertaste ist PAUSE und schiebt nichts. Wer den Rahmen am Finger nicht will, stellt je Gerät um: Einstellungen → Maschine → „Ein Finger auf leerer Fläche“ (Rahmen ziehen | Ansicht schieben). Am Touchscreen gibt es keinen Tipp, der ein einzelnes Teil zur Auswahl hinzufügt – dafür die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“. Messen und „Stege setzen“ haben ihre eigenen Regeln (dort zieht ein Finger keinen Rahmen, sondern schiebt die Ansicht).
 
 **② Werkzeuge** – Job-Werkzeuge in Reihenfolge: Typ-Icon, Ø, Schneidenlänge, Status ✓/⚠/✕. Bei Abweichung Alternativvorschlag mit einem Tap übernehmen. „Länge messen“ direkt in der Zeile. Ein als Messtaster markiertes Werkzeug **sperrt den Spindelstart** sichtbar.
 
@@ -233,6 +238,7 @@ Jede Meldung enthält **Bezeichnung · Ursache · Auswirkung · nächste Maßnah
 - 8-px-Raster; großzügige Abstände, klare Gruppierung, wenige Varianten.
 - Radius 8 px (Controls) / 12 px (Karten, Panels); Tiefe über Flächenhelligkeit statt Schatten.
 - Icons: **Lucide**, 24 px, **immer mit Label** – Ausnahmen nur Jog-Pfeile und Play/Pause.
+  - **Erste gebaute Nutzung einer Ausnahme, die der Betreiber nicht bestätigt hat** (Stufe 2 „Gesten“ des CAM-Umbaus): die vier Ansichtsknöpfe über dem CAM-Bild (Hand, Vergrößern, Verkleinern, Einpassen) tragen kein sichtbares Wort. Der Name steht als Beschriftung für Screenreader und als `title` – **sichtbar nur beim Hovern am Rechner; ein langes Drücken zeigt nichts (nicht gebaut), am Touchscreen nennt also nichts die vier Knöpfe sichtbar**, und der Satz des Hand-Knopfs, was er tut, steht ebenfalls nur im `title`. Das weicht auch von §8 ab („Keine Information nur per Hover“); eine Hinweiszeile für Berührung ist die Merkliste `cam-view4` und nicht gebaut. „Gedrückt“ zeigt sich nicht nur an der Farbe (Rahmen und gefülltes Symbol). Vorgesehen war die Ausnahme für die Zeichenwerkzeuge der Stufe 3, mit einer Hinweiszeile und einem Schalter „Beschriftungen zeigen“ (`docs/cam-umbau-entscheidungen.md`, „Offen“) – beides ist noch nicht gebaut. **Nicht als beschlossene Regel lesen:** lehnt der Betreiber die Ausnahme ab, ist an den Ansichtsknöpfen zuerst eine Beschriftung nachzuziehen.
 - Animation 150–200 ms, ease-out, rein funktional; `prefers-reduced-motion` respektieren.
 
 ---
@@ -240,9 +246,9 @@ Jede Meldung enthält **Bezeichnung · Ursache · Auswirkung · nächste Maßnah
 ## 8. Touch und Eingabegeräte
 
 - Touch-Ziele ≥ **48 px** (Desktop/Tablet), ≥ **56–64 px** an der Maschine; ≥ 8 px Abstand, kritische Aktionen ≥ 24 px voneinander getrennt.
-- Gesten sind nie die einzige Bedienmöglichkeit – jede Geste hat eine Schaltfläche als Alternative.
+- Gesten sind nie die einzige Bedienmöglichkeit – jede Geste hat eine Schaltfläche als Alternative. Am Tisch des CAM haben Zoomen, Schieben und Einpassen die vier Ansichtsknöpfe; der Rahmen hat die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“; das Verschieben eines Teils hat die Lagefelder der Karte.
 - Zahleneingabe per eigenem Numpad (±, Komma, Einheit), nie Systemtastatur. Schieber immer mit Wertanzeige und ± Tasten.
-- Keine Information nur per Hover.
+- Keine Information nur per Hover (die Namen der vier Ansichtsknöpfe im CAM verletzen das noch, §7).
 - Tastatur, Maus, Gamepad und USB-Handrad laufen über **eine gemeinsame Aktionsschicht** und sind gleichwertig.
 
 | Aktion | Taste |
@@ -253,6 +259,20 @@ Jede Meldung enthält **Bezeichnung · Ursache · Auswirkung · nächste Maßnah
 | Schrittweite | 1–5 |
 | Feinjog zuletzt bewegte Achse | Mausrad |
 | Kürzelübersicht | ? |
+
+**Tisch im Zeichnen/CAM** (Stufe 2 „Gesten“; die Reihenfolge, in der die App entscheidet, steht in `docs/cam-umbau-entscheidungen.md` und CLAUDE.md, „What a press takes“):
+
+| Eingabe | Wirkung |
+|---|---|
+| Tipp | wählt das Teil unter dem Finger; ein Tipp daneben lässt die Auswahl los; Umschalt/Strg + Tipp (Rechner) nimmt ein Teil hinzu oder heraus |
+| Ziehen auf leerer Fläche, in einer Form oder auf einem nicht gewählten Teil | Rahmen (Voreinstellung, je Gerät umstellbar auf „Ansicht schieben“); beim Loslassen ersetzt er die Auswahl, mit Umschalt/Strg fügt er hinzu |
+| Ziehen eines gewählten Teils an seiner Linie | verschiebt alles Gewählte (Fangen, Hilfslinien, Abstände); ein Griff ändert die Größe oder dreht |
+| Zwei Finger | zoomen und schieben die Ansicht; ein zweiter Finger lässt einen Rahmen los (war er noch nicht gezogen, zoomen beide Finger) |
+| Mausrad, Trackpad-Pinch | zoomt um den Zeiger |
+| Mittlere Maustaste ziehen | schiebt die Ansicht |
+| Doppeltipp | passt ein (aus der eingepassten Ansicht: zoomt auf die Stelle), auch auf der Linie eines Teils und auf einem Griff |
+| Knöpfe Hand · + · − · Einpassen | die Ansicht (Hand: ein Finger schiebt, ein Tipp wählt weiter aus) |
+| Leertaste | PAUSE – schiebt nie die Ansicht |
 
 ---
 

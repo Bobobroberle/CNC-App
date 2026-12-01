@@ -10,7 +10,11 @@ import {
 } from './helpers';
 
 /**
- * Several parts at once ("Mehrfachauswahl"), aligned, spread evenly and grouped – as in a drawing program.
+ * Several parts at once, aligned, spread evenly and grouped – as in a drawing program. There is no switch for taking
+ * several: a tap selects a part, Shift or Ctrl + tap takes it in or out, a press on a SELECTED part carries everything
+ * that is selected, and a press on anything else draws a frame (`lib/camPress.ts`, DESIGN.md §5); the boxes of the list's
+ * rows, "Alles auswählen" and "Auswahl umkehren" are the touch screen's way to a set. What a press takes in detail is
+ * `e2e/select.spec.ts`; here it is what the arranging needs of it, and the rows of the list that must stay under the finger.
  * Three plates, each its own thing, by hand (x from, y from, x to, y to):
  *   1: 0 0 40 20      2: 100 40 130 70      3: 60 100 110 110
  * together 0 0 130 110. The table shows the box of what is selected in `data-drawing-selected`.
@@ -19,6 +23,7 @@ import {
 const A = [0, 0, 40, 20];
 const B = [100, 40, 130, 70];
 const C = [60, 100, 110, 110];
+const AB = [0, 0, 130, 70];
 
 const selectedBox = async (page: Page) =>
   ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '')
@@ -70,10 +75,14 @@ test('picks parts with the boxes of the list, aligns and spreads them – each b
   const arrange = cam.getByTestId('cam-arrange');
   const undo = label(cam, 'Rückgängig');
 
-  // Nothing selected: the way to everything, and the mode for picking several
+  // Nothing selected: the way to everything, and the sentence that says how several parts are taken on the table –
+  // no switch for it any more (the chips "Mehrfachauswahl" and "Rahmen aufziehen" are gone, "Messen" is the one left)
   await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await expect(arrange.getByRole('button', { name: 'Alles auswählen', exact: true })).toBeVisible();
-  await expect(arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' })).not.toBeChecked();
+  await expect(arrange.getByTestId('cam-frame-hint')).toBeVisible();
+  await expect(arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' })).toHaveCount(0);
+  await expect(arrange.getByRole('checkbox', { name: 'Rahmen aufziehen' })).toHaveCount(0);
+  await expect(arrange.getByRole('checkbox', { name: 'Messen', exact: true })).toHaveCount(1);
 
   // The box of every row is a target for a finger, and takes its part in or out
   const target = (await cam.getByTestId('cam-pick').first().boundingBox())!;
@@ -219,7 +228,7 @@ test('inverts and selects everything, groups and takes apart – a group is one 
   await expect(tick(cam, 3)).not.toBeChecked();
 });
 
-test('"Mehrfachauswahl" on the table: a tap takes a part in or out, a tap beside keeps the set', async ({
+test('on the table: a tap selects a part, Shift or Ctrl takes parts in or out, a press on a part of the set carries the set – there is no switch', async ({
   page,
 }) => {
   const cam = await openDrawing(page);
@@ -231,49 +240,73 @@ test('"Mehrfachauswahl" on the table: a tap takes a part in or out, a tap beside
     expect(await onStage(page, at)).toBe(true);
     return at;
   };
-  const tap = async (x: number, y: number) => {
+  /** A tap as a hand makes it, keys held as given */
+  const tap = async (x: number, y: number, keys: string[] = []) => {
     const at = await spot(x, y);
     // not a double tap (which fits the view and takes the first tap back): a hand waits a moment
     await page.waitForTimeout(400);
+    for (const key of keys) await page.keyboard.down(key);
     await page.mouse.click(at.x, at.y);
+    for (const key of [...keys].reverse()) await page.keyboard.up(key);
   };
 
   await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await expect(table).not.toHaveAttribute('data-drawing-selected');
-  const multi = arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' });
-  await multi.check();
-  await expect(arrange.getByTestId('cam-multi-hint')).toBeVisible();
+  await expect(arrange.getByTestId('cam-frame-hint')).toBeVisible();
 
-  // Inside the plates a tap takes them in, one after the other
-  await tap(20, 10);
-  await expect.poll(() => selectedBox(page)).toEqual(A);
-  // A part that is the whole selection and small takes the finger inside its frame; lifted on the spot, the
-  // tap still lets go of it – and the next takes it in again
-  await tap(20, 10);
-  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  // A plain tap inside a plate selects it – alone: the one before is let go of
   await tap(20, 10);
   await expect.poll(() => selectedBox(page)).toEqual(A);
   await tap(115, 55);
-  await expect.poll(() => selectedBox(page)).toEqual([0, 0, 130, 70]);
+  await expect.poll(() => selectedBox(page)).toEqual(B);
+  await expect(tick(cam, 1)).not.toBeChecked();
+  await expect(tick(cam, 2)).toBeChecked();
+  // Shift takes a part in – inside it, one after the other – and the same Shift tap on it takes it out again
+  await tap(20, 10, ['Shift']);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
   await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
-  // A tap beside everything keeps the selection (and the mode)
+  await expect(tick(cam, 1)).toBeChecked();
+  await expect(tick(cam, 2)).toBeChecked();
+  await tap(20, 10, ['Shift']);
+  await expect.poll(() => selectedBox(page)).toEqual(B);
+  // A plain tap on what is selected leaves the selection as it is – and with one small part selected alone a press
+  // anywhere in its frame takes hold of it, which a Shift tap lifted on the spot answers by taking it out
+  await tap(20, 10);
+  await expect.poll(() => selectedBox(page)).toEqual(A);
+  await tap(20, 10);
+  await expect.poll(() => selectedBox(page)).toEqual(A);
+  await tap(20, 10, ['Shift']);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await tap(20, 10);
+  await expect.poll(() => selectedBox(page)).toEqual(A);
+  await tap(115, 55, ['Shift']);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  // A plain tap on a part of the set keeps the whole set (inside it, where the press is a frame that never moved, as
+  // on its line, where it takes hold)
+  await tap(115, 55);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  await tap(100, 55);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  // A tap beside everything: with Shift it keeps the set, plain it lets go of it
+  await tap(20, 85, ['Shift']);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
   await tap(20, 85);
-  await expect.poll(() => selectedBox(page)).toEqual([0, 0, 130, 70]);
-  await expect(multi).toBeChecked();
-  // A tap on the first one lets go of it
-  await tap(20, 10);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  // On a line it is the same, with Ctrl: this one is not in the set, so the tap takes it in; the next takes it out
+  await tap(115, 55);
   await expect.poll(() => selectedBox(page)).toEqual(B);
-  // On a line it is the same: this one is not in the set, so the tap takes it in; the next lets go of it
-  const line = await spot(20, 0);
-  await page.mouse.click(line.x, line.y);
-  await expect.poll(() => selectedBox(page)).toEqual([0, 0, 130, 70]);
-  await page.mouse.click(line.x, line.y);
+  await tap(20, 0, ['Control']);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  await tap(20, 0, ['Control']);
   await expect.poll(() => selectedBox(page)).toEqual(B);
+  await tap(20, 0, ['Control']);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
 
-  // A finger that takes one part carries the whole selection: both plates move together, their distance stays
-  await tap(20, 10);
+  // A press on a part of the set carries the whole selection: both plates move together, their distance stays
   const grab = await spot(100, 55);
   const to = { x: grab.x + 60, y: grab.y - 40 };
+  await page.waitForTimeout(400);
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 8 });
@@ -282,36 +315,53 @@ test('"Mehrfachauswahl" on the table: a tap takes a part in or out, a tap beside
   expect(moved[0]!).toBeGreaterThan(5);
   expect(moved[2]! - moved[0]!).toBeCloseTo(130, 1);
   expect(moved[3]! - moved[1]!).toBeCloseTo(70, 1);
-  // One step of undo brings both back, still selected
+  // One step of undo brings both back, still selected – and leaves a way forward (redo), which a new step would take
   await label(cam, 'Rückgängig').click();
-  await expect.poll(() => selectedBox(page)).toEqual([0, 0, 130, 70]);
-  // A finger that takes a part that is not in the set takes it in – and carries all of it
-  await tap(115, 55);
-  await expect.poll(() => selectedBox(page)).toEqual(A);
-  const other = await spot(100, 55);
-  await page.mouse.move(other.x, other.y);
-  await page.mouse.down();
-  await page.mouse.move(other.x + 40, other.y, { steps: 6 });
-  await page.mouse.up();
-  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
-  const carried = await rested(page, () => selectedBox(page));
-  expect(carried[2]! - carried[0]!).toBeCloseTo(130, 1);
-  await label(cam, 'Rückgängig').click();
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  const redo = label(cam, 'Wiederholen');
+  await expect(redo).toBeEnabled();
 
-  // Without the mode a tap picks one part alone, and a tap beside lets go
-  await multi.uncheck();
-  await expect(arrange.getByTestId('cam-multi-hint')).toHaveCount(0);
+  // A press on a part that is NOT in the set takes no hold of it: a frame is drawn from the line of the third plate, the
+  // plates stay where they are, no step of undo is made (the redo stays), and on release the frame's catch is what is
+  // selected – the set before is let go of
+  const from = await spot(85, 100);
+  const across = await spot(95, 106);
+  await page.waitForTimeout(400);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(across.x, across.y, { steps: 8 });
+  await expect(table).toHaveAttribute('data-drawing-marquee', /.+/);
+  await expect
+    .poll(async () => JSON.parse((await table.getAttribute('data-drawing-marquee-hits')) ?? '[]'))
+    .toHaveLength(1);
+  // (while the finger is down nothing is selected anew)
+  expect(await selectedBox(page)).toEqual(AB);
+  await page.mouse.up();
+  await expect.poll(() => selectedBox(page)).toEqual(C);
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await expect(redo).toBeEnabled();
+  expect(await parts(page)).toEqual([A, B, C]);
+  // The control that gives "no step" its meaning: a part that really is moved IS a step, and takes the redo away (the
+  // third plate is small, so a press inside its frame – clear of its handles – takes hold of it); one step back
+  await expect.poll(() => selectedBox(page)).toEqual(C);
+  const inside = await spot(72, 105);
+  await page.waitForTimeout(400);
+  await page.mouse.move(inside.x, inside.y);
+  await page.mouse.down();
+  await page.mouse.move(inside.x + 40, inside.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(redo).toBeDisabled();
+  await label(cam, 'Rückgängig').click();
+  expect(await parts(page)).toEqual([A, B, C]);
+
+  // The boxes of the list make a set too: a finger on one of its parts keeps it, a tap beside everything lets go
   await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
   await tick(cam, 2).click();
   await tick(cam, 3).click();
   await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
   await expect.poll(() => selectedBox(page)).toEqual([60, 40, 130, 110]);
-  const together = [60, 40, 130, 110];
-  // a set made by the boxes is kept by a finger on one of its parts, with the mode off too
-  const on = await spot(100, 55);
-  await page.mouse.click(on.x, on.y);
-  await expect.poll(() => selectedBox(page)).toEqual(together);
-  // and a tap beside everything lets go
+  await tap(100, 55);
+  await expect.poll(() => selectedBox(page)).toEqual([60, 40, 130, 110]);
   await tap(20, 85);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
 });
@@ -340,25 +390,56 @@ test('the steps of arranging go through undo, redo and the keys like any other',
   await expect(arrange.getByTestId('cam-selected')).toContainText('3 Teile');
 });
 
-test('a double tap fits the view and takes the first tap back – with "Mehrfachauswahl" too', async ({
+test('a double tap fits the view and takes the first tap back – also with Shift held, and on the line of a selected part', async ({
   page,
 }) => {
   const cam = await openDrawing(page);
   const arrange = cam.getByTestId('cam-arrange');
   await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
-  await arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' }).check();
   await tick(cam, 2).click();
   await expect.poll(() => selectedBox(page)).toEqual(B);
   const fitted = await restingTable(page);
-  // Two quick taps inside the first plate: it is not taken into the set, and the view comes closer
-  const at = await tableSpot(page, { x: 20, y: 10 });
-  expect(await onStage(page, at)).toBe(true);
-  await page.mouse.dblclick(at.x, at.y);
+  const doubleTap = async (work: { x: number; y: number }, keys: string[] = []) => {
+    const at = await tableSpot(page, work);
+    expect(await onStage(page, at)).toBe(true);
+    for (const key of keys) await page.keyboard.down(key);
+    await page.mouse.dblclick(at.x, at.y);
+    for (const key of [...keys].reverse()) await page.keyboard.up(key);
+  };
+  // Two quick taps inside the first plate: it is not selected (the first tap would have, the second takes it back),
+  // and the view comes closer
+  await doubleTap({ x: 20, y: 10 });
   await expect
     .poll(async () => (await tableGeometry(page)).scale)
     .toBeGreaterThan(fitted.scale * 1.2);
+  await restingTable(page);
   await expect.poll(() => selectedBox(page)).toEqual(B);
   await expect(arrange.getByTestId('cam-selected')).not.toContainText('2 Teile');
+
+  // Two quick taps with Shift held, where the first would have taken the plate INTO the set (the old "Mehrfachauswahl
+  // too"): it is not in the set, and the view goes back to the whole picture
+  await page.waitForTimeout(400);
+  await doubleTap({ x: 20, y: 10 }, ['Shift']);
+  await expect.poll(async () => (await tableGeometry(page)).scale).toBeCloseTo(fitted.scale, 1);
+  await restingTable(page);
+  await expect.poll(() => selectedBox(page)).toEqual(B);
+  await expect(arrange.getByTestId('cam-selected')).not.toContainText('2 Teile');
+
+  // On the line of a plate that IS selected a press takes hold of it: lifted on the spot it is a tap, and two of them are
+  // a double tap there too – the view comes closer, nothing has moved and the set is still the one selected (B's left
+  // edge, with A selected beside it: the middle of a side is the handle of a part that is selected alone)
+  await tick(cam, 1).click();
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  await page.waitForTimeout(400);
+  await doubleTap({ x: 100, y: 55 });
+  await expect
+    .poll(async () => (await tableGeometry(page)).scale)
+    .toBeGreaterThan(fitted.scale * 1.2);
+  await restingTable(page);
+  await expect.poll(() => selectedBox(page)).toEqual(AB);
+  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  // (and the second tap was no part of a step of undo: nothing was changed in the drawing)
+  expect(await parts(page)).toEqual([A, B, C]);
 });
 
 test('the header counts what the buttons count: the parts, and the contours where a group has several', async ({

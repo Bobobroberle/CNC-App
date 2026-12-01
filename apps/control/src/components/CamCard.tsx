@@ -234,7 +234,8 @@ export const ItemRow = memo(function ItemRow({ item, n }: { item: CamItem; n: nu
   return (
     <li className={`cam-row${selected ? ' selected' : ''}${hidden ? ' hidden-part' : ''}`}>
       <div className="cam-head" ref={head}>
-        {/* Takes the part's group into the selection or out of it – with or without "Mehrfachauswahl" */}
+        {/* Takes the part's group into the selection or out of it – the way to add to a selection by touch: a tap on the
+            table selects alone and a frame replaces it (Shift/Ctrl add, on a computer) */}
         <Label className="cam-pick" data-testid="cam-pick">
           <Checkbox checked={selected} aria-label={t('cam.pick', { n })} onCheckedChange={pick} />
         </Label>

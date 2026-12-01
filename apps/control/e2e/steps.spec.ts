@@ -623,7 +623,8 @@ test('the drawing workspace shows only the CAM and the status bar – and nothin
   // The status bar stays: PAUSE and NOT-HALT in sight.
   await expect(page.getByTestId('pause')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'NOT-HALT' })).toBeInViewport({ ratio: 1 });
-  // What is left of the stage: the table, Einpassen, Großbild.
+  // What is left of the stage: the table with the view cluster over it (Hand · + · − · Einpassen – the stage head's own
+  // Einpassen is gone in the CAM place), Großbild.
   await expect(page.getByTestId('table-view')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Einpassen' })).toBeVisible();
   await expect(page.getByTestId('stage-wide')).toBeVisible();

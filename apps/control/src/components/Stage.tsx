@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { useCamera } from '../store/camera';
 import { useJob, type ViewMode } from '../store/job';
-import { hasPicture, shellParts, useUi } from '../store/ui';
+import { CAM, hasPicture, shellParts, useUi } from '../store/ui';
 import { CameraView } from './CameraView';
 import { Icon } from './Icon';
 import { LiveInset } from './LiveInset';
@@ -10,6 +10,7 @@ import { MiniMap } from './MiniMap';
 import { Stage3D } from './Stage3D';
 import { TableView } from './TableView';
 import { StageDock, ToolStrip } from './ToolStrip';
+import { ViewCluster } from './ViewCluster';
 import { ZGauge } from './ZGauge';
 import { Button } from '../ui/button';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
@@ -34,6 +35,9 @@ export function Stage({ monitor = false }: { monitor?: boolean }) {
   const tools = useUi((s) => monitor || shellParts(s.place).stageTools);
   const chosen = useJob((s) => s.view);
   const view: ViewMode = tools ? chosen : 'table';
+  // In the drawing workspace the table's view has fixed buttons over the picture (Hand, Plus, Minus, Einpassen): the
+  // stage head's own "Einpassen" is one of them there, never a second one beside it
+  const cluster = useUi((s) => !monitor && s.place === CAM);
   const showView = useJob((s) => s.setView);
   // A view chosen by hand in a step is that step's view from then on.
   const setView = (mode: ViewMode) => {
@@ -87,7 +91,7 @@ export function Stage({ monitor = false }: { monitor?: boolean }) {
           ) : null}
           <div className="stage-options">
             {/* Only what does something in this mode. */}
-            {view !== 'camera' ? (
+            {view !== 'camera' && !cluster ? (
               <Button
                 variant="outline"
                 data-find="fit"
@@ -136,6 +140,7 @@ export function Stage({ monitor = false }: { monitor?: boolean }) {
           {view === 'table' ? (
             <TableView follow={follow && tools} onPan={() => setFollow(false)} />
           ) : null}
+          {view === 'table' && cluster ? <ViewCluster /> : null}
           {view === '3d' ? <Stage3D /> : null}
           {view === 'camera' ? <CameraView /> : null}
           {/* One inset, always the other view: a tap swaps table and camera. */}

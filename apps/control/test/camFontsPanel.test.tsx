@@ -70,8 +70,8 @@ describe('the block "Schrift" of a selected text', () => {
     const card = screen.getByTestId('cam-arrange');
     expect(card.firstElementChild!.contains(screen.getByTestId('cam-selected'))).toBe(true);
     for (const later of [
-      screen.getByTestId('cam-multi'),
-      screen.getByTestId('cam-marquee'),
+      screen.getByTestId('cam-measure'),
+      screen.getByTestId('cam-frame-hint'),
       screen.getByRole('button', { name: t('cam.arrange.all') }),
       screen.getByRole('button', { name: t('cam.arrange.duplicate') }),
     ]) {

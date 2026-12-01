@@ -203,20 +203,20 @@ describe('the panels of the toolpath options', () => {
     }
     view.unmount();
     cleanup();
-    // a pocket selected alone: its way in is there, the hole's is not (the chain ends at the switch beside it), the order is
+    // a pocket selected alone: its way in is there, the hole's is not (the chain ends at the sentence beside it), the order is
     cam().add([rectangle(0, 0, 60, 40)]);
     act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
     render(<CamCard />);
     expect(first('camEntry')).toBe('cam-path-entry');
     expect(first('camHelix')).toBe('cam-path-entry');
-    expect(first('camPeck')).toBe('cam-multi');
+    expect(first('camPeck')).toBe('cam-frame');
     expect(first('camOrder')).toBe('cam-order');
     // (nothing is numbered: the number that takes every number away is the same card, which the chain leads to)
     expect(first('camOrderReset')).toBe('cam-order');
     // a hole: the other way round
     act(() => cam().setItem(items()[0]!.id, { kind: 'drill' }));
     expect(first('camPeck')).toBe('cam-path-peck');
-    expect(first('camEntry')).toBe('cam-multi');
+    expect(first('camEntry')).toBe('cam-frame');
     // every entry of the table has the words it is found by, in both languages
     for (const id of ids) {
       expect(

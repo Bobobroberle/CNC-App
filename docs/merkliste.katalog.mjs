@@ -184,7 +184,7 @@ add('cam', 'Auswählen & Anordnen', [
   [
     'cam-sel1',
     'Mehrfachauswahl',
-    'Schalter „Mehrfachauswahl“: ein Tipp auf dem Tisch nimmt ein Teil in die Auswahl oder heraus, ein Tipp daneben lässt sie, wie sie ist; ein Häkchen vor jeder Zeile der Liste tut dasselbe; „Alles auswählen“ und „Auswahl umkehren“ stehen bei der Auswahl. Umschalt/Strg+Tipp und Rahmen aufziehen: cam-sel8, cam-sel9.',
+    'Schalter „Mehrfachauswahl“: ein Tipp auf dem Tisch nimmt ein Teil in die Auswahl oder heraus, ein Tipp daneben lässt sie, wie sie ist; ein Häkchen vor jeder Zeile der Liste tut dasselbe; „Alles auswählen“ und „Auswahl umkehren“ stehen bei der Auswahl. Umschalt/Strg+Tipp und Rahmen aufziehen: cam-sel8, cam-sel9. Stand seit Stufe 2 „Gesten“ des CAM-Umbaus: der Schalter und der Chip „Mehrfach“ sind entfallen – ein Tipp wählt das Teil allein, Umschalt/Strg + Tipp nimmt es hinzu oder heraus, ein Zug auf Leerem zieht einen Rahmen; am Touchscreen bleiben die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“ (cam-sel16).',
     'klein',
     { done: true },
   ],
@@ -233,14 +233,14 @@ add('cam', 'Auswählen & Anordnen', [
   [
     'cam-sel8',
     'Umschalt/Strg+Tipp',
-    'Am Rechner mit Umschalt oder Strg (Cmd) auf ein Teil tippen nimmt es in die Auswahl oder heraus, ohne den Schalter „Mehrfachauswahl“ anzufassen; Umschalt/Strg und Ziehen auf einem Teil der Auswahl nimmt die ganze Auswahl mit. Gebaut: Die Gestenschicht gibt die Tasten an Tippen und Greifen weiter, aber nur wo eine gehalten ist; der Schalter selbst wird nie umgelegt. Die Tastenliste führt es. Das Mausrad mit Strg (Pinch) bleibt Zoom.',
+    'Am Rechner mit Umschalt oder Strg (Cmd) auf ein Teil tippen nimmt es in die Auswahl oder heraus, ohne den Schalter „Mehrfachauswahl“ anzufassen; Umschalt/Strg und Ziehen auf einem Teil der Auswahl nimmt die ganze Auswahl mit. Gebaut: Die Gestenschicht gibt die Tasten an Tippen und Greifen weiter, aber nur wo eine gehalten ist; der Schalter selbst wird nie umgelegt. Die Tastenliste führt es. Das Mausrad mit Strg (Pinch) bleibt Zoom. Seit Stufe 2 „Gesten“ des CAM-Umbaus gibt es den Schalter „Mehrfachauswahl“ nicht mehr; Umschalt/Strg ist der einzige Weg, am Rechner mit einem Tipp hinzuzunehmen oder herauszunehmen.',
     'klein',
     { want: true, done: true },
   ],
   [
     'cam-sel9',
     'Rahmen aufziehen',
-    'Mit Finger oder Maus einen Rahmen über mehrere Teile ziehen; alles, was er berührt, wird gewählt. Gebaut als Schalter „Rahmen aufziehen“: Beim Loslassen kommen die Gruppen aller sichtbaren Teile in die Auswahl, deren eigener Umriss den Rahmen berührt (Passlöcher und ausgeblendete Teile nie); mit „Mehrfachauswahl“ oder gehaltener Umschalt-/Strg-Taste kommen sie dazu, sonst ersetzen sie die Auswahl. Ein zweiter Finger und ein verlorener Finger nehmen nichts in die Auswahl (am iPad-Lauf mit echten Berührungen geprüft). Solange der Schalter an ist, zieht ein Finger oder die Maus nie ein Teil, sondern immer einen Rahmen; die Ansicht verschieben geht dann mit zwei Fingern, das Doppeltippen zum Einpassen fällt weg („Einpassen“ bleibt).',
+    'Mit Finger oder Maus einen Rahmen über mehrere Teile ziehen; alles, was er berührt, wird gewählt. Gebaut als Schalter „Rahmen aufziehen“: Beim Loslassen kommen die Gruppen aller sichtbaren Teile in die Auswahl, deren eigener Umriss den Rahmen berührt (Passlöcher und ausgeblendete Teile nie); mit „Mehrfachauswahl“ oder gehaltener Umschalt-/Strg-Taste kommen sie dazu, sonst ersetzen sie die Auswahl. Ein zweiter Finger und ein verlorener Finger nehmen nichts in die Auswahl (am iPad-Lauf mit echten Berührungen geprüft). Solange der Schalter an ist, zieht ein Finger oder die Maus nie ein Teil, sondern immer einen Rahmen; die Ansicht verschieben geht dann mit zwei Fingern, das Doppeltippen zum Einpassen fällt weg („Einpassen“ bleibt). Stand seit Stufe 2 „Gesten“ des CAM-Umbaus: kein Schalter mehr – ein Finger oder die Maus auf leerer Fläche, in einer Fläche oder auf der Linie eines nicht gewählten Teils zieht den Rahmen (je Gerät umstellbar auf „Ansicht schieben“, dann nur noch mit Umschalt/Strg); ein Teil lässt sich erst nach einem Tipp greifen (ein Druck, der 500 ms oder länger auf der Stelle liegt, ist kein Tipp); Hand, zwei Finger, Mausrad, mittlere Maustaste und die Ansichtsknöpfe schieben die Ansicht; der Doppeltipp gilt wieder (Treffer beim Ziehen: cam-sel15).',
     'klein',
     { want: true, done: true },
   ],
@@ -638,7 +638,7 @@ add('cam', 'Komfort', [
   [
     'cam-ux3',
     'Messen in der Zeichnung',
-    'Abstand zwischen zwei Punkten der Zeichnung ablesen, ohne etwas zu verändern. Gebaut als Betriebsart „Messen“ (Schalter wie „Mehrfachauswahl“ und „Rahmen aufziehen“, aus beim Schließen der Zeichnung, kein Schritt für „Rückgängig“): Ein Tipp auf den Tisch setzt Punkt A, der nächste Punkt B, ein dritter beginnt neu. Die Punkte rasten nur an klaren Merkmalen ein – Ecken (Abknick ab 30°), Mitten gerader Kanten, Kreismitten, auch von Passlöchern und der Rückseite, nicht von ausgeblendeten Teilen – sonst bleiben sie, wo sie gesetzt wurden; mit der Alt-Taste (Option) sind sie frei. Ein Finger auf einem Punkt verschiebt ihn; ein Doppeltipp setzt keine zwei Punkte, sondern nimmt den ersten Tipp zurück und passt die Ansicht an. Auf dem Tisch stehen Linie, Abstand, ΔX, ΔY und der Winkel (gegen den Uhrzeigersinn von der X-Achse, Y nach hinten), in der Karte dieselben Zahlen und „Messung löschen“. Es wird nichts ausgewählt oder verändert; die Betriebsart beendet Mehrfachauswahl, Rahmen und Stege setzen und wird von ihnen beendet, mit ihrem Ende gehen die Punkte weg. Das Messen der Einrichtung (Messpunkte für den Nullpunkt) bleibt, wie es war. Nicht gebaut: Ecken und Kantenmitten des Rohteils als Ziel (cam-ux7).',
+    'Abstand zwischen zwei Punkten der Zeichnung ablesen, ohne etwas zu verändern. Gebaut als Betriebsart „Messen“ (Schalter wie „Mehrfachauswahl“ und „Rahmen aufziehen“, aus beim Schließen der Zeichnung, kein Schritt für „Rückgängig“): Ein Tipp auf den Tisch setzt Punkt A, der nächste Punkt B, ein dritter beginnt neu. Die Punkte rasten nur an klaren Merkmalen ein – Ecken (Abknick ab 30°), Mitten gerader Kanten, Kreismitten, auch von Passlöchern und der Rückseite, nicht von ausgeblendeten Teilen – sonst bleiben sie, wo sie gesetzt wurden; mit der Alt-Taste (Option) sind sie frei. Ein Finger auf einem Punkt verschiebt ihn; ein Doppeltipp setzt keine zwei Punkte, sondern nimmt den ersten Tipp zurück und passt die Ansicht an. Auf dem Tisch stehen Linie, Abstand, ΔX, ΔY und der Winkel (gegen den Uhrzeigersinn von der X-Achse, Y nach hinten), in der Karte dieselben Zahlen und „Messung löschen“. Es wird nichts ausgewählt oder verändert; die Betriebsart beendet Mehrfachauswahl, Rahmen und Stege setzen und wird von ihnen beendet, mit ihrem Ende gehen die Punkte weg. Das Messen der Einrichtung (Messpunkte für den Nullpunkt) bleibt, wie es war. Nicht gebaut: Ecken und Kantenmitten des Rohteils als Ziel (cam-ux7). Seit Stufe 2 „Gesten“ des CAM-Umbaus beendet die Betriebsart die Hand und „Stege setzen“ und wird von ihnen beendet; „Mehrfachauswahl“ und „Rahmen“ gibt es nicht mehr.',
     'klein',
     { want: true, done: true },
   ],
@@ -1037,9 +1037,9 @@ add('cam', 'Auswählen & Anordnen', [
   [
     'cam-sel15',
     'Rahmen: Treffer schon beim Ziehen zeigen',
-    'Während der Rahmen aufgezogen wird, die Teile hervorheben, die er beim Loslassen nimmt – bisher ändert sich die Auswahl erst beim Loslassen und der Rahmen ist die einzige Rückmeldung.',
+    'Während der Rahmen aufgezogen wird, die Teile hervorheben, die er beim Loslassen nimmt – bisher ändert sich die Auswahl erst beim Loslassen und der Rahmen ist die einzige Rückmeldung. Gebaut (Stufe 2 „Gesten“ des CAM-Umbaus): Der Tisch zeichnet beim Ziehen den Umriss der Gruppen, die der Rahmen nähme (durchgezogen, 2,5 px, in der Auswahlfarbe über dem Rahmen), und über der Mitte seiner Oberkante die Zahl („Kein Teil“, „1 Teil“, „n Teile“ – Gruppen, wie in der Kopfzeile der Karte). Dieselbe Funktion (rectSelection) liefert die Treffer und die Auswahl beim Loslassen, es ist also dieselbe Menge; gehalten an 4 Auswahlen × 2 Arten × 169 Rahmen mit einem ausgeblendeten Teil unter den Teilen (test/camPress.test.ts; Passlöcher sind nicht in dieser Reihe – sie stehen in einem eigenen Rahmen dort, im reinen rectSelection-Test und in e2e/frame.spec.ts; die Reihe vergleicht gezeigte Treffer und Auswahl mit derselben Funktion, sie prüft also die Verdrahtung, kein unabhängiges Soll). Gemessen (Chromium ohne GPU, 1138 × 712 bei DPR 2,25, Slots mit 52 Punkten, ein Rahmen in 90 Schritten über alles, je ein Lauf; vorher = Stufe 1 mit dem Schalter „Rahmen“, ohne Treffer): bei 200 Teilen Handler je Bewegung 0,2 → 0,3 ms (Median), Zeichnen 7,0 → 7,6 ms, 60 → 60 Bilder/s; bei 600 Teilen 0,1 → 0,3 ms, 7,2 → 7,9 ms, 60 → 60 Bilder/s, dazu ein Bild von 41 ms, wenn der Umriss aller 600 beim Stillstand erscheint. Der Umriss wird nur bis 8000 Punkte sofort gezeichnet, darüber erst nach 80 ms Ruhe (cam-sel17); Zahl und Gruppen sind immer sofort. Dieser Lauf hatte meist keinen Umriss (eine Prüfung auf dem privaten Build vor der Korrekturrunde, ein Lauf: von 90 Schritten bei 600 Teilen 11 mit Umriss, bei 200 Teilen 58), und ist der Umriss einer großen Menge nach der Ruhe einmal da, malt ihn jede weitere Bewegung ganz neu (cam-sel17). Nicht an einer GPU und nicht an einem iPad gemessen.',
     'klein',
-    { want: true },
+    { want: true, done: true },
   ],
 ]);
 add('cam', 'Zeichnen & Formen', [
@@ -1381,7 +1381,7 @@ add('cam', 'Komfort', [
   [
     'cam-ux11',
     'Karte der Auswahl nach dem Tipp auf den Tisch im Bild',
-    'Wer ein Teil auf dem Tisch antippte, musste im Panel scrollen, bis die Felder zum Bearbeiten wieder zu sehen waren. Gebaut: Hat eine Geste auf dem Tisch eine andere, nicht leere Auswahl hinterlassen (ein Tipp in eine Form, ein Umschalt-/Strg-Tipp, ein Teil an der Linie gegriffen, ein aufgezogener Rahmen – beim Loslassen des Fingers; im Browser-Test geprüft sind der Tipp in eine Form, der Umschalt-Tipp, der Rahmen, der Text und das Greifen eines Teils an seiner Linie – dort mit der Maus, nicht mit dem Finger), scrollt das Panel genau einmal so, dass der Name der Karte 8 px unter dem angehefteten Kopf liegt – nur wo das nötig ist (Name unter dem Kopf oder unter dem Rand, oder die erste Zeile der Felder nicht ganz zu sehen). Nie, solange ein Finger auf dem Panel liegt, etwas gehalten wird, ein zweiter Finger irgendwo unten ist oder die Geste auf dem Tisch noch läuft; nie aus dem Panel heraus (Name, Haken, Auge, Kachel, Schalter, Falte, Feld, Knopf), nie von Tasten (Strg+A …), von Rückgängig oder „Alles auswählen“, nie beim Loslassen der Auswahl, und nie im eingeklappten Sheet; das Sheet wird nie verstellt. Die Regel ist eine reine Funktion (lib/camReveal.ts, R1–R7 als Tabelle in test/camReveal.test.ts), die Zeit-/Finger-Bedingungen liest lib/pointers.ts (zählt Zeiger nach ihrer Nummer; ein Finger, der das Panel scrollt, endet in pointercancel, weil das Panel touch-action: pan-y hat – aus dem Stylesheet gelesen). Gemessen im Browser-Test (Chromium, Scroll-Verankerung am Panel aus, weil Safari keine hat): Tablet 1138 × 712, Panel ans Ende gescrollt, Tipp auf Teil A: der Name liegt 8 px unter dem Kopf (Toleranz 2 px), die erste Zeile der Felder ist ganz im Bild; ebenso bei einem Panel, das oben steht – dort bewegt sich das Panel dafür, weil mit der Leiste im Kopf (cam-ux13) die Karte unter den Kacheln und dem Kopf nicht mehr ganz im Bild liegt (in Stufe 1, mit dem damals 52 px hohen Kopf, lag sie bei oben stehendem Panel schon im Bild und nichts bewegte sich; die Zahlen dieser Messung gelten nicht mehr). Im Sheet 800 × 600 bei „halb“: der Name der Karte kommt ins Bild (die Zeile der Felder wird dort nicht geprüft: unter dem Kopf bleiben etwa 70 px). Zwei Finger (einer ruht auf dem Panel, einer tippt auf den Tisch) in e2e/ipad.spec.ts: das Panel bleibt stehen. Dazu: die Karte der Auswahl ist verdichtet – Name, Maße, Duplizieren/Löschen, Alles auswählen/Auswahl umkehren, die drei Betriebsarten als Schalter in einer Reihe („Mehrfach“, „Rahmen“, „Messen“, der Name für Screenreader bleibt der volle), dann „Fangen und Abstände“ – und was oben in der Karte seine Höhe ändert, nimmt die Knöpfe darunter nicht unter dem Finger weg (der Knopf bleibt, das Panel folgt, wie bei den Zeilen). Die Höhe des angehefteten Kopfes steht als --cam-pinned am Panel und gilt für alles, was ins Bild geholt wird (Schnellsuche, Fokus, Zahlenblock-Scroll, Stege-Panel) – 0, wo der Kopf nicht angeheftet ist (cam-ux14). Die Wörter der drei Schalter passen in ihre Fläche: am Tablet bleiben einem Schalter rund 111 px, die erste Fassung schnitt „Mehrfach“ um 3 px ab (gemessen, mit weniger Rand und Abstand jetzt vollständig; geprüft bei Tablet-, Desktop- und 1024-px-Breite, nicht auf Englisch). Nicht an einem echten iPad geprüft.',
+    'Wer ein Teil auf dem Tisch antippte, musste im Panel scrollen, bis die Felder zum Bearbeiten wieder zu sehen waren. Gebaut: Hat eine Geste auf dem Tisch eine andere, nicht leere Auswahl hinterlassen (ein Tipp in eine Form, ein Umschalt-/Strg-Tipp, ein Teil an der Linie gegriffen, ein aufgezogener Rahmen – beim Loslassen des Fingers; im Browser-Test geprüft sind der Tipp in eine Form, der Umschalt-Tipp, der Rahmen, der Text und das Greifen eines Teils an seiner Linie – dort mit der Maus, nicht mit dem Finger), scrollt das Panel genau einmal so, dass der Name der Karte 8 px unter dem angehefteten Kopf liegt – nur wo das nötig ist (Name unter dem Kopf oder unter dem Rand, oder die erste Zeile der Felder nicht ganz zu sehen). Nie, solange ein Finger auf dem Panel liegt, etwas gehalten wird, ein zweiter Finger irgendwo unten ist oder die Geste auf dem Tisch noch läuft; nie aus dem Panel heraus (Name, Haken, Auge, Kachel, Schalter, Falte, Feld, Knopf), nie von Tasten (Strg+A …), von Rückgängig oder „Alles auswählen“, nie beim Loslassen der Auswahl, und nie im eingeklappten Sheet; das Sheet wird nie verstellt. Die Regel ist eine reine Funktion (lib/camReveal.ts, R1–R7 als Tabelle in test/camReveal.test.ts), die Zeit-/Finger-Bedingungen liest lib/pointers.ts (zählt Zeiger nach ihrer Nummer; ein Finger, der das Panel scrollt, endet in pointercancel, weil das Panel touch-action: pan-y hat – aus dem Stylesheet gelesen). Gemessen im Browser-Test (Chromium, Scroll-Verankerung am Panel aus, weil Safari keine hat): Tablet 1138 × 712, Panel ans Ende gescrollt, Tipp auf Teil A: der Name liegt 8 px unter dem Kopf (Toleranz 2 px), die erste Zeile der Felder ist ganz im Bild; ebenso bei einem Panel, das oben steht – dort bewegt sich das Panel dafür, weil mit der Leiste im Kopf (cam-ux13) die Karte unter den Kacheln und dem Kopf nicht mehr ganz im Bild liegt (in Stufe 1, mit dem damals 52 px hohen Kopf, lag sie bei oben stehendem Panel schon im Bild und nichts bewegte sich; die Zahlen dieser Messung gelten nicht mehr). Im Sheet 800 × 600 bei „halb“: der Name der Karte kommt ins Bild (die Zeile der Felder wird dort nicht geprüft: unter dem Kopf bleiben etwa 70 px). Zwei Finger (einer ruht auf dem Panel, einer tippt auf den Tisch) in e2e/ipad.spec.ts: das Panel bleibt stehen. Dazu: die Karte der Auswahl ist verdichtet – Name, Maße, Duplizieren/Löschen, Alles auswählen/Auswahl umkehren, die drei Betriebsarten als Schalter in einer Reihe („Mehrfach“, „Rahmen“, „Messen“, der Name für Screenreader bleibt der volle), dann „Fangen und Abstände“ – und was oben in der Karte seine Höhe ändert, nimmt die Knöpfe darunter nicht unter dem Finger weg (der Knopf bleibt, das Panel folgt, wie bei den Zeilen). Die Höhe des angehefteten Kopfes steht als --cam-pinned am Panel und gilt für alles, was ins Bild geholt wird (Schnellsuche, Fokus, Zahlenblock-Scroll, Stege-Panel) – 0, wo der Kopf nicht angeheftet ist (cam-ux14). Die Wörter der drei Schalter passen in ihre Fläche: am Tablet bleiben einem Schalter rund 111 px, die erste Fassung schnitt „Mehrfach“ um 3 px ab (gemessen, mit weniger Rand und Abstand jetzt vollständig; geprüft bei Tablet-, Desktop- und 1024-px-Breite, nicht auf Englisch). Nicht an einem echten iPad geprüft. Stand seit Stufe 2 „Gesten“ des CAM-Umbaus: die Reihe hat nur noch den Schalter „Messen“ (die Schalter „Mehrfach“ und „Rahmen“ sind entfallen), darunter steht immer ein Satz zum Rahmen; ein Teil an der Linie zu greifen wählt es nicht mehr – die Karte kommt nach einem Tipp oder einem Rahmen.',
     'klein',
     { done: true },
   ],
@@ -2129,6 +2129,89 @@ add('pi', 'Pi und Betrieb', [
     'Relay: Statusabfragen mehrerer Geräte bündeln',
     'Jedes Gerät fragt mit `?` zehnmal je Sekunde; das Relay reicht jede Abfrage nach oben und jeden Bericht an alle Geräte weiter, ohne zu bündeln: drei Geräte wären 30 Abfragen je Sekunde zur Jackpot und 30 Berichte je Sekunde an jedes Gerät. Gelesen, nicht gemessen; mit einem Gerät getestet (`statusRate`). Denkbar: höchstens eine Abfrage nach oben je 50 ms.',
     'klein',
+  ],
+]);
+
+// ───────────────────────── Stufe 2 „Gesten“ des CAM-Umbaus
+add('cam', 'Auswählen & Anordnen', [
+  [
+    'cam-sel16',
+    'Auf dem Tisch ein einzelnes Teil mit dem Finger zur Auswahl hinzufügen',
+    'Seit der Schalter „Mehrfachauswahl“ weg ist (Stufe 2 „Gesten“ des CAM-Umbaus), gibt es am Finger keinen Tipp, der ein Teil zur Auswahl hinzunimmt: ein Tipp wählt das Teil allein, ein Rahmen ersetzt die Auswahl. Zum Hinzufügen bleiben am Touchscreen die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“ (gelesen im Code, nichts Neues gebaut; Umschalt/Strg bleibt dem Rechner). Mit dem Betreiber zu klären, ob ein Weg auf dem Tisch gewollt ist; keiner ist entworfen oder erprobt.',
+    'klein',
+  ],
+  [
+    'cam-sel17',
+    'Rahmen: Umriss der Treffer sofort nur bis 8000 Punkte',
+    'Zahl und Gruppen der Treffer folgen dem Rahmen immer sofort; der Umriss der Treffer wird nur bis 8000 Umrisspunkte (etwa 150 Slots zu 52 Punkten) sofort gezeichnet, darüber erst, wenn der Rahmen 80 ms ruht. Die 8000 stammen aus einem Lauf ohne GPU (Chromium, 1138 × 712, DPR 2,25): die erste Fassung, alle Umrisse sofort und ohne Zwischenspeicher, kostete bei 600 Teilen 33 Bilder/s (Zeichnen 8 → 40 ms, etwa 5,3 ms je 100 Slots). Die Ruhe-Regel begrenzt nur das erste Erscheinen des Umrisses: ist er da, bleibt er, solange die Menge gleich bleibt, und jede weitere Bewegung des Rahmens malt ihn ganz neu (eine Prüfung auf dem Stand vor der Korrekturrunde, ein Lauf ohne GPU, 40 Ein-Pixel-Schritte nach der Ruhe: bei 600 Treffern Zeichnen im Median 35,4 ms statt 5,1 vor der Ruhe, 25 Bilder/s; bei 200 Treffern 16,4 ms statt 5,4, 48 Bilder/s). Denkbar: den Umriss beim nächsten Schritt wegwerfen oder als Bild zwischenspeichern; nicht gebaut. Eine GPU oder ein iPad könnten mehr oder weniger vertragen; dort nicht gemessen, DPR 1 auch nicht, und der Zeiger über einem Teil bei 600 gewählten Teilen wurde nicht gestoppt.',
+    'forschung',
+  ],
+  [
+    'cam-sel18',
+    'Rahmen über eine Gruppe aus ausgeblendeten und sichtbaren Teilen zeigt die ganze Gruppe',
+    'Trifft ein Rahmen ein sichtbares Teil einer Gruppe, die auch ausgeblendete Teile hat, zeichnet der Tisch den Umriss der ganzen Gruppe, die ausgeblendeten Teile eingeschlossen – wie die Auswahl selbst, die die Gruppe als Einheit nimmt. Der Umriss zeigt dann Teile, die der Bediener nicht sieht. Im Code so gebaut (hitsOutline über die Gruppe), am Bildschirm nicht angesehen; ob der Umriss nur die sichtbaren Teile zeigen soll, ist nicht entschieden.',
+    'klein',
+  ],
+]);
+add('cam', 'Komfort', [
+  [
+    'cam-view1',
+    'Ansichtsknöpfe über dem Tisch: Hand, Vergrößern, Verkleinern, Einpassen',
+    'Vier Symbolknöpfe über dem Tisch im CAM, ohne sichtbares Wort (der Name als Beschriftung und als Hinweis): Hand – ein Finger oder die Maus schiebt die Ansicht, ein Tipp wählt weiter aus –, Vergrößern und Verkleinern (je × 1,5 um die Mitte des Bildes, gleitend) und Einpassen (der Knopf aus dem Kopf der Bühne, der dort im CAM entfällt). Spalte rechts oben, Reihe rechts unten, wo das Bild höchstens 264 px hoch ist. Gemessen in Chromium ohne GPU auf einem privaten Build: Maschinenbildschirm bei „halb“ 774 × 185 px = Reihe, Tablet, Desktop und iPad hochkant = Spalte, jeder Knopf mindestens so groß wie --target; zwei Drücke auf + ergeben × 2,25. Nicht an einem echten iPad oder Maschinenbildschirm geprüft; die Ausnahme von „Icons immer mit Label“ hat der Betreiber nicht bestätigt (DESIGN.md §7). Der Name als Hinweis ist ein title: sichtbar nur beim Hovern am Rechner, ein langes Drücken zeigt nichts (nicht gebaut), am Touchscreen nennt nichts die Knöpfe sichtbar – das verletzt auch DESIGN.md §8 „Keine Information nur per Hover“ (cam-view4). Die Schnellsuche kennt Hand und Vergrößern (camHand, camZoom; Verkleinern hat keinen eigenen Eintrag, Einpassen ist `fit`): im Test der Tabelle geprüft, im Browser nicht nachgesehen.',
+    'klein',
+    { done: true },
+  ],
+  [
+    'cam-view2',
+    'Einpassen lässt Platz für die Ansichtsknöpfe',
+    'Einpassen hält 32 px Rand an den Seiten, 64 px oben und 32 px unten und kennt die Knöpfe nicht: der Streifen der Spalte ist 56 px breit (am Maschinenbildschirm 64 px), der der Reihe 64 px hoch. Eine Zeichnung, die an der Breite hängt, kann also mit den rechten 24–32 px unter der Spalte liegen, und am Maschinenbildschirm liegen die unteren 32 px des Randes unter der Reihe. Gemessen nur für eine Zeichnung von 130 × 110 mm: an vier Fenstergrößen deckt nichts etwas zu (sie endet 126–337 px vom rechten Rand). Denkbar: Einsätze für das Einpassen und den Kasten im Bild (tableBox), nur im CAM – die Entscheidungen nennen sie bei der festen Auswahlleiste.',
+    'klein',
+  ],
+  [
+    'cam-view3',
+    'Zoomknöpfe: Wiederholen beim Halten, geschlossen an der Grenze der Ansicht',
+    'Plus und Minus zoomen mit einem Druck um × 1,5; beim Halten wiederholt sich nichts, und an der Grenze der Ansicht tut ein Druck nichts Sichtbares – der Knopf bleibt offen, weil das Steuerobjekt (viewControl) keine Grenzen meldet. Gemessen: 14 weitere Drücke bleiben bei 400 px/mm stehen, 30 Minus-Drücke bei 0,589 (die Hälfte des Maßstabs, der den Inhalt ohne Rand einpasst – nicht die Hälfte des Maßstabs von „Einpassen“, das 32/64/32 px Rand lässt). Denkbar: Wiederholen beim Halten und ein geschlossener Knopf mit Grund an der Grenze.',
+    'klein',
+  ],
+  [
+    'cam-view4',
+    'Hand: Hinweiszeile, solange sie an ist',
+    'Die Hand zeigt sich am Knopf (Rahmen und gefülltes Symbol, aria-pressed), am Zeiger der Maus (offene Hand, beim Ziehen geschlossen) und im title des Knopfes, der sagt, was sie tut. Am Touchscreen gibt es keinen Zeiger, und der title ist dort nicht zu sehen (nicht an einem iPad geprüft; ein langes Drücken zeigt ihn nicht, und DESIGN.md §8 verbietet Information nur per Hover): Rahmen und gefülltes Symbol sind das einzige Zeichen, dass ein Finger jetzt die Ansicht schiebt. Nicht gebaut: eine Zeile im Bild oder in der Karte, die es sagt, solange die Hand an ist (passt zur Hinweiszeile der Stufe 3).',
+    'klein',
+  ],
+]);
+add('cam', 'Prüfen & Simulieren', [
+  [
+    'cam-sim5',
+    'Ergebnislinie: die Kontur des fertigen Teils mit den Radien des Fräsers',
+    'Der Tisch zeigt die gezeichnete Kontur (Sollmaß) und die Fräsbahn, die der Mittelpunkt des Fräsers fährt (um den Fräserradius versetzt), aber nicht, was am Ende stehen bleibt: Innenecken – beim Außenschnitt die Zahnfüße eines Zahnrads, bei Tasche und Bohrung die Ecken – bekommen den Radius des Fräsers, weil er nicht in die Ecke kommt. Beschlossen (Betreiber, 1.12.2026): als eigene dünne Linie zusätzlich zur gezeichneten Kontur, nicht an ihrer Stelle; Fangen, Messen und Abstände bleiben am Sollmaß; eigene Linienart und Legendeneintrag, nie nur Farbe. Gebaut wird sie in Stufe 3 des CAM-Umbaus (zusammen mit cam-ux32). Gerechnet werden soll sie mit `offsetPolygons` der Bibliothek (runde Ecken wie der Fräser: außen hinaus und zurück, bei Tasche und Bohrung umgekehrt) und muss die Wahl „Ecken“ (rund, Hundeknochen, T-Knochen), die Haltestege und den Fräser je Teil („Werkzeug von Teil n“) beachten; je Teil zwischengespeichert, damit große Zeichnungen flüssig bleiben. Grenze: V-Fräser, Kugel- und Fasenfräser sind in der Bibliothek Zylinder ihres Durchmessers (die Breite hängt dort von der Tiefe ab, nicht modelliert) – dort keine Ergebnislinie oder ein Hinweis. Nicht gebaut, nichts davon gemessen.',
+    'gross',
+    { want: true },
+  ],
+]);
+add('cam', 'Komfort', [
+  [
+    'cam-ux32',
+    'Legende des Tisches in der CAM: Zeichnung und Auswahl',
+    'Die Legende am Tisch (`TableView`, `.legend`) nennt nur die Farben der Fräsbahn des geladenen Programms (Eilgang, über Z0, im Material, gefahren, aktuell) und ist ohne Programm bis auf das Rastermaß leer. Die gezeichnete Linie (in der Textfarbe, im dunklen Thema weiß, ausgeblendet grau gestrichelt) und die Auswahl (violett, `--stage-select`) stehen nicht darin; aufgefallen am Zahnrad mit dem Fräser T1 (Betreiber, 1.12.2026). Beschlossen: Einträge „Zeichnung“ und „gewählt“ in der Legende der CAM, jeweils mit Linienart und Wort, nicht nur Farbe, auch ohne Programm; kommt in Stufe 3 mit der Ergebnislinie (cam-sim5), die ihren Eintrag dort bekommt. Nicht gebaut.',
+    'klein',
+    { want: true },
+  ],
+]);
+add('cam', 'Umbau des CAM-Panels: nicht gebaut', [
+  [
+    'cam-ux31',
+    'Der Schalter „Messen“ steht allein in einem Raster aus drei Spalten',
+    'Seit die Schalter „Mehrfach“ und „Rahmen“ weg sind (Stufe 2 „Gesten“ des CAM-Umbaus), bleibt „Messen“ allein in .cam-modes, einem Raster aus drei Spalten: der Schalter hat ein Drittel der Zeile und seine alte Breite (gemessen 111–243 px je nach Breite des Panels). Nichts ist gebrochen, nur Platz verschenkt; die Zeile gehört zum Umbau des Layouts (Stufe 3) und ist dort neu zu denken.',
+    'klein',
+  ],
+]);
+add('test', 'An der Maschine', [
+  [
+    'o12',
+    'Mittlere Maustaste an einem Windows-Rechner erproben',
+    'Die mittlere Maustaste schiebt auf dem Tisch die Ansicht (die Kamera benutzt dieselbe Gestenschicht, dort nicht erprobt); die App verhindert das Auto-Scrollen des Browsers mit preventDefault auf pointerdown und, für Engines, die es vom mousedown aus starten, auf mousedown (Chromium schickt nach einem abgebrochenen pointerdown kein mousedown mehr: dort ist die zweite Sicherung nur im Code und im jsdom-Test zu sehen). Geprüft ist nur, dass pointerdown es trägt (Chromium ohne Bildschirm unter Linux zeigt kein Auto-Scrollen – gesehen oder nicht gesehen ist es nirgends): an einem Windows-Rechner mit Chrome (Zeiger mit Auto-Scroll-Symbol), mit Firefox und mit Safari ist es nicht gesehen. Zum Prüfen: mittlere Taste auf dem Tisch drücken und ziehen – die Ansicht folgt, kein Rundum-Pfeil erscheint; ein Klick mit der mittleren Taste wählt nichts.',
+    'aufgabe',
   ],
 ]);
 

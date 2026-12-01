@@ -343,39 +343,42 @@ export const COMMANDS: readonly Command[] = [
   draw('camUndo', 'cam.undo', 'cam-undo', 'undo'),
   // The arranging tools show with a part on the table (the buttons of the selection with a selection, the align panel
   // with two things or more); where one is not there yet the next of its chain is, down to the card that always is
+  // Several parts: no switch any more – the sentence in the card of the selection (and in the one for nothing selected)
+  // says how: a frame drawn across the table, Shift/Ctrl to add. It is there with parts on the table; with nothing drawn
+  // the chain ends in the card that always is. The last stop of the chains below.
   entry({
-    id: 'camMulti',
-    title: 'cam.arrange.multi',
+    id: 'camFrame',
+    title: 'cam.arrange.frameTitle',
     place: 'cam',
-    anchor: ['cam-multi', 'cam-draw'],
+    anchor: ['cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camSelectAll',
     title: 'cam.arrange.all',
     place: 'cam',
-    anchor: ['cam-select-all', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-select-all', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camInvert',
     title: 'cam.arrange.invert',
     place: 'cam',
-    anchor: ['cam-invert', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-invert', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camAlign',
     title: 'cam.align.title',
     place: 'cam',
-    anchor: ['cam-align', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-align', 'cam-frame', 'cam-draw'],
     icon: 'alignLeft',
   }),
   entry({
     id: 'camDistribute',
     title: 'cam.align.spreadTitle',
     place: 'cam',
-    anchor: ['cam-align', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-align', 'cam-frame', 'cam-draw'],
     icon: 'spreadH',
   }),
   // Copies of the selection in columns and rows (a grid of holes is a circle and this): the panel is in the card of the
@@ -384,7 +387,7 @@ export const COMMANDS: readonly Command[] = [
     id: 'camRaster',
     title: 'cam.raster.title',
     place: 'cam',
-    anchor: ['cam-raster', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-raster', 'cam-frame', 'cam-draw'],
     icon: 'grid',
   }),
   // Packing the selected parts onto the stock: a button in the align panel (two units or more), and the four
@@ -394,28 +397,28 @@ export const COMMANDS: readonly Command[] = [
     id: 'camNest',
     title: 'cam.nest.title',
     place: 'cam',
-    anchor: ['cam-nest', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-nest', 'cam-frame', 'cam-draw'],
     icon: 'nest',
   }),
   entry({
     id: 'camRadii',
     title: 'cam.radii.title',
     place: 'cam',
-    anchor: ['cam-radii', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-radii', 'cam-frame', 'cam-draw'],
     icon: 'rect',
   }),
   entry({
     id: 'camGroup',
     title: 'cam.group.group',
     place: 'cam',
-    anchor: ['cam-group', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-group', 'cam-frame', 'cam-draw'],
     icon: 'group',
   }),
   entry({
     id: 'camUngroup',
     title: 'cam.group.ungroup',
     place: 'cam',
-    anchor: ['cam-group', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-group', 'cam-frame', 'cam-draw'],
     icon: 'ungroup',
   }),
   // Colour groups: the card below the list (folded, there wherever a part is: the chain ends in the card of the list)
@@ -431,7 +434,7 @@ export const COMMANDS: readonly Command[] = [
     id: 'camColor',
     title: 'cam.colors.select',
     place: 'cam',
-    anchor: ['cam-color', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-color', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   // How a pocket is entered, how a hole is drilled and where a part comes among the ones cut the same way: the card
@@ -441,65 +444,58 @@ export const COMMANDS: readonly Command[] = [
     id: 'camEntry',
     title: 'cam.path.entryTitle',
     place: 'cam',
-    anchor: ['cam-path-entry', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-path-entry', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camHelix',
     title: 'cam.path.helixDiameter',
     place: 'cam',
-    anchor: ['cam-path-entry', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-path-entry', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camPeck',
     title: 'cam.path.peck',
     place: 'cam',
-    anchor: ['cam-path-peck', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-path-peck', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camOrder',
     title: 'cam.order.title',
     place: 'cam',
-    anchor: ['cam-order', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-order', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
   entry({
     id: 'camOrderReset',
     title: 'cam.order.reset',
     place: 'cam',
-    anchor: ['cam-order', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-order', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
-  // A frame drawn across the table, and the eye of a part: the switch and the eyes are only there with parts on
-  // the table – the chains end in the card that always is
-  entry({
-    id: 'camMarquee',
-    title: 'cam.arrange.marquee',
-    place: 'cam',
-    anchor: ['cam-marquee', 'cam-multi', 'cam-draw'],
-    icon: 'select',
-  }),
+  // The switches of dragging and measuring, and the eye of a part: only there with parts on the table – the chains end
+  // in the card that always is
   entry({
     id: 'camSnap',
     title: 'cam.arrange.snap',
     place: 'cam',
-    anchor: ['cam-snap', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-snap', 'cam-frame', 'cam-draw'],
     icon: 'alignLeft',
   }),
   entry({
     id: 'camGaps',
     title: 'cam.arrange.gaps',
     place: 'cam',
-    anchor: ['cam-gaps', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-gaps', 'cam-frame', 'cam-draw'],
     icon: 'spreadH',
   }),
   entry({
     id: 'camMeasure',
     title: 'cam.arrange.measure',
     place: 'cam',
-    anchor: ['cam-measure', 'cam-multi', 'cam-draw'],
+    anchor: ['cam-measure', 'cam-frame', 'cam-draw'],
     icon: 'measure',
   }),
   entry({
@@ -516,6 +512,14 @@ export const COMMANDS: readonly Command[] = [
     anchor: ['cam-show-all', 'cam-hide', 'cam-how'],
     icon: 'eye',
   }),
+  // The buttons over the table (`ViewCluster`): icons without a word on the screen, so the search is the way to learn
+  // their names. The cluster is there whenever the drawing workspace is open (also with nothing drawn): the chain is
+  // the button's own anchor. Hand is a switch and Vergrößern/Verkleinern two buttons – the search shows one of them,
+  // Vergrößern, and Verkleinern lies next to it (its words are Vergrößern's). Einpassen is the entry `fit`. The words
+  // of the setting for one finger on empty table (`oneFinger`) are not Hand's: that entry comes after these in the
+  // table and keeps the words it is pinned on (`test/commands.test.ts`).
+  draw('camHand', 'stage.view.hand', 'view-hand', 'frame'),
+  draw('camZoom', 'stage.view.zoomIn', 'view-zoom-in', 'fit'),
   entry({ id: 'series', title: 'series.open', place: 'cam', anchor: 'series', needs: 'series' }),
 
   // ② Werkzeuge
@@ -601,6 +605,7 @@ export const COMMANDS: readonly Command[] = [
   settings('piLogin', 'access.title', 'connection', 'pi-login'),
   settings('piUpdate', 'update.title', 'connection', 'pi-update'),
   settings('appearance', 'appearance.title', 'machine', 'appearance'),
+  settings('oneFinger', 'oneFinger.title', 'machine', 'one-finger'),
   settings('features', 'features.title', 'machine', 'features'),
   settings('licences', 'licences.title', 'machine', 'licences'),
   settings('profile', 'machine.profile', 'machine', 'profile'),

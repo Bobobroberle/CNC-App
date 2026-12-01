@@ -607,6 +607,26 @@ describe('pan, pinch and letting go', () => {
     expect(v.t.x).toBeCloseTo(-600);
   });
 
+  it('says where a glide in progress ends – and nothing before, after or once a touch has taken the view', () => {
+    const v = view();
+    expect(v.pz.gliding).toBeNull();
+    const end = { scale: 4, x: -600, y: -450 };
+    v.pz.glideTo(end);
+    expect(v.pz.gliding).toEqual(end);
+    // a second target while the first is on its way replaces it (a button pressed twice adds up from here)
+    const further = { scale: 6, x: -900, y: -675 };
+    v.run(4);
+    v.pz.glideTo(further);
+    expect(v.pz.gliding).toEqual(further);
+    // a touch takes the view where it is: no glide, so nothing to add to
+    v.pz.down(1, { x: 200, y: 150 }, 0);
+    expect(v.pz.gliding).toBeNull();
+    v.pz.up(1, { x: 200, y: 150 }, 700);
+    v.pz.glideTo(end);
+    v.run();
+    expect(v.pz.gliding).toBeNull();
+  });
+
   it('does nothing while the view is not ready, and forgets everything on reset', () => {
     let ready = false;
     const write = vi.fn();

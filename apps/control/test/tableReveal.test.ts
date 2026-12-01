@@ -118,7 +118,43 @@ describe('the table asks the panel to show the card', () => {
     expect(ticks()).toBe(0);
   });
 
-  it('decides after the tap that follows the end: "Mehrfachauswahl" and a frame select in it', async () => {
+  it('a frame decides by letting go: lifted, it selects in `end` and the panel is asked once the whole of it has run', async () => {
+    const frame = { minX: -1, minY: -1, maxX: 60, maxY: 20 };
+    const wrapped = askingForReveal(host({ grabs: true }));
+    const held = wrapped.grab!(point, 'touch')!;
+    cam().selectRect(frame, false);
+    held.end(true);
+    expect(ticks()).toBe(0);
+    await flush();
+    expect(ticks()).toBe(1);
+    expect(cam().selected).toEqual([a, b]);
+  });
+
+  it('a frame that is dropped (a second finger, a lost touch) or touches nothing, or the same set, asks for nothing', async () => {
+    // dropped: end() without `lifted` – whatever the selection did meanwhile
+    const dropped = askingForReveal(host({ grabs: true })).grab!(point, 'touch')!;
+    cam().selectRect({ minX: -1, minY: -1, maxX: 60, maxY: 20 }, false);
+    dropped.end();
+    await flush();
+    expect(ticks()).toBe(0);
+    // touches nothing: an empty selection never asks
+    cam().select(a);
+    const nothing = askingForReveal(host({ grabs: true })).grab!(point, 'touch')!;
+    cam().selectRect({ minX: 500, minY: 500, maxX: 510, maxY: 510 }, false);
+    nothing.end(true);
+    await flush();
+    expect(ticks()).toBe(0);
+    expect(cam().selected).toBeNull();
+    // the same set again
+    cam().select([a, b]);
+    const same = askingForReveal(host({ grabs: true })).grab!(point, 'touch')!;
+    cam().selectRect({ minX: -1, minY: -1, maxX: 60, maxY: 20 }, false);
+    same.end(true);
+    await flush();
+    expect(ticks()).toBe(0);
+  });
+
+  it('decides after the tap that follows the end: a Shift tap and a frame select in it', async () => {
     const wrapped = askingForReveal(host({ tap: () => cam().select([a, b]) }));
     const held = wrapped.grab!(point, 'touch')!;
     // the gesture layer calls end(true) and then tap() in one go

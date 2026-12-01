@@ -170,31 +170,111 @@ test('a tap on a part on the table brings its card into view – at the end of t
   }
 });
 
-test('a finger or the mouse taking hold of a part by its line: the part is selected as it comes down, the card follows when it is lifted', async ({
+test('a press on the line of a part that is not selected selects nothing as it comes down – the card follows when the finger is lifted, as a tap or as a frame', async ({
   page,
 }) => {
   const cam = await drawing(page);
+  const table = page.getByTestId('table-view');
+  const hits = async () =>
+    JSON.parse((await table.getAttribute('data-drawing-marquee-hits')) ?? '[]') as number[];
+  // On the lower edge of A (the line, not the inside): a press there used to select it at once; now it selects nothing
+  const press = async () => {
+    const at = await tableSpot(page, { x: 20, y: 0 });
+    expect(await onStage(page, at)).toBe(true);
+    await page.waitForTimeout(400);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    return at;
+  };
+  /**
+   * Nothing is selected and the panel has not been moved to a card (there is none): the finger is down. `settle` is how
+   * long the page is given to show what a press that selected would have shown – the half that is a TAP keeps it short:
+   * a press held for 500 ms or more is no tap any more (`TAP_MS`)
+   */
+  const nothingYet = async (before: number, settle = 300) => {
+    await page.waitForTimeout(settle);
+    await expect(table).not.toHaveAttribute('data-drawing-selected');
+    await expect(arrange(cam).getByTestId('cam-selected')).toHaveCount(0);
+    expect((await metrics(page)).title).toBeNull();
+    expect(await scrollTop(page)).toBe(before);
+  };
+
+  // A tap: the finger comes down on the line and is lifted on the spot – the part is selected by the lift, and then the
+  // card is brought into view
   await deselect(page, cam);
   await scrollTo(page, 3000);
   await page.waitForTimeout(150);
-  // on the lower edge of A (the line, not the inside): the press selects it at once
-  const at = await tableSpot(page, { x: 20, y: 0 });
-  expect(await onStage(page, at)).toBe(true);
-  await page.waitForTimeout(400);
-  await page.mouse.move(at.x, at.y);
-  await page.mouse.down();
-  await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
-  // the finger is still down: the panel has not been moved to the card
-  await page.waitForTimeout(300);
-  expect(cardOutOfView(await metrics(page))).toBe(true);
+  const before = await scrollTop(page);
+  await press();
+  await nothingYet(before, 100);
+  // (no frame yet: the finger has not moved)
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
   await page.mouse.up();
+  await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
   await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
+
+  // A frame: the same press, dragged across A – it shows what it would take, selects nothing while it is down and does
+  // not move the panel; on release it takes A, and the card is brought into view then
+  await deselect(page, cam);
+  await scrollTo(page, 3000);
+  await page.waitForTimeout(150);
+  const again = await scrollTop(page);
+  await press();
+  const across = await tableSpot(page, { x: 30, y: 12 });
+  await page.mouse.move(across.x, across.y, { steps: 6 });
+  await expect(table).toHaveAttribute('data-drawing-marquee', /.+/);
+  await expect.poll(hits).toHaveLength(1);
+  // (a part that was taken would be selected and have no frame: `nothingYet` reads that while the finger is down, and
+  // the box of A after the release is its own – it did not move with the finger)
+  await nothingYet(again);
+  await page.mouse.up();
+  await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
+  await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
+});
+
+test('a press on the line of the part that IS selected takes hold of it: it follows the finger and the panel stays – the card is asked for when another set is selected, not for the same one', async ({
+  page,
+}) => {
+  const cam = await drawing(page);
+  const table = page.getByTestId('table-view');
+  await deselect(page, cam);
+  await tapTable(page, A);
+  await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
+  // the operator looks at the list: the card lies above the view
+  await scrollTo(page, 3000);
+  await page.waitForTimeout(150);
+  const away = await scrollTop(page);
+  expect(cardOutOfView(await metrics(page))).toBe(true);
+
+  // (on the lower edge of A, a quarter along it: the middle of a side is the handle for its size, which comes first)
+  const from = await tableSpot(page, { x: 10, y: 0 });
+  expect(await onStage(page, from)).toBe(true);
+  await page.waitForTimeout(400);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y - 40, { steps: 8 });
+  // taken: the part follows the finger – no frame is drawn – and nothing is brought into view while it is down
+  await expect
+    .poll(async () =>
+      Number(((await table.getAttribute('data-drawing-selected')) ?? '').split(',')[0]),
+    )
+    .toBeGreaterThan(5);
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  expect(await scrollTop(page)).toBe(away);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  // the same set, moved: there is no other card to show – the panel stays where the operator left it
+  await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
+  expect(await scrollTop(page)).toBe(away);
+  expect(cardOutOfView(await metrics(page))).toBe(true);
 });
 
 test('a tap on the same part again, a pan, and a tap beside everything leave the panel where it is', async ({
   page,
 }) => {
   const cam = await drawing(page);
+  const table = page.getByTestId('table-view');
   await deselect(page, cam);
   await tapTable(page, A);
   await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
@@ -206,21 +286,42 @@ test('a tap on the same part again, a pan, and a tap beside everything leave the
   await tapTable(page, A);
   await page.waitForTimeout(300);
   expect(await scrollTop(page)).toBe(away);
-  // a pan of the view with the mouse held: no selection changes
+  // a pan of the view with the MIDDLE button (a drag of the main button from empty table is a frame that lets go of the
+  // selection): the view goes with the mouse, A stays selected, the panel stays
+  const view = async () => {
+    const [scale = 0, originX = 0, originY = 0] = ((await table.getAttribute('data-view')) ?? '')
+      .split(',')
+      .map(Number);
+    return { scale, originX, originY };
+  };
+  const first = await view();
   const at = await tableSpot(page, { x: 85, y: 85 });
+  expect(await onStage(page, at)).toBe(true);
   await page.waitForTimeout(400);
   await page.mouse.move(at.x, at.y);
-  await page.mouse.down();
+  await page.mouse.down({ button: 'middle' });
   await page.mouse.move(at.x + 30, at.y + 20, { steps: 6 });
-  await page.mouse.up();
+  // (no frame: that is the main button's)
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await page.waitForTimeout(150);
+  await page.mouse.up({ button: 'middle' });
   await restingTable(page);
+  // by what the mouse travelled but the slop the gesture layer waits out (4 px) and one step (5 px): 30 → 21…31, 20 → 11…21
+  const panned = await view();
+  expect(panned.originX - first.originX, 'the view moved to the right').toBeGreaterThan(20);
+  expect(panned.originX - first.originX).toBeLessThanOrEqual(31);
+  expect(panned.originY - first.originY, 'the view moved down').toBeGreaterThan(10);
+  expect(panned.originY - first.originY).toBeLessThanOrEqual(21);
+  expect(panned.scale).toBe(first.scale);
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
   expect(await scrollTop(page)).toBe(away);
   // a tap beside everything lets go of the selection: an empty one shows nothing (the card goes, the panel is not moved to it)
   await page.waitForTimeout(400);
   const blank = await tableSpot(page, { x: 80, y: 65 });
   expect(await onStage(page, blank)).toBe(true);
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
   await page.mouse.click(blank.x, blank.y);
-  await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-selected');
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
   await page.waitForTimeout(300);
   const m = await metrics(page);
   expect(m.title).toBeNull();
@@ -228,6 +329,91 @@ test('a tap on the same part again, a pan, and a tap beside everything leave the
   // (a scroll to a card that is not there, or any other upward scroll, would end above that)
   const end = await body(page).evaluate((el) => el.scrollHeight - el.clientHeight);
   expect(m.scrollTop).toBe(Math.min(away, end));
+});
+
+test('a pan of the view (the middle button, the Hand), a frame that touches nothing and a tap beside everything: the panel stays – and the card goes with the selection', async ({
+  page,
+}) => {
+  const cam = await drawing(page);
+  const table = page.getByTestId('table-view');
+  await deselect(page, cam);
+  await tapTable(page, A);
+  await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
+  // the operator looks at the list: the card lies above the view
+  await scrollTo(page, 1500);
+  await page.waitForTimeout(150);
+  const away = await scrollTop(page);
+  const view = () => table.getAttribute('data-view');
+  const empty = async () => {
+    const at = await tableSpot(page, { x: 85, y: 85 });
+    expect(await onStage(page, at), 'the empty table at 85,85 is on the stage').toBe(true);
+    await page.waitForTimeout(400);
+    return at;
+  };
+  /** A drag from the empty table, with the button given, as far as 30 × 20 px */
+  const drag = async (button: 'left' | 'middle') => {
+    const at = await empty();
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(at.x + 30, at.y + 20, { steps: 6 });
+    return async () => {
+      await page.mouse.up({ button });
+      await restingTable(page);
+    };
+  };
+
+  // The middle button pans the view: the selection stays, so does the panel
+  const first = await view();
+  const releaseMiddle = await drag('middle');
+  await releaseMiddle();
+  const panned = await view();
+  expect(panned, 'the middle button moved the view').not.toBe(first);
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
+  expect(await scrollTop(page)).toBe(away);
+
+  // The Hand: one drag moves the view – no frame – and the hand off again leaves the drag a frame
+  const hand = page.getByTestId('view-hand');
+  await hand.click();
+  const releaseHand = await drag('left');
+  await releaseHand();
+  expect(await view(), 'the hand moved the view').not.toBe(panned);
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
+  expect(await scrollTop(page)).toBe(away);
+  await hand.click();
+
+  // A frame that touches nothing lets go of the selection – an empty one shows no card, and the panel is not moved to it
+  const rest = await view();
+  const done = await drag('left');
+  await expect(table).toHaveAttribute('data-drawing-marquee', /.+/);
+  expect(JSON.parse((await table.getAttribute('data-drawing-marquee-hits')) ?? 'null')).toEqual([]);
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
+  await done();
+  expect(await view(), 'a frame does not move the view').toBe(rest);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await page.waitForTimeout(300);
+  expect((await metrics(page)).title).toBeNull();
+  // (the list is shorter without the card: the browser may take the panel up to its new end, and nothing else moves it)
+  const end = await body(page).evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(await scrollTop(page)).toBe(Math.min(away, end));
+
+  // A tap beside everything, with a part selected this time, lets go of it and shows nothing either (the view that
+  // the two pans moved comes back whole with Einpassen of the view's buttons)
+  await page.getByRole('button', { name: 'Einpassen' }).click();
+  await restingTable(page);
+  await tapTable(page, A);
+  await expect(table).toHaveAttribute('data-drawing-selected', /.+/);
+  await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
+  await scrollTo(page, 1500);
+  await page.waitForTimeout(150);
+  const again = await scrollTop(page);
+  await tapTable(page, { x: 80, y: 65 });
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await page.waitForTimeout(300);
+  expect((await metrics(page)).title).toBeNull();
+  expect(await scrollTop(page)).toBe(
+    Math.min(again, await body(page).evaluate((el) => el.scrollHeight - el.clientHeight)),
+  );
 });
 
 test('Shift and a tap, and a frame drawn across the table, bring the card of the set into view as well', async ({
@@ -251,19 +437,28 @@ test('Shift and a tap, and a frame drawn across the table, bring the card of the
   await expect(arrange(cam).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
   await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
 
-  // "Rahmen aufziehen": a frame over B, C and D – on release, the card of the three is in view
+  // A frame drawn across the table from empty table – no switch to turn on – over B, C and D: it shows what it would take
+  // while the finger is down, and on release the card of the three is in view
   await deselect(page, cam);
-  await arrange(cam).getByRole('checkbox', { name: 'Rahmen aufziehen' }).click();
   await scrollTo(page, 2000);
   await page.waitForTimeout(150);
+  const away = await scrollTop(page);
+  const table = page.getByTestId('table-view');
   const from = await tableSpot(page, { x: 45, y: 38 });
   const to = await tableSpot(page, { x: 135, y: 115 });
+  expect(await onStage(page, from)).toBe(true);
   await page.waitForTimeout(400);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 8 });
-  // the frame is down: nothing is selected, the panel has not moved
+  await expect(table).toHaveAttribute('data-drawing-marquee', /.+/);
+  await expect
+    .poll(async () => JSON.parse((await table.getAttribute('data-drawing-marquee-hits')) ?? '[]'))
+    .toHaveLength(3);
+  // the frame is down: nothing is selected, there is no card, the panel has not moved
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
   expect((await metrics(page)).title).toBeNull();
+  expect(await scrollTop(page)).toBe(away);
   await page.mouse.up();
   await expect(arrange(cam).getByTestId('cam-selected')).toContainText('3 Teile');
   await expect.poll(async () => cardInView(await metrics(page))).toBe(true);
@@ -444,20 +639,135 @@ test('"Auswahl umkehren" with one circle selected: the fields above it grow, the
   expect(await buttonAt(page, at)).toBe('Auswahl umkehren');
 });
 
-test('the three modes are chips of a full target whose words are shown whole', async ({ page }) => {
-  await drawing(page);
-  const chips = page.locator('.cam-chip');
-  await expect(chips).toHaveCount(3);
+/**
+ * The one chip that is left of the three modes ("Messen" – "Mehrfach" and "Rahmen" are gone) and the sentence under it that
+ * says how several parts are taken on the table (`cam-frame-hint`, always there: nothing under the finger comes or goes
+ * with it). Measured for the panel as it is: the chip is a full target (48 px, 56 on the machine's touch screen) whose word
+ * is shown whole, the sentence lies inside the panel's width – every line of its text, not only its box: a paragraph
+ * that wraps cannot be cut sideways by its own width – and is as tall with a part selected as with nothing selected, and
+ * what "Messen" says when it is on comes below both, so that neither moves.
+ */
+async function chipAndSentence(page: Page, cam: Locator, label: string) {
+  const chip = page.locator('.cam-chip');
+  const sentence = page.getByTestId('cam-frame-hint');
+  await expect(chip).toHaveCount(1);
+  await expect(sentence).toHaveCount(1);
+  const target = await page.evaluate(() =>
+    matchMedia('(pointer: coarse)').matches && innerWidth < 1024 ? 56 : 48,
+  );
+  const look = async () => {
+    await chip.scrollIntoViewIfNeeded();
+    await sentence.scrollIntoViewIfNeeded();
+    const word = chip.locator('.cam-chip-word');
+    const w = await word.evaluate((el) => ({ shown: el.clientWidth, needed: el.scrollWidth }));
+    const box = (await chip.boundingBox())!;
+    const p = await sentence.evaluate((el) => {
+      const panel = el.closest('.panel-body')!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      // every line of the text (a hidden span – the keys, where no keyboard is likely – has no box)
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+      const at = el.getBoundingClientRect();
+      return {
+        top: at.top,
+        height: at.height,
+        spill: el.scrollWidth - el.clientWidth,
+        left: Math.min(...rects.map((r) => r.left)) - panel.left,
+        right: panel.right - Math.max(...rects.map((r) => r.right)),
+        lines: new Set(rects.map((r) => Math.round(r.top))).size,
+        keys: getComputedStyle(el.querySelector('.kbd-hint')!).display !== 'none',
+      };
+    });
+    return { word: w, box, ...p, gap: p.top - (box.y + box.height) };
+  };
+  /** The chip and the sentence are whole: a full target, the word and every line of the text inside the panel */
+  const whole = (m: Awaited<ReturnType<typeof look>>, what: string) => {
+    expect(m.word.needed, `${label}, ${what}: "Messen" is cut short`).toBeLessThanOrEqual(
+      m.word.shown,
+    );
+    expect(m.box.height, `${label}, ${what}: the chip is a full target`).toBeGreaterThanOrEqual(
+      target - 0.5,
+    );
+    expect(m.box.width, `${label}, ${what}: the chip is a full target wide`).toBeGreaterThanOrEqual(
+      target - 0.5,
+    );
+    expect(m.spill, `${label}, ${what}: the sentence is cut sideways`).toBeLessThanOrEqual(0);
+    expect(
+      m.left,
+      `${label}, ${what}: the sentence starts inside the panel`,
+    ).toBeGreaterThanOrEqual(-0.5);
+    expect(m.right, `${label}, ${what}: the sentence ends inside the panel`).toBeGreaterThanOrEqual(
+      -0.5,
+    );
+    expect(m.lines, `${label}, ${what}: the sentence has lines`).toBeGreaterThanOrEqual(1);
+  };
+
+  // As it is now, then the other state: a part selected / nothing selected
+  const first = await look();
+  const selected =
+    (await arrange(cam).getByRole('button', { name: 'Auswahl aufheben' }).count()) > 0;
+  await (
+    selected
+      ? arrange(cam).getByRole('button', { name: 'Auswahl aufheben' })
+      : arrange(cam).getByRole('button', { name: 'Alles auswählen', exact: true })
+  ).click();
+  const second = await look();
+  const [withPart, without] = selected ? [first, second] : [second, first];
+  whole(withPart, 'with a part selected');
+  whole(without, 'with nothing selected');
+  expect(
+    Math.abs(withPart.height - without.height),
+    `${label}: the sentence is as tall with a part selected (${withPart.height}) as with nothing (${without.height})`,
+  ).toBeLessThan(0.5);
+  expect(withPart.lines, `${label}: as many lines`).toBe(without.lines);
+  // (a key sent between the two looks would have shown the keys on a touch screen: no key was sent)
+  expect(withPart.keys, `${label}: the keys are shown in both or in neither`).toBe(without.keys);
+  expect(
+    Math.abs(withPart.gap - without.gap),
+    `${label}: the sentence stays the same distance below the chip`,
+  ).toBeLessThan(0.5);
+  expect(
+    withPart.gap,
+    `${label}: the sentence is below the chip, never in its row`,
+  ).toBeGreaterThan(0);
+
+  // "Messen" on: its hint comes below the chip and the sentence – neither moves (a mouse press at a place measured
+  // before, with the panel as it lies)
+  const before = await look();
+  await page.mouse.click(before.box.x + before.box.width / 2, before.box.y + before.box.height / 2);
+  await expect(page.getByTestId('cam-measure-hint')).toBeVisible();
+  await page.waitForTimeout(200);
+  const on = await look();
+  expect(Math.abs(on.box.y - before.box.y), `${label}: the chip with Messen on`).toBeLessThan(0.5);
+  expect(Math.abs(on.box.height - before.box.height), `${label}: the chip's height`).toBeLessThan(
+    0.5,
+  );
+  expect(Math.abs(on.top - before.top), `${label}: the sentence with Messen on`).toBeLessThan(0.5);
+  expect(Math.abs(on.height - before.height), `${label}: the sentence's height`).toBeLessThan(0.5);
+  const hint = (await page.getByTestId('cam-measure-hint').boundingBox())!;
+  expect(hint.y, `${label}: the hint of Messen comes below the sentence`).toBeGreaterThanOrEqual(
+    on.top + on.height - 0.5,
+  );
+  // and off again: the hint goes, nothing moves
+  await page.mouse.click(on.box.x + on.box.width / 2, on.box.y + on.box.height / 2);
+  await expect(page.getByTestId('cam-measure-hint')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  const off = await look();
+  expect(Math.abs(off.box.y - before.box.y), `${label}: the chip with Messen off`).toBeLessThan(
+    0.5,
+  );
+  expect(Math.abs(off.top - before.top), `${label}: the sentence with Messen off`).toBeLessThan(
+    0.5,
+  );
+}
+
+test('the one chip "Messen" is a full target whose word is shown whole, and the sentence under it is whole and as tall with a part selected as with nothing – and neither moves when Messen is on', async ({
+  page,
+}) => {
+  const cam = await drawing(page);
   for (const width of [page.viewportSize()!.width, 1024]) {
     await page.setViewportSize({ width, height: page.viewportSize()!.height });
-    for (const chip of await chips.all()) {
-      await chip.scrollIntoViewIfNeeded();
-      const word = chip.locator('.cam-chip-word');
-      const m = await word.evaluate((el) => ({ shown: el.clientWidth, needed: el.scrollWidth }));
-      const text = await word.textContent();
-      expect(m.needed, `"${text}" at ${width} px is cut short`).toBeLessThanOrEqual(m.shown);
-      expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
-    }
+    await chipAndSentence(page, cam, `${width} px`);
   }
 });
 
@@ -623,6 +933,15 @@ test('on the machine screen: with the sheet at its peek a tap on the table moves
   await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-selected', /.+/);
   expect(await level(page)).toBe('peek');
   await expect(body(page)).toBeHidden();
+});
+
+test('on the machine screen: the chip and the sentence under it are whole in the sheet at its largest', async ({
+  page,
+}) => {
+  const cam = await sheetDrawing(page);
+  await page.locator('[data-slot="sheet-larger"]').click();
+  await expect.poll(() => level(page)).toBe('full');
+  await chipAndSentence(page, cam, '800 × 600');
 });
 
 /* ---------- a sheet narrower than 700 px: its two-line head scrolls away at the half rest, so it pins nothing there ---------- */

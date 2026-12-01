@@ -8,6 +8,7 @@ import {
   openDemo,
   openJog,
   partKind,
+  restingTable,
   sent,
   stageMode,
   stageTool,
@@ -518,13 +519,17 @@ test('PAUSE: on every screen, one tap holds the feed; Space pauses while somethi
 test('the arranging entries lead to something that is there: the card of the drawing while nothing is', async ({
   page,
 }) => {
+  // about 24.5 s of the 30 s budget, in both projects: the outlines fade before each of its searches
+  test.slow();
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   // Nothing drawn: the card that picks parts is not there, so the search lands on the card of the drawing
   // (each outline fades before the next search, or an earlier one would stand for the later)
   const faded = (anchor: string) =>
     expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
-  await find(page, 'Mehrfachauswahl', 'Mehrfachauswahl', 'Zeichnen/CAM');
+  // (the chip "Mehrfachauswahl" is gone: its word finds the ONE entry for several parts, "Mehrere Teile wählen / Rahmen",
+  // whose place is the sentence under the chip – not there with nothing drawn; the two words have a test of their own below)
+  await find(page, 'Mehrfachauswahl', 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
   await landed(page, 'cam-draw');
   await faded('cam-draw');
   await find(page, 'Alles auswählen', 'Alles auswählen', 'Zeichnen/CAM');
@@ -551,9 +556,11 @@ test('the arranging entries lead to something that is there: the card of the dra
   await find(page, 'Alles auswählen', 'Alles auswählen', 'Zeichnen/CAM');
   await expect(await landed(page, 'cam-select-all')).toBeVisible();
   await faded('cam-select-all');
+  // (no "Auswahl umkehren" button while nothing is picked: the chain runs on to the sentence of the several parts, which
+  // is there whenever a part is)
   await find(page, 'Auswahl umkehren', 'Auswahl umkehren', 'Zeichnen/CAM');
-  await landed(page, 'cam-multi');
-  await faded('cam-multi');
+  await landed(page, 'cam-frame');
+  await faded('cam-frame');
   // With parts the three switches are there themselves – the two that are on stand folded in the card, and the
   // search unfolds them – and nothing was switched by going there
   const folded = page.getByRole('button', { name: 'Fangen und Abstände' });
@@ -582,6 +589,60 @@ test('the arranging entries lead to something that is there: the card of the dra
   await find(page, 'linksbündig', 'Ausrichten und verteilen', 'Zeichnen/CAM');
   await landed(page, 'cam-align');
   await expect(page.getByTestId('cam-selected')).toContainText('2 Teile');
+});
+
+test('the entry for several parts leads to its sentence – the words of the two chips that are gone find it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  const faded = (anchor: string) =>
+    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
+  // Nothing drawn: the sentence is not there, the card of the drawing is where the search lands
+  await find(page, 'Rahmen aufziehen', 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
+  await landed(page, 'cam-draw');
+  await faded('cam-draw');
+  // A part drawn: both words (the old names of the two switches) lead to the sentence that says how several parts are
+  // taken – there is no switch behind it, and nothing was pressed by going there
+  await page.getByTestId('cam-add').getByRole('button', { name: 'Rechteck', exact: true }).click();
+  for (const query of ['Mehrfachauswahl', 'Rahmen aufziehen']) {
+    await find(page, query, 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
+    await landed(page, 'cam-frame');
+    await faded('cam-frame');
+  }
+  await expect(page.getByRole('checkbox', { name: 'Mehrfachauswahl' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Rahmen aufziehen' })).toHaveCount(0);
+  await expect(page.getByTestId('cam-selected')).toContainText('Rechteck');
+});
+
+test('the buttons over the table are found by name – Hand and Vergrößern are outlined, nothing is pressed, no focus moves', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  // (the cluster is there with nothing drawn; each outline fades before the next search)
+  const faded = (anchor: string) =>
+    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
+  const hand = page.getByTestId('view-hand');
+  const zoomIn = page.getByTestId('view-zoom-in');
+  const { scale } = await restingTable(page);
+
+  await find(page, 'Hand', 'Hand', 'Zeichnen/CAM');
+  await landed(page, 'view-hand');
+  // shown, not switched on – and the focus is not put on it
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  await expect(hand).not.toBeFocused();
+  await faded('view-hand');
+
+  // the row says "Vergrößern"; "Verkleinern" lies next to it and is found by the same row
+  await find(page, 'Verkleinern', 'Vergrößern', 'Zeichnen/CAM');
+  await landed(page, 'view-zoom-in');
+  await expect(zoomIn).not.toBeFocused();
+  await faded('view-zoom-in');
+
+  // nothing was pressed: the view lies as it did, the hand is off
+  expect((await restingTable(page)).scale).toBe(scale);
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the toolpath entries lead to something that is there: the cards of the drawing while no part is, the panel of the part when it is', async ({

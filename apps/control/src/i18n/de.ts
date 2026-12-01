@@ -41,6 +41,16 @@ export const de = {
     wide: 'Großbild',
     wideHint:
       'Die Bühne über die ganze Breite. Ein Reiter in der Leiste bringt das Bedienfeld zurück.',
+    // The fixed buttons over the table of the drawing workspace (Hand, Vergrößern, Verkleinern; Einpassen is `job.fit`)
+    view: {
+      group: 'Ansicht des Tisches',
+      hand: 'Hand',
+      handHint: 'Hand: Ein Finger oder die Maus schiebt die Ansicht. Ein Tipp wählt weiter aus.',
+      zoomIn: 'Vergrößern',
+      zoomOut: 'Verkleinern',
+      noTable: 'Der Tisch ist gerade nicht zu sehen.',
+      handSeries: 'Im Serienablauf schiebt ein Finger die Ansicht ohnehin.',
+    },
   },
   stageTools: {
     label: 'Antippen auf Tisch oder Kamerabild',
@@ -318,6 +328,17 @@ export const de = {
       light: 'Hell',
     },
     hint: 'Dunkel für die Werkstatt, Hell für viel Licht und Spiegelungen. Die Wahl bleibt gespeichert.',
+  },
+  // Einstellungen → Maschine: what one finger (or the mouse) does on empty table in the drawing – this device's choice
+  oneFinger: {
+    title: 'Ein Finger auf leerer Fläche',
+    group: 'Was ein Finger auf leerer Fläche tut',
+    frame: 'Rahmen ziehen',
+    view: 'Ansicht schieben',
+    hintFrame: 'Rahmen ziehen: Ziehen zeichnet einen Rahmen, der wählt, was er berührt.',
+    hintView: 'Ansicht schieben: Ziehen schiebt die Ansicht, ein Tipp wählt weiter aus.',
+    always:
+      'Zwei Finger, das Mausrad, die mittlere Maustaste und die Knöpfe der Ansicht schieben und zoomen die Ansicht immer, egal was hier gewählt ist. Die Wahl gilt für die Zeichnung auf diesem Gerät und bleibt gespeichert.',
   },
   abort: {
     title: 'Job abbrechen?',
@@ -2541,6 +2562,10 @@ export const de = {
       size: '{w} × {h} mm',
       angle: '{a}°',
       place: 'X {x} · Y {y}',
+      // what a frame being drawn would take (the count beside it on the table)
+      hitsNone: 'Kein Teil',
+      hitsOne: '1 Teil',
+      hitsMany: '{n} Teile',
     },
     importFile: 'Datei (DXF, SVG)',
     project: {
@@ -2682,14 +2707,13 @@ export const de = {
       hint: 'Zum Ändern ein Teil auf dem Tisch oder in der Liste antippen.',
       all: 'Alles auswählen',
       invert: 'Auswahl umkehren',
-      multi: 'Mehrfachauswahl',
-      multiShort: 'Mehrfach',
-      multiHint:
-        'Ein Tipp auf ein Teil nimmt es in die Auswahl oder wieder heraus. Ein Tipp daneben lässt die Auswahl, wie sie ist. Am Rechner geht das auch ohne diesen Schalter: Umschalt- oder Strg-Taste halten und tippen.',
-      marquee: 'Rahmen aufziehen',
-      marqueeShort: 'Rahmen',
-      marqueeHint:
-        'Über den Tisch ziehen: Beim Loslassen kommen alle Teile in die Auswahl, die der Rahmen berührt. Mit „Mehrfachauswahl“ oder gehaltener Umschalt-/Strg-Taste kommen sie zur Auswahl dazu, sonst ersetzen sie sie. Dabei wird nichts verschoben. Die Ansicht verschieben und zoomen: zwei Finger oder das Mausrad.',
+      // The way to several parts, said where the switches "Mehrfach" and "Rahmen" stood: a lead, the sentence for what a
+      // finger does on empty table now (by the device setting) and – for a keyboard only – what Shift/Ctrl add
+      frameTitle: 'Mehrere Teile wählen / Rahmen',
+      frameHint: 'Ziehen auf leerer Fläche zeichnet einen Rahmen.',
+      frameKeys: 'Umschalt/Strg fügt hinzu.',
+      frameHintView: 'Ein Finger auf leerer Fläche schiebt die Ansicht (Einstellungen → Maschine).',
+      frameKeysView: 'Umschalt/Strg + Ziehen zeichnet einen Rahmen.',
       aids: 'Fangen und Abstände',
       snap: 'Fangen',
       snapHint:
@@ -4138,8 +4162,11 @@ export const de = {
       camCopy: 'Kopieren und einfügen',
       camAll: 'Alles auswählen',
       camDeselect: 'Auswahl loslassen',
-      camTapAdd: 'Teil in die Auswahl nehmen oder herausnehmen (ohne „Mehrfachauswahl“)',
-      camBandAdd: 'Rahmen aufziehen: zur Auswahl hinzufügen',
+      camTapAdd: 'Teil in die Auswahl nehmen oder herausnehmen',
+      camBandAdd: 'Rahmen aufziehen, der zur Auswahl hinzufügt',
+      camFrame: 'Auf leerer Fläche: Rahmen aufziehen, er wählt, was er berührt',
+      viewMiddle: 'Ansicht schieben (an jedem Tisch)',
+      viewWheel: 'Ansicht vergrößern und verkleinern (am Trackpad auch Zwei-Finger-Zoom)',
       camSnapOff: 'Teil ziehen ohne Einrasten (Fangen für diesen Zug aus)',
       jogXY: 'X und Y fahren',
       jogZ: 'Z heben und senken',
@@ -4159,6 +4186,8 @@ export const de = {
       space: 'Leertaste',
       pageDown: 'Bild ↓',
       wheel: 'Mausrad (Taste gehalten)',
+      scroll: 'Mausrad',
+      middle: 'Mittlere Maustaste',
       tap: 'Tippen',
       drag: 'Ziehen',
     },
@@ -4312,10 +4341,10 @@ export const de = {
         'gcode erzeugen, g-code erstellen, generieren, übergeben, fertig, exportieren, speichern als nc, herunterladen, generate, export, postprozessor, werkzeugweg berechnen',
       camUndo:
         'rückgängig, zurück, undo, wiederholen, redo, letzter schritt zurück, versehentlich gelöscht',
-      camMulti:
-        'mehrfachauswahl, mehrere auswählen, mehrere teile, mehrfach, auswahl erweitern, mehrere markieren, mehrere teile anfassen, mehrere antippen, multi select, shift, umschalt, umschalt tipp, strg tipp, ctrl klick, shift klick, illustrator',
-      camMarquee:
-        'rahmen aufziehen, auswahlrahmen, rechteck aufziehen, gummiband, lasso, mehrere mit einem zug, über mehrere teile ziehen, marquee, rubber band, rahmen, box select',
+      camFrame:
+        'mehrere teile wählen, rahmen, rahmen aufziehen, auswahlrahmen, auswahl rahmen, rechteck aufziehen, gummiband, lasso, mehrere mit einem zug, über mehrere teile ziehen, mehrfachauswahl, mehrere auswählen, mehrere teile, mehrfach, auswahl erweitern, mehrere markieren, mehrere teile anfassen, mehrere antippen, umschalt, umschalt tipp, strg tipp, shift klick, ctrl klick, marquee, rubber band, box select, multi select, illustrator',
+      oneFinger:
+        'ein finger, finger auf leerer fläche, rahmen ziehen, ansicht schieben, finger schiebt die ansicht, finger zieht rahmen, wischen, verschieben mit einem finger, rahmen oder ansicht, tablet bedienung, touch, ipad, one finger, pan',
       camSnap:
         'fangen, einrasten, einrasten an kanten, rasten, magnet, hilfslinie, hilfslinien, ausrichten beim schieben, an kante ausrichten, an mitte ausrichten, am rohteil ausrichten, snap, snapping, smart guides, alt taste, option taste, ohne einrasten, magnetisch',
       camGaps:
@@ -4326,6 +4355,10 @@ export const de = {
         'teil ausblenden, ausblenden, auge, augensymbol, verstecken, unsichtbar, nicht fräsen, teil weglassen, sichtbarkeit, hide, eye, layer aus',
       camShowAll:
         'alle einblenden, einblenden, wieder zeigen, alles sichtbar, ausgeblendete teile, auge, verstecktes zeigen, show all, unhide',
+      camHand:
+        'hand, handwerkzeug, hand werkzeug, hand aktivieren, greifen, greifer, greifhand, verschieben, bild verschieben, tisch verschieben, ausschnitt verschieben, schwenken, pan, panning, hand tool, grab',
+      camZoom:
+        'zoom, zoomen, heranzoomen, hineinzoomen, reinzoomen, rauszoomen, herauszoomen, lupe, vergrößern, verkleinern, plus, minus, plus minus, zoom plus, zoom minus, zoomknöpfe, ansicht vergrößern, ansicht verkleinern, größer, kleiner, näher, weiter weg, zoom in, zoom out, magnify',
       camSelectAll:
         'alles auswählen, alles markieren, alle teile, ganze zeichnung, select all, strg a, ctrl a, alles anfassen',
       camInvert:

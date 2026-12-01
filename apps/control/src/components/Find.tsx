@@ -38,6 +38,8 @@ const CAP_WORDS: Record<string, MessageKey> = {
   pageUp: 'find.caps.pageUp',
   pageDown: 'find.caps.pageDown',
   wheel: 'find.caps.wheel',
+  scroll: 'find.caps.scroll',
+  middle: 'find.caps.middle',
   space: 'find.caps.space',
   tap: 'find.caps.tap',
   drag: 'find.caps.drag',

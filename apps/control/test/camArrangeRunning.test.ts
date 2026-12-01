@@ -101,7 +101,7 @@ describe('arranging under a job that is under way', () => {
     cam().selectAll();
     cam().invertSelection();
     cam().toggleSelect(c);
-    cam().setMulti(true);
+    cam().setHand(true);
     expect(cam().ahead).toBe(false);
     expect(text()).toBe(lying);
     // an alignment makes the program differ, so the drawing is ahead then (the groups are new ones now)

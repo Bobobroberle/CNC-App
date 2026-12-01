@@ -273,21 +273,14 @@ describe('measuring, a mode of the screen', () => {
   });
 
   it('ends the modes that give a tap or a drag another meaning – and is ended by them', () => {
-    cam().setMulti(true);
-    cam().setMarquee(true);
+    cam().setHand(true);
     cam().setMeasure(true);
-    expect([cam().multi, cam().marquee, cam().measure]).toEqual([false, false, true]);
+    expect([cam().hand, cam().measure]).toEqual([false, true]);
     cam().measurePoint({ x: 1, y: 2 });
-    // Each of the three ends it, and takes the points with it
-    cam().setMulti(true);
-    expect([cam().multi, cam().measure, cam().measured.a]).toEqual([true, false, null]);
-    cam().setMulti(false);
-    cam().setMeasure(true);
-    cam().measurePoint({ x: 1, y: 2 });
-    cam().setMarquee(true);
-    expect([cam().marquee, cam().measure, cam().measured.a]).toEqual([true, false, null]);
-    cam().setMarquee(false);
-    // Putting tabs by hand: it needs a selected part whose tabs are by hand
+    // The hand ends it, and takes the points with it
+    cam().setHand(true);
+    expect([cam().hand, cam().measure, cam().measured.a]).toEqual([true, false, null]);
+    // … and measuring ends the hand (see above), putting tabs by hand: it needs a selected part whose tabs are by hand
     const id = items().find((i) => i.group === a)!.id;
     cam().select(a);
     cam().setItem(id, { tabs: true });
@@ -297,9 +290,8 @@ describe('measuring, a mode of the screen', () => {
     expect([cam().placing, cam().measure]).toEqual([id, false]);
     cam().setMeasure(true);
     expect(cam().placing).toBeNull();
-    // Switching one of them off leaves measuring alone
-    cam().setMulti(false);
-    cam().setMarquee(false);
+    // Switching the hand off leaves measuring alone
+    cam().setHand(false);
     expect(cam().measure).toBe(true);
   });
 
@@ -309,5 +301,12 @@ describe('measuring, a mode of the screen', () => {
     cam().close();
     expect(cam().measure).toBe(false);
     expect(cam().measured).toEqual({ a: null, b: null });
+  });
+
+  it('leaves the hand off, too, when the drawing is closed', () => {
+    cam().setHand(true);
+    expect(cam().hand).toBe(true);
+    cam().close();
+    expect(cam().hand).toBe(false);
   });
 });

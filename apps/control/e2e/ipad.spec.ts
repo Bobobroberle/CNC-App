@@ -135,6 +135,22 @@ const tableView = async (page: Page) => {
 const count = async (page: Page, line: string) =>
   (await sent(page)).filter((l) => l === line).length;
 
+/**
+ * What the frame that a finger draws on the table shows while it is down: the frame itself (`data-drawing-marquee`, a
+ * text, '' when there is none) and the groups it would take on release (`data-drawing-marquee-hits`, JSON; null when
+ * there is no frame, `[]` while it touches nothing) with whether their outline is on the picture
+ * (`data-drawing-marquee-outline`). The count tag beside the frame is painted on the canvas and has no attribute.
+ */
+const frameOf = async (page: Page) => {
+  const table = page.getByTestId('table-view');
+  const text = await table.getAttribute('data-drawing-marquee-hits');
+  return {
+    frame: (await table.getAttribute('data-drawing-marquee')) ?? '',
+    hits: text === null ? null : (JSON.parse(text) as number[]),
+    outline: await table.getAttribute('data-drawing-marquee-outline'),
+  };
+};
+
 test('pinch zooms the table around the fingers, a double tap fits it again', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Beispiel laden' }).click();
@@ -666,13 +682,36 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await expect(cam.getByTestId('cam-selected')).toHaveCount(0);
 
-  // A finger on the small plate's edge takes it; the plate goes with the finger, the view rests.
+  // A finger on the small plate's edge while it is NOT selected takes nothing: a press selects nothing, and a drag
+  // from a part that is not selected draws a frame. The plate stays where it is, the view rests.
   const view = await tableGeometry(page);
-  const edge = await tableSpot(page, { x: 35, y: 35 });
-  expect(await onStage(page, edge)).toBe(true);
-  await touch.start({ id: 1, x: edge.x, y: edge.y });
+  // (a quarter of its lower side: clear of its corners and of the middle of the side, which are handles once it is
+  // selected – a finger there would pull the size, not carry the plate)
+  const grip = await tableSpot(page, { x: 27.5, y: 15 });
+  expect(await onStage(page, grip)).toBe(true);
+  await touch.start({ id: 1, x: grip.x, y: grip.y });
+  await touch.move([{ id: 1, x: grip.x + 60, y: grip.y + 40 }], 10);
+  await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(2);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  expect(await tableGeometry(page)).toEqual(view);
+  await touch.end();
+  // The frame took what it touches: both plates, which lie round the spot where it began – and nothing moved
+  await expect.poll(box).toEqual([0, 0, 100, 60]);
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  expect(await tableGeometry(page)).toEqual(view);
+  await page.waitForTimeout(400);
+  await touch.tap(outside.x, outside.y);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await page.waitForTimeout(400);
+
+  // A tap on the edge takes the small plate – alone, and where it was: the frame did not move it
+  await touch.tap(grip.x, grip.y);
+  await expect.poll(box).toEqual([20, 15, 50, 35]);
   await expect(cam.getByTestId('cam-selected')).toContainText('Rechteck 30 × 20 mm');
-  await touch.move([{ id: 1, x: edge.x + 80, y: edge.y - 50 }], 10);
+  await page.waitForTimeout(400);
+  // Now a finger on the edge carries it: the plate goes with the finger, the view rests.
+  await touch.start({ id: 1, x: grip.x, y: grip.y });
+  await touch.move([{ id: 1, x: grip.x + 80, y: grip.y - 50 }], 10);
   const carried = await rested(page, box);
   // The finger went 80 px right and 50 px up, less the few pixels a touch may wobble;
   // the plate's corner lands on whole millimetres.
@@ -693,7 +732,7 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
     String(carried[0]),
   );
 
-  // Inside the large plate, away from every line, one finger pans and two zoom the view as ever.
+  // Inside the large plate, away from every line, two fingers zoom the view as ever (one finger would draw a frame).
   const left = await tableSpot(page, { x: 15, y: 52 });
   const right = await tableSpot(page, { x: 85, y: 52 });
   await touch.start({ id: 1, x: left.x, y: left.y }, { id: 2, x: right.x, y: right.y });
@@ -836,13 +875,30 @@ test('a registration hole follows the finger and snaps in line with the other on
   }
   await page.waitForTimeout(400);
 
-  // A finger on the left hole takes it alone – the plate stays, the view rests.
+  // A finger that begins on the left hole while it is not selected takes nothing: a press selects nothing, and a
+  // frame never takes a registration hole – the plate is the selected one, and this frame lies beside it. The frame
+  // touches no part, so it lets go of the plate; the holes stay where they are.
   const view = await tableGeometry(page);
   const hole = await tableSpot(page, { x: -18, y: 30 });
   expect(await onStage(page, hole)).toBe(true);
+  expect(await box()).toEqual([0, 0, 100, 60]);
   await touch.start({ id: 1, x: hole.x, y: hole.y });
+  await touch.move([{ id: 1, x: hole.x + 12 * view.scale, y: hole.y - 5 * view.scale }], 10);
+  await expect.poll(async () => (await frameOf(page)).hits).toEqual([]);
+  await touch.end();
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await expect(page.getByTestId('flip-holes')).toHaveText('Passlöcher: Ø 8 mm, 136 mm auseinander');
+  expect(await tableGeometry(page)).toEqual(view);
+  await page.waitForTimeout(400);
+
+  // A tap on it takes it – alone: the plate is let go. The plate stays, the view rests.
+  await touch.tap(hole.x, hole.y);
   await expect(cam.getByTestId('cam-selected')).toContainText('Passloch 1');
-  expect(await box()).toEqual([-22, 26, -14, 34]);
+  await expect.poll(box).toEqual([-22, 26, -14, 34]);
+  await page.waitForTimeout(400);
+  // And now a finger on it carries it – a hole is small, so a finger anywhere in its frame takes it.
+  await touch.start({ id: 1, x: hole.x, y: hole.y });
   // Carried 12 mm to the right and a little up: not quite level with the other hole any more.
   await touch.move([{ id: 1, x: hole.x + 12 * view.scale, y: hole.y - 5 * view.scale }], 10);
   const carried = await box();
@@ -1638,7 +1694,7 @@ test('tabs by hand with a finger: a tap sets one, a drag moves it along the line
   await expect.poll(async () => (await sites()).length).toBe(4);
 });
 
-test('several parts by finger: the Mehrfachauswahl switch, a tap takes a part in, a tap beside keeps the set, aligning is a button', async ({
+test('several parts by finger: a tap takes one part alone – the list takes more in –, a finger on a selected part carries the whole set, aligning is a button', async ({
   page,
 }) => {
   // No machine needed: arranging a drawing works at the kitchen table too.
@@ -1649,7 +1705,7 @@ test('several parts by finger: the Mehrfachauswahl switch, a tap takes a part in
   const touch = await Touch.on(page);
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
-  // Two plates: 0 0 40 20 and 100 40 130 70
+  // Two plates: A 0 0 40 20 and B 100 40 130 70
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -1657,33 +1713,67 @@ test('several parts by finger: the Mehrfachauswahl switch, a tap takes a part in
     'X links (mm)': '100',
     'Y unten (mm)': '40',
   });
-  await restingTable(page);
+  const view = await restingTable(page);
   await page.waitForTimeout(400);
   const spot = async (x: number, y: number) => {
     const at = await tableSpot(page, { x, y });
-    expect(await onStage(page, at)).toBe(true);
+    expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
     return at;
   };
+  // (a quarter of A's upper side: clear of its corners and of the middle of the side – handles of the selected plate –
+  // and, with both plates selected, clear of the handles of the whole set)
+  const onA = await spot(10, 20);
+  const insideA = await spot(20, 10);
 
-  // The switch is a full target; a tap on it turns the mode on
-  // (the chip shows the short word; the box in it is named in full)
-  const word = cam.getByText('Mehrfach', { exact: true });
-  const row = (await word.locator('xpath=ancestor::label').boundingBox())!;
-  expect(row.height).toBeGreaterThanOrEqual(47.5);
-  await word.tap();
-  await expect(cam.getByRole('checkbox', { name: 'Mehrfachauswahl' })).toBeChecked();
-
-  // The second plate is selected; a tap inside the first takes it in, a tap beside both keeps both
+  // The second plate is selected. A tap on the first takes it – ALONE: there is no tap on the table that adds a part
+  // to the selection on a finger (Shift or Ctrl is a computer's; the list and the buttons add)
   expect(await box()).toEqual([100, 40, 130, 70]);
-  const first = await spot(20, 10);
-  await touch.tap(first.x, first.y);
+  await touch.tap(onA.x, onA.y);
+  await expect.poll(box).toEqual([0, 0, 40, 20]);
+  await expect(cam.getByTestId('cam-selected')).not.toContainText('2 Teile');
+  await page.waitForTimeout(400);
+
+  // The list adds: the box in a row is a full target, and a touch on it takes the part into the selection
+  const pick = cam.getByTestId('cam-pick').nth(1);
+  const target = (await pick.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(47.5);
+  expect(target.width).toBeGreaterThanOrEqual(47.5);
+  await pick.tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
   await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
   await page.waitForTimeout(400);
-  const beside = await spot(20, 50);
-  await touch.tap(beside.x, beside.y);
+
+  // A tap on a selected part – on its line, or inside its shape – leaves the selection as it is
+  await touch.tap(onA.x, onA.y);
   await page.waitForTimeout(300);
   expect(await box()).toEqual([0, 0, 130, 70]);
+  await page.waitForTimeout(400);
+  await touch.tap(insideA.x, insideA.y);
+  await page.waitForTimeout(300);
+  expect(await box()).toEqual([0, 0, 130, 70]);
+  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  await page.waitForTimeout(400);
+
+  // A finger on a selected part carries ALL that is selected, as one: the box keeps its size, the view rests
+  await touch.start({ id: 1, x: onA.x, y: onA.y });
+  await touch.move([{ id: 1, x: onA.x + 70, y: onA.y - 40 }], 10);
+  const carried = await rested(page, box);
+  // (the finger went 70 px right and 40 px up, less the few pixels a touch may wobble; the corner lands on whole mm)
+  expect(carried[0]!).toBeGreaterThan(50 / view.scale - 0.5);
+  expect(carried[0]!).toBeLessThan(72 / view.scale + 0.5);
+  expect(carried[1]!).toBeGreaterThan(20 / view.scale - 0.5);
+  expect(carried[1]!).toBeLessThan(42 / view.scale + 0.5);
+  expect(carried[0]! % 1).toBe(0);
+  expect(carried[1]! % 1).toBe(0);
+  expect(carried[2]! - carried[0]!).toBeCloseTo(130, 1);
+  expect(carried[3]! - carried[1]!).toBeCloseTo(70, 1);
+  expect(await tableGeometry(page)).toEqual(view);
+  await touch.end();
+  await page.waitForTimeout(400);
+  expect(await box()).toEqual(carried);
+  // One step of undo puts both back
+  await cam.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+  await expect.poll(box).toEqual([0, 0, 130, 70]);
 
   // Aligning is a button, large enough for a finger: the two plates on one left edge – one step
   const left = cam.getByRole('button', { name: 'Linksbündig ausrichten' });
@@ -1693,15 +1783,29 @@ test('several parts by finger: the Mehrfachauswahl switch, a tap takes a part in
   await cam.getByRole('button', { name: 'Rückgängig' }).tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
 
-  // Off again: a tap beside everything lets go of the selection, as ever
-  await word.tap();
-  await expect(cam.getByRole('checkbox', { name: 'Mehrfachauswahl' })).not.toBeChecked();
+  // A tap beside everything lets go of the selection; "Alles auswählen" and "Auswahl umkehren" are buttons
+  // that take the parts again – full targets
+  const beside = await spot(20, 50);
   await page.waitForTimeout(400);
   await touch.tap(beside.x, beside.y);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await page.waitForTimeout(400);
+  await touch.tap(onA.x, onA.y);
+  await expect.poll(box).toEqual([0, 0, 40, 20]);
+  const arrange = cam.getByTestId('cam-arrange');
+  const invert = arrange.getByRole('button', { name: 'Auswahl umkehren' });
+  const all = arrange.getByRole('button', { name: 'Alles auswählen' });
+  for (const button of [invert, all]) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  }
+  await invert.tap();
+  await expect.poll(box).toEqual([100, 40, 130, 70]);
+  await all.tap();
+  await expect.poll(box).toEqual([0, 0, 130, 70]);
+  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
 });
 
-test('"Rahmen aufziehen" by finger: one finger draws the frame and takes what it touches on release; a second finger or a lost touch takes nothing', async ({
+test('the frame by finger: one finger on empty table draws it and shows what it takes while it is down, it replaces the selection on release; a second finger or a lost touch takes nothing', async ({
   page,
 }) => {
   // No machine needed: arranging a drawing works at the kitchen table too.
@@ -1713,94 +1817,237 @@ test('"Rahmen aufziehen" by finger: one finger draws the frame and takes what it
   // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
-  const frame = async () => (await table.getAttribute('data-drawing-marquee')) ?? '';
   const spot = async (x: number, y: number) => {
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
     return at;
   };
+  // Which rows of the list are ticked: the same parts the table says are selected
+  const ticked = async () =>
+    Promise.all(
+      [1, 2, 3].map((n) =>
+        cam.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` }).isChecked(),
+      ),
+    );
   const view = await restingTable(page);
   await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
   await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
 
-  // The switch is a full target; a tap on it turns the mode on
-  const word = cam.getByText('Rahmen', { exact: true });
-  expect(
-    (await word.locator('xpath=ancestor::label').boundingBox())!.height,
-  ).toBeGreaterThanOrEqual(47.5);
-  await word.tap();
-  await expect(cam.getByRole('checkbox', { name: 'Rahmen aufziehen' })).toBeChecked();
-
-  // One finger from beside plate A over it and the corner of B: the frame is there while the finger is down,
-  // nothing is selected until it lifts – the view does not move meanwhile
+  // One finger from beside plate A: nothing moves the view – the frame is drawn, and it shows what it would take,
+  // as it grows: nothing yet, plate A, then plate A and the corner of B. Nothing is selected until it lifts.
   const from = await spot(-8, -8);
+  const near = await spot(-3, -3);
+  const overA = await spot(20, 10);
   const to = await spot(104, 44);
   await touch.start({ id: 1, x: from.x, y: from.y });
-  await touch.move([{ id: 1, x: to.x, y: to.y }], 10);
-  await expect.poll(frame).not.toBe('');
-  const drawn = (await frame()).split(',').map(Number);
+  expect(await frameOf(page)).toEqual({ frame: '', hits: null, outline: null });
+  await touch.move([{ id: 1, x: near.x, y: near.y }], 8);
+  await expect.poll(async () => (await frameOf(page)).hits).toEqual([]);
+  expect((await frameOf(page)).outline).toBe('0');
+  await touch.move([{ id: 1, x: overA.x, y: overA.y }], 8);
+  await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(1);
+  expect((await frameOf(page)).outline).toBe('1');
+  await touch.move([{ id: 1, x: to.x, y: to.y }], 8);
+  await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(2);
+  const shown = await frameOf(page);
+  expect(shown.outline).toBe('1');
+  const drawn = shown.frame.split(',').map(Number);
   expect(drawn[0]!).toBeCloseTo(-8, 0);
   // (the corner is under the finger itself, not a slop behind it)
   expect(Math.abs(drawn[2]! - 104)).toBeLessThan(1.5);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   expect(await tableGeometry(page)).toEqual(view);
   await touch.end();
+  // On release it takes exactly what it showed: the two parts, and the frame and its hits are gone
   await expect.poll(box).toEqual([0, 0, 130, 70]);
   await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await expect(table).not.toHaveAttribute('data-drawing-marquee-hits');
   await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  expect(await ticked()).toEqual([true, true, false]);
   expect(await tableGeometry(page)).toEqual(view);
 
-  // A second finger that lands after the frame was started lets go of it: nothing is taken, nothing changes
+  // A frame REPLACES the selection – there is no mode that adds on a finger. It begins on the line of plate C, which
+  // is not selected: that is no part to carry but the start of a frame, and plate C stays where it is.
   await page.waitForTimeout(400);
+  const lineC = await spot(80, 100);
+  const pastC = await spot(90, 106);
+  await touch.start({ id: 1, x: lineC.x, y: lineC.y });
+  await touch.move([{ id: 1, x: pastC.x, y: pastC.y }], 8);
+  await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(1);
+  await touch.end();
+  await expect.poll(box).toEqual([60, 100, 110, 110]);
+  expect(await ticked()).toEqual([false, false, true]);
+  await expect(cam.getByTestId('cam-selected')).not.toContainText('2 Teile');
+
+  // A frame that touches nothing lets go of the selection
+  await page.waitForTimeout(400);
+  const free1 = await spot(-4, 80);
+  const free2 = await spot(30, 95);
+  await touch.start({ id: 1, x: free1.x, y: free1.y });
+  await touch.move([{ id: 1, x: free2.x, y: free2.y }], 8);
+  await expect.poll(async () => (await frameOf(page)).hits).toEqual([]);
+  expect((await frameOf(page)).outline).toBe('0');
+  expect(await box()).toEqual([60, 100, 110, 110]);
+  await touch.end();
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  expect(await ticked()).toEqual([false, false, false]);
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+
+  // From here on plate A is the selected one – a tap takes it – and a frame that is dropped must leave it so
+  await page.waitForTimeout(400);
+  const onA = await spot(10, 20);
+  await touch.tap(onA.x, onA.y);
+  await expect.poll(box).toEqual([0, 0, 40, 20]);
+  await page.waitForTimeout(400);
+
+  // A second finger that lands after the frame was started and had moved lets go of it: nothing is taken, the
+  // view stays (the two fingers are no pinch any more), the selection is plate A still
   const c1 = await spot(55, 95);
   const c2 = await spot(115, 115);
+  const elsewhere = await spot(30, 60);
   await touch.start({ id: 1, x: c1.x, y: c1.y });
   await touch.move([{ id: 1, x: c2.x, y: c2.y }], 8);
-  await expect.poll(frame).not.toBe('');
-  await touch.start({ id: 2, x: c1.x + 300, y: c1.y + 40 });
+  await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(1);
+  await touch.start({ id: 2, x: elsewhere.x, y: elsewhere.y });
   await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await expect(table).not.toHaveAttribute('data-drawing-marquee-hits');
   await touch.end(1, 2);
   await page.waitForTimeout(300);
-  expect(await box()).toEqual([0, 0, 130, 70]);
+  expect(await box()).toEqual([0, 0, 40, 20]);
   expect(await tableGeometry(page)).toEqual(view);
 
   // A touch the system takes away is no release: nothing is taken either
   await page.waitForTimeout(400);
   await touch.start({ id: 1, x: c1.x, y: c1.y });
   await touch.move([{ id: 1, x: c2.x, y: c2.y }], 8);
-  await expect.poll(frame).not.toBe('');
+  await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(1);
   await touch.cancel();
   await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  await expect(table).not.toHaveAttribute('data-drawing-marquee-hits');
   await page.waitForTimeout(300);
-  expect(await box()).toEqual([0, 0, 130, 70]);
+  expect(await box()).toEqual([0, 0, 40, 20]);
+  expect(await tableGeometry(page)).toEqual(view);
 
-  // Two fingers that come down together are for the view, as ever: they zoom it, and no frame is drawn
+  // A second finger that lands BEFORE the frame has moved makes the two a pinch of the view, as ever: they zoom
+  // it, no frame is drawn, the selection stays
   await page.waitForTimeout(400);
   const left = await spot(30, 60);
-  const right = await spot(100, 60);
+  const right = await spot(80, 60);
   await touch.start({ id: 1, x: left.x, y: left.y });
   await touch.start({ id: 2, x: right.x, y: right.y });
   await touch.move([
     { id: 1, x: left.x - 60, y: left.y },
     { id: 2, x: right.x + 60, y: right.y },
   ]);
-  expect(await frame()).toBe('');
+  expect(await frameOf(page)).toEqual({ frame: '', hits: null, outline: null });
   await touch.end();
   await page.waitForTimeout(400);
   expect((await tableGeometry(page)).scale).toBeGreaterThan(view.scale * 1.2);
-  expect(await box()).toEqual([0, 0, 130, 70]);
+  expect(await box()).toEqual([0, 0, 40, 20]);
 
-  // A tap is a tap: a tap beside everything lets go of the selection, and the next takes the part under it (alone –
-  // the mode takes no part of Mehrfachauswahl)
+  // A tap is a tap: a tap beside everything lets go of the selection, and the next takes the part under it (alone)
   const now = await restingTable(page);
   expect(now.scale).toBeGreaterThan(0);
   const beside = await spot(110, 20);
   await touch.tap(beside.x, beside.y);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await page.waitForTimeout(400);
-  const onA = await spot(20, 10);
+  const lineB = await spot(100, 55);
+  await touch.tap(lineB.x, lineB.y);
+  await expect.poll(box).toEqual([100, 40, 130, 70]);
+});
+
+test('the setting "Ein Finger auf leerer Fläche": set to "Ansicht schieben" one finger moves the view and draws no frame – a selected part is still carried, a tap still selects', async ({
+  page,
+}) => {
+  await openApp(page);
+  const cam = await drawThreePlates(page);
+  const table = page.getByTestId('table-view');
+  const touch = await Touch.on(page);
+  // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110
+  const box = async () =>
+    ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
+  const spot = async (x: number, y: number) => {
+    const at = await tableSpot(page, { x, y });
+    expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
+    return at;
+  };
+  await restingTable(page);
+  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+
+  // The device's own choice, where the operator makes it – and a tap changes it
+  await goTo(page, 'Einstellungen', 'Maschine');
+  const setting = page.getByTestId('one-finger');
+  const frame = setting.getByRole('button', { name: 'Rahmen ziehen' });
+  const pan = setting.getByRole('button', { name: 'Ansicht schieben' });
+  await expect(frame).toHaveAttribute('aria-pressed', 'true');
+  await pan.tap();
+  await expect(pan).toHaveAttribute('aria-pressed', 'true');
+  await expect(frame).toHaveAttribute('aria-pressed', 'false');
+  await goTo(page, 'CAM');
+  const view = await restingTable(page);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+
+  // A tap still selects
+  const onA = await spot(10, 20);
   await touch.tap(onA.x, onA.y);
   await expect.poll(box).toEqual([0, 0, 40, 20]);
+  await page.waitForTimeout(400);
+
+  // One finger on empty table moves the view with the finger – no frame is drawn, nothing is selected or let go
+  const empty = await spot(30, 60);
+  await touch.start({ id: 1, x: empty.x, y: empty.y });
+  await touch.move([{ id: 1, x: empty.x + 40, y: empty.y }], 6);
+  expect(await frameOf(page)).toEqual({ frame: '', hits: null, outline: null });
+  await expect
+    .poll(async () => (await tableGeometry(page)).originX)
+    .toBeGreaterThan(view.originX + 15);
+  await touch.move([{ id: 1, x: empty.x + 70, y: empty.y }], 6);
+  expect(await frameOf(page)).toEqual({ frame: '', hits: null, outline: null });
+  await page.waitForTimeout(150);
+  await touch.end();
+  const panned = await restingTable(page);
+  // (a finger waits out a slop before the view follows it: less than the whole way, never more)
+  expect(panned.originX - view.originX).toBeGreaterThan(40);
+  expect(panned.originX - view.originX).toBeLessThanOrEqual(70.5);
+  expect(panned.originY).toBeCloseTo(view.originY, 0);
+  expect(panned.scale).toBe(view.scale);
+  expect(await box()).toEqual([0, 0, 40, 20]);
+
+  // A finger on the line of a part that is NOT selected moves the view as well, and the part stays
+  await page.waitForTimeout(400);
+  const lineB = await spot(100, 55);
+  await touch.start({ id: 1, x: lineB.x, y: lineB.y });
+  await touch.move([{ id: 1, x: lineB.x - 30, y: lineB.y }], 6);
+  expect(await frameOf(page)).toEqual({ frame: '', hits: null, outline: null });
+  await page.waitForTimeout(150);
+  await touch.end();
+  const again = await restingTable(page);
+  expect(panned.originX - again.originX).toBeGreaterThan(10);
+  expect(await box()).toEqual([0, 0, 40, 20]);
+  await page.waitForTimeout(400);
+  const taken = await spot(100, 55);
+  await touch.tap(taken.x, taken.y);
+  // (plate B lies where it was: the numbers of its own box)
+  await expect.poll(box).toEqual([100, 40, 130, 70]);
+
+  // What a finger on a SELECTED part does is the same whatever the setting says: it carries it, the view rests
+  await page.waitForTimeout(400);
+  // (a quarter of plate B's lower side: clear of its corners and of the middle of the side, which are handles)
+  const grip = await spot(107.5, 40);
+  const before = await restingTable(page);
+  await touch.start({ id: 1, x: grip.x, y: grip.y });
+  await touch.move([{ id: 1, x: grip.x - 50, y: grip.y + 30 }], 8);
+  const carried = await rested(page, box);
+  expect(carried[0]!).toBeLessThan(100);
+  expect(carried[1]!).toBeLessThan(40);
+  expect(carried[2]! - carried[0]!).toBeCloseTo(30, 1);
+  expect(await tableGeometry(page)).toEqual(before);
+  await touch.end();
+  await page.waitForTimeout(400);
+  expect(await box()).toEqual(carried);
 });
 
 test('the eye of a part is a full target, and a hidden part is out of reach of a finger on the table', async ({
@@ -1867,6 +2114,10 @@ test('a part dragged by finger snaps to a line: guide and gaps while the finger 
   await page.waitForTimeout(400);
   const grip = await tableSpot(page, { x: 10, y: 0 });
   expect(await onStage(page, grip)).toBe(true);
+  // A press selects nothing: the plate is taken by a tap first, and then the finger carries it
+  await touch.tap(grip.x, grip.y);
+  await expect.poll(box).toEqual([0, 0, 40, 20]);
+  await page.waitForTimeout(400);
   await touch.start({ id: 1, x: grip.x, y: grip.y });
   // Past the slop first, along x: the plate then follows the finger without a lag in y
   await touch.move([{ id: 1, x: grip.x + 14, y: grip.y }], 1);
@@ -1899,6 +2150,10 @@ test('a part dragged by finger snaps to a line: guide and gaps while the finger 
   // A touch the system takes away leaves nothing of the guides behind
   await page.waitForTimeout(400);
   await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await touch.tap(grip.x, grip.y);
+  await expect.poll(box).toEqual([0, 0, 40, 20]);
+  await page.waitForTimeout(400);
   await touch.start({ id: 1, x: grip.x, y: grip.y });
   await touch.move([{ id: 1, x: grip.x + 14, y: grip.y }], 1);
   await touch.move(

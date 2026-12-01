@@ -62,19 +62,39 @@ describe('the arranging tools of the drawing', () => {
     expect(picks()[0]!.closest('label')).not.toBeNull();
   });
 
-  it('switches "Mehrfachauswahl" on and off, in the empty state and with a selection', () => {
+  it('says how several parts are chosen in one sentence – no switch – in the empty state and with a selection, in the words of the device setting', () => {
+    const hint = () => screen.getByTestId('cam-frame-hint');
+    const words = (view: boolean) =>
+      [
+        t('cam.arrange.frameTitle') + '.',
+        t(view ? 'cam.arrange.frameHintView' : 'cam.arrange.frameHint'),
+        t(view ? 'cam.arrange.frameKeysView' : 'cam.arrange.frameKeys'),
+      ].join(' ');
     render(<CamCard />);
-    const multi = () => screen.getByRole('checkbox', { name: t('cam.arrange.multi') });
-    expect(multi().getAttribute('aria-checked')).toBe('false');
-    expect(screen.queryByTestId('cam-multi-hint')).toBeNull();
-    fireEvent.click(multi());
-    expect(cam().multi).toBe(true);
-    expect(screen.getByTestId('cam-multi-hint')).not.toBeNull();
+    // the chips "Mehrfach" and "Rahmen" are gone: Messen is the one mode left in the row
+    const row = screen.getByTestId('cam-modes').firstElementChild!;
+    expect(row.children).toHaveLength(1);
+    expect(screen.queryByRole('checkbox', { name: /Mehrfachauswahl|Rahmen aufziehen/ })).toBeNull();
+    expect(screen.queryByTestId('cam-multi')).toBeNull();
+    expect(screen.queryByTestId('cam-marquee')).toBeNull();
+    // the sentence is always there – the place the quick search leads to – below the row, never in it
+    expect(hint().getAttribute('data-find')).toBe('cam-frame');
+    expect(hint().textContent).toBe(words(false));
+    expect(row.contains(hint())).toBe(false);
+    // the keys are a hint for a keyboard (`kbd-hint`), the rest is for every device
+    expect(hint().querySelector('.kbd-hint')!.textContent).toBe(t('cam.arrange.frameKeys'));
     act(() => cam().select(a));
-    // still there in the state with a selection
-    expect(multi().getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(multi());
-    expect(cam().multi).toBe(false);
+    expect(hint().textContent).toBe(words(false));
+    // with the setting that moves the view it does not say that a drag draws a frame – it says where to change that
+    act(() => useUi.getState().setOneFinger('view'));
+    expect(hint().textContent).toBe(words(true));
+    expect(hint().textContent).not.toContain(t('cam.arrange.frameHint'));
+    act(() => cam().select(null));
+    expect(hint().textContent).toBe(words(true));
+    act(() => useUi.getState().setOneFinger('frame'));
+    expect(hint().textContent).toBe(words(false));
+    // nothing about it is a mode of the screen: switching it changes no step of the drawing
+    expect(cam().measure).toBe(false);
   });
 
   it('folds "Fangen" and "Abstände zeigen" away at first – on, so nothing is needed from them – and keeps the fold as it was left', () => {
@@ -171,18 +191,22 @@ describe('the arranging tools of the drawing', () => {
     expect(cam().measure).toBe(false);
   });
 
-  it('shows the three modes as exclusive: Messen, Mehrfachauswahl and Rahmen aufziehen end one another', () => {
+  it('shows "Messen" as the one chip of the row, and it ends the hand tool and is ended by it', () => {
     render(<CamCard />);
-    const box = (key: Parameters<typeof t>[0]) => screen.getByRole('checkbox', { name: t(key) });
-    fireEvent.click(box('cam.arrange.multi'));
-    fireEvent.click(box('cam.arrange.measure'));
-    expect(box('cam.arrange.multi').getAttribute('aria-checked')).toBe('false');
-    expect(box('cam.arrange.measure').getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(box('cam.arrange.marquee'));
-    expect(box('cam.arrange.measure').getAttribute('aria-checked')).toBe('false');
-    expect(box('cam.arrange.marquee').getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(box('cam.arrange.measure'));
-    expect(box('cam.arrange.marquee').getAttribute('aria-checked')).toBe('false');
+    const measure = () => screen.getByRole('checkbox', { name: t('cam.arrange.measure') });
+    expect(measure().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(measure());
+    expect(cam().measure).toBe(true);
+    expect(measure().getAttribute('aria-checked')).toBe('true');
+    // the hand tool (the button of the view) and the measuring give a drag another meaning each: one ends the other
+    act(() => cam().setHand(true));
+    expect(cam().measure).toBe(false);
+    expect(measure().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(measure());
+    expect(cam().hand).toBe(false);
+    expect(measure().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(measure());
+    expect(cam().measure).toBe(false);
   });
 
   it('selects everything and inverts, from the state with a selection', () => {
@@ -448,7 +472,7 @@ describe('the arranging tools of the drawing', () => {
     const chains = (ids: string[]) =>
       ids.map((id) => [id, COMMANDS.find((c) => c.id === id)!.anchor] as const);
     const ids = [
-      'camMulti',
+      'camFrame',
       'camSelectAll',
       'camInvert',
       'camAlign',
@@ -469,7 +493,7 @@ describe('the arranging tools of the drawing', () => {
     for (const [id, anchors] of chains(ids)) expect(first(id, anchors), id).toBe('cam-draw');
     view.unmount();
     cleanup();
-    // parts, nothing picked: select all is its own button, the rest is at the switch
+    // parts, nothing picked: select all is its own button, the rest is at the sentence of how to choose several
     cam().add([rectangle(0, 0, 10, 10)]);
     cam().add([rectangle(30, 20, 20, 10)]);
     cam().select(null);
@@ -478,9 +502,9 @@ describe('the arranging tools of the drawing', () => {
       'cam-select-all',
     );
     expect(first('camInvert', COMMANDS.find((c) => c.id === 'camInvert')!.anchor)).toBe(
-      'cam-multi',
+      'cam-frame',
     );
-    expect(first('camAlign', COMMANDS.find((c) => c.id === 'camAlign')!.anchor)).toBe('cam-multi');
+    expect(first('camAlign', COMMANDS.find((c) => c.id === 'camAlign')!.anchor)).toBe('cam-frame');
     // the switches of dragging and measuring are there with parts, picked or not
     for (const [id, anchor] of [
       ['camSnap', 'cam-snap'],
@@ -494,7 +518,7 @@ describe('the arranging tools of the drawing', () => {
     expect(first('camInvert', COMMANDS.find((c) => c.id === 'camInvert')!.anchor)).toBe(
       'cam-invert',
     );
-    expect(first('camGroup', COMMANDS.find((c) => c.id === 'camGroup')!.anchor)).toBe('cam-multi');
+    expect(first('camGroup', COMMANDS.find((c) => c.id === 'camGroup')!.anchor)).toBe('cam-frame');
     // two: each has its own place
     act(() => cam().select('all'));
     expect(first('camAlign', COMMANDS.find((c) => c.id === 'camAlign')!.anchor)).toBe('cam-align');

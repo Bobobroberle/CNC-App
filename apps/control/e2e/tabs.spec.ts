@@ -416,23 +416,40 @@ test('the panel of the tabs opens on demand only: nothing that selects changes t
   await cam.getByRole('button', { name: /^2\. / }).click();
   await unchanged('name of row 2');
 
-  // A tap on the table picks a part; with "Mehrfachauswahl" on it takes parts in
+  // A tap on the table picks a part, Shift + tap takes another in, a frame across the table takes a set – none of it
+  // changes the height of a row (there is no switch for several parts any more: Shift/Ctrl and the frame do it)
   await restingTable(page);
-  const tap = async (x: number, y: number) => {
+  const spot = async (x: number, y: number) => {
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at)).toBe(true);
+    return at;
+  };
+  const tap = async (x: number, y: number, keys: string[] = []) => {
+    const at = await spot(x, y);
     await page.waitForTimeout(400);
+    for (const key of keys) await page.keyboard.down(key);
     await page.mouse.click(at.x, at.y);
+    for (const key of [...keys].reverse()) await page.keyboard.up(key);
   };
   await tap(20, 10);
   await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,20.0');
   await unchanged('a tap on the table');
-  await arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' }).check();
-  await unchanged('Mehrfachauswahl on');
-  await tap(115, 55);
+  await tap(115, 55, ['Shift']);
   await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
-  await unchanged('a part taken in with Mehrfachauswahl');
-  await arrange.getByRole('checkbox', { name: 'Mehrfachauswahl' }).uncheck();
+  await unchanged('a part taken in with Shift');
+  // a frame drawn from empty table (above and to the left of the third plate, far from the selection and its handles)
+  // over all three: the set it touches is what is selected on release
+  const from = await spot(5, 114);
+  const across = await spot(125, 5);
+  await page.waitForTimeout(400);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(across.x, across.y, { steps: 8 });
+  await expect(table).toHaveAttribute('data-drawing-marquee', /.+/);
+  await unchanged('a frame drawn');
+  await page.mouse.up();
+  await expect(arrange.getByTestId('cam-selected')).toContainText('3 Teile');
+  await unchanged('a frame over all three parts, let go');
 
   // On demand: the button of row 2 opens its panel there – and in no other row; its own button closes it
   const open = cam.getByRole('button', { name: 'Stege von Teil 2 einstellen' });

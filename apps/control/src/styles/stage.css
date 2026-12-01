@@ -158,6 +158,50 @@
   pointer-events: none;
 }
 
+/*
+ * The fixed buttons of the table view in the drawing workspace (`components/ViewCluster.tsx`): Hand, Plus, Minus,
+ * Einpassen. The host covers the picture and takes no touch (the table stays reachable under it), only the buttons
+ * do; it is a size container of its own, so that the cluster asks how much picture there is and not how big the
+ * window is – `.stage-canvas` keeps the containment it has.
+ *
+ * A column in the top right corner (clear of the legend, which keeps 172 px at its right) while four buttons fit
+ * under one another; a row in the bottom right corner where they do not (the machine's screen at the sheet's half
+ * rest leaves the picture about 184 px). A condition of a container query cannot read `--target`, so the threshold is
+ * the column at the largest token: 4 × 3.5rem + 3 gaps + 2 margins = 264 px (`test/viewClusterCss.test.ts` holds it
+ * against the tokens in `theme.css` – a larger `--target` fails there instead of covering the picture's edge).
+ */
+.view-cluster-host {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  container: view-cluster / size;
+}
+
+.view-cluster {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+@container view-cluster (max-height: 264px) {
+  .view-cluster {
+    top: auto;
+    bottom: 0.5rem;
+    flex-direction: row;
+  }
+}
+
+/* The hand that is on: a thicker rim besides the filled icon and the tint – never colour alone */
+.view-cluster [data-slot='button'][data-pressed] {
+  border-width: 2px;
+  border-color: var(--primary);
+}
+
 /* The other view, small in the corner: live picture on the table, overview on the picture */
 .stage-inset {
   position: absolute;

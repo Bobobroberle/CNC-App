@@ -93,6 +93,20 @@ export function addGroups(
   return normalise(groupsOf(partsOf(items)).filter((g) => next.has(g)));
 }
 
+/**
+ * The box of a part's own outline, made once per list of contours (a part that is moved or changed has a new list): a frame
+ * drawn across a few hundred parts asks for every box at every step of the finger.
+ */
+const boxes = new WeakMap<object, Bounds | null>();
+function boxOf(item: CamItem): Bounds | null {
+  let box = boxes.get(item.contours);
+  if (box === undefined) {
+    box = contoursBox(item.contours);
+    boxes.set(item.contours, box);
+  }
+  return box;
+}
+
 /** Which parts a rectangle takes: those whose box it touches (even by an edge), or only those it holds whole. */
 export type RectMode = 'touch' | 'inside';
 
@@ -113,7 +127,7 @@ export function itemsInRect(
   const y1 = Math.max(rect.minY, rect.maxY);
   return partsOf(items).filter((item) => {
     if (item.hidden === true) return false;
-    const b = contoursBox(item.contours);
+    const b = boxOf(item);
     if (!b) return false;
     return mode === 'inside'
       ? b.minX >= x0 && b.maxX <= x1 && b.minY >= y0 && b.maxY <= y1
@@ -124,6 +138,30 @@ export function itemsInRect(
 /** The groups the rectangle takes, once each, in the order of the list. */
 export const groupsInRect = (items: readonly CamItem[], rect: Bounds, mode?: RectMode): number[] =>
   groupsOf(itemsInRect(items, rect, mode));
+
+/** What a rectangle on the table takes and the selection it leaves */
+export interface RectSelection {
+  /** The groups it touches – what the table shows while it is drawn */
+  found: number[];
+  /** The selection on release: `found` replaces what was selected, or – `add` – is added to it */
+  selection: Selection;
+}
+
+/**
+ * The one answer to "what does this rectangle select": the store's `selectRect` sets `selection`, and the table shows
+ * `found` as the hits while the frame is being drawn – so what is shown and what is selected on release are the same set
+ * by construction. A rectangle that touches nothing lets go of the selection (replacing) or leaves it as it is (adding).
+ */
+export function rectSelection(
+  selected: Selection,
+  items: readonly CamItem[],
+  rect: Bounds,
+  add: boolean,
+  mode?: RectMode,
+): RectSelection {
+  const found = groupsInRect(items, rect, mode);
+  return { found, selection: add ? addGroups(selected, found, items) : normalise(found) };
+}
 
 /**
  * The selection without the groups the items no longer have (a part removed, a step undone): none

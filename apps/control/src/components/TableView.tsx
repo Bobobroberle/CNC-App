@@ -13,16 +13,19 @@ import {
   insideFrame,
   selectionFrame,
 } from '../lib/camEdit';
-import { holeCentre, isSelected, itemAt, itemsBounds } from '../lib/camItems';
+import { holeCentre, isSelected, itemsBounds, type CamItem } from '../lib/camItems';
+import { frameGrab, pressCursor, pressTakes, selectedHit, type PressFacts } from '../lib/camPress';
 import { MEASURE_SNAP_PX, measureFeatures, measurement, snapMeasure } from '../lib/camMeasure';
 import { SNAP_PX, type SnapGuide } from '../lib/camSnap';
 import { placeNear, tabNear } from '../lib/camTabs';
 import { provideTableBox } from '../lib/tableBox';
+import { provideViewControl } from '../lib/viewControl';
 import { formatNumber, formatSigned } from '../lib/format';
 import { jigsWithTag, tagCorners, tagLabel } from '../lib/jigs';
 import { CHUNK_MM, frameCorners } from '../lib/photomap';
 import {
   additive,
+  clampTransform,
   DOUBLE_TAP_MS,
   DOUBLE_TAP_SLOP,
   sameView,
@@ -59,6 +62,7 @@ import {
 } from '../render/draw';
 import { LayerCache } from '../render/layer';
 import { barsOf, outlineOf, shapesOf, StaticShapes } from '../render/shapes';
+import { hitsOutline } from '../render/hits';
 import { buildPaths, CHUNK_SIZE, projection, type Extent, type JobPaths } from '../render/paths';
 import { useCam, type DragHints } from '../store/cam';
 import { useCamArray } from '../store/camArray';
@@ -114,6 +118,25 @@ function pathsId(paths: JobPaths): number {
 
 /** Room the live inset takes in the top right corner (CSS px, with its gap) */
 const INSET = { width: 156, height: 124 };
+
+/**
+ * What a frame that is drawn shows of the parts it would take (`showMarquee`): their outline is painted live up to this many
+ * points of it (about 150 slots of 52 points: 5–8 ms of paint at 2.25 device pixels per pixel, software raster), and
+ * once the frame has rested this long beyond that.
+ */
+const HITS_LIVE_POINTS = 8000;
+const HITS_REST_MS = 80;
+
+/** The parts a frame would take: the groups, their parts, whether the outline is cheap enough to follow the finger */
+interface Hits {
+  key: string | null;
+  /** The list of parts `items` and `path` were made from: a drawing that changes under a held frame makes them anew */
+  source: readonly CamItem[] | null;
+  path: Path2D | null;
+  label: string | null;
+  items: readonly CamItem[];
+  heavy: boolean;
+}
 
 /** A finger takes hold of a point or a clamp within this distance, CSS px (a 48 px target) */
 export const GRAB_PX = 24;
@@ -523,9 +546,20 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
 
   // Everything the painter needs, refreshed on every React render.
   const sceneRef = useRef<Scene | null>(null);
-  // The frame being drawn across the table ("Rahmen aufziehen"): only the painter and the tests see it, while
-  // the finger is down – it is not part of the drawing and never makes React render
+  // The frame being drawn across the table: only the painter and the tests see it, while the finger is down – it is not part
+  // of the drawing and never makes React render. With it, what it would take on release: the outline of those parts (made
+  // anew only when the set changes, not with every move of the finger) and the count beside the frame
   const marqueeRef = useRef<Extent | null>(null);
+  const hitsRef = useRef<Hits>({
+    key: null,
+    source: null,
+    path: null,
+    label: null,
+    items: [],
+    heavy: false,
+  });
+  // …and the timer that draws that outline once a frame over many parts rests
+  const hitsRest = useRef<ReturnType<typeof setTimeout> | null>(null);
   // What a part that is dragged shows: the lines it snapped to and the gaps to its neighbours – like the frame
   // only while the finger is down, painted and told to the tests, never part of the drawing
   const hintsRef = useRef<{ guides: SnapGuide[]; gaps: GapMark[] } | null>(null);
@@ -534,10 +568,11 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   // The opening of the Raster panel (`useCamArray.session`) in which a finger or the wheel last took the view: the table no
   // longer goes out to the ghosts for what is typed in that opening – a pan or zoom from before it counts for none
   const previewTaken = useRef(-1);
-  // The last tap of the measurement: where (CSS px), when and how to take it back. A finger that comes down on a
-  // point of the measurement is the grab's, not the gesture layer's – which then never sees the second tap of a
-  // double tap – so the grab asks this to tell the second tap from a new one (see `measureOn`)
-  const measureTapRef = useRef<{ p: Point; at: number; undo: () => void } | null>(null);
+  // The last tap that a grab ended in: where (CSS px), when and how to take it back. A finger that comes down on
+  // something the table takes hold of – a point of the measurement, a part, the frame that every empty press begins – is
+  // the grab's, not the gesture layer's, which then never sees the second tap of a double tap – so the grab asks this
+  // to tell the second tap from a new one (`tapOf`, `firstOfDouble`)
+  const grabTapRef = useRef<{ p: Point; at: number; undo: () => void } | null>(null);
   sceneRef.current = {
     paths,
     segments: analysis?.segments ?? [],
@@ -574,6 +609,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     drawingTabsGrip: drawing?.placing,
     drawingPreview: previewRef.current,
     drawingMarquee: marqueeRef.current,
+    drawingMarqueeHits: hitsRef.current.path,
+    drawingMarqueeLabel: hitsRef.current.label,
     drawingGuides: hintsRef.current?.guides,
     drawingGaps: hintsRef.current?.gaps,
     drawingMeasure: drawing?.measure,
@@ -715,6 +752,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       // Cleared, so a remount (React's strict mode runs effects twice) can schedule again.
       frame.current = null;
       if (settleTimer.current) clearTimeout(settleTimer.current);
+      if (hitsRest.current) clearTimeout(hitsRest.current);
+      hitsRest.current = null;
     },
     [],
   );
@@ -796,9 +835,9 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   /**
    * What a tap does in the drawing workspace, at a work point: puts a tab where tabs are being put by hand,
    * else selects the part under it – also the one it is inside of – and a tap beside everything lets go of the
-   * selection. With "Mehrfachauswahl" on, or Shift/Ctrl held, a tap takes the part in or lets go of it, and a
-   * tap beside everything keeps what is selected. Returns how to take it back if it turns out to be the first
-   * of a double tap. The one place for it: a finger that lifted on a thing it had taken ends here too.
+   * selection. With Shift/Ctrl held, a tap takes the part in or lets go of it, and a tap beside everything keeps
+   * what is selected. Returns how to take it back if it turns out to be the first of a double tap. The one place
+   * for it: a finger that lifted on a thing it had taken ends here too.
    */
   const tapDrawing = (vp: Viewport, u: number, v: number, modifiers?: Modifiers) => {
     const cam = useCam.getState();
@@ -826,19 +865,12 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     if (cam.pick({ x: u, y: v }, GRAB_PX / vp.scale, true, more)) {
       return () => useCam.getState().select(before);
     }
-    if (before !== null && !cam.multi && !more) {
+    if (before !== null && !more) {
       cam.select(null);
       return () => useCam.getState().select(before);
     }
     return undefined;
   };
-
-  /**
-   * Whether a drag draws a frame: the mode is on, and its switch can be seen – a drawing with parts on the table,
-   * the series flow not open (it takes the place of the cards, the switch with them).
-   */
-  const frameOn = (on: boolean) =>
-    on && !seriesOpenRef.current && (useCam.getState().project?.items.length ?? 0) > 0;
 
   /**
    * The ghosts of the raster being typed (null: gone): kept for the painter and told to the tests as a data attribute – a
@@ -870,18 +902,87 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   };
   useArrayPreview(drawingOpen && top && !seriesOpen, showPreview);
 
-  /** The frame of "Rahmen aufziehen" while a finger draws it (null: gone): painted, and told to the tests */
-  const showMarquee = (rect: Bounds | null) => {
+  /**
+   * The frame a finger draws across the table (null: gone) with the groups it would take on release (`hits`): painted, and
+   * told to the tests – `data-drawing-marquee` the frame, `data-drawing-marquee-hits` the groups (JSON; `[]` while it touches
+   * nothing), `data-drawing-marquee-outline` whether their outline is on the picture (`1`) yet. The count beside the frame and
+   * the groups are live whatever the number; the outline is made again only where the set differs from the one before, and
+   * painted at once for what is cheap to stroke – and, for what is not (`HITS_LIVE_POINTS`: a few hundred parts), once the
+   * frame has rested for `HITS_REST_MS` (stroking 600 slots was 5 ms of paint per 100 of them: 8 → 40 ms a frame, measured).
+   */
+  const showMarquee = (rect: Bounds | null, hits: readonly number[] = []) => {
+    if (hitsRest.current !== null) clearTimeout(hitsRest.current);
+    hitsRest.current = null;
     const shown = rect ? boundsExtent(rect) : null;
     marqueeRef.current = shown;
-    if (sceneRef.current) sceneRef.current.drawingMarquee = shown;
+    if (rect) {
+      const key = hits.join(',');
+      const source = useCam.getState().project?.items ?? [];
+      if (hitsRef.current.key !== key || hitsRef.current.source !== source) {
+        const taken = new Set(hits);
+        const items = source.filter((i) => taken.has(i.group));
+        const points = items.reduce(
+          (sum, i) => sum + i.contours.reduce((n, c) => n + c.points.length, 0),
+          0,
+        );
+        hitsRef.current = {
+          key,
+          source,
+          path: null,
+          label: t(
+            hits.length === 0
+              ? 'cam.live.hitsNone'
+              : hits.length === 1
+                ? 'cam.live.hitsOne'
+                : 'cam.live.hitsMany',
+            { n: hits.length },
+          ),
+          items,
+          heavy: points > HITS_LIVE_POINTS,
+        };
+      }
+      const now = hitsRef.current;
+      if (now.items.length > 0 && now.path === null) {
+        if (!now.heavy) now.path = hitsOutline(now.items);
+        else {
+          hitsRest.current = setTimeout(() => {
+            hitsRest.current = null;
+            // (still the frame of that set: another show of it would have taken this timer away)
+            if (hitsRef.current !== now) return;
+            now.path = hitsOutline(now.items);
+            if (sceneRef.current) sceneRef.current.drawingMarqueeHits = now.path;
+            if (containerRef.current) containerRef.current.dataset.drawingMarqueeOutline = '1';
+            scheduleDraw();
+          }, HITS_REST_MS);
+        }
+      }
+    } else
+      hitsRef.current = {
+        key: null,
+        source: null,
+        path: null,
+        label: null,
+        items: [],
+        heavy: false,
+      };
+    if (sceneRef.current) {
+      sceneRef.current.drawingMarquee = shown;
+      sceneRef.current.drawingMarqueeHits = hitsRef.current.path;
+      sceneRef.current.drawingMarqueeLabel = hitsRef.current.label;
+    }
     const el = containerRef.current;
     if (el) {
       if (rect) {
         el.dataset.drawingMarquee = [rect.minX, rect.minY, rect.maxX, rect.maxY]
           .map((n) => n.toFixed(1))
           .join();
-      } else delete el.dataset.drawingMarquee;
+        el.dataset.drawingMarqueeHits = JSON.stringify(hits);
+        el.dataset.drawingMarqueeOutline = hitsRef.current.path ? '1' : '0';
+      } else {
+        delete el.dataset.drawingMarquee;
+        delete el.dataset.drawingMarqueeHits;
+        delete el.dataset.drawingMarqueeOutline;
+      }
     }
     scheduleDraw();
   };
@@ -955,13 +1056,89 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
    * The tap of the measurement that a tap at `p` now is the second of – a double tap – or null. It lies within the
    * gesture layer's own time and slop of the first.
    */
-  const firstOfDouble = (p: Point) => {
-    const first = measureTapRef.current;
+  const firstOfDouble = (p: Point, now = performance.now()) => {
+    const first = grabTapRef.current;
     return first !== null &&
-      performance.now() - first.at < DOUBLE_TAP_MS &&
+      now - first.at < DOUBLE_TAP_MS &&
       Math.hypot(p.x - first.p.x, p.y - first.p.y) < DOUBLE_TAP_SLOP
       ? first
       : null;
+  };
+
+  /**
+   * The tap that a grab ended in – a finger that went down on something the table took hold of and came up on the spot –
+   * is the gesture layer's tap too, and the layer, which never saw the first, could not tell a double tap: the second takes
+   * the first back and the view answers (the whole picture, or closer – `fitOrZoom`); a double tap is a double tap, never two
+   * taps. Otherwise `run` is the tap, and how to take it back is kept for the next. `time` is when the finger lifted, by the
+   * event's clock: the page may be busy with the first tap (the selection draws the panel) when the second comes in.
+   */
+  const tapOf = (p: Point, time: number | undefined, run: () => void | (() => void)) => {
+    const at = time ?? performance.now();
+    const first = firstOfDouble(p, at);
+    if (first) {
+      grabTapRef.current = null;
+      first.undo();
+      fitOrZoom(p);
+      return;
+    }
+    const undo = run();
+    grabTapRef.current = { p, at, undo: undo ?? (() => undefined) };
+  };
+
+  /**
+   * What lies under a press at `at` (work mm) and what is switched on: the facts `pressTakes` decides by (`lib/camPress.ts`) –
+   * for the grab and for the pointer's shape alike – with the things the grab then needs. The pointer's shape (`forShape`)
+   * leaves out taking the tab (it only asks whether one is there).
+   */
+  const lookAt = (vp: Viewport, at: Point, keys: Modifiers | undefined, forShape = false) => {
+    const cam = useCam.getState();
+    const drawn = drawingRef.current!;
+    const reach = GRAB_PX / vp.scale;
+    const measure = measureOn();
+    // Measuring: only the two points can be taken – the nearest within reach
+    const point = measure
+      ? (['a', 'b'] as const)
+          .filter((k) => cam.measured[k] !== null)
+          .map((k) => ({ k, p: cam.measured[k]! }))
+          .map((h) => ({ ...h, d: Math.hypot(h.p.x - at.x, h.p.y - at.y) }))
+          .filter((h) => h.d <= reach)
+          .sort((x, y) => x.d - y.d)[0]
+      : undefined;
+    // Putting tabs by hand: a tab is taken first – dragged along the line it stands on, taken back by a tap
+    const placingItem = drawn.placing
+      ? cam.project?.items.find((i) => i.id === cam.placing)
+      : undefined;
+    const tab = placingItem ? tabNear(drawn.marks, placingItem.id, at, reach) : null;
+    const tabDrag =
+      placingItem && tab && tab.index >= 0 && !forShape
+        ? cam.dragTab(placingItem.id, tab.index)
+        : null;
+    // A handle of the selected part – and the part itself: its line, a text by its box, a small one anywhere in its frame
+    // (its handles crowd its line)
+    const sel = drawn.selected;
+    const handle = sel?.handles ? handleAt(sel.frame, at, vp.scale) : null;
+    const small =
+      sel !== null &&
+      sel !== undefined &&
+      Math.min(...Object.values(frameSize(sel.frame))) * vp.scale < 4 * HANDLE_PX &&
+      insideFrame(sel.frame, at);
+    const hit = cam.project ? selectedHit(cam.project.items, cam.selected, at, reach) : null;
+    const facts: PressFacts = {
+      series: seriesOpenRef.current,
+      parts: (cam.project?.items.length ?? 0) > 0,
+      measure,
+      onPoint: point !== undefined,
+      placing: placingItem !== undefined,
+      onTab: forShape ? tab !== null && tab.index >= 0 : tabDrag !== null,
+      onTabLine: placingItem !== undefined && placeNear(placingItem, at, reach) !== null,
+      // (the series flow shows the Hand off and closed: a switch left on must not take the handles and the part)
+      hand: cam.hand && !seriesOpenRef.current,
+      handle: handle !== null,
+      onSelected: hit !== null || small,
+      oneFinger: useUi.getState().oneFinger,
+      keys,
+    };
+    return { facts, point, placingItem, tab, tabDrag, handle, hit };
   };
 
   // Fit on new job, view change or request; on resize only until the user pans or zooms.
@@ -1003,19 +1180,19 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
         }
       }
       if (drawingRef.current) {
-        // The second tap of a double tap whose first was a finger on a point (the gesture layer knows nothing of
-        // that one): the first is taken back and the view answers
-        const first = measureOn() ? firstOfDouble(p) : null;
+        // The second tap of a double tap whose first was a finger on something the table took hold of (the gesture
+        // layer knows nothing of that one): the first is taken back and the view answers
+        const first = firstOfDouble(p);
         if (first) {
-          measureTapRef.current = null;
+          grabTapRef.current = null;
           first.undo();
           fitOrZoom(p);
           return;
         }
         const undo = tapDrawing(vp, u, v, modifiers);
-        // A tap of the measurement is the first of a double tap, if one follows on the spot (the gesture layer
-        // itself takes the tap back then, where the second one is its own)
-        measureTapRef.current = undo && measureOn() ? { p, at: performance.now(), undo } : null;
+        // This tap is the first of a double tap, if one follows on the spot with a finger that a grab takes (the gesture
+        // layer itself takes the tap back where the second one is its own)
+        grabTapRef.current = undo ? { p, at: performance.now(), undo } : null;
         return undo;
       }
       if (drawingOpenRef.current || !top || !status?.wco) return;
@@ -1025,17 +1202,17 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
         p.y > vp.height / 2,
       );
     },
-    // A finger on a tapped point or a clamp takes that, not the view.
+    // A finger on a tapped point or a clamp takes that, not the view; in the drawing workspace `pressTakes` says what
+    // (`lib/camPress.ts`: the order of it is written there)
     grab(p, _kind, modifiers) {
       const vp = viewportRef.current;
       const { status } = useMachine.getState();
       if (!vp) return null;
       if (drawingRef.current) {
-        // A finger on a line of the drawing (or on a text) selects that part and
-        // moves it over the table; inside a shape it moves the view as ever.
         const cam = useCam.getState();
         const [u0, v0] = screenToWorld(vp, p.x, p.y);
         const at = { x: u0, y: v0 };
+        const reach = GRAB_PX / vp.scale;
         // Whole millimetres, finer once the view is close enough to place by eye.
         const step = vp.scale < 12 ? 1 : vp.scale < 40 ? 0.5 : 0.1;
         const done = (end: () => void) => () => {
@@ -1051,18 +1228,13 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
           snap: aids.snap && modifiers?.alt !== true && keys?.alt !== true ? SNAP_PX / vp.scale : 0,
           gaps: aids.gaps,
         });
+        const look = lookAt(vp, at, modifiers);
+        const press = pressTakes(look.facts);
         // Measuring: only the two points can be taken – by a finger that comes down on one of them; it follows
         // the finger (from where it lies, not jumping to it) and snaps to a clear feature unless Alt is held.
         // Anything else is the view's (a tap there sets a point). Nothing is selected, and nothing moves.
-        if (measureOn()) {
-          const reach = GRAB_PX / vp.scale;
-          const taken = (['a', 'b'] as const)
-            .filter((k) => cam.measured[k] !== null)
-            .map((k) => ({ k, p: cam.measured[k]! }))
-            .map((h) => ({ ...h, d: Math.hypot(h.p.x - u0, h.p.y - v0) }))
-            .filter((h) => h.d <= reach)
-            .sort((x, y) => x.d - y.d)[0];
-          if (!taken) return null;
+        if (press === 'point') {
+          const taken = look.point!;
           return {
             move(q, _finger, keys) {
               const [u, v] = screenToWorld(vp, q.x, q.y);
@@ -1076,152 +1248,94 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
             // Lifted on the spot: a tap. With A alone a tap that close to it is B – the only way to a line shorter
             // than a finger (the finger takes A first); with both set it leaves them where they are. The second
             // tap of a double tap is none of these: the first is taken back and the view answers, as everywhere
-            tap: () => {
-              const first = firstOfDouble(p);
-              if (first) {
-                measureTapRef.current = null;
-                first.undo();
-                fitOrZoom(p);
-                return;
-              }
-              const before = useCam.getState().measured;
-              if (before.b === null) {
-                cam.measurePoint(measureSpot(vp, at, modifiers?.alt === true));
-              }
-              // …and is itself the first of a double tap, if one follows
-              measureTapRef.current = {
-                p,
-                at: performance.now(),
-                undo: () => useCam.getState().restoreMeasure(before),
-              };
-            },
+            tap: (time) =>
+              tapOf(p, time, () => {
+                const before = useCam.getState().measured;
+                if (before.b === null) {
+                  cam.measurePoint(measureSpot(vp, at, modifiers?.alt === true));
+                }
+                return () => useCam.getState().restoreMeasure(before);
+              }),
             yields: true,
           };
         }
         // Putting tabs by hand: a tab is taken first – dragged along the line it stands on, taken
         // back by a tap. On the part's own line a finger then moves the view (and a tap puts a tab):
         // no handle and no dragging of the part itself gets in the way.
-        const placingItem = drawingRef.current.placing
-          ? cam.project?.items.find((i) => i.id === cam.placing)
-          : undefined;
-        if (placingItem) {
-          const reach = GRAB_PX / vp.scale;
-          const tab = tabNear(drawingRef.current.marks, placingItem.id, at, reach);
-          const drag = tab && tab.index >= 0 ? cam.dragTab(placingItem.id, tab.index) : null;
-          if (tab && drag) {
-            const contour = placingItem.contours[tab.c]!;
-            return {
-              move(q) {
-                const [u, v] = screenToWorld(vp, q.x, q.y);
-                // The tab follows the finger's way; it stays on its line, at the nearest place
-                const near = nearestOnContour(contour, {
-                  x: tab.x + (u - u0),
-                  y: tab.y + (v - v0),
-                });
-                if (near) drag.move(near.u);
-              },
-              end: drag.end,
-              tap: () => cam.removeTab(placingItem.id, tab.index),
-              yields: true,
-            };
-          }
-          if (placeNear(placingItem, at, reach)) return null;
-        }
-        // Shift or Ctrl held on a computer: the same as the switch "Mehrfachauswahl" – one way, never a second
-        const more = additive(modifiers);
-        // "Rahmen aufziehen": while it is on, a drag from anywhere draws a frame – it takes what it touches on
-        // release, and nothing is moved by it (no handle, no part: the mode is how a drag is told from a move).
-        // A tap is a tap. Not while tabs are being put: that mode has its own use of the finger.
-        // Only where its switch is there to turn it off again: not in the series flow (which replaces the cards) and
-        // not with nothing drawn (the card of the selection is not shown then)
-        if (frameOn(cam.marquee) && !placingItem) {
-          const add = cam.multi || more;
-          let frame: Bounds | null = null;
+        if (press === 'tab') {
+          const { placingItem, tab, tabDrag } = look;
+          const contour = placingItem!.contours[tab!.c]!;
           return {
-            // The corner of the frame is under the finger itself (a part moves by how far the finger went
-            // from where it left the tap slop – a corner that lagged behind by that would not be where it is drawn to)
-            move(q, finger) {
-              const [u, v] = screenToWorld(vp, (finger ?? q).x, (finger ?? q).y);
-              frame = {
-                minX: Math.min(u0, u),
-                minY: Math.min(v0, v),
-                maxX: Math.max(u0, u),
-                maxY: Math.max(v0, v),
-              };
-              showMarquee(frame);
+            move(q) {
+              const [u, v] = screenToWorld(vp, q.x, q.y);
+              // The tab follows the finger's way; it stays on its line, at the nearest place
+              const near = nearestOnContour(contour, {
+                x: tab!.x + (u - u0),
+                y: tab!.y + (v - v0),
+              });
+              if (near) tabDrag!.move(near.u);
             },
-            // Decided by letting go: a second finger, a lost touch or leaving the app only take the frame away
-            end(lifted) {
-              showMarquee(null);
-              if (lifted && frame) cam.selectRect(frame, add);
-            },
-            tap: () => void tapDrawing(vp, u0, v0, modifiers),
+            end: tabDrag!.end,
+            tap: () => cam.removeTab(placingItem!.id, tab!.index),
             yields: true,
           };
         }
-        // A handle of the selected part first: its corners and sides, the dot for turning.
-        const sel = drawingRef.current.selected;
-        const handle = sel?.handles ? handleAt(sel.frame, at, vp.scale) : null;
-        const edit = handle ? cam.edit(handle, at) : null;
-        if (handle && edit) {
-          setHeld(handle === 'turn' ? 'turn' : 'size');
+        // A handle of the selected part: its corners and sides, the dot for turning.
+        const edit = press === 'handle' ? cam.edit(look.handle!, at) : null;
+        if (edit) {
+          setHeld(look.handle === 'turn' ? 'turn' : 'size');
           return {
             move(q) {
               const [u, v] = screenToWorld(vp, q.x, q.y);
               edit.move({ x: u, y: v }, step);
             },
             end: done(edit.end),
+            // a handle that is tapped changes nothing – but the tap may be the second of a double tap
+            tap: (time) => tapOf(p, time, () => undefined),
             yields: true,
           };
         }
-        // A small selected part is taken anywhere in its frame: its handles crowd its line.
-        const small =
-          sel !== null &&
-          sel !== undefined &&
-          Math.min(...Object.values(frameSize(sel.frame))) * vp.scale < 4 * HANDLE_PX &&
-          insideFrame(sel.frame, at);
-        if (cam.multi || more) {
-          // "Mehrfachauswahl": a finger on a part that is selected takes the whole selection along (and,
-          // lifted on the spot, lets go of that part); on one that is not, a tap takes it in and a
-          // drag takes it in and then moves all of it.
-          const hit = cam.project && itemAt(cam.project.items, at, GRAB_PX / vp.scale, false);
-          const member = hit ? isSelected(hit, cam.selected) : false;
-          if (hit || (small && cam.selected !== null)) {
-            let drag = member || !hit ? cam.drag() : null;
-            if (drag) setHeld('move');
-            return {
-              move(q, _finger, keys) {
-                if (!drag) {
-                  if (hit) cam.toggleSelect(hit.group);
-                  drag = cam.drag();
-                  if (!drag) return;
-                  setHeld('move');
-                }
-                const [u, v] = screenToWorld(vp, q.x, q.y);
-                showHints(drag.move(u - u0, v - v0, step, assist(keys)));
-              },
-              end: done(() => drag?.end()),
-              // Lifted on the spot: a tap, as if the finger had not taken hold – with the mode on `pick`
-              // takes the part under it in or out (also inside a small selected part, where a finger
-              // always takes hold)
-              tap: () => void cam.pick(at, GRAB_PX / vp.scale, true, more),
-              yields: true,
-            };
-          }
-        } else {
-          const drag = cam.pick(at, GRAB_PX / vp.scale, false) || small ? cam.drag() : null;
-          if (drag) {
-            setHeld('move');
-            return {
-              move(q, _finger, keys) {
-                const [u, v] = screenToWorld(vp, q.x, q.y);
-                showHints(drag.move(u - u0, v - v0, step, assist(keys)));
-              },
-              end: done(drag.end),
-              yields: true,
-            };
-          }
+        // A part that is selected takes hold, and a drag moves ALL that is selected (the part, or the several): a press
+        // selects nothing – it is tapped first. Lifted on the spot it is a tap: the selection stays; with Shift or Ctrl the
+        // part is taken out of it
+        const drag = press === 'move' ? cam.drag() : null;
+        if (drag) {
+          setHeld('move');
+          const before = cam.selected;
+          return {
+            move(q, _finger, keys) {
+              const [u, v] = screenToWorld(vp, q.x, q.y);
+              showHints(drag.move(u - u0, v - v0, step, assist(keys)));
+            },
+            end: done(drag.end),
+            tap: (time) =>
+              tapOf(p, time, () => {
+                if (!additive(modifiers)) return;
+                if (look.hit) cam.toggleSelect(look.hit.group);
+                else void cam.pick(at, reach, true, true);
+                return () => useCam.getState().select(before);
+              }),
+            yields: true,
+          };
         }
+        // Everything else: a frame that takes what it touches on release (it adds with Shift or Ctrl), or the view
+        if (press === 'frame' || press === 'frame-add') {
+          return frameGrab({
+            from: at,
+            // (the view as it is now: a wheel turned while the frame is held moves it under the finger)
+            toWork: (q) => {
+              const now = viewportRef.current ?? vp;
+              return screenToWorld(now, q.x, q.y);
+            },
+            add: press === 'frame-add',
+            items: () => useCam.getState().project?.items ?? [],
+            selected: () => useCam.getState().selected,
+            select: (rect, add) => useCam.getState().selectRect(rect, add),
+            show: showMarquee,
+            tap: (time) => tapOf(p, time, () => tapDrawing(vp, u0, v0, modifiers)),
+          });
+        }
+        return null;
       }
       if (drawingOpenRef.current || !top || !status?.wco) return null;
       const [wx = 0, wy = 0] = status.wco;
@@ -1233,7 +1347,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       return grab ? { move: (q) => grab.move(machine(q)), end: () => undefined } : null;
     },
     doubleTap(p) {
-      measureTapRef.current = null;
+      grabTapRef.current = null;
       fitOrZoom(p);
     },
   };
@@ -1254,32 +1368,52 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     }
   }
 
-  // With a mouse, the pointer says what a press would take: a handle, a part, or the view.
+  // With a mouse, the pointer says what a press would take: a handle, a selected part, a frame – or the view (the hand).
+  // Over the table of the drawing it is the same decision as the grab's (`pressTakes`)
   useEffect(() => {
     const el = canvasEl;
     if (!el) return;
-    const hover = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || e.buttons !== 0) return;
+    const shape = (e: PointerEvent): string => {
       const vp = viewportRef.current;
-      const sel = drawingRef.current?.selected;
-      const items = useCam.getState().project?.items;
-      let cursor = '';
-      if (vp && drawingRef.current && items) {
-        const r = el.getBoundingClientRect();
-        const [u, v] = screenToWorld(vp, e.clientX - r.left, e.clientY - r.top);
-        const handle = sel?.handles ? handleAt(sel.frame, { x: u, y: v }, vp.scale) : null;
-        // With "Rahmen aufziehen" on a press draws a frame (nothing is taken by a handle or a line then)
-        if (measureOn()) cursor = 'crosshair';
-        else if (frameOn(useCam.getState().marquee) && !drawingRef.current.placing)
-          cursor = 'crosshair';
-        else if (sel && handle) cursor = handleCursor(sel.frame, handle);
-        else if (itemAt(items, { x: u, y: v }, GRAB_PX / vp.scale, false)) cursor = 'move';
-      }
+      if (!vp || !drawingRef.current || !useCam.getState().project) return '';
+      const r = el.getBoundingClientRect();
+      const [u, v] = screenToWorld(vp, e.clientX - r.left, e.clientY - r.top);
+      const keys: Modifiers | undefined =
+        e.shiftKey || e.ctrlKey || e.metaKey
+          ? { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }
+          : undefined;
+      const { facts, handle } = lookAt(vp, { x: u, y: v }, keys, true);
+      const sel = drawingRef.current.selected;
+      return pressCursor(
+        pressTakes(facts),
+        facts,
+        sel && handle ? handleCursor(sel.frame, handle) : '',
+      );
+    };
+    const set = (cursor: string) => {
       if (el.style.cursor !== cursor) el.style.cursor = cursor;
     };
+    const hover = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.buttons !== 0) return;
+      set(shape(e));
+    };
+    // A press that only moves the view – the hand, the middle button – is a hand that holds on to the table
+    const press = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      if (e.button === 1 || el.style.cursor === 'grab') set('grabbing');
+    };
+    const release = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') set(shape(e));
+    };
     el.addEventListener('pointermove', hover);
+    el.addEventListener('pointerdown', press);
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
     return () => {
       el.removeEventListener('pointermove', hover);
+      el.removeEventListener('pointerdown', press);
+      el.removeEventListener('pointerup', release);
+      el.removeEventListener('pointercancel', release);
       el.style.cursor = '';
     };
   }, [canvasEl]);
@@ -1295,6 +1429,41 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
         return { minX, minY, maxX, maxY };
       }),
     [],
+  );
+
+  // The fixed buttons of the drawing workspace (Hand, Plus, Minus, Einpassen: `components/ViewCluster.tsx`) move this view only
+  // through what it hands them here – never the gesture layer itself. A zoom by button is the operator's view like a wheel
+  // turn is (`userMoved`: the program made anew after an edit does not take it back), glides like a double tap and keeps
+  // within the view's limits; two presses in a row add up (the second starts from where the first goes). "Einpassen" is what the
+  // stage head's button does: the whole picture, and "Folgen" off.
+  const control = useRef<{ zoomBy(factor: number): void; fit(): void }>({
+    zoomBy: () => undefined,
+    fit: () => undefined,
+  });
+  control.current = {
+    zoomBy(factor) {
+      const vp = viewportRef.current;
+      if (!vp || vp.width === 0) return;
+      const centre = { x: vp.width / 2, y: vp.height / 2 };
+      const from = gesture.gliding ?? toTransform(vp);
+      userMoved.current = true;
+      previewTaken.current = useCamArray.getState().session;
+      gesture.glideTo(clampTransform(zoomAround(from, centre, factor), limits(), centre));
+    },
+    fit() {
+      if (followRef.current) onPan();
+      useJob.getState().requestFit();
+    },
+  };
+  useEffect(
+    () =>
+      drawingOpen
+        ? provideViewControl({
+            zoomBy: (factor) => control.current.zoomBy(factor),
+            fit: () => control.current.fit(),
+          })
+        : undefined,
+    [drawingOpen],
   );
 
   // The loupe of the stage tools shows this table, magnified around a point.

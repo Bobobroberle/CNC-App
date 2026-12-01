@@ -30,7 +30,6 @@ describe('the eye of a part in the list', () => {
   let c = 0;
   beforeEach(() => {
     cam().close();
-    cam().setMarquee(false);
     useJob.getState().unload();
     useFlip.getState().cancel();
     openCam();
@@ -119,28 +118,6 @@ describe('the eye of a part in the list', () => {
     expect(spread.hasAttribute('disabled')).toBe(true);
   });
 
-  it('switches "Rahmen aufziehen" on and off, with nothing selected and with a selection', () => {
-    render(<CamCard />);
-    const frame = () => screen.getByRole('checkbox', { name: t('cam.arrange.marquee') });
-    expect(frame().getAttribute('aria-checked')).toBe('false');
-    expect(screen.queryByTestId('cam-marquee-hint')).toBeNull();
-    fireEvent.click(frame());
-    expect(cam().marquee).toBe(true);
-    expect(screen.getByTestId('cam-marquee-hint').textContent).toBe(t('cam.arrange.marqueeHint'));
-    act(() => cam().select(a));
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    // independent of "Mehrfachauswahl": both can be on
-    fireEvent.click(screen.getByRole('checkbox', { name: t('cam.arrange.multi') }));
-    expect(cam().multi && cam().marquee).toBe(true);
-    fireEvent.click(frame());
-    expect(cam().marquee).toBe(false);
-    expect(cam().multi).toBe(true);
-    // the drawing closed: the mode is off (like the other one)
-    fireEvent.click(frame());
-    act(() => cam().close());
-    expect(cam().marquee).toBe(false);
-  });
-
   it('leads the quick search to something that is there – with nothing drawn, with parts, with one hidden', () => {
     const chain = (id: string) => COMMANDS.find((cmd) => cmd.id === id)!.anchor;
     const first = (id: string) =>
@@ -152,16 +129,16 @@ describe('the eye of a part in the list', () => {
     const view = render(<CamCard />);
     expect(first('camHide')).toBe('cam-how');
     expect(first('camShowAll')).toBe('cam-how');
-    expect(first('camMarquee')).toBe('cam-draw');
+    expect(first('camFrame')).toBe('cam-draw');
     view.unmount();
     cleanup();
-    // parts: the eye of the first row, the switch of the frame
+    // parts: the eye of the first row, the sentence on choosing several parts (the frame)
     cam().add([rectangle(0, 0, 10, 10)]);
     cam().add([rectangle(30, 20, 20, 10)]);
     render(<CamCard />);
     expect(first('camHide')).toBe('cam-hide');
     expect(first('camShowAll')).toBe('cam-hide');
-    expect(first('camMarquee')).toBe('cam-marquee');
+    expect(first('camFrame')).toBe('cam-frame');
     // one hidden: "Alle einblenden" has its own button
     act(() => cam().setHidden(items()[0]!.id, true));
     expect(first('camShowAll')).toBe('cam-show-all');

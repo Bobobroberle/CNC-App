@@ -24,19 +24,42 @@ abgleichen_; das Maschinenprofil über _Profil teilen_.
 
 ## Bedienen mit den Fingern
 
-| Wo                         | Geste                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| Tisch                      | ein Finger schiebt, zwei Finger zoomen und schieben, Doppeltipp passt ein      |
-|                            | (aus der eingepassten Ansicht: Doppeltipp zoomt auf die Stelle)                |
-| Kamera                     | zwei Finger zoomen ins Bild, Doppeltipp zoomt auf die Stelle und zurück        |
-| 3D                         | ein Finger dreht, zwei Finger schieben und zoomen, Doppeltipp zeigt alles      |
-| Zeichnung (Job → Zeichnen) | ein Teil an seiner Linie fassen und schieben (Text: irgendwo im Schriftzug);   |
-|                            | Tipp wählt aus, Tipp daneben lässt los; in einer Fläche schiebt der Finger     |
-|                            | wie immer die Ansicht. Das gewählte Teil hat Griffe: Ecke/Seite ändert die     |
-|                            | Größe, der Punkt darüber dreht; ein zweiter Finger lässt den Griff los         |
-| Bedienfeld rechts / unten  | hoch/runter rollt, seitlich wischen wechselt die Ansicht im Schritt            |
+| Wo                         | Geste                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| Tisch (außer Zeichnen/CAM) | ein Finger schiebt, zwei Finger zoomen und schieben, Doppeltipp passt ein        |
+|                            | (aus der eingepassten Ansicht: Doppeltipp zoomt auf die Stelle)                  |
+| Kamera                     | zwei Finger zoomen ins Bild, Doppeltipp zoomt auf die Stelle und zurück          |
+| 3D                         | ein Finger dreht, zwei Finger schieben und zoomen, Doppeltipp zeigt alles        |
+| Zeichnung (Reiter CAM)     | Tipp wählt ein Teil aus, Tipp daneben lässt los                                  |
+|                            | ein Finger auf leerer Fläche, in einer Fläche oder auf der Linie eines nicht     |
+|                            | gewählten Teils zieht einen Rahmen: gewählt wird, was er berührt                 |
+|                            | ein gewähltes Teil an seiner Linie fassen und schieben (Text: irgendwo im        |
+|                            | Schriftzug); alles Gewählte wandert mit. Griffe: Ecke/Seite = Größe, Punkt dreht |
+|                            | zwei Finger zoomen und schieben die Ansicht; ein zweiter Finger lässt            |
+|                            | Rahmen oder Griff los; Doppeltipp passt ein; die vier Knöpfe rechts am           |
+|                            | Bild: Hand (ein Finger schiebt die Ansicht), Vergrößern, Verkleinern,            |
+|                            | Einpassen                                                                        |
+| Bedienfeld rechts / unten  | hoch/runter rollt, seitlich wischen wechselt die Ansicht im Schritt              |
 | _Großbild_ (über dem Bild) | Bühne über die ganze Breite; ein Reiter in der Leiste holt das Bedienfeld zurück |
-| _Suchen_ (oben, Lupe)      | Schnellsuche: ein Wort tippen, eine Zeile antippen – die App geht zur Stelle   |
+| _Suchen_ (oben, Lupe)      | Schnellsuche: ein Wort tippen, eine Zeile antippen – die App geht zur Stelle     |
+
+**Zeichnung: ein Finger zieht einen Rahmen** (Stufe 2 „Gesten“ des CAM-Umbaus, `cam-umbau-entscheidungen.md` Punkt 1 und 10). Die Schalter „Mehrfach“ und „Rahmen“ gibt es
+nicht mehr. Ein Finger auf leerer Fläche, in einer Fläche oder auf der Linie eines Teils, das nicht gewählt ist, zeichnet einen gestrichelten Rahmen; beim Ziehen
+zeigt der Tisch den Umriss der Teile, die der Rahmen beim Loslassen nähme, und über dem Rahmen ihre Zahl („Kein Teil“, „1 Teil“, „3 Teile“). Beim Loslassen
+ersetzt das die Auswahl; ein Rahmen, der nichts berührt, lässt sie los. Ein zweiter Finger, bevor der Rahmen sich bewegt hat, macht daraus ein Zoomen mit zwei
+Fingern; danach wirft er den Rahmen nur weg – gewählt wird nichts, ebenso bei einer verlorenen Berührung. **Ein Druck wählt nichts**: erst tippen, dann ziehen; auch ein Druck, der 500 ms oder länger auf der Stelle liegt, ist kein Tipp (er wählt nicht und lässt nichts los).
+Nur ein gewähltes Teil (an der Linie, ein Text im Schriftzug, ein kleines Teil überall in seinem Rahmen) oder ein Griff lässt sich fassen; ein gewähltes Teil
+nimmt alles Gewählte mit. Die Ansicht bewegen zwei Finger und die vier Knöpfe am rechten Rand des Bildes (am Maschinenbildschirm bei „halb“ als Reihe unten
+rechts): **Hand** – dann schiebt ein Finger die Ansicht, ein Tipp wählt weiter aus –, **Vergrößern**, **Verkleinern**, **Einpassen**. Der Doppeltipp passt ein
+und gilt jetzt auf dem ganzen Tisch, auch auf der Linie eines Teils und auf einem Griff (nur nicht auf einem Steg beim Setzen von Stegen von Hand). **Am iPad gibt es keinen Tipp, der ein einzelnes Teil zur Auswahl
+hinzufügt**: dafür die Häkchen der Liste, „Alles auswählen“, „Auswahl umkehren“ und ein Rahmen, der ersetzt (Umschalt/Strg bleibt dem Rechner).
+**Einstellung je Gerät** – _Einstellungen → Maschine → Ein Finger auf leerer Fläche_: _Rahmen ziehen_ (so ist es überall voreingestellt) oder _Ansicht schieben_. Mit
+_Ansicht schieben_ schiebt ein Finger auf leerer Fläche wieder die Ansicht und nur Umschalt/Strg + Ziehen am Rechner zeichnet noch einen Rahmen; zwei Finger,
+Mausrad, mittlere Maustaste und die vier Knöpfe zoomen und schieben immer. Die Einstellung gilt nur für dieses Gerät und geht nicht an die anderen Geräte. Beim
+_Messen_ und beim Setzen von Haltestegen von Hand zieht ein Finger keinen Rahmen, sondern schiebt die Ansicht (einen Messpunkt oder einen Steg fasst er trotzdem). Am Rechner schiebt
+die mittlere Maustaste die Ansicht, das Mausrad zoomt; die Leertaste ist PAUSE und schiebt nichts.
+**Geprüft** ist das als Chromium mit Touch-Emulation (echte Berührungen über CDP) und mit der Maus, nicht in Safari auf einem iPad und nicht am Maschinenbildschirm
+(800 × 600 nur nachgestellt). Beim Auto-Scrollen der mittleren Maustaste ist nur geprüft, dass `pointerdown` `defaultPrevented` trägt (Chromium ohne Bildschirm unter Linux zeigt keins, und schickt nach einem abgebrochenen `pointerdown` auch kein `mousedown` mehr); an einem Windows-Rechner ist es weder gesehen noch nicht gesehen.
 
 Ein kurzer Tipp gibt dem gewählten Werkzeug (_Hinfahren_, _Nullpunkt_, _Messen_, _Spannmittel_)
 einen Punkt – nie das Ende eines Schiebens oder Zoomens. Was schon auf dem Bild liegt, lässt sich
@@ -101,7 +124,16 @@ oder später über die native Hülle ([apps/ios](../apps/ios/README.md)).
   wie bisher, nur ohne Symbol.
 - Gesten: `apps/control/src/lib/gesture.ts` (eine Schicht für Tisch und Kamera, getestet in
   `test/gesture.test.ts`), Halten-Register `lib/holds.ts`, Tastatur/Standalone `lib/platform.ts`.
+  Was ein Druck auf dem Tisch der Zeichnung nimmt: `lib/camPress.ts` (`pressTakes`, getestet in `test/camPress.test.ts`); die Ansichtsknöpfe: `components/ViewCluster.tsx`,
+  `lib/viewControl.ts`; die Geräte-Einstellung: `components/OneFingerCard.tsx`.
 - Schnellsuche: Tabelle `lib/commands.ts`, Vergleich `lib/search.ts`, Tasten `lib/shortcuts.ts`,
   Oberfläche `components/Find.tsx` (eine Zelle im Raster der App, deshalb folgt sie der Tastatur).
 - Touch-Tests: `apps/control/e2e/ipad.spec.ts` (Playwright-Projekt `ipad`, Chromium mit echter
-  Mehrfinger-Eingabe). Safari selbst wird dort nicht getestet.
+  Mehrfinger-Eingabe). Safari selbst wird dort nicht getestet. Die Fälle, die die alten Schalter
+  „Mehrfach“ und „Rahmen“ antippten oder ein Teil durch Drücken wählten und zugleich schoben, sind für die neuen Gesten umgeschrieben; die ganze Datei lief mit 50 von 50 Fällen im Projekt `ipad`
+  auf einem privaten Build der Fassung vor der Korrekturrunde der Stufe 2 (Chromium mit Touch-Emulation), danach lief der ganze e2e-Lauf auf dem endgültigen Baum (878 bestanden, 0 Fehler, 8 projektgebunden übersprungen; Chromium mit Touch-Emulation, kein echtes iPad). Die Fälle
+  decken: ein Tipp wählt ein Teil allein (kein Tipp fügt hinzu), die Haken der Liste, „Alles auswählen“ und „Auswahl umkehren“ fügen hinzu, ein Finger auf einem gewählten Teil schiebt alles Gewählte,
+  ein Finger auf Leerem oder auf der Linie eines nicht gewählten Teils zieht den Rahmen (die Treffer stehen beim Ziehen in `data-drawing-marquee-hits`, beim Loslassen ersetzt der Rahmen die Auswahl, ein Rahmen
+  über nichts lässt sie los; ein zweiter Finger vor und nach der Bewegung, eine verlorene Berührung) und die Einstellung „Ansicht schieben“. Die Zahl am Rahmen („Kein Teil“, „n Teile“) ist nur auf
+  das Bild gemalt und dort nicht geprüft. Die Hand per Berührung hat keinen Fall im Projekt `ipad`, sondern einen in `e2e/viewcluster.spec.ts` (Projekt `tablet`);
+  die Ansichtsknöpfe und die Einstellung haben außerdem `e2e/viewcluster.spec.ts` und `e2e/onefinger.spec.ts`, bisher nur auf privaten Builds gelaufen.

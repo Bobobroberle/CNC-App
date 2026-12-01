@@ -107,10 +107,20 @@ describe('the table of keys', () => {
 
   it('lists the taps and drags with a modifier as pointer rows – no key event, so no clash with a key', () => {
     const pointer = SHORTCUTS.filter((s) => s.pointer).map((s) => s.id);
-    expect(pointer).toEqual(['camTapAdd', 'camBandAdd', 'camSnapOff', 'jogWheel']);
+    expect(pointer).toEqual([
+      'viewMiddle',
+      'viewWheel',
+      'camFrame',
+      'camTapAdd',
+      'camBandAdd',
+      'camSnapOff',
+      'jogWheel',
+    ]);
     for (const s of SHORTCUTS.filter((x) => x.pointer)) {
       expect(s.keys, s.id).toEqual([]);
       expect(s.runs, s.id).toBeUndefined();
+      // a global row is a key that runs a command of the search: a pointer row is never one
+      expect(s.scope, s.id).not.toBe('global');
     }
     // What the handlers read (`additive`: Shift, or Ctrl/Cmd) is what the rows say – each as its own way
     for (const id of ['camTapAdd', 'camBandAdd']) {
@@ -129,10 +139,36 @@ describe('the table of keys', () => {
     const snapOff = SHORTCUTS.find((s) => s.id === 'camSnapOff')!;
     expect(snapOff.scope).toBe('drawing');
     expect(snapOff.caps).toEqual([['alt', 'drag']]);
+    // A plain drag on empty table draws a frame (with the device setting that moves the view it does not, which the
+    // label of the key sheet leaves to the setting's own card): a row of the drawing, with no key held
+    const frame = SHORTCUTS.find((s) => s.id === 'camFrame')!;
+    expect(frame.group).toBe('drawing');
+    expect(frame.scope).toBe('drawing');
+    expect(frame.caps).toEqual([['drag']]);
+    // The middle mouse button and the wheel move and zoom the view on every table – the group "Ansicht", the scope
+    // of the pointer on a table (not `drawing`: they work outside the CAM too, and `global` is for keys that run a command)
+    const middle = SHORTCUTS.find((s) => s.id === 'viewMiddle')!;
+    expect([middle.group, middle.scope, middle.caps]).toEqual([
+      'view',
+      'table',
+      [['middle', 'drag']],
+    ]);
+    const wheel = SHORTCUTS.find((s) => s.id === 'viewWheel')!;
+    expect([wheel.group, wheel.scope, wheel.caps]).toEqual(['view', 'table', [['scroll']]]);
+    // … and the wheel of the table is not the jog panel's wheel, which counts only while a button is held there
+    expect(SHORTCUTS.find((s) => s.id === 'jogWheel')!.caps).toEqual([['wheel']]);
     // the words for the caps exist in both languages
-    for (const cap of ['tap', 'drag', 'alt']) {
+    for (const cap of ['tap', 'drag', 'alt', 'scroll', 'middle']) {
       expect(hasKey(`find.caps.${cap}`), cap).toBe(true);
     }
+    // No new key for the view: the hand tool is a button, Space stays PAUSE – the keys of the table are what they were
+    expect(SHORTCUTS.filter((s) => s.group === 'view' && !s.pointer).map((s) => s.id)).toEqual([
+      'stageTable',
+      'stageCamera',
+      'stage3d',
+      'fit',
+    ]);
+    expect(events(SHORTCUTS).filter((e) => e.key === ' ')).toHaveLength(1);
   });
 
   it('lists the jog keys as jogging reads them', () => {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   drawShape,
+  expectReadableHint,
   goTo,
   hold,
   inReach,
@@ -10,6 +11,7 @@ import {
   openApp,
   openDemo,
   partKind,
+  restingTable,
   tableSpot,
   startJob,
 } from './helpers';
@@ -342,7 +344,7 @@ test('a series with a name on every blank: scanned anew, measured with the camer
   expect(widths[2]!).toBeGreaterThan(widths[1]! + 3);
 });
 
-test('"Rahmen aufziehen" left on does not take the taps of the series flow – it has no switch there', async ({
+test('in the series flow a drag on the table moves the view – no frame, nothing selected; the flow’s own taps work and the Hand is closed with its reason', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -353,7 +355,47 @@ test('"Rahmen aufziehen" left on does not take the taps of the series flow – i
     'X links (mm)': '0',
     'Y unten (mm)': '0',
   });
-  await cam.getByRole('checkbox', { name: 'Rahmen aufziehen' }).check();
+  const table = page.getByTestId('table-view');
+  /**
+   * How far the view moved against what the mouse travelled (`dx`, in a drag of `length` px in 12 steps): the view goes with
+   * the mouse from where it left the gesture layer's tap slop (`TAP_SLOP.mouse`, 4 px) – on the first step beyond it, so at
+   * most the slop and one step are lost – and never goes further than the mouse did.
+   */
+  const followed = (moved: number, dx: number, length: number) => {
+    const lost = 4 + length / 12 + 1;
+    const [low, high] = dx > 0 ? [dx - lost, dx + 1] : [dx - 1, dx + lost];
+    expect(moved, `the view moved ${moved} of ${dx}`).toBeGreaterThanOrEqual(low);
+    expect(moved, `the view moved ${moved} of ${dx}`).toBeLessThanOrEqual(high);
+  };
+  const near = (value: number, wanted: number, within: number) =>
+    expect(Math.abs(value - wanted), `${value} within ${within} of ${wanted}`).toBeLessThanOrEqual(
+      within,
+    );
+  /** A drag with the mouse from beside the motif onto it, slowly enough to leave no fling; up after `during` has looked */
+  const across = async (during: () => Promise<void>) => {
+    const from = await tableSpot(page, { x: -10, y: -10 });
+    const to = await tableSpot(page, { x: 50, y: 26 });
+    expect(await onStage(page, from), 'the drag starts on the stage').toBe(true);
+    expect(await onStage(page, to), 'the drag ends on the stage').toBe(true);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await during();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    return { dx: to.x - from.x, dy: to.y - from.y };
+  };
+
+  // The control: before the flow the same drag – from empty table across the motif – draws a frame that takes it
+  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  const drawn = await restingTable(page);
+  await across(async () => {
+    await expect.poll(() => table.getAttribute('data-drawing-marquee')).not.toBeNull();
+  });
+  await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,16.0');
+  expect(await restingTable(page)).toEqual(drawn);
+
   await cam
     .getByTestId('series-entry')
     .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
@@ -361,23 +403,69 @@ test('"Rahmen aufziehen" left on does not take the taps of the series flow – i
   const series = page.getByTestId('series-card');
   await series.getByRole('button', { name: 'Auf dem Tisch-Bild suchen' }).click();
   await expect(page.getByTestId('series-found')).toHaveText('6 Rohlinge gefunden');
-  // the switch is gone with the cards, and a tap on a blank leaves it out as ever
-  await expect(page.getByRole('checkbox', { name: 'Rahmen aufziehen' })).toHaveCount(0);
+  // the cards that talk of a frame went with the drawing's cards; the flow selects nothing
+  await expect(page.getByTestId('cam-frame-hint')).toHaveCount(0);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+
+  // The buttons of the view: Hand is closed – there one finger moves the view as it is – the others work
+  const cluster = page.getByTestId('view-cluster');
+  const hand = cluster.getByRole('button', { name: 'Hand', exact: true });
+  const zoomIn = cluster.getByRole('button', { name: 'Vergrößern', exact: true });
+  const zoomOut = cluster.getByRole('button', { name: 'Verkleinern', exact: true });
+  const fit = cluster.getByRole('button', { name: 'Einpassen', exact: true });
+  await expect(hand).toBeDisabled();
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  for (const open of [zoomIn, zoomOut, fit]) await expect(open).toBeEnabled();
+  // Einpassen first: the picture's own fit is the reference for the pan and for the way back (the view the flow opens on is
+  // the drawing's fit, which on a wide screen is not the same as the fit of the blanks' picture)
+  await fit.click();
+  const fitted = await restingTable(page);
+  const before = await drawnBlanks(page);
+
+  // A drag from empty table across the motif's place: the view goes with the mouse, no frame is drawn, nothing is selected
+  const moved = await across(async () => {
+    await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  });
+  const panned = await restingTable(page);
+  // (by what the mouse travelled, but the stretch the gesture layer waits out before a pan begins)
+  const length = Math.hypot(moved.dx, moved.dy);
+  followed(panned.originX - fitted.originX, moved.dx, length);
+  followed(panned.originY - fitted.originY, moved.dy, length);
+  expect(panned.scale).toBe(fitted.scale);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await expect(table).not.toHaveAttribute('data-drawing-marquee');
+  // and no blank took it: every one is as it was
+  expect(await drawnBlanks(page)).toEqual(before);
+
+  // The Hand says why it is closed, on a tap – the tap lands on the cluster and changes nothing
+  const box = (await hand.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expectReadableHint(page, 'Im Serienablauf schiebt ein Finger die Ansicht ohnehin.');
+  await expect(hand).toHaveAttribute('aria-pressed', 'false');
+  expect(await restingTable(page)).toEqual(panned);
+  expect(await drawnBlanks(page)).toEqual(before);
+
+  // The flow's own tap still works: a tap on a blank leaves it out as ever
+  await page.waitForTimeout(400);
   const square = (await drawnBlanks(page)).find((b) => b.id === 3)!;
   const spot = await tableSpot(page, square);
   expect(await onStage(page, spot)).toBe(true);
   await page.mouse.click(spot.x, spot.y);
   await expect(page.getByTestId('series-blank-3')).toHaveAttribute('data-state', 'excluded');
-  // and a drag is no frame: the view pans
-  const view = await page.getByTestId('table-view').getAttribute('data-view');
-  const canvas = (await page.getByTestId('stage-canvas').boundingBox())!;
-  const from = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height * 0.8 };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 90, from.y + 30, { steps: 8 });
-  await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-marquee');
-  await page.mouse.up();
-  await expect.poll(() => page.getByTestId('table-view').getAttribute('data-view')).not.toBe(view);
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+
+  // Vergrößern, Verkleinern and Einpassen work in the flow: one step in, one step out, and the whole picture again
+  await zoomIn.click();
+  await expect
+    .poll(async () => (await restingTable(page)).scale / panned.scale)
+    .toBeCloseTo(1.5, 2);
+  await zoomOut.click();
+  await expect.poll(async () => (await restingTable(page)).scale / panned.scale).toBeCloseTo(1, 2);
+  await fit.click();
+  await expect.poll(async () => (await restingTable(page)).scale).toBeCloseTo(fitted.scale, 2);
+  const again = await restingTable(page);
+  near(again.originX, fitted.originX, 1);
+  near(again.originY, fitted.originY, 1);
 });
 
 // The head of the drawing's workspace is ONE row in a wide sheet and clips the drawing's own title there (bar.spec.ts) –

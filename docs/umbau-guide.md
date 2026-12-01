@@ -206,6 +206,23 @@ Die fünf Schritte lesen ihren Zustand aus der **einen** Startklar-Liste (`lib/r
 - **Drehachse A**: nur vorbereitet – die Statusleiste zeigt A, und das Jog-Feld bekommt A−/A+
   (Schritte in Grad, ohne Dauerlauf und ohne Grenzen), sobald das Maschinenprofil eine Drehachse
   hat. Mehr nicht.
+- **Das CAM-Bild trägt Bedienelemente** (Stufe 2 „Gesten“ des CAM-Umbaus, `docs/cam-umbau-entscheidungen.md`): vier Ansichtsknöpfe – Hand, Vergrößern, Verkleinern,
+  Einpassen – als Symbolknöpfe **ohne sichtbares Wort** über dem Tisch, rechts oben als Spalte und rechts unten als Reihe, wo das Bild höchstens 264 px hoch ist (am
+  Maschinenbildschirm bei „halb“ ist es 774 × 185 px). Das weicht von zwei Sätzen des Guides ab: DESIGN.md §4 „im Zeichnen/CAM nur das CAM“ (Einpassen blieb dort, steht
+  jetzt im Cluster; der Kopf der Bühne hat im CAM nur noch Großbild) und §7 „Icons immer mit Label“ – die erste gebaute Nutzung der noch offenen Ausnahme, **vom
+  Betreiber nicht bestätigt**; lehnt er sie ab, ist hier zuerst eine Beschriftung nachzuziehen (die Hinweiszeile und der Schalter „Beschriftungen zeigen“ der Entscheidung
+  sind noch nicht gebaut). Der Name steht als Beschriftung für Screenreader und als `title` – sichtbar nur beim Hovern am Rechner, am Touchscreen nennt nichts die Knöpfe sichtbar, was auch §8 „Keine Information nur per Hover“ verletzt (Merkliste `cam-view4`). Die Bühne fragt dafür `place === CAM` und nicht `shellParts` (der Test
+  `test/shell.test.ts` hält dieses Objekt, die Stufe 3 formt es um).
+- **Einpassen reserviert keinen Platz für die Ansichtsknöpfe.** `render/draw.ts` `fitViewport` lässt 32 px an den Seiten, 64 px oben und 32 px unten; der Streifen der
+  Spalte ist 56 px breit (64 px am Maschinenbildschirm), der der Reihe 64 px hoch. Eine Zeichnung, die an der Breite hängt, kann mit ihrem rechten Rand 24–32 px unter der
+  Spalte liegen, und am Maschinenbildschirm liegen die unteren 32 px des Randes unter der Reihe. Gemessen ist das für **eine** Zeichnung von 130 × 110 mm: an den vier
+  Fenstergrößen (1280 × 720, 1138 × 712, 820 × 1180, 800 × 600) deckt nichts etwas zu (die Zeichnung endet 126–337 px vom rechten Rand). Der Ort dafür sind die Einsätze
+  für Einpassen und `tableBox`, die die Entscheidungen bei der festen Auswahlleiste nennen (Stufe 3); nicht gebaut, geführt als Merkliste `cam-view2`.
+- **Ein Finger auf leerer Fläche zieht im CAM einen Rahmen** (DESIGN.md §5 und §8, „Zeichnen/CAM – der Tisch“): die Voreinstellung für jedes Gerät, je Gerät umstellbar
+  (Einstellungen → Maschine → „Ein Finger auf leerer Fläche“: Rahmen ziehen | Ansicht schieben, nie synchronisiert). Im Serienablauf zieht er keinen Rahmen, sondern schiebt die Ansicht (der Weg dorthin lässt die Auswahl los; die Hand ist dort zu und wirkungslos). Die Schalter „Mehrfach“ und „Rahmen“ und ihre
+  Hinweise entfallen; unter der Reihe der Betriebsarten steht immer ein Satz zum Rahmen (`FrameHint`). Am Touchscreen gibt es danach keinen Tipp, der ein einzelnes Teil
+  zur Auswahl hinzufügt (Häkchen der Liste, „Alles auswählen“, „Auswahl umkehren“ bleiben; Merkliste `cam-sel16`). Das Gesetz „Gesten sind nie die einzige
+  Bedienmöglichkeit“ (§8) bleibt erfüllt: Zoomen, Schieben und Einpassen haben die Knöpfe, der Rahmen die Häkchen der Liste.
 
 ## Etappe 12 (erledigt): die fünf Schritte im Einzelnen
 
@@ -456,7 +473,7 @@ Was der erste Abend an der echten Maschine (Pi 192.168.0.198 → Jackpot 192.168
 Anlass waren zwei Sätze des Betreibers: Wer im CAM ein gezeichnetes Teil anklickt, muss im Menü rechts so lange scrollen, bis das
 Feld zum Bearbeiten wieder zu sehen ist – und es ist nicht eindeutig, welche Eingabe die Bearbeitungstiefe festlegt. Entschieden
 wurde nach drei Entwürfen und drei Gutachten (ohne die Layout-Freigabe des Betreibers, s. u.): ein scrollendes Panel, keine Seitenwechsel, kein Eingriff in die Bühne (im CAM
-bleiben nur das CAM und die Statusleiste). Fünf Stufen, jede mit eigenem Commit und grünem `pnpm check`:
+bleiben nur das CAM und die Statusleiste; seit Stufe 2 „Gesten“ des CAM-Umbaus trägt das Bild vier Ansichtsknöpfe, s. „Abweichungen vom Guide“). Fünf Stufen, jede mit eigenem Commit und grünem `pnpm check`:
 
 - **Stufe 0 – die Wörter.** Das Tiefenfeld heißt nach der Bearbeitung _Frästiefe_, _Bohrtiefe_ oder _Gravurtiefe_ und sagt in Worten,
   woher die Zahl kommt (_Wie die Zeichnung: 6 mm_, _Eigener Wert · die Zeichnung hat 6 mm_); _Zurücksetzen_ ist immer da. Die Werte der
@@ -465,7 +482,7 @@ bleiben nur das CAM und die Statusleiste). Fünf Stufen, jede mit eigenem Commit
 - **Stufe 1 – die Karte nach dem Tipp auf den Tisch.** Hat eine Geste auf dem Tisch eine andere, nicht leere Auswahl hinterlassen,
   scrollt das Panel einmal so, dass der Name der Karte der Auswahl unter dem angehefteten Kopf liegt – nie aus dem Panel heraus,
   nie von Tasten, nie bei einem aufliegenden Finger (`lib/camReveal.ts`, `e2e/camreveal.spec.ts`). Die Karte ist verdichtet: Name,
-  Maße, Duplizieren/Löschen, Alles auswählen/Auswahl umkehren, die drei Betriebsarten als Schalter in einer Reihe.
+  Maße, Duplizieren/Löschen, Alles auswählen/Auswahl umkehren, die Betriebsarten als Schalter in einer Reihe (seit Stufe 2 „Gesten“ des CAM-Umbaus nur noch „Messen“: „Mehrfach“ und „Rahmen“ sind entfallen, darunter steht ein Satz zum Rahmen).
 - **Stufe 2 – die Auswahlleiste.** Art und Tiefe stehen in einer Leiste im angehefteten Kopf des Panels, in jedem Zustand gleich hoch,
   und gelten für das gewählte Teil oder für alle gewählten Teile auf einmal (`components/CamBar.tsx`, `setItems` im Store: ein Schritt
   für _Rückgängig_). Die Zeilen der Liste sagen nur noch in Worten, wie ihr Teil gefräst wird (`e2e/bar.spec.ts`).

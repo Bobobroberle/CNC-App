@@ -137,6 +137,17 @@ export interface DragAids {
   gaps: boolean;
 }
 const AIDS_KEY = 'lowrider-control.dragAids';
+
+/**
+ * What one finger (or the mouse) does on empty table in the drawing workspace: draws a frame that takes what it
+ * touches (`frame`, the default) or moves the view (`view`, the way back for a device where that suits better).
+ * This device's choice, remembered, never synced; two fingers, the wheel, the middle mouse button and the buttons
+ * of the view always move the view.
+ */
+export type OneFinger = 'frame' | 'view';
+const ONE_FINGER_KEY = 'lowrider-control.oneFinger';
+const validOneFinger = (value: unknown): OneFinger | null =>
+  value === 'frame' || value === 'view' ? value : null;
 const validAids = (value: unknown): DragAids | null => {
   if (typeof value !== 'object' || value === null) return null;
   const { snap, gaps } = value as Record<string, unknown>;
@@ -173,6 +184,9 @@ interface UiStore {
   /** Snapping and the gaps while a part of the drawing is dragged (switches of the CAM card), remembered */
   aids: DragAids;
   setAids(patch: Partial<DragAids>): void;
+  /** What one finger does on empty table in the drawing workspace – this device's choice, remembered, never synced */
+  oneFinger: OneFinger;
+  setOneFinger(how: OneFinger): void;
   /** The bottom sheet's rest per place (600–1023 px and upright), remembered */
   sheet: Record<string, SheetLevel>;
   setSheet(place: string, level: SheetLevel): void;
@@ -256,6 +270,11 @@ export const useUi = create<UiStore>((set) => ({
       saveJson(browserStorage, AIDS_KEY, next);
       return { aids: next };
     });
+  },
+  oneFinger: loadJson(browserStorage, ONE_FINGER_KEY, validOneFinger, 'frame'),
+  setOneFinger(how) {
+    saveJson(browserStorage, ONE_FINGER_KEY, how);
+    set({ oneFinger: how });
   },
   sheet: loadJson(browserStorage, SHEET_KEY, validSheet, {}),
   setSheet(place, level) {

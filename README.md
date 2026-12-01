@@ -56,7 +56,7 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   weitergeht. Bis 1100 px behält nur der aktuelle Reiter sein Wort (die anderen bleiben für Vorleser
   benannt).
 - **Im CAM sind nur das CAM, die Zeile der Reiter und die Statusleiste zu sehen**: keine
-  Aktionsleiste, kein Jog-Knopf, keine Bühnenwerkzeuge (_Einpassen_ und _Großbild_ bleiben). Alarm,
+  Aktionsleiste, kein Jog-Knopf, keine Bühnenwerkzeuge (_Großbild_ bleibt im Kopf der Bühne, _Einpassen_ steht bei den vier Ansichtsknöpfen über dem Bild). Alarm,
   Werkzeugwechsel-Karte und die kritische Meldung bleiben auch dort.
 - Im **Menü** (rechts in der Zeile; mit offenem Bereich trägt der Knopf dessen Namen):
   _Werkzeugliste_ und _Konsole_ (nur mit Expertenfunktionen), siehe Abschnitt „Menü“. Was eine Liste
@@ -110,7 +110,7 @@ Ecke. **Kamera** ist das Livebild groß mit Fadenkreuz und Werkzeugweg, die Übe
 führt zurück zum Tisch. **3D** zeigt den Job mit Materialabtrag zum Prüfen. Unter dem Umschalter
 liegt auf Tisch und Kamera eine Werkzeugleiste (_Hinfahren_, _Nullpunkt_, _Messen_, _Spannmittel_,
 dazu der _Joystick_): ein Tipp auf den Tisch oder aufs Kamerabild gibt denselben Punkt, das Ergebnis
-erscheint am Bildrand. Über dem Bild stehen _Einpassen_ (nicht auf der Kamera), auf dem Tisch
+erscheint am Bildrand. Über dem Bild stehen _Einpassen_ (nicht auf der Kamera; im CAM bei den vier Ansichtsknöpfen), auf dem Tisch
 _Folgen_ und überall _Großbild_ (das Bedienfeld weg; ein Reiter bringt es zurück). Der Werkzeugweg
 „im Material“ ist blau – Rot zeigt Störung, Fehler und Sperren (Alarm, NOT-HALT, kritische Meldung,
 Fehler im G-Code, Punkte der Startklar-Liste, die den Start sperren), nie die Fräsbahn. Ein
@@ -310,10 +310,11 @@ das CAM zu sehen.
       oder zu schrumpfen und bleiben, was sie sind –, Text die Schrifthöhe, ein Lochraster
       aus einer alten Zeichnung den Lochabstand, eine Datei gleichmäßig), der Punkt darüber dreht (rastet in der Nähe von
       15°-Schritten ein), die Linie verschiebt. Solange man zieht, steht das Maß am Teil; die
-      Fräsbahn kommt beim Loslassen. Tipp auf eine Linie wählt aus (ein Text lässt sich an seinem
-      Rahmen greifen), Tipp daneben lässt los; innerhalb einer Form verschiebt der Finger die
-      Ansicht, und ein zweiter Finger lässt das gegriffene Teil los.
-      Hat ein Tipp oder ein Griff auf dem Tisch ein Teil gewählt, scrollt das Panel von selbst einmal so, dass der Name
+      Fräsbahn kommt beim Loslassen. Ein Tipp wählt ein Teil (auch in einer Form), ein Tipp daneben lässt los. **Ein Druck wählt nichts – erst tippen, dann ziehen:** nur ein gewähltes Teil (an seiner
+      Linie, ein Text an seinem Rahmen) oder ein Griff lässt sich fassen, und ein gewähltes Teil nimmt alles Gewählte mit. Alles andere – leere Fläche, das Innere
+      einer Form, die Linie eines nicht gewählten Teils – zieht beim Ziehen einen Rahmen (Punkt „Mehrere Teile“); ein zweiter Finger lässt das Gegriffene oder den
+      Rahmen los.
+      Hat ein Tipp oder ein Rahmen auf dem Tisch eine andere Auswahl hinterlassen, scrollt das Panel von selbst einmal so, dass der Name
       der Karte der Auswahl und ihre erste Zeile mit Zahlen zu sehen sind – nicht, solange ein Finger auf dem Panel liegt oder
       etwas gehalten wird; ein Tipp auf den Namen oder den Haken einer Zeile der Liste scrollt nie (die Zeile bleibt unter dem
       Finger, die Karte steht dann oberhalb). Art und Tiefe des Teils stehen in der _Auswahlleiste_ ganz oben im Panel, immer im
@@ -332,10 +333,11 @@ das CAM zu sehen.
       auf dem Tisch; höchstens 600 Teile, darüber nennt der Hinweis die Zahlen; _Anwenden_ ist ein
       Schritt für _Rückgängig_, danach ist nichts ausgewählt; ohne Auswahl bietet die Karte
       _Alles auswählen_.
-    - **Mehrere Teile (Mehrfachauswahl, Ausrichten, Verteilen, Gruppieren):** Mit dem Schalter
-      _Mehrfachauswahl_ nimmt ein Tipp auf dem Tisch ein Teil in die Auswahl oder wieder heraus (ein
-      Tipp daneben lässt sie, wie sie ist); das Häkchen vor jeder Zeile der Liste tut dasselbe, auch
-      ohne den Schalter; _Alles auswählen_ und _Auswahl umkehren_ stehen bei der Auswahl. Ab zwei Teilen
+    - **Mehrere Teile (Rahmen, Ausrichten, Verteilen, Gruppieren):** Ein Zug auf leerer Fläche, in einer Form oder auf der Linie eines nicht gewählten Teils zieht einen
+      gestrichelten Rahmen; beim Ziehen zeigt der Tisch den Umriss der Teile, die er beim Loslassen nähme, und über dem Rahmen ihre Zahl („Kein Teil“, „3 Teile“);
+      beim Loslassen ersetzen sie die Auswahl (ein Rahmen, der nichts berührt, lässt sie los; mit gehaltener Umschalt-/Strg-Taste am Rechner kommen sie dazu). Die
+      Schalter _Mehrfachauswahl_ und _Rahmen aufziehen_ gibt es nicht mehr. Das Häkchen vor jeder Zeile der Liste nimmt ein Teil in die Auswahl oder heraus – am
+      Touchscreen der einzige Weg, ein einzelnes Teil hinzuzufügen; _Alles auswählen_ und _Auswahl umkehren_ stehen bei der Auswahl. Ab zwei Teilen
       richtet _Ausrichten und verteilen_ sie links, waagerecht mittig, rechts, oben, senkrecht mittig oder
       unten an der Auswahl aus (das äußerste Teil bleibt), ab drei verteilt es sie waagerecht oder
       senkrecht mit gleichen Abständen oder gleichen Mitten (die beiden äußeren bleiben). _Gruppieren_
@@ -343,11 +345,9 @@ das CAM zu sehen.
       _Gruppierung aufheben_ macht aus jeder Kontur wieder ein eigenes Teil – so lassen sich auch die
       einzelnen Konturen einer DXF- oder SVG-Datei wählen. Jeder Knopf ist ein Schritt für _Rückgängig_;
       die Passlöcher eines beidseitigen Teils rücken mit. Am Rechner nimmt Umschalt- oder Strg-Tipp ein
-      Teil in die Auswahl oder heraus, ohne den Schalter anzufassen. Mit dem Schalter _Rahmen aufziehen_
-      zieht ein Finger oder die Maus über den Tisch einen gestrichelten Rahmen; beim Loslassen kommen alle
-      Teile in die Auswahl, die er berührt (mit _Mehrfachauswahl_ oder gehaltener Umschalt-/Strg-Taste
-      kommen sie dazu, sonst ersetzen sie die Auswahl). Dabei wird nichts verschoben; die Ansicht
-      verschieben und zoomen geht mit zwei Fingern oder dem Mausrad. Das Auge vor jeder Zeile blendet ein
+      Teil in die Auswahl oder heraus. Die Ansicht verschieben und zoomen geht mit zwei Fingern, dem Mausrad, der mittleren Maustaste und den vier Knöpfen am rechten
+      Bildrand (_Hand_ – dann schiebt ein Finger die Ansicht, ein Tipp wählt weiter aus –, _Vergrößern_, _Verkleinern_, _Einpassen_); wer den Rahmen am Finger nicht
+      will, stellt unter _Einstellungen → Maschine → Ein Finger auf leerer Fläche_ auf _Ansicht schieben_ um (gilt nur für dieses Gerät). Das Auge vor jeder Zeile blendet ein
       Teil aus: Es wird nicht gefräst (das Programm erwähnt es nicht), steht gestrichelt und blass auf
       dem Tisch, lässt sich dort nicht antippen und fehlt bei _Alles auswählen_ und beim Ausrichten –
       in der Liste bleibt es, abgeblendet, und lässt sich wieder einblenden (_Alle einblenden_ steht unter
@@ -1433,7 +1433,7 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
 - Vom Pi ausgeliefert und in Safari über _Teilen → Zum Home-Bildschirm_ abgelegt, startet die
   Steuerung im Vollbild mit eigenem Symbol (Symbol, Manifest und Startbilder liegen als Dateien
   neben der Seite; aus `file://` läuft die App wie bisher, nur ohne Symbol).
-- Fingergesten auf der Bühne (schieben, mit zwei Fingern zoomen, Doppeltipp passt ein); seitliches
+- Fingergesten auf der Bühne (schieben, mit zwei Fingern zoomen, Doppeltipp passt ein; im CAM zieht ein Finger auf leerer Fläche einen Rahmen, s. o.); seitliches
   Wischen auf dem Bedienfeld wechselt die Ansicht des Bereichs (etwa _Vorbereiten_ ↔ _Extras_ im Job
   – die Bereiche selbst wechseln nur in der Reiterzeile); _Großbild_ für die Bühne über die ganze
   Breite (ein Reiter in der Leiste holt das Bedienfeld zurück). **Keine Geste bewegt die Maschine**;

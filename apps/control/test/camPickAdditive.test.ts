@@ -22,7 +22,7 @@ beforeEach(() => {
   cam().select(null);
 });
 
-describe('a tap with Shift or Ctrl held is the tap of "Mehrfachauswahl" – without the switch', () => {
+describe('a tap with Shift or Ctrl held takes a part in or out of the selection', () => {
   const onA = { x: 0, y: 5 };
   const onB = { x: 30, y: 25 };
 
@@ -34,22 +34,23 @@ describe('a tap with Shift or Ctrl held is the tap of "Mehrfachauswahl" – with
     // a part that is in is let go of
     expect(cam().pick(onA, 2, true, true)).toBe(true);
     expect(cam().selected).toBe(b);
-    expect(cam().multi).toBe(false);
   });
 
-  it('is what the switch does: the same answers for the same taps', () => {
-    const keys: unknown[] = [];
-    for (const way of ['keys', 'switch'] as const) {
-      cam().select(null);
-      cam().setMulti(way === 'switch');
-      const seen: unknown[] = [];
-      for (const at of [onA, onB, onA, { x: 70, y: 70 }, onB]) {
-        seen.push(cam().pick(at, 2, true, way === 'keys'), cam().selected);
-      }
-      if (way === 'keys') keys.push(...seen);
-      else expect(seen).toEqual(keys);
+  it('answers a run of taps as it should, hand-checked: in, in, out, beside, out', () => {
+    const seen: unknown[] = [];
+    for (const at of [onA, onB, onA, { x: 70, y: 70 }, onB]) {
+      seen.push(cam().pick(at, 2, true, true), cam().selected);
     }
-    cam().setMulti(false);
+    // (beside everything there is nothing to pick: false, and the selection stays)
+    expect(seen).toEqual([true, a, true, [a, b], true, b, false, b, true, null]);
+  });
+
+  it('is the only way: no switch of the store turns a plain tap into one that adds', () => {
+    cam().pick(onA, 2, true);
+    cam().pick(onB, 2, true);
+    expect(cam().selected).toBe(b);
+    expect(Object.keys(cam())).not.toContain('multi');
+    expect(Object.keys(cam())).not.toContain('marquee');
   });
 
   it('without the key a tap picks one part alone, as ever – and keeps nothing', () => {

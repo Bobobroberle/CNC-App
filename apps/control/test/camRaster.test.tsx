@@ -346,7 +346,7 @@ describe('the panel "Raster" of the selection', () => {
   it('is found by the quick search – "Raster", and the words of the tile it replaces – at its own place', () => {
     const entry = COMMANDS.find((c) => c.id === 'camRaster')!;
     expect(entry.title).toBe('cam.raster.title');
-    expect(entry.anchor).toEqual(['cam-raster', 'cam-multi', 'cam-draw']);
+    expect(entry.anchor).toEqual(['cam-raster', 'cam-frame', 'cam-draw']);
     expect(COMMANDS.some((c) => c.id === 'shapeGrid')).toBe(false);
   });
 });

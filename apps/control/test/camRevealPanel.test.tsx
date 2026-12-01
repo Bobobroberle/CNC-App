@@ -435,60 +435,48 @@ describe('the card of the selection: its order and its chips', () => {
     expect(arrange().querySelectorAll('[data-reveal="title"]')).toHaveLength(1);
   });
 
-  it('shows the three modes as chips in one row, each with its full name and its short word', () => {
+  it('shows "Messen", the one mode left, as a chip with its full name and its short word', () => {
     cam().addSketch({ type: 'rect', w: 60, h: 40, r: 0 });
     render(<CamCard />);
     const row = screen.getByTestId('cam-modes').firstElementChild!;
-    expect(row.children).toHaveLength(3);
-    const modes: [string, string][] = [
-      ['cam.arrange.multi', 'cam.arrange.multiShort'],
-      ['cam.arrange.marquee', 'cam.arrange.marqueeShort'],
-      ['cam.arrange.measure', 'cam.arrange.measureShort'],
-    ];
-    for (const [i, [name, word]] of modes.entries()) {
-      const box = within(arrange()).getByRole('checkbox', { name: t(name as 'cam.arrange.multi') });
-      const chip = row.children[i]!;
-      // the box lies in the chip, which is a label (the whole chip is the target), and names itself in full
-      expect(chip.tagName).toBe('LABEL');
-      expect(chip.contains(box)).toBe(true);
-      expect(chip.textContent).toBe(t(word as 'cam.arrange.multiShort'));
-      expect(chip.getAttribute('title')).toBe(t(name as 'cam.arrange.multi'));
-    }
+    expect(row.children).toHaveLength(1);
+    const box = within(arrange()).getByRole('checkbox', { name: t('cam.arrange.measure') });
+    const chip = row.children[0]!;
+    // the box lies in the chip, which is a label (the whole chip is the target), and names itself in full
+    expect(chip.tagName).toBe('LABEL');
+    expect(chip.contains(box)).toBe(true);
+    expect(chip.textContent).toBe(t('cam.arrange.measureShort'));
+    expect(chip.getAttribute('title')).toBe(t('cam.arrange.measure'));
+    // "Mehrfach" and "Rahmen" are no chips any more
+    expect(within(arrange()).getAllByRole('checkbox')).toHaveLength(1);
   });
 
   it('the visible word of a chip is in its accessible name, in German and in English (WCAG 2.5.3)', () => {
     for (const lang of [de, en]) {
       const a = lang.cam.arrange;
-      for (const [word, name] of [
-        [a.multiShort, a.multi],
-        [a.marqueeShort, a.marquee],
-        [a.measureShort, a.measure],
-      ] as const) {
-        expect(name.toLowerCase(), `${word} in ${name}`).toContain(word.toLowerCase());
-      }
+      expect(a.measure.toLowerCase(), `${a.measureShort} in ${a.measure}`).toContain(
+        a.measureShort.toLowerCase(),
+      );
     }
   });
 
-  it('puts what a mode that is on says below the chips, never in their row – the same three chips', () => {
+  it('puts what a mode that is on says, and the sentence on choosing several parts, below the chip – never in its row', () => {
     cam().addSketch({ type: 'rect', w: 60, h: 40, r: 0 });
     render(<CamCard />);
     const modes = screen.getByTestId('cam-modes');
     const row = modes.firstElementChild!;
-    const box = (name: string) => within(arrange()).getByRole('checkbox', { name });
-    fireEvent.click(box(t('cam.arrange.multi')));
-    fireEvent.click(box(t('cam.arrange.marquee')));
-    for (const id of ['cam-multi-hint', 'cam-marquee-hint']) {
-      const hint = screen.getByTestId(id);
-      expect(row.contains(hint)).toBe(false);
-      expect(before(row, hint)).toBe(true);
-    }
-    fireEvent.click(box(t('cam.arrange.measure')));
-    // (Messen ends the two others, and says what to do – below the row as well)
-    expect(screen.queryByTestId('cam-multi-hint')).toBeNull();
+    // the sentence is always there, under the row; the row is one chip
+    const frame = screen.getByTestId('cam-frame-hint');
+    expect(row.contains(frame)).toBe(false);
+    expect(before(row, frame)).toBe(true);
+    expect(screen.queryByTestId('cam-measure-hint')).toBeNull();
+    fireEvent.click(within(arrange()).getByRole('checkbox', { name: t('cam.arrange.measure') }));
+    // (Messen says what to do – below the row as well, after the sentence, so the sentence never moves for it)
     const hint = screen.getByTestId('cam-measure-hint');
     expect(row.contains(hint)).toBe(false);
+    expect(before(frame, hint)).toBe(true);
     expect(modes.firstElementChild).toBe(row);
-    expect(row.children).toHaveLength(3);
+    expect(row.children).toHaveLength(1);
   });
 
   it('has the chips with nothing selected as well, under the way to "Alles auswählen"', () => {
@@ -498,7 +486,7 @@ describe('the card of the selection: its order and its chips', () => {
     const card = arrange();
     expect(card.querySelector('[data-reveal="card"]')).toBeNull();
     expect(card.getAttribute('data-reveal')).toBeNull();
-    expect(within(card).getAllByRole('checkbox')).toHaveLength(3);
+    expect(within(card).getAllByRole('checkbox')).toHaveLength(1);
     expect(before(button(t('cam.arrange.all')), screen.getByTestId('cam-modes'))).toBe(true);
     expect(before(screen.getByTestId('cam-modes'), screen.getByTestId('cam-aids'))).toBe(true);
   });
