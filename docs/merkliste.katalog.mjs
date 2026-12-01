@@ -169,6 +169,7 @@ add('scan', 'Scan-Bedienung', [
     'Scan-Geschwindigkeit vorab messen',
     'Vor dem ersten großen Scan ein kurzer Probelauf, der Verzögerung und Schärfe an dieser Maschine ermittelt und das Tempo vorschlägt.',
     'klein',
+    { want: true },
   ],
   [
     'scan-b',
@@ -213,6 +214,7 @@ add('cam', 'Auswählen & Anordnen', [
     'Teile sperren',
     'Ein gesperrtes Teil lässt sich nicht versehentlich schieben.',
     'klein',
+    { want: true },
   ],
   [
     'cam-sel6',
@@ -226,6 +228,7 @@ add('cam', 'Auswählen & Anordnen', [
     'Gleiche Art auswählen',
     'Alle Bohrungen, alle Taschen oder alle Teile mit demselben Werkzeug mit einem Tipp wählen.',
     'klein',
+    { want: true },
   ],
   [
     'cam-sel8',
@@ -246,12 +249,14 @@ add('cam', 'Auswählen & Anordnen', [
     'Tasten für Gruppieren und Ausrichten',
     'Strg+G gruppiert, Strg+Umschalt+G löst auf, Tasten zum Ausrichten – jede mit Zeile in der Tastenliste und in der Schnellsuche.',
     'klein',
+    { want: true },
   ],
   [
     'cam-sel11',
     'Am Rohteil ausrichten',
     'Links, mittig, rechts … am eingegebenen Rohteil statt an der Auswahl, etwa zum Mittigsetzen auf der Platte. Der Speicher kennt das Rohteil schon (enteredStock), es fehlt die Wahl in der Oberfläche.',
     'klein',
+    { want: true },
   ],
   [
     'cam-sel12',
@@ -302,6 +307,7 @@ add('cam', 'Auswählen & Anordnen', [
     'Anordnen im Kreis',
     'Kreisförmige Anordnung (Polar-Array) mit Anzahl und Winkel.',
     'klein',
+    { want: true },
   ],
   [
     'cam-arr2',
@@ -322,6 +328,7 @@ add('cam', 'Auswählen & Anordnen', [
     'Reihenfolge durch Ziehen in der Liste',
     'Teile in der Liste mit dem Finger verschieben, statt „Früher“ und „Später“ zu tippen. Ein Griff in der Zeile, der die Zeilenhöhe nicht ändert und beim Ziehen nichts Falsches anfasst.',
     'klein',
+    { want: true },
   ],
 ]);
 add('cam', 'Zeichnen & Formen', [
@@ -330,6 +337,7 @@ add('cam', 'Zeichnen & Formen', [
     'Freie Linie und Vieleck zeichnen',
     'Punkte antippen, schließen, fertig. Mit Eingabe von Länge und Winkel.',
     'klein',
+    { want: true },
   ],
   [
     'cam-draw2',
@@ -399,6 +407,7 @@ add('cam', 'Konturen bearbeiten', [
     'Versatzkontur',
     'Eine Kontur um ein Maß nach innen oder außen kopieren (zum Beispiel für Rand oder Rille).',
     'klein',
+    { want: true },
   ],
   [
     'cam-cont3',
@@ -493,6 +502,7 @@ add('cam', 'Bahnen & Strategien', [
     'Anfahrbögen',
     'Tangentiales Ein- und Ausfahren an Konturen, damit keine Marke im Schnitt bleibt.',
     'klein',
+    { want: true },
   ],
   [
     'cam-path4',
@@ -527,12 +537,14 @@ add('cam', 'Bahnen & Strategien', [
     'Trochoidal schruppen',
     'Kreisende Bahn mit kleiner Eingriffsbreite für Hartholz und Metall.',
     'gross',
+    { want: true },
   ],
   [
     'cam-path10',
     'Fläche planfräsen',
     'Opferplatte oder Rohteil planen, mit Muster und Überlappung.',
     'klein',
+    { want: true },
   ],
   [
     'cam-path11',
@@ -566,6 +578,7 @@ add('cam', 'Prüfen & Simulieren', [
     'Zeit und Materialverbrauch',
     'Geschätzte Fräszeit je Teil und für alles, Länge der Schnitte, Anzahl der Werkzeugwechsel.',
     'klein',
+    { want: true },
   ],
   [
     'cam-sim3',
@@ -578,6 +591,7 @@ add('cam', 'Prüfen & Simulieren', [
     'Eilgang gestrichelt zeigen',
     'In der Vorschau Eilgänge anders zeichnen als Schnitte.',
     'klein',
+    { want: true },
   ],
 ]);
 add('cam', 'Import, Export, Projekt', [
@@ -586,6 +600,7 @@ add('cam', 'Import, Export, Projekt', [
     'Zeichnung als SVG oder DXF ausgeben',
     'Die aktuelle Zeichnung für andere Programme speichern.',
     'klein',
+    { want: true },
   ],
   [
     'cam-io2',
@@ -1024,6 +1039,7 @@ add('cam', 'Auswählen & Anordnen', [
     'Rahmen: Treffer schon beim Ziehen zeigen',
     'Während der Rahmen aufgezogen wird, die Teile hervorheben, die er beim Loslassen nimmt – bisher ändert sich die Auswahl erst beim Loslassen und der Rahmen ist die einzige Rückmeldung.',
     'klein',
+    { want: true },
   ],
 ]);
 add('cam', 'Zeichnen & Formen', [
@@ -1078,6 +1094,7 @@ add('cam', 'Bahnen & Strategien', [
     'Fase mit V-Fräser entlang der Kontur',
     'Eine Kante anfasen: der V-Fräser fährt die Kontur ab, die Tiefe bestimmt die Fasenbreite.',
     'klein',
+    { want: true },
   ],
   [
     'cam-path18',
@@ -1225,6 +1242,7 @@ add('cam', 'Zeichnen & Formen', [
     'Schrift: ein Muster je Schriftart statt nur der Namen',
     'Das Auswahlfeld „Schriftart“ zeigt nur die Namen (Standard, Einfach, Schreibschrift, Modern); die Tafel ist die Vorschau. Besser: je Schrift ein gerendertes „Aa“ in der Auswahl oder als Kacheln, damit man vor dem Wählen sieht, wie sie aussieht. Nicht gebaut: ein natives Auswahlfeld zeigt keine Zeichnung, Kacheln brauchen eigene Höhen, die keine Zeile der Liste verschieben dürfen.',
     'klein',
+    { want: true },
   ],
   [
     'cam-font2',
@@ -1588,12 +1606,14 @@ add('cad', '1 · Kern, in dieser Reihenfolge', [
     'Punktfang beim Verschieben: Ecken, Mitten, Kreismitten',
     'Rang 1 von 13. Beim Ziehen eines Teils rasten dessen Ecken und Kreismitten auf Ecken, Kantenmitten und Kreismitten anderer Teile und des Rohteils ein, der Punkt wird markiert; heute fängt nur eine Kastenlinie an die gleiche Kastenlinie. Die Fangpunkte rechnet camMeasure.ts für das Messen schon (strikt: kein klarer Punkt, kein Fang), sie müssen auch am gezogenen Teil gesucht und mit dem Linienfang geordnet werden. Geprüft am Code (gelesen, nichts gelaufen): machbar, M, keine Bibliothek. Festlegen: ein Punkt im Radius gewinnt beide Achsen, sonst gilt die alte Linienlogik. Ecke an Ecke kann zwei Teile ohne Abstand aneinanderlegen (Nachbar: cam-snap5), die erlaubten Paare müssen begrenzt werden. (Bereich: Fangen und Hilfen; Größe M, Wert 5 von 5, beides Schätzung)',
     'klein',
+    { want: true },
   ],
   [
     'cad-autosave',
     'Zeichnung übersteht Neuladen und App-Kill',
     'Rang 2 von 13. Die App legt nach Änderungen (gebremst) einen Entwurf der Zeichnung im Gerätespeicher ab und bietet ihn beim nächsten Start zum Öffnen an, nie von selbst. Heute liegt die Zeichnung nur im Arbeitsspeicher der Seite und ist erst mit dem Download von „Projekt speichern“ gesichert; der strenge Projektleser dafür ist da. Geprüft: M, mit Einschränkung. Ein Lochraster 20×20 gibt etwa 1,1 MB, 50×50 etwa 6,9 MB (gerechnet, nicht in der App gemessen); der Browser-Speicher hat etwa 5 MB (Erinnerung) und die App schluckt Schreibfehler still. Entweder harte Obergrenze mit sichtbarer Meldung oder IndexedDB (dann L). Wo das Angebot steht, hängt am Layout. (Bereich: Datei und Austausch; Größe M, Wert 5 von 5, beides Schätzung)',
     'klein',
+    { want: true },
   ],
   [
     'cad-moveby',
@@ -1612,6 +1632,7 @@ add('cad', '1 · Kern, in dieser Reihenfolge', [
     'Rohteil im CAM eingeben und auf dem Tisch sehen',
     'Rang 5 von 13. Platte (Breite, Höhe, Dicke) im CAM selbst eingeben und einpassen, in dieselbe Eingabe wie im Job-Zimmer (setup.stock) – ein Speicher, keine zweite Kopie. Heute wird das Rohteil nur im Job-Zimmer gesetzt; das CAM liest es als Fangziel, Ziel des Verschachtelns und Dickenquelle des Wendens. Geprüft: M. Heute erzeugt eine Rohteil-Änderung das Programm nicht neu (die Signatur kennt weder Rohteil noch Dicke), das braucht ein Abonnement mit remake(). „Einpassen“ nimmt das Rohteil nicht mit. Neue Oberfläche im CAM, braucht Layoutfreigabe. (Bereich: Werkstück und Material; Größe M, Wert 4 von 5, beides Schätzung)',
     'klein',
+    { want: true },
   ],
   [
     'cad-stockalign',
@@ -2008,6 +2029,106 @@ add('cad', '4 · Bewusst nein', [
     'Z-Nullpunkt wahlweise an der Unterseite',
     'Z=0 liegt wahlweise auf der Unterseite des Rohteils statt auf der Oberfläche, damit schwankende Plattendicke die Tiefe von unten nicht ändert. Einordnung: Nein: Z0 gleich Oberfläche steckt in Antasten, Tiefenprüfung, Kamerahöhe und Serie, und ein Vorzeichenfehler fräst in den Tisch. (Bereich: Werkstück und Material; Größe L, Wert 1 von 5, beides Schätzung)',
     'forschung',
+  ],
+]);
+
+// ───────────────────────── Stufe 1 des Umbaus: flüssig, 10 Hz, Raster (2026-12-01)
+add('cam', 'Tempo und Flüssigkeit', [
+  [
+    'perf-run',
+    'Fräsen mit laufendem Job bleibt flüssig',
+    'Die Prüfung des Fahrwegs wird einmal je Programm, Nullpunkt und Fahrweg vorbereitet und von allen Stellen geteilt; ein Statusbericht rechnet nur noch die ersten Bewegungen neu. Gemessen (Chromium ohne GPU, 200 Teile, Job läuft): Tisch 3,0 → 59,6 Bilder/s; 3D allein 2,5 → 42–44, im fertigen Stand 31,6 gegen 60 im Leerlauf – dort ist es nicht auf dem Leerlauf-Wert (perf-3d). Auf einem echten iPad nicht gemessen.',
+    'klein',
+    { done: true },
+  ],
+  [
+    'perf-cam',
+    'CAM bei 200 Teilen: Eingaben bleiben flüssig',
+    'Das Programm einer großen Zeichnung wird nach der Eingabe gebaut (jede Stelle, die es braucht, holt es vorher), Zeilen der Liste werden nicht neu gezeichnet, die Treffersuche merkt sich die Rahmen, Zahlenformate werden zwischengespeichert. Gemessen (ohne GPU): Schwenken 60 Bilder/s bei 200 und 400 Teilen (vorher 37 und 19), Antippen eines Teils 47 ms bis zum zweiten Bild, Ziehen 4 ms, Antippen einer Zeile 39 ms. Offen: das Programm selbst blockiert danach 0,5–0,7 s bei 200 Teilen (perf-prog).',
+    'gross',
+    { done: true },
+  ],
+  [
+    'perf-draw',
+    'Tisch zeichnen: feste Ebenen statt alles je Bild',
+    'Umrisse, Stege und Fahrwege des Jobs liegen als Bild-Ebenen und werden nicht je Bild neu gezeichnet; die Pixel sind die der direkten Zeichnung (Tests vergleichen beide). Kostet Speicher (perf-mem).',
+    'klein',
+    { done: true },
+  ],
+  [
+    'perf-prog',
+    'Das Programm unter 100 ms bauen oder aus dem Eingabeweg nehmen',
+    'Heute wird das Programm nur aus dem Eingabeereignis geschoben, nicht billiger gemacht: 0,5–0,7 s blockierter Hauptthread nach jeder Pause im Tippen bei 200 Teilen (`generate()` etwa 0,83 s bei 400 Teilen, davon `analyzeProgram` 0,59 s; ohne GPU gemessen, mit Verbindung mehr). Denkbar: in Scheiben oder in einem Worker, eine träge Zeitleiste, den ersten Fahrweg-Aufbau aufschieben. Auch das Anwenden eines großen Rasters hängt daran (200 Teile 1,2 s, 600 Teile 4,1 s bis zur letzten Zeile, ohne GPU).',
+    'gross',
+  ],
+  [
+    'perf-3d',
+    '3D-Ansicht bei bewegter Maschine mit 10 Berichten je Sekunde',
+    'Die 3D-Ansicht rechnet je Statusbericht; ohne GPU verarbeitet sie bei 200 Teilen 5 von 10 Berichten je Sekunde. Auf einer echten GPU nicht gemessen. Offen: ein billigerer Weg für das bewegte Werkzeug und der Upload der Fertig-Farbe (2,7 MB je Änderung bei 200 Teilen, gelesen, nicht gemessen).',
+    'forschung',
+  ],
+  [
+    'perf-jobtrack',
+    'Job-Verfolgung: Ebene an der Blockgrenze und Suche der Position',
+    'Die Job-Ebene braucht an jeder Blockgrenze etwa 190 ms zum Neuzeichnen bei 200 Teilen, und `JobTracker.locate` kostet 1,5 % (200 Teile) bis 2,8 % (400 Teile) der Zeit im Lauf. Denkbar: ein Raster-Index für die Suche, die Ebene in Stücken fortschreiben.',
+    'klein',
+  ],
+  [
+    'perf-mem',
+    'Speicher der Zeichenflächen bei schwerer Zeichnung und schwerem Job',
+    'Drei Randbilder (Formen, Stege, Job) kommen zur Hauptfläche und zur Live-Ebene hinzu: bei großer Zeichnung und großem Job etwa viermal so viele Pixel wie vorher (gelesen aus dem Code, geschätzt). Ob das auf dem iPad reicht, ist nicht gemessen.',
+    'forschung',
+  ],
+  [
+    'perf-glide',
+    'Gleiten des Kreuzes: Kosten auf iPad und GPU messen',
+    'Ohne GPU gemessen, ruhige CAM-Ansicht, Maschine fährt: Hauptthread +10 Punkte bei DPR 2,25 (12,5 → 23,2 %), +3 bei DPR 1 – überwiegend Zeichenfläche leeren und zusammensetzen, nicht Script (0,1 ms je Bild). Hebel, nicht gebaut: auf 30 Hz begrenzen, eine kleinere Live-Ebene, Bewegung unter einem Pixel überspringen.',
+    'forschung',
+  ],
+]);
+add('cam', 'Auswählen & Anordnen', [
+  [
+    'cam-arr10',
+    'Raster: eine Funktion für jedes Grundelement, Vorschau beim Tippen',
+    'Statt der Kachel „Lochraster“: Spalten × Reihen mit Abstand oder Rastermaß für jede Auswahl, die Kopien erscheinen beim Tippen als gestrichelte Schatten im Bild, „Anwenden“ ist ein Schritt Rückgängig, danach ist nichts ausgewählt. Höchstens 600 Teile (das Original zählt), höchstens 20 m in X oder Y; eine Anfrage darüber wird mit den Zahlen abgelehnt, ausgeblendete Teile allein sind nichts zum Kopieren. Gemessen (ohne GPU): je Tipp 29 ms Hauptthread bei 600 Kopien eines Teils mit 60 Ecken (56 ms bei DPR 2); Anwenden 200 Teile 1,2 s, 600 Teile 4,1 s (perf-prog). Alte Zeichnungen mit der Lochraster-Form werden weiter gelesen.',
+    'gross',
+    { done: true },
+  ],
+  [
+    'cam-arr11',
+    'Raster: Abstand in X und Y getrennt, Zählung nach Konturen, Raster im Projekt',
+    'Der Abstand ist heute eine Zahl für beide Achsen; denkbar sind getrennte Werte, die Grenze von 600 nach Konturen statt Teilen zu zählen (eine Gruppe aus 5 Konturen stößt zuerst an die 2000 der Projektdatei), die Vorschau als Bild statt als Linien und das Raster als Objekt in der Projektdatei, das sich später ändern lässt.',
+    'klein',
+  ],
+]);
+add('bed', 'Abläufe', [
+  [
+    'bed-pos10',
+    'Ist-Position: zehn Berichte je Sekunde, das Kreuz gleitet',
+    'Die Steuerung wird 10 mal je Sekunde gefragt (eine benannte Konstante, alles Abgeleitete – Wartezeiten, Streifenabfrage, Schätzungen – folgt ihr); das Kreuz liegt auf einer eigenen Ebene und gleitet in einem Berichtsabstand (100 ms) linear auf den neuesten Bericht zu: nie darüber hinaus, nie vorausgerechnet, Verzögerung höchstens ein Abstand (bei 100 mm/s 10 mm). Folgen, Stillstand, Alarm, reduzierte Bewegung und Sprünge über 66,7 mm zeigen sofort. Gemessen im Simulator (50 mm/s): 6 Zwischenpositionen je Bericht, nie vor dem Bericht. Auf der echten Maschine nicht erprobt.',
+    'klein',
+    { done: true },
+  ],
+  [
+    'bed-ovr',
+    'Override 10–200 % wie die Steuerung',
+    'Die App nimmt den Bereich der Steuerung (vorher 50–150 %): Knöpfe ±10 enden am Rand mit Begründung, 100 % bleibt ein Tipp. Mit echter FluidNC bei 10 und 200 % nicht erprobt; ob der Spindel-Override bis 200 % wirkt, hängt am Kappen durch FluidNC (nicht geprüft).',
+    'klein',
+    { done: true },
+  ],
+  [
+    'bed-ovr2',
+    'Override mit dem Finger auf ein Prozent genau',
+    'Der Schieber hat im Seitenstreifen etwa 1,5 % je Pixel und mit dem Finger keinen Weg zu einem einzelnen Prozent; ±10 und 100 % gehen. Denkbar: Feinschritte ±1 hinter einer Falte oder ein Zahlenfeld.',
+    'klein',
+  ],
+]);
+add('pi', 'Pi und Betrieb', [
+  [
+    'pi-relay-rate',
+    'Relay: Statusabfragen mehrerer Geräte bündeln',
+    'Jedes Gerät fragt mit `?` zehnmal je Sekunde; das Relay reicht jede Abfrage nach oben und jeden Bericht an alle Geräte weiter, ohne zu bündeln: drei Geräte wären 30 Abfragen je Sekunde zur Jackpot und 30 Berichte je Sekunde an jedes Gerät. Gelesen, nicht gemessen; mit einem Gerät getestet (`statusRate`). Denkbar: höchstens eine Abfrage nach oben je 50 ms.',
+    'klein',
   ],
 ]);
 
