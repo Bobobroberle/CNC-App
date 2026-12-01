@@ -1746,6 +1746,9 @@ export const en: DictionaryShape = {
     less: '{label} 10 % less',
     more: '{label} 10 % more',
     reset: '{label} back to 100 %',
+    atLowest: 'The controller takes nothing below {min} %.',
+    atHighest: 'The controller takes nothing above {max} %.',
+    atHundred: 'Already at 100 %.',
   },
   macros: {
     title: 'Macros',
@@ -2548,7 +2551,6 @@ export const en: DictionaryShape = {
       rect: 'Rectangle',
       circle: 'Circle',
       slot: 'Slot',
-      grid: 'Hole grid',
       text: 'Text',
       ellipse: 'Ellipse',
       star: 'Star',
@@ -2679,12 +2681,40 @@ export const en: DictionaryShape = {
       mirrorYLabel: 'Mirror top and bottom',
       duplicate: 'Duplicate',
       remove: 'Delete',
-      more: 'Arrange copies',
       angle: 'Angle (°)',
+    },
+    // "Raster": copies of the selection in columns and rows, with a preview while typing
+    raster: {
+      title: 'Grid',
+      hint: 'Copies of the selection in columns and rows. The selection stays where it is and counts as the first piece. What you type shows at once as a preview on the table.',
       columns: 'Columns',
       rows: 'Rows',
       gap: 'Gap (mm)',
-      array: 'Make it {n} pieces',
+      pitch: 'Pitch (mm)',
+      spacing: 'What the spacing means',
+      modeGap: 'Gap',
+      modePitch: 'Pitch',
+      gapHint: 'Gap: the free room between two parts.',
+      pitchHint: 'Pitch: the distance from centre to centre.',
+      count: '{n} of at most {max} pieces · {c} × {r}',
+      size: 'Result {w} × {h} mm',
+      single: 'Set columns or rows to at least 2.',
+      nothing: 'Nothing is selected to copy.',
+      badPitch: 'The pitch must be larger than 0.',
+      over: '{c} × {r} = {n} pieces, at most {max}',
+      largeItems:
+        '{n} pieces of {each} contours each would make {total} contours, at most {limit} in a drawing',
+      largePoints:
+        '{n} pieces of {each} points each would make {total} points, at most {limit} in a drawing',
+      farWide: 'The grid would be {size} mm wide, at most {limit} mm',
+      farHigh: 'The grid would be {size} mm high, at most {limit} mm',
+      beyond: 'over {n}',
+      hidden: 'Every selected part is hidden: there is nothing to copy. Show them first.',
+      overlap: 'The parts overlap: the pitch is smaller than the part.',
+      boxes: 'The preview shows frames instead of outlines: there are too many lines for outlines.',
+      slow: 'Applying so many parts can take a moment.',
+      apply: 'Apply',
+      cancel: 'Cancel',
     },
     align: {
       title: 'Align and distribute',
@@ -4097,7 +4127,7 @@ export const en: DictionaryShape = {
       zeroHistory:
         'zero history, last zeros, restore zero, old zero, earlier zero, remembered zero, previous origin',
       overrides:
-        'override, change feed, faster, slower, change spindle speed, percent, 100 %, feed override, speed',
+        'override, change feed, faster, slower, change spindle speed, percent, 100 %, 200 %, 10 %, twice as fast, feed override, speed',
       jobTools:
         'tools of the job, tool check, t number, compare tool list, job tools, which tool, choose cutter, bit, endmill, diameter, measure length, tool length, probe, alternative',
       jogPanel: 'jog, jogging, manual, hand mode, move axes, drive, move, jog panel',
@@ -4179,8 +4209,8 @@ export const en: DictionaryShape = {
         'corner radius, corners one by one, round a corner, round corners, rounded corners, fillet, radius per corner, eckenradius, abrunden, individual corners',
       camNest:
         'nest, nesting, pack, packing, fit parts on the stock, layout, cut list, arrange automatically, sheet layout, optimise, optimize, verschachteln, zuschnitt',
-      shapeGrid:
-        'hole grid, row of holes, grid, several holes, hole pattern, pattern, dowel holes, array',
+      camRaster:
+        'grid, raster, copies, repeat, multiply, array, columns, rows, pitch, spacing, hole grid, row of holes, several holes, hole pattern, pattern, dowel holes, lochraster, mehrfach anordnen',
       shapeText: 'text, lettering, letters, engrave, engraving, name, sign, font, words, label',
       projectOpen:
         'open project, open drawing, load project, saved drawing, project file, lowrider json, continue working, reopen a drawing',

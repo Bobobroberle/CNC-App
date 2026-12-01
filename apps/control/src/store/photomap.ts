@@ -1,3 +1,4 @@
+import { STATUS_INTERVAL_MS } from '@lowrider/fluidnc-client';
 import { create } from 'zustand';
 import { t } from '../i18n';
 import type { Point } from '../lib/camera';
@@ -571,9 +572,15 @@ export function machineAccel(): number {
   return Math.max(1, Math.min(axes.x.acceleration, axes.y.acceleration));
 }
 
-/** Seconds a picture at rest costs: the settle time, the picture's lag and the report that says "stopped" */
+/**
+ * Seconds a picture at rest costs: the settle time, the picture's lag and the report that says "stopped" – which is at most
+ * one report interval away (`STATUS_INTERVAL_MS`: 200 ms before the status was asked for ten times a second, 100 now)
+ */
 function restSeconds(): number {
-  return (useWorkshop.getState().settings.calibration.settleMs + FRAME_LAG_MS + 200) / 1000;
+  return (
+    (useWorkshop.getState().settings.calibration.settleMs + FRAME_LAG_MS + STATUS_INTERVAL_MS) /
+    1000
+  );
 }
 
 /**
@@ -586,7 +593,10 @@ function stopRestSeconds(count: number): number {
   const { restMs } = usePhotoMap.getState();
   if (restMs === null || count <= LEARN_NEED) return fixed;
   // + the report that says "stopped", as in `restSeconds`
-  return (LEARN_NEED * fixed + (count - LEARN_NEED) * (restMs / 1000 + 0.2)) / count;
+  return (
+    (LEARN_NEED * fixed + (count - LEARN_NEED) * (restMs / 1000 + STATUS_INTERVAL_MS / 1000)) /
+    count
+  );
 }
 
 /** Feed of a scan by stops and of the hops between strips, mm/min */
@@ -611,7 +621,7 @@ function probePauseSeconds(): number {
       STEADY_MS +
       FRAME_LAG_MS) /
       1000 +
-    0.2
+    STATUS_INTERVAL_MS / 1000
   );
 }
 
@@ -875,8 +885,13 @@ let lagClock = 'browser';
 const PROBE_SPEED = 12;
 /** The share of the usual spacing between pictures the Pi's clock keeps while the lag is not known (the probe run) */
 const PROBE_SPACING = 0.5;
-/** While a run is on the Pi's clock the status is asked for this often, ms – on top of the regular poll (200 ms): more reports to fit the line through */
-const STRIP_POLL_MS = 100;
+/**
+ * While a run is on the Pi's clock the status is asked for this often, ms – on top of the regular poll (`STATUS_INTERVAL_MS`,
+ * 100): more reports to fit the line through. A run has always had about 15 reports a second to fit (5 regular + 10 extra
+ * while the regular poll was 200 ms; the lag, the timing noise and the placement the scan was measured with are those of 15 Hz):
+ * 10 regular + 5 extra keeps that rate, where 100 on top of 100 would ask a Jackpot 20 times a second – a load nobody measured.
+ */
+const STRIP_POLL_MS = 2 * STATUS_INTERVAL_MS;
 /** Longest the first stamped picture of the camera may be waited for in the simulator, ms (a real stream has its own limits) */
 const SIM_FIRST_PICTURE_MS = 1000;
 

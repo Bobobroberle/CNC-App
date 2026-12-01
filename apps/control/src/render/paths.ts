@@ -35,7 +35,8 @@ export interface JobPaths {
 }
 
 export const DEPTH_BUCKETS = 5;
-const CHUNK_SIZE = 256;
+/** Moves per chunk of the job's layer: what is done is drawn chunk by chunk, the rest per frame (`cachedDoneCount`) */
+export const CHUNK_SIZE = 256;
 /** Chord tolerance for drawing arcs, mm */
 const DRAW_TOLERANCE = 0.05;
 

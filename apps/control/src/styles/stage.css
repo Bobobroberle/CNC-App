@@ -153,6 +153,11 @@
   display: block;
 }
 
+/* The machine's marker and the camera's frame, over the table: painted on every status report on their own, never in the way of a finger */
+.table-view > canvas.live-layer {
+  pointer-events: none;
+}
+
 /* The other view, small in the corner: live picture on the table, overview on the picture */
 .stage-inset {
   position: absolute;

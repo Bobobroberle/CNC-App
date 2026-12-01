@@ -63,9 +63,11 @@ describe('the further basic shapes in the add card', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     // closed: the row of tiles has the older ones only
     expect(screen.queryByRole('button', { name: t('cam.shapes.star') })).toBeNull();
-    for (const shape of ['rect', 'circle', 'slot', 'grid'] as const) {
+    for (const shape of ['rect', 'circle', 'slot'] as const) {
       expect(button(t(`cam.shapes.${shape}`))).not.toBeNull();
     }
+    // no tile for a grid of holes: "Raster" makes one of any shape (a circle and a raster)
+    expect(screen.queryByRole('button', { name: 'Lochraster' })).toBeNull();
     fireEvent.click(trigger);
     expect(useUi.getState().depth.camShapes).toBe('more');
     for (const shape of ['ellipse', 'star', 'gear', 'spiral'] as const) {

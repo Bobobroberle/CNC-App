@@ -2839,3 +2839,71 @@ test('the drawing by finger: a part on the table, then its depth and its width o
   expect(await scrolls()).toBe(0);
   expect(await scrollTop(), 'the panel stayed where it came to rest').toBe(rest);
 });
+
+test('the raster by finger: every digit on the pad shows its ghosts at once, a refusal says the numbers, one tap applies it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
+  const cam = page.getByTestId('cam-card');
+  await drawShape(page, 'Kreis');
+  const arrange = cam.getByTestId('cam-arrange');
+  const table = page.getByTestId('table-view');
+  const preview = async () => {
+    const text = await table.getAttribute('data-drawing-preview');
+    return text === null
+      ? null
+      : (JSON.parse(text) as { count: number; columns: number; rows: number });
+  };
+  const pad = page.locator('[data-slot="numpad"]');
+  const shown = pad.locator('[data-slot="numpad-value"]');
+  const press = (k: string) => pad.locator(`[data-key="${k}"]`).tap();
+
+  await arrange.getByRole('button', { name: 'Raster', exact: true }).tap();
+  // a finger on the columns: the pad opens on the 2 that stand there, selected – the first key replaces it
+  const columns = arrange.getByLabel('Spalten');
+  await columns.tap();
+  await expect(pad).toBeVisible();
+  // (the pad springs in: a key that comes down while it still moves is not taken – as in the other cases, a moment's wait)
+  await page.waitForTimeout(150);
+  await expect(shown).toHaveText('2');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  await press('3');
+  await expect.poll(preview).toMatchObject({ columns: 3, count: 3 });
+  // …and a second digit makes 30: the ghosts follow the key, the pad is still open
+  await press('0');
+  await expect(columns).toHaveValue('30');
+  await expect.poll(preview).toMatchObject({ columns: 30, count: 30 });
+  await expect(pad).toBeVisible();
+  // the rows: the pad moves to the field; 2 makes 60 pieces, 21 makes 630 – more than there may be
+  await arrange.getByLabel('Reihen').tap();
+  await expect(shown).toHaveText('1');
+  await page.waitForTimeout(150);
+  await press('2');
+  await expect.poll(preview).toMatchObject({ rows: 2, count: 60 });
+  await press('1');
+  await expect(arrange.getByTestId('cam-raster-refused')).toHaveText(
+    '30 × 21 = 630 Teile, höchstens 600',
+  );
+  expect(await preview()).toBeNull();
+  await pad.locator('[data-slot="numpad-done"]').tap();
+  await expect(pad).toHaveCount(0);
+  // the closed button says it on a finger too – whole, and not over PAUSE or NOT-HALT
+  const apply = arrange.getByTestId('cam-raster-apply');
+  await expect(apply).toBeDisabled();
+  await apply.scrollIntoViewIfNeeded();
+  await apply.tap({ force: true });
+  await expectReadableHint(page, '30 × 21 = 630 Teile, höchstens 600');
+  // 6 rows are 180 pieces: applied with one tap, nothing selected afterwards
+  await arrange.getByLabel('Reihen').tap();
+  await expect(pad).toBeVisible();
+  await page.waitForTimeout(150);
+  await press('6');
+  await pad.locator('[data-slot="numpad-done"]').tap();
+  await expect.poll(preview).toMatchObject({ rows: 6, count: 180 });
+  await apply.scrollIntoViewIfNeeded();
+  await apply.tap();
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(180);
+  await expect(table).not.toHaveAttribute('data-drawing-preview', /.*/);
+  await expect(table).not.toHaveAttribute('data-drawing-selected', /.*/);
+});

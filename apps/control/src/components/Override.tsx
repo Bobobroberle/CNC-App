@@ -1,10 +1,19 @@
+import { OVERRIDE_MAX, OVERRIDE_MIN } from '@lowrider/fluidnc-client';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
 import { Button } from '../ui/button';
 import { Deviation } from './Depth';
 
-/** Overrides go from 50 to 150 % (DESIGN.md §5); FluidNC itself would take 10–200 %. */
-export const OVERRIDE_RANGE = { min: 50, max: 150 } as const;
+/**
+ * The app takes FluidNC's own range, 10–200 % (DESIGN.md §5) – the one the client library clamps to, so a
+ * value the slider or a button asks for is never one the realtime bytes would turn into another.
+ */
+export const OVERRIDE_RANGE = { min: OVERRIDE_MIN, max: OVERRIDE_MAX } as const;
+/**
+ * What a − or + button moves by (FluidNC's own coarse realtime step). The slider's own step is 1 %, which the keys
+ * give; a finger does not: the slider is 125 px wide in the side column at tablet size (190 values: about 1.5 % per pixel).
+ */
+export const OVERRIDE_STEP = 10;
 export const clampOverride = (percent: number) =>
   Math.round(Math.min(OVERRIDE_RANGE.max, Math.max(OVERRIDE_RANGE.min, percent)));
 
@@ -12,6 +21,9 @@ export const clampOverride = (percent: number) =>
  * One override: the value the machine reports, a slider with − and + beside
  * it (§8: a slider never stands alone) and the way back to 100 %. The slider
  * sends when it is let go, not on the way: every step is a byte to the machine.
+ * The buttons move by 10 and stop at the ends of the range – a value just inside the end
+ * goes to the end, not past it – and then say why they are closed; "100 %" is one tap
+ * wherever the value stands (closed only at 100 %, where it would change nothing).
  */
 export function Override({
   label,
@@ -35,6 +47,8 @@ export function Override({
     else setDrag(null);
   };
   const step = (by: number) => onChange(clampOverride(value + by));
+  const atLowest = value <= OVERRIDE_RANGE.min;
+  const atHighest = value >= OVERRIDE_RANGE.max;
   return (
     <div className="override" data-testid={testId} role="group" aria-label={label}>
       <div className="override-head">
@@ -46,11 +60,11 @@ export function Override({
       </div>
       <div className="override-row">
         <Button
-          reason="missing"
+          reason={disabled ? 'missing' : t('overrides.atLowest', { min: OVERRIDE_RANGE.min })}
           variant="outline"
           aria-label={t('overrides.less', { label })}
-          disabled={disabled || value <= OVERRIDE_RANGE.min}
-          onClick={() => step(-10)}
+          disabled={disabled || atLowest}
+          onClick={() => step(-OVERRIDE_STEP)}
         >
           −10
         </Button>
@@ -69,16 +83,16 @@ export function Override({
           onBlur={commit}
         />
         <Button
-          reason="missing"
+          reason={disabled ? 'missing' : t('overrides.atHighest', { max: OVERRIDE_RANGE.max })}
           variant="outline"
           aria-label={t('overrides.more', { label })}
-          disabled={disabled || value >= OVERRIDE_RANGE.max}
-          onClick={() => step(10)}
+          disabled={disabled || atHighest}
+          onClick={() => step(OVERRIDE_STEP)}
         >
           +10
         </Button>
         <Button
-          reason="missing"
+          reason={disabled ? 'missing' : t('overrides.atHundred')}
           variant="outline"
           aria-label={t('overrides.reset', { label })}
           disabled={disabled || value === 100}

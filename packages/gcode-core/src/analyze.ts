@@ -1,6 +1,6 @@
 import { emptyBounds, includeSegment, programBounds, type Bounds } from './geometry';
 import { interpret, type InterpreterOptions } from './interpreter';
-import { splitLines } from './parser';
+import { parseProgram } from './parser';
 import { estimateTime, type Kinematics, type Timeline } from './time';
 import type { Diagnostic, ProgramEvent, Segment } from './types';
 
@@ -40,7 +40,9 @@ export interface AnalyzeOptions extends InterpreterOptions {
 
 export function analyzeProgram(text: string, options: AnalyzeOptions = {}): ProgramAnalysis {
   const { kinematics, ...interpreterOptions } = options;
-  const result = interpret(text, interpreterOptions);
+  // (the lines are parsed once: the interpreter takes them as they are and their number is the program's line count)
+  const parsed = parseProgram(text);
+  const result = interpret(parsed, interpreterOptions);
   const { segments, events } = result;
 
   const tools = new Set<number>();
@@ -79,7 +81,7 @@ export function analyzeProgram(text: string, options: AnalyzeOptions = {}): Prog
   for (const e of changes) tools.add(e.tool!);
 
   return {
-    lineCount: splitLines(text).length,
+    lineCount: parsed.length,
     segments,
     events,
     diagnostics: result.diagnostics,

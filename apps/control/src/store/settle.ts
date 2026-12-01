@@ -10,7 +10,7 @@ export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
  * Waits for a status report that arrives after this call and says the
  * machine stands still – with `at`, on that machine position. The report in
  * the store may be older than the move that has just ended (reports come
- * every 200 ms): whatever reads the position or takes a picture right after
+ * every `STATUS_INTERVAL_MS`, 100 ms): whatever reads the position or takes a picture right after
  * a move starts from this one instead. Null when no such report comes in time.
  */
 export function settled(

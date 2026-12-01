@@ -1,7 +1,7 @@
 /**
  * Scanning in strips: the camera runs along a line without stopping and takes a picture about every 8 mm, and
  * the pictures are put where they were taken. Where they were taken is *not* known from the clock – the machine
- * reports its position every 200 ms, the camera's picture comes some tenths of a second late and by an unknown
+ * reports its position every 100 ms (`STATUS_INTERVAL_MS`; a run asks for more, see `STRIP_POLL_MS`), the camera's picture comes some tenths of a second late and by an unknown
  * time – so the clock gives only a first guess (`PositionTrack`) and the pictures themselves say the rest:
  * each is registered against the one before it (`solveStrip`), from the picture taken at rest at the start of
  * the strip and again from the one taken at rest at its end. What the two directions agree on is placed; what
@@ -153,7 +153,7 @@ export function estimateStrips(
 /**
  * What the status reports say about where the machine was: reports (time in s, position in mm) in the order they
  * came, and the position at any time from a straight line through the few reports nearest to it – the jitter of
- * single reports (the network, 200 ms apart) averages out instead of moving the guess.
+ * single reports (the network; about 15 a second in a run) averages out instead of moving the guess.
  */
 export class PositionTrack {
   private readonly ts: number[] = [];

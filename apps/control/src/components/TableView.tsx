@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { t } from '../i18n';
 import { zoneHandles } from '../lib/clamps';
 import { flipFor, nearestOnContour, pointInPolygon, type Bounds } from '@lowrider/cam';
@@ -34,6 +35,8 @@ import {
 import {
   cachedDoneCount,
   drawBackground,
+  drawDoneChunks,
+  drawJobBase,
   drawJobLayer,
   drawOverlay,
   drawPhotos,
@@ -45,14 +48,20 @@ import {
   type Colors,
   type BlankMark,
   type GapMark,
+  type Ghosts,
+  ghostsInside,
+  ghostsSeen,
   type MeasureMark,
   type TagMark,
   type Scene,
   type Viewport,
+  viewable,
 } from '../render/draw';
 import { LayerCache } from '../render/layer';
-import { buildPaths, projection, type Extent, type JobPaths } from '../render/paths';
+import { barsOf, outlineOf, shapesOf, StaticShapes } from '../render/shapes';
+import { buildPaths, CHUNK_SIZE, projection, type Extent, type JobPaths } from '../render/paths';
 import { useCam, type DragHints } from '../store/cam';
+import { useCamArray } from '../store/camArray';
 import { useCamCutters } from '../store/camTools';
 import { drawnTabMarks } from '../lib/camTools';
 import { colorOf, colorsInUse, tabDefaultsOf } from '../lib/camGroups';
@@ -72,10 +81,25 @@ import { provideLoupe } from './Loupe';
 import { activeTool, grabStage, tapStage } from './StageTools';
 import { askingForReveal } from './tableReveal';
 import { usePanZoom, type StageViewHost } from './usePanZoom';
+import { useArrayPreview, type PreviewCause } from './useArrayPreview';
+import { useLiveLayer, type LiveBits } from './useLiveLayer';
 import { useSectionsOverlay } from './useSectionsOverlay';
 
 /** The sharp redraw follows this long after the last pan/zoom step. */
 const SETTLE_MS = 150;
+
+/**
+ * The bitmaps of the drawing (the parts that are not selected, their tabs) cover a quarter of the view on every side beyond
+ * it, so a pan shows no empty strip until it has gone that far, and are scaled over a factor of two either way.
+ */
+const DRAWING_LAYER = { margin: 0.25, scale: [0.5, 2], strict: true } as const;
+
+/**
+ * A job of this many chunks of moves (256 each – about 5 000 moves) has its layer made with room around the view too: drawing it
+ * again takes 100 ms and more from there on (79 000 moves: 130 ms measured), a bigger bitmap costs memory and nothing else.
+ */
+const HEAVY_JOB_CHUNKS = 20;
+const JOB_LAYER_MARGIN = 0.25;
 
 const pathsIds = new WeakMap<JobPaths, number>();
 let nextPathsId = 1;
@@ -143,10 +167,18 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   const fitRequest = useJob((s) => s.fitRequest);
   const showRapids = useJob((s) => s.showRapids);
   const profile = useJob((s) => s.profile);
-  const track = useTrack();
-  const wco = useMachine((s) => s.status?.wco);
-  const mposX = useMachine((s) => s.status?.mpos[0]);
-  const mposY = useMachine((s) => s.status?.mpos[1]);
+  // What the scene draws of the track – not the machine's marker and not how far the job has come since the last full chunk:
+  // those have a layer of their own (`useLiveLayer`) that a status report paints without this view rendering. `done` is
+  // what the cached layer of the job holds (a whole number of chunks), so a report that moves the progress inside a chunk
+  // renders nothing here. A position is the same object while it stands still (`store/track.ts`).
+  const track = useTrack(
+    useShallow((s) => ({
+      done: Math.floor(s.done / CHUNK_SIZE) * CHUNK_SIZE,
+      position: s.position,
+    })),
+  );
+  // By its numbers: the simulator brings a new array with every report
+  const wco = useMachine(useShallow((s) => s.status?.wco));
   const top = view === 'top';
   const surface = surfaceZ(analysis, rotaryDiameter);
 
@@ -195,33 +227,12 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     return { minU: x.min - ox, maxU: x.max - ox, minV: v.r.min - v.o, maxV: v.r.max - v.o };
   }, [wco, view, profile]);
 
+  // What of the drawing is the same while a selection moves: kept between the renders below (`render/shapes.ts`)
+  const staticShapes = useRef(new StaticShapes());
   // The drawing being edited, whatever program lies on the table: it is drawn over the picture and
   // taken by the finger as long as the drawing workspace shows – also while another program runs.
   const drawing = useMemo(() => {
     if (!drawingOpen || !project || !top) return null;
-    const outline = (items: typeof project.items) => {
-      const path = new Path2D();
-      for (const item of items) {
-        for (const c of item.contours) {
-          if (c.circle) {
-            const { cx, cy, r } = c.circle;
-            path.moveTo(cx + r, cy);
-            path.arc(cx, cy, r, 0, Math.PI * 2);
-            if (item.registration !== undefined) {
-              // A registration hole: a cross through it, so it is not taken for a part's hole.
-              path.moveTo(cx - 2 * r, cy);
-              path.lineTo(cx + 2 * r, cy);
-              path.moveTo(cx, cy - 2 * r);
-              path.lineTo(cx, cy + 2 * r);
-            }
-            continue;
-          }
-          c.points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
-          if (c.closed) path.closePath();
-        }
-      }
-      return path;
-    };
     const chosen = project.items.filter((i) => isSelected(i, selected));
     const box = itemsBounds(chosen);
     const frame = selectionFrame(chosen);
@@ -318,50 +329,43 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       .map((i) => itemsBounds([i]))
       .map((b) => (b ? [b.minX, b.minY, b.maxX, b.maxY].map((n) => n.toFixed(1)).join() : ''))
       .join(';');
-    // The colour groups: a coloured part that is cut is drawn in its colour (a hidden one stays grey and dashed), the
-    // plain outline is left to the parts without one; each carries its letter, but not the selected one (its handles
-    // sit there)
+    // The parts that are selected are drawn from paths of their own, made anew with every change (a finger moves them):
+    // plain outline, hidden, colour groups – a coloured part that is cut is drawn in its colour, a hidden one stays grey
+    // and dashed – and the back of a two-sided part. The rest of the drawing, with the tabs, is drawn from what
+    // `StaticShapes` keeps for as long as those parts are the same – a bitmap, so a view that moves or a finger that moves
+    // the selection does not draw it again (`render/shapes.ts`). Each carries its letter, but not the selected one (its
+    // handles sit there)
     const cut = project.items.filter((i) => i.hidden !== true);
-    const plain = (i: (typeof cut)[number]) => colorOf(i) === undefined;
-    const colored = colorsInUse(cut).map((color) => {
-      const mine = cut.filter((i) => colorOf(i) === color);
-      const front = mine.filter((i) => i.side !== 'back');
-      const back = mine.filter((i) => i.side === 'back');
-      return {
-        color,
-        front: front.length > 0 ? outline(front) : null,
-        back: back.length > 0 ? outline(back) : null,
-      };
-    });
-    const letters = cut.flatMap((i) => {
-      const color = colorOf(i);
-      const b = color === undefined || chosenIds.has(i.id) ? null : itemsBounds([i]);
-      return color && b ? [{ color, box: boundsExtent(b) }] : [];
-    });
+    const colorGroups = colorsInUse(cut);
+    const own = shapesOf(chosen);
+    const rest = project.items.filter((i) => !chosenIds.has(i.id));
+    const statics = staticShapes.current.staticOf(
+      rest,
+      marks.filter((m) => !chosenIds.has(m.item)),
+    );
     const colorsData =
-      colored.length > 0
+      colorGroups.length > 0
         ? JSON.stringify(
-            colored.map(({ color }) => ({
+            colorGroups.map((color) => ({
               color,
               parts: cut.filter((i) => colorOf(i) === color).map((i) => i.id),
             })),
           )
         : undefined;
     return {
-      outline: outline(cut.filter((i) => i.side !== 'back' && plain(i))),
-      back: cut.some((i) => i.side === 'back' && plain(i))
-        ? outline(cut.filter((i) => i.side === 'back' && plain(i)))
-        : null,
-      colored,
-      letters,
+      outline: own.outline,
+      back: own.back,
+      colored: own.colored,
+      letters: statics.letters,
+      statics: { shapes: statics.shapes, tabs: statics.tabs, heavy: statics.heavy },
       colorsData,
-      hidden: hiddenItems.length > 0 ? outline(hiddenItems) : null,
+      hidden: own.hidden,
       hiddenBoxes: hiddenItems.length > 0 ? hiddenBoxes : undefined,
       flipLine,
       selected:
         box && frame
           ? {
-              outline: outline(chosen),
+              outline: outlineOf(chosen),
               box: boundsExtent(box),
               frame,
               // A registration hole is only moved; while tabs are put by hand or a measurement is made the handles
@@ -371,12 +375,10 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
               label,
             }
           : null,
-      tabs: marks.map((m) => ({
-        span: m.span,
-        ends: m.ends,
-        at: { x: m.x, y: m.y },
-        selected: chosenIds.has(m.item),
-      })),
+      tabs: barsOf(
+        marks.filter((m) => chosenIds.has(m.item)),
+        true,
+      ),
       marks,
       tabsData,
       placing: placingNow,
@@ -505,12 +507,19 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   const [ox = 0, oy = 0] = wco ?? [];
   const toWork = (p: { x: number; y: number }): [number, number] => [p.x - ox, p.y - oy];
   const picture = cameraOn ? cameraElement() : null;
-  const footprint =
-    !drawingOpen && top && wco && picture && mposX !== undefined && mposY !== undefined
-      ? cameraCalibrated(calibration)
-        ? frameCorners(calibration, { x: mposX, y: mposY }, pictureSize(picture), 1).map(toWork)
-        : null
-      : null;
+  // The marker of the machine and where the camera looks: painted by the live layer, from the newest report
+  const liveRef = useRef<LiveBits | null>(null);
+  liveRef.current = {
+    project: paths.project,
+    toolDiameter,
+    surfaceZ: surface,
+    segments: analysis?.segments ?? [],
+    chunkSize: paths.chunkSize,
+    footprintAt:
+      !drawingOpen && top && wco && picture && cameraCalibrated(calibration)
+        ? (x, y) => frameCorners(calibration, { x, y }, pictureSize(picture), 1).map(toWork)
+        : null,
+  };
 
   // Everything the painter needs, refreshed on every React render.
   const sceneRef = useRef<Scene | null>(null);
@@ -520,6 +529,11 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   // What a part that is dragged shows: the lines it snapped to and the gaps to its neighbours – like the frame
   // only while the finger is down, painted and told to the tests, never part of the drawing
   const hintsRef = useRef<{ guides: SnapGuide[]; gaps: GapMark[] } | null>(null);
+  // The copies of a raster that is being typed: kept by `useArrayPreview` from the stores, never part of the drawing
+  const previewRef = useRef<Ghosts | null>(null);
+  // The opening of the Raster panel (`useCamArray.session`) in which a finger or the wheel last took the view: the table no
+  // longer goes out to the ghosts for what is typed in that opening – a pan or zoom from before it counts for none
+  const previewTaken = useRef(-1);
   // The last tap of the measurement: where (CSS px), when and how to take it back. A finger that comes down on a
   // point of the measurement is the grab's, not the gesture layer's – which then never sees the second tap of a
   // double tap – so the grab asks this to tell the second tap from a new one (see `measureOn`)
@@ -528,11 +542,12 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     paths,
     segments: analysis?.segments ?? [],
     done: track.done,
-    current: analysis && analysis.segments.length > 0 ? { index: track.index, t: track.t } : null,
+    // the move the machine is on is the live layer's
+    current: null,
     showRapids,
     surfaceZ: surface,
     tool: track.position,
-    live: track.live,
+    live: null,
     toolDiameter,
     workspace,
     // The points a tap tool holds belong to Einrichten: the drawing workspace shows none.
@@ -541,7 +556,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     marksLabel: drawingOpen ? undefined : activeTool(toolId).lineLabel?.(points),
     photos:
       top && wco && tiles > 0 ? { chunks: mapChunks, chunkMm: CHUNK_MM, offset: [ox, oy] } : null,
-    footprint,
+    footprint: null,
     stock: top && stock ? boxExtent(stock) : null,
     fixtures: zones,
     warned: top ? warned : [],
@@ -555,7 +570,9 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     flipLine: drawing?.flipLine,
     drawingSelected: drawing?.selected,
     drawingTabs: drawing?.tabs,
+    drawingStatic: drawing?.statics,
     drawingTabsGrip: drawing?.placing,
+    drawingPreview: previewRef.current,
     drawingMarquee: marqueeRef.current,
     drawingGuides: hintsRef.current?.guides,
     drawingGaps: hintsRef.current?.gaps,
@@ -568,10 +585,22 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   const gridLabel = useRef<HTMLLIElement>(null);
   const shownStep = useRef(0);
   const layer = useRef(new LayerCache());
+  const [drawingLayers] = useState(() => ({
+    shapes: new LayerCache(DRAWING_LAYER),
+    tabs: new LayerCache(DRAWING_LAYER),
+  }));
   const colors = useRef<Colors | null>(null);
   const frame = useRef<number | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMove = useRef(0);
+  const { canvas: liveCanvas, paint: paintLive } = useLiveLayer({
+    viewport: () => viewportRef.current,
+    colors: () => colors.current,
+    bits: () => liveRef.current,
+    mainPending: () => frame.current !== null,
+    // Following, the view is centred on the reported position: the cross there steps with the view (no glide)
+    follow: () => followRef.current,
+  });
 
   /** Draws one frame. Never triggers a React render. */
   const paint = useCallback(() => {
@@ -581,7 +610,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     let vp = viewportRef.current;
     if (!canvas || !scene?.paths || !vp || vp.width === 0) return;
     // Follow the simulated tool while simulating, the machine while it runs the job.
-    const toolAt = scene.tool ?? scene.live;
+    const toolAt = scene.tool ?? useTrack.getState().live;
     if (followRef.current && toolAt) {
       // Keep the tool in the middle of the stage.
       const [u, v] = scene.paths.project(toolAt);
@@ -608,11 +637,36 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
 
     drawBackground(ctx, vp, c);
     if (scene.photos) drawPhotos(ctx, vp, scene.photos);
-    drawTable(ctx, vp, scene, c);
-    const key = [pathsId(scene.paths), scene.showRapids, cachedDoneCount(scene)].join('|');
     const moving = performance.now() - lastMove.current < SETTLE_MS;
-    layer.current.paint(ctx, vp, key, moving, (layerCtx, layerVp) =>
-      drawJobLayer(layerCtx, layerVp, scene, c),
+    // The rest of the drawing is painted from bitmaps; the tests switch that off to see both ways and compare them
+    const direct = (globalThis as { lowriderDirectDraw?: boolean }).lowriderDirectDraw === true;
+    drawTable(
+      ctx,
+      vp,
+      scene,
+      c,
+      true,
+      direct ? undefined : { shapes: drawingLayers.shapes, tabs: drawingLayers.tabs, moving },
+    );
+    // The job's layer holds every move; the chunks that are done are added to it as they are, not drawn all again
+    const paths = scene.paths;
+    const key = [pathsId(paths), scene.showRapids].join('|');
+    const heavy = paths.chunks.length >= HEAVY_JOB_CHUNKS;
+    layer.current.paint(
+      ctx,
+      vp,
+      key,
+      moving,
+      (layerCtx, layerVp) => drawJobBase(layerCtx, layerVp, scene, c),
+      {
+        // A big job has room around the view, so a pan neither shows a bare strip nor draws it all again
+        margin: heavy && !direct ? JOB_LAYER_MARGIN : 0,
+        appended: {
+          count: cachedDoneCount(scene) / paths.chunkSize,
+          draw: (layerCtx, layerVp, from, to) =>
+            drawDoneChunks(layerCtx, layerVp, paths, c, from, to),
+        },
+      },
     );
     drawOverlay(ctx, vp, scene, c);
     // For the tests: what the view shows, written only when it changes.
@@ -628,7 +682,9 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
         mm: formatNumber(step, step >= 1 ? 0 : -Math.log10(step)),
       });
     }
-  }, []);
+    // The machine's marker lies over all of this and follows the view
+    paintLive();
+  }, [paintLive]);
 
   const scheduleDraw = useCallback(() => {
     frame.current ??= requestAnimationFrame(paint);
@@ -661,6 +717,15 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       if (settleTimer.current) clearTimeout(settleTimer.current);
     },
     [],
+  );
+  // The bitmaps of the layers are given back when the table goes (a canvas keeps its memory until it is freed)
+  useEffect(
+    () => () => {
+      drawingLayers.shapes.release();
+      drawingLayers.tabs.release();
+      layer.current.release();
+    },
+    [drawingLayers],
   );
 
   // What "Einpassen" shows: the job; without one the pictures on the table,
@@ -700,7 +765,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   const contentRef = useRef(content);
   contentRef.current = content;
   const limits = (): Limits | null => {
-    const c = contentRef.current;
+    // (the copies of a raster that is being typed are content too: the view may go out to see them all)
+    const c = union(contentRef.current, viewable(previewRef.current?.extent));
     const vp = viewportRef.current;
     if (!c || !vp || vp.width === 0) return null;
     const fit = Math.min(
@@ -717,9 +783,10 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       }),
     };
   };
+  // "Einpassen" fits the copies of a raster that is being typed too – only when it is asked for: typing never moves the view
   const fitted = () =>
     fitViewport(
-      fitExtent.current,
+      union(fitExtent.current, viewable(previewRef.current?.extent)),
       size.width,
       size.height,
       size.dpr,
@@ -772,6 +839,36 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
    */
   const frameOn = (on: boolean) =>
     on && !seriesOpenRef.current && (useCam.getState().project?.items.length ?? 0) > 0;
+
+  /**
+   * The ghosts of the raster being typed (null: gone): kept for the painter and told to the tests as a data attribute – a
+   * keystroke in the panel paints the table in the next frame without this view rendering. They are drawn in the drawing
+   * workspace seen from above, and not while the series flow has taken the place of the cards the panel is in.
+   */
+  const showPreview = (ghosts: Ghosts | null, summary: string, cause: PreviewCause) => {
+    previewRef.current = ghosts;
+    if (sceneRef.current) sceneRef.current.drawingPreview = ghosts;
+    const el = containerRef.current;
+    if (el) {
+      if (ghosts) el.dataset.drawingPreview = summary;
+      else delete el.dataset.drawingPreview;
+    }
+    // A preview that cannot be seen is none: for what is typed – and for the opening of the panel – the view goes out to
+    // show the raster, with the drawing, in one glide (`fitted` counts the ghosts), where the raster does not lie in it,
+    // whatever the view was before the panel opened. Until a finger or the wheel takes the view while the panel is open:
+    // then it is the operator's, and it moves only where no copy at all is in view. Typing never zooms in, and a part
+    // that is moved or resized (the ghosts follow it) never moves the view under the finger – nor does a number that is
+    // refused (no ghosts for a moment) give the view back to the table
+    const vp = viewportRef.current;
+    const draft = useCamArray.getState();
+    if (draft.open && ghosts && cause === 'draft' && vp && vp.width > 0) {
+      const lies =
+        previewTaken.current === draft.session ? ghostsSeen(ghosts, vp) : ghostsInside(ghosts, vp);
+      if (!lies) gesture.glideTo(toTransform(fitted()));
+    }
+    scheduleDraw();
+  };
+  useArrayPreview(drawingOpen && top && !seriesOpen, showPreview);
 
   /** The frame of "Rahmen aufziehen" while a finger draws it (null: gone): painted, and told to the tests */
   const showMarquee = (rect: Bounds | null) => {
@@ -885,6 +982,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     }),
     grabbed(how) {
       userMoved.current = true;
+      previewTaken.current = useCamArray.getState().session;
       if (how === 'pan' && followRef.current) onPan();
     },
     // A short tap on the table gives the stage tool a machine point.
@@ -1261,6 +1359,15 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   // Any React update (track, toggles, job, map) only schedules a frame.
   useEffect(() => scheduleDraw());
 
+  // Following the machine, the view moves with every report: the whole picture is painted (the marker alone is not enough)
+  useEffect(
+    () =>
+      useTrack.subscribe((s, prev) => {
+        if (followRef.current && s.live !== prev.live) scheduleDraw();
+      }),
+    [scheduleDraw],
+  );
+
   return (
     <div
       className="table-view"
@@ -1315,6 +1422,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
         .join()}
     >
       <canvas ref={setCanvas} data-testid="stage-canvas" />
+      {/* The machine's marker and the camera's frame: a layer of its own, never takes a touch */}
+      <canvas ref={liveCanvas} className="live-layer" data-testid="stage-live" aria-hidden="true" />
       <ul className="legend" aria-label={t('stage.legend')}>
         {analysis ? (
           <>

@@ -21,10 +21,8 @@ import { Label } from '../ui/label';
 import { Fold } from './Fold';
 import { OrderPanel, PathPanel } from './CamPath';
 import { ColorSelect } from './CamColors';
+import { CamRaster } from './CamRaster';
 import { TextBlock } from './CamText';
-
-/** Whole numbers for columns and rows, at least 1. */
-const count = (v: number | undefined) => Math.max(1, Math.round(v ?? 1));
 
 /** The six ways to align, in the order of the buttons: the horizontal three, then the vertical three. */
 const EDGE_ICONS: Record<Edge, IconName> = {
@@ -631,9 +629,6 @@ export function CamArrange() {
   // Where each part comes among the ones cut the same way, in the program that was made
   const cutOrder = useCam((s) => s.cutOrder);
   const cam = useCam.getState();
-  const [columns, setColumns] = useState<number | undefined>(2);
-  const [rows, setRows] = useState<number | undefined>(1);
-  const [gap, setGap] = useState<number | undefined>(10);
   // What "Verschachteln" is asked for: the room between parts (the default is the cutter and 2 mm) and turning
   const [nestGap, setNestGap] = useState<number | undefined>(undefined);
   const [nestRotate, setNestRotate] = useState(false);
@@ -923,28 +918,7 @@ export function CamArrange() {
           place={lone ? cutOrder[lone.id] : undefined}
         />
       ) : null}
-      <Fold title={t('cam.arrange.more')} testId="cam-arrange-more" hidden={hole}>
-        <div className="contents">
-          <div className="grid gap-2 grid-cols-3 items-end">
-            <NumberField
-              label="cam.arrange.columns"
-              value={columns}
-              min={1}
-              onChange={setColumns}
-            />
-            <NumberField label="cam.arrange.rows" value={rows} min={1} onChange={setRows} />
-            <NumberField label="cam.arrange.gap" value={gap} onChange={setGap} />
-          </div>
-          <Button
-            reason="missing"
-            variant="outline"
-            disabled={count(columns) * count(rows) < 2}
-            onClick={() => cam.array(count(columns), count(rows), gap ?? 0)}
-          >
-            {t('cam.arrange.array', { n: count(columns) * count(rows) })}
-          </Button>
-        </div>
-      </Fold>
+      <CamRaster hidden={hole} />
     </div>
   );
 }

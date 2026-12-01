@@ -1,10 +1,9 @@
 import { IDENTITY, type Matrix } from '@lowrider/cam';
-import { removeToolLengthTable } from '@lowrider/gcode-core';
 import { useMemo } from 'react';
 import { flipReadiness } from '../lib/flip';
 import { jigState } from '../lib/jigs';
 import { controllerIssues } from '../lib/jobChecks';
-import { preparedFor } from '../lib/prepare';
+import { preparedFor, repairedText } from '../lib/prepare';
 import { jobReadiness, type ReadinessItem } from '../lib/readiness';
 import { sectionAxis, sectionOf, sectionsState } from '../lib/sections';
 import { defaultStock, firstTool, jobCollisions, toolForJob } from '../lib/setup';
@@ -37,6 +36,19 @@ export function otherCollisions(
 ): Collision[] {
   const named = new Set(clamps.map((c) => c.name));
   return collisions.filter((c) => c.kind !== 'tool-fixture' && !named.has(c.object));
+}
+
+let checkedLines: { lines: readonly string[]; text: string } | null = null;
+
+/**
+ * The program as the travel check reads it (tool-table offsets repaired), made once for the loaded
+ * lines whoever asks: the check finds its prepared program by this very string.
+ */
+function checkedText(lines: readonly string[]): string {
+  if (checkedLines?.lines !== lines) {
+    checkedLines = { lines, text: repairedText(lines) };
+  }
+  return checkedLines.text;
 }
 
 /** The readiness of the loaded job against the live machine; null without a job. */
@@ -76,7 +88,7 @@ export function useReadiness(): Readiness | null {
   const sectionsPhase = useSections((s) => s.phase);
   const sectionsLocated = useSections((s) => s.located);
 
-  const text = useMemo(() => removeToolLengthTable(lines.join('\n')).text, [lines]);
+  const text = useMemo(() => checkedText(lines), [lines]);
   const outside = useMemo(() => {
     if (!connected || wcoKey === null || mposKey === null) return null;
     const n = (k: string) => k.split(',').map(Number);

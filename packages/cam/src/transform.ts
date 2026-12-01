@@ -118,17 +118,28 @@ export function transformContour(c: Contour, m: Matrix): Contour {
 /**
  * Offsets of the copies in a grid of `columns` × `rows` with the given
  * pitch: every cell but the first, row by row.
+ *
+ * `limit` bounds the work: it is the most cells the grid may have, the first one – the original – included, so the
+ * list is never longer than `limit − 1` and a number typed with too many digits costs nothing. A grid of more cells
+ * is cut off where the limit is reached (the last row then is ragged); a caller that must refuse such a grid
+ * counts the cells first. Without a limit every cell is listed, as ever.
  */
 export function gridOffsets(
   columns: number,
   rows: number,
   pitchX: number,
   pitchY: number,
+  limit?: number,
 ): Point[] {
   const out: Point[] = [];
+  // (a limit below one cell – or none that is a number – still has the original)
+  const room = limit === undefined ? Infinity : Math.max(1, Math.floor(limit) || 1) - 1;
+  const across = Math.max(1, Math.round(columns));
   for (let j = 0; j < Math.max(1, Math.round(rows)); j++) {
-    for (let i = 0; i < Math.max(1, Math.round(columns)); i++) {
-      if (i + j > 0) out.push({ x: i * pitchX, y: j * pitchY });
+    for (let i = 0; i < across; i++) {
+      if (i + j === 0) continue;
+      if (out.length >= room) return out;
+      out.push({ x: i * pitchX, y: j * pitchY });
     }
   }
   return out;

@@ -260,7 +260,6 @@ export const COMMANDS: readonly Command[] = [
   // (an oval is an ellipse before it is a slot: the slot has the word too, and comes after on a tie)
   draw('shapeEllipse', 'cam.shapes.ellipse', 'shape-ellipse', 'ellipse'),
   draw('shapeSlot', 'cam.shapes.slot', 'shape-slot', 'slot'),
-  draw('shapeGrid', 'cam.shapes.grid', 'shape-grid', 'grid'),
   // "Weitere Grundformen": the tiles are folded away in the add card; the search unfolds them
   draw('shapeStar', 'cam.shapes.star', 'shape-star', 'star'),
   draw('shapeGear', 'cam.shapes.gear', 'shape-gear', 'gear'),
@@ -378,6 +377,15 @@ export const COMMANDS: readonly Command[] = [
     place: 'cam',
     anchor: ['cam-align', 'cam-multi', 'cam-draw'],
     icon: 'spreadH',
+  }),
+  // Copies of the selection in columns and rows (a grid of holes is a circle and this): the panel is in the card of the
+  // selection, the chain ends in the card that always is
+  entry({
+    id: 'camRaster',
+    title: 'cam.raster.title',
+    place: 'cam',
+    anchor: ['cam-raster', 'cam-multi', 'cam-draw'],
+    icon: 'grid',
   }),
   // Packing the selected parts onto the stock: a button in the align panel (two units or more), and the four
   // corner radii of a selected rectangle – each only where its part is on screen, the chains end in the card

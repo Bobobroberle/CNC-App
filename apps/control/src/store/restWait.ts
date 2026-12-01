@@ -1,3 +1,4 @@
+import { STATUS_INTERVAL_MS } from '@lowrider/fluidnc-client';
 import {
   account,
   calmNow,
@@ -30,8 +31,12 @@ const CENTRES: readonly (readonly [number, number])[] = [
 const MAX_FRAMES = 600;
 /** Axes may differ by this much between the reports that make a position calm, mm (`settled`'s own tolerance) */
 const ON_TARGET = 0.02;
-/** Reports that must agree: the one that said "stopped" and the next */
-const REPORTS = 2;
+/**
+ * Reports that must agree: the one that said "stopped" and the next one – two, when the reports came every 200 ms, so the
+ * position had to stand still for 200 ms. The span is what the rule means, not the count: at the app's rhythm
+ * (`STATUS_INTERVAL_MS`, 100 ms) it takes three reports to cover it, and the guard is as long as it was.
+ */
+const REPORTS = Math.ceil(200 / STATUS_INTERVAL_MS) + 1;
 /**
  * The longest a point waits beyond its fixed pause for a picture that is still changing, ms – and, of the waits that ended
  * without a calm picture (`unsure`), all the points of one scan together

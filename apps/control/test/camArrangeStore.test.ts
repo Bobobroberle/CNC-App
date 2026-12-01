@@ -337,19 +337,15 @@ describe('grouping', () => {
     const pasted = items().slice(5);
     expect(selected()).toEqual(pasted.map((i) => i.group));
     expect(pasted).toHaveLength(2);
-    // an array of one group stays on the original, of several it selects the copies
+    // a raster of one group or of several leaves nothing selected (the operator's decision: not the original, not the result)
     cam().select(a);
     cam().array(2, 1, 5);
-    expect(selected()).toBe(a);
+    expect(selected()).toBeNull();
     cam().select([a, b]);
     const count = items().length;
     cam().array(2, 1, 5);
     expect(items().length).toBe(count + 2);
-    expect(selected()).toEqual(
-      items()
-        .slice(count)
-        .map((i) => i.group),
-    );
+    expect(selected()).toBeNull();
     // a hole alone has nothing to copy
     expect(cam().project!.twoSided).toBeNull();
   });

@@ -2,11 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   connect,
   drawShape,
+  expectReadableHint,
   goTo,
   hold,
   installFakeFluidNC,
   moreOptions,
   openApp,
+  reasonHint,
   restingTable,
   sent,
   stageTool,
@@ -212,7 +214,7 @@ test('⑤ a tool marked as a probe locks the spindle start, visibly, every time 
   }
 });
 
-test('⑤ while it runs: figures from two metres, overrides 50–150 %, pause, abort with a question', async ({
+test('⑤ while it runs: figures from two metres, overrides 10–200 %, pause, abort with a question', async ({
   page,
 }) => {
   // Many steps under the 3D picture: about 18 s alone on the tablet project (software GL at its
@@ -251,25 +253,56 @@ test('⑤ while it runs: figures from two metres, overrides 50–150 %, pause, a
   const spindle = page.getByTestId('override-spindle');
   await spindle.getByRole('button', { name: 'Spindel 10 % weniger' }).click();
   await expect.poll(() => sent(page)).toContain('0x9b');
-  // At the ends of the range the buttons stop: never below 50 %, never above 150 %.
+  // At the ends of the range – FluidNC's own, 10–200 % – the buttons stop: never below 10 %, never above 200 %.
   await status(
     page,
-    '<Run|MPos:610.000,1210.000,-62.000|FS:900,18000|Ov:150,100,50|SD:44.0,/sd/schild.nc>',
+    '<Run|MPos:610.000,1210.000,-62.000|FS:900,18000|Ov:200,100,10|SD:44.0,/sd/schild.nc>',
   );
+  await expect(page.getByTestId('override-feed-value')).toHaveText('200 %');
+  await expect(page.getByTestId('override-spindle-value')).toHaveText('10 %');
   await expect(feed.getByRole('button', { name: 'Vorschub 10 % mehr' })).toBeDisabled();
   await expect(spindle.getByRole('button', { name: 'Spindel 10 % weniger' })).toBeDisabled();
-  await expect(feed.getByRole('slider')).toHaveAttribute('max', '150');
-  await expect(feed.getByRole('slider')).toHaveAttribute('min', '50');
-  // A value just below the top goes to the top, not past it.
+  await expect(feed.getByRole('slider')).toHaveAttribute('max', '200');
+  await expect(feed.getByRole('slider')).toHaveAttribute('min', '10');
+  await expect(spindle.getByRole('slider')).toHaveAttribute('max', '200');
+  await expect(spindle.getByRole('slider')).toHaveAttribute('min', '10');
+  // the other direction stays open at each end, and the way back to 100 % is one tap from both
+  await expect(feed.getByRole('button', { name: 'Vorschub 10 % weniger' })).toBeEnabled();
+  await expect(spindle.getByRole('button', { name: 'Spindel 10 % mehr' })).toBeEnabled();
+  const atEnds = (await sent(page)).length;
+  await feed.getByRole('button', { name: 'Vorschub zurück auf 100 %' }).click();
+  await spindle.getByRole('button', { name: 'Spindel zurück auf 100 %' }).click();
+  await expect.poll(async () => (await sent(page)).slice(atEnds)).toEqual(['0x90', '0x99']);
+  // A tap on a closed button says why, with the number: the hint is there, whole, covering neither PAUSE nor NOT-HALT.
+  await page.mouse.move(2, 2);
+  await expect(reasonHint(page)).toHaveCount(0);
+  await feed.getByRole('button', { name: 'Vorschub 10 % mehr' }).click({ force: true });
+  await expectReadableHint(page, 'Mehr als 200 % nimmt die Steuerung nicht.');
+  await page.mouse.move(2, 2);
+  await page.mouse.click(2, 2);
+  await spindle.getByRole('button', { name: 'Spindel 10 % weniger' }).click({ force: true });
+  await expectReadableHint(page, 'Weniger als 10 % nimmt die Steuerung nicht.');
+  await expect(feed.getByRole('button', { name: 'Vorschub 10 % mehr' })).toHaveAttribute(
+    'data-reason',
+    /200 %/,
+  );
+  await expect(spindle.getByRole('button', { name: 'Spindel 10 % weniger' })).toHaveAttribute(
+    'data-reason',
+    /10 %/,
+  );
+  // A value just inside an end goes to the end, not past it (5 single steps each).
   await status(
     page,
-    '<Run|MPos:610.000,1210.000,-62.000|FS:900,18000|Ov:145,100,100|SD:45.0,/sd/schild.nc>',
+    '<Run|MPos:610.000,1210.000,-62.000|FS:900,18000|Ov:195,100,15|SD:45.0,/sd/schild.nc>',
   );
-  await expect(page.getByTestId('override-feed-value')).toHaveText('145 %');
+  await expect(page.getByTestId('override-feed-value')).toHaveText('195 %');
+  await expect(page.getByTestId('override-spindle-value')).toHaveText('15 %');
   const before = (await sent(page)).length;
   await feed.getByRole('button', { name: 'Vorschub 10 % mehr' }).click();
-  await page.waitForTimeout(200);
-  expect((await sent(page)).slice(before)).toEqual(['0x93', '0x93', '0x93', '0x93', '0x93']);
+  await spindle.getByRole('button', { name: 'Spindel 10 % weniger' }).click();
+  await expect
+    .poll(async () => (await sent(page)).slice(before))
+    .toEqual(['0x93', '0x93', '0x93', '0x93', '0x93', '0x9d', '0x9d', '0x9d', '0x9d', '0x9d']);
 
   // The action bar pauses with one tap; going on is a hold.
   await page.getByTestId('primary-action').click();

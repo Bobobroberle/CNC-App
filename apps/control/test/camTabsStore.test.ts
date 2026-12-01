@@ -451,6 +451,8 @@ describe('the tabs of a part, in the drawing', () => {
     expect(items()).toHaveLength(2);
     expect(items()[1]!.tabSpec).toEqual(first().tabSpec);
     cam().array(2, 1, 5);
+    // (nothing is selected after a raster)
+    cam().select('all');
     cam().copy();
     cam().paste();
     const specs = items().map((i) => i.tabSpec);

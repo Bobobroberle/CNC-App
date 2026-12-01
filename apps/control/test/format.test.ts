@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   formatCoordinate,
   formatDuration,
@@ -6,7 +6,9 @@ import {
   formatField,
   formatPlain,
   formatSigned,
+  getLocale,
   parseNumber,
+  setLocale,
 } from '../src/lib/format';
 import { MAX_JOB_BYTES, readJobFile } from '../src/lib/files';
 
@@ -48,6 +50,57 @@ describe('format', () => {
   it('formats numbers in German', () => {
     expect(formatNumber(1200)).toBe('1.200');
     expect(formatNumber(1.5, 2)).toBe('1,50');
+  });
+
+  it('says what `toLocaleString` says, in either language, with one formatter kept per set of options', () => {
+    const was = getLocale();
+    const values = [0, -0.5, 1.005, 12.5, 180, 1000, 4600, 12345.678, -98765.4321, 1e-7];
+    try {
+      for (const locale of ['de-DE', 'en-US', 'de-DE']) {
+        setLocale(locale);
+        for (const v of values) {
+          for (const d of [0, 1, 2, 3]) {
+            const fixed = { minimumFractionDigits: d, maximumFractionDigits: d };
+            expect(formatNumber(v, d)).toBe(v.toLocaleString(locale, fixed));
+            expect(formatPlain(v, d)).toBe(
+              v.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: d }),
+            );
+            expect(formatField(v, d)).toBe(
+              v.toLocaleString(locale, {
+                useGrouping: false,
+                minimumFractionDigits: 0,
+                maximumFractionDigits: d,
+              }),
+            );
+          }
+        }
+      }
+      // the language is part of what a formatter was made for: a change gives the new language at once
+      setLocale('de-DE');
+      expect(formatNumber(1234.5, 1)).toBe('1.234,5');
+      setLocale('en-US');
+      expect(formatNumber(1234.5, 1)).toBe('1,234.5');
+      setLocale('de-DE');
+      expect(formatNumber(1234.5, 1)).toBe('1.234,5');
+    } finally {
+      setLocale(was);
+    }
+  });
+
+  it('makes no formatter per call', () => {
+    formatNumber(1.5, 2);
+    const made = vi.spyOn(Intl, 'NumberFormat');
+    try {
+      for (let i = 0; i < 50; i++) {
+        formatNumber(i, 2);
+        formatPlain(i, 2);
+        formatField(i, 2);
+      }
+      // the first call of formatPlain/formatField with these options makes one each, nothing after that
+      expect(made.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      made.mockRestore();
+    }
   });
 });
 

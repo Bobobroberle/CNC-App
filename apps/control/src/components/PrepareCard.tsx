@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { t } from '../i18n';
 import { downloadText } from '../lib/download';
 import { formatDuration, formatNumber } from '../lib/format';
-import { prepareJob } from '../lib/prepare';
+import { preparedFor } from '../lib/prepare';
 import { useJob } from '../store/job';
 import { useMachine } from '../store/machine';
 import { Alert } from '../ui/alert';
@@ -22,8 +22,9 @@ export function PrepareCard() {
   const uploadToSd = useMachine((s) => s.uploadToSd);
   const [uploads, setUploads] = useState<Record<string, UploadState>>({});
 
+  // (the one the readiness check and the start ask for as well – made once for the program, not again for this card)
   const prepared = useMemo(
-    () => (fileName ? prepareJob(lines.join('\n'), fileName, kinematics) : null),
+    () => (fileName ? preparedFor(fileName, lines, kinematics) : null),
     [fileName, lines, kinematics],
   );
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { planeAxes } from './interpreter';
-import { AXES, type Segment, type Vec4 } from './types';
+import type { Segment, Vec4 } from './types';
 
 export interface Bounds {
   min: Vec4;
@@ -58,11 +58,17 @@ export function isEmptyBounds(bounds: Bounds): boolean {
   return bounds.min.x > bounds.max.x;
 }
 
+/** (the four axes written out: this runs for every end of every segment, twice, for the bounds of a long program) */
 function include(bounds: Bounds, p: Vec4) {
-  for (const axis of AXES) {
-    if (p[axis] < bounds.min[axis]) bounds.min[axis] = p[axis];
-    if (p[axis] > bounds.max[axis]) bounds.max[axis] = p[axis];
-  }
+  const { min, max } = bounds;
+  if (p.x < min.x) min.x = p.x;
+  if (p.x > max.x) max.x = p.x;
+  if (p.y < min.y) min.y = p.y;
+  if (p.y > max.y) max.y = p.y;
+  if (p.z < min.z) min.z = p.z;
+  if (p.z > max.z) max.z = p.z;
+  if (p.a < min.a) min.a = p.a;
+  if (p.a > max.a) max.a = p.a;
 }
 
 /** Adds the exact extent of a segment (including arc extremes) to `bounds`. */

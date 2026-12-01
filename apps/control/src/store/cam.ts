@@ -9,7 +9,6 @@ import {
   defaultOperations,
   flipContours,
   flipFor,
-  gridOffsets,
   IDENTITY,
   invert,
   mirror,
@@ -118,6 +117,7 @@ import {
 } from '../lib/camSelect';
 import { cutPlaces, movedSeqs, rankOf, type CutPlace } from '../lib/camOrder';
 import { mixesEngraving } from '../lib/camBar';
+import { arrayPlan, arraySource, type Spacing } from '../lib/camCopies';
 import { defaultNestGap, planNest } from '../lib/camNest';
 import { holdFactor, magnified, scaledShape } from '../lib/camScale';
 import { clampPath, takesEntry, takesPeck, type Entry, type PathValue } from '../lib/camPath';
@@ -154,8 +154,10 @@ import { useJob } from './job';
 import { useMachine } from './machine';
 import { cameraCalibrated } from './photomap';
 import { useRun } from './run';
+import { useUi } from './ui';
 import { jobUnderWay } from './underway';
 import { useWorkshop } from './workshop';
+import { isLargeDrawing, MAX_WAIT_MS, TYPING_MS } from '../lib/camDefer';
 import { parseProject, projectToText, type ProjectError } from '../lib/camProject';
 
 export type { CamItem, Selection } from '../lib/camItems';
@@ -639,8 +641,20 @@ interface CamStore {
   group(): void;
   /** Every part of the selected groups becomes a group of its own, all of them selected */
   ungroup(): void;
-  /** Copies of the selection in a grid of columns × rows, `gap` mm apart */
-  array(columns: number, rows: number, gap: number): void;
+  /**
+   * The raster: copies of the selection in a grid of columns × rows – `mode` says what `value` is: the room between two
+   * parts (`gap`, as ever; the default of a mode is taken where none is given) or the distance of their middles
+   * (`pitch`). The original is the first of them, columns × rows is what there is afterwards; the plan is the one the
+   * ghosts on the table show (`arrayPlan`), made anew from these numbers here – and refused (false, nothing remembered)
+   * where it is none: more than `MAX_ELEMENTS`, more than a project file can carry, nothing to copy. **Nothing is
+   * selected afterwards.** One step of undo; the job lock, `ahead`, the holes and the flip follow as for every edit.
+   */
+  array(
+    columns: number | undefined,
+    rows: number | undefined,
+    value: number | undefined,
+    mode?: Spacing,
+  ): boolean;
   removeSelection(): void;
   /**
    * Machines the part from both sides (a patch; `{}` switches it on with
@@ -665,6 +679,14 @@ interface CamStore {
    */
   remake(opts?: TakeOptions): boolean;
   /**
+   * The program of the drawing as it stands is being made after the input event (large drawings, with a scheduler
+   * installed: `setProgramScheduler`): what lies on the table, the problems, the order of the cuts and the notes
+   * are those of the edit before until it has run. Anything that needs the program calls `flushProgram` first.
+   */
+  programPending: boolean;
+  /** Makes the program that is waiting now (no-op where none is) – the same program the scheduler would make */
+  flushProgram(): void;
+  /**
    * The drawing has changed while a job was under way and its program is not on the table yet:
    * what lies there is the one from before. Only a tap puts the drawing there (`take`) – unless
    * nothing was loaded, then it goes there by itself when the job ends.
@@ -680,13 +702,13 @@ interface CamStore {
 /** `take`: the operator asked for the drawing to be on the table, whatever lies there now */
 export interface TakeOptions {
   take?: boolean;
+  /** A number of the cutting values is being typed: its program waits for the last digit (`TYPING_MS`) */
+  typing?: boolean;
 }
 
 const TABS: Tabs = { count: 4, width: 6, height: 2 };
 /** Room between a copy and its original, mm */
 const COPY_GAP = 10;
-/** Most copies one array makes: enough for a sheet, not enough to hang the tablet */
-const MAX_COPIES = 400;
 
 function initialSettings(): CamSettings {
   const tool = useWorkshop.getState().tools[0];
@@ -719,6 +741,22 @@ const toolDiameter = (settings: CamSettings) =>
  * values of the cutters in use, the notes) – see `afterToolEdit`
  */
 let cutWith: string | null = null;
+
+/**
+ * Where the program of a large drawing is made after the input event instead of in it. The app installs one at its start
+ * (`main.tsx`); without one – the default, and in the tests that read the program right after an edit – every edit makes
+ * its program at once, as it always did.
+ */
+export interface ProgramScheduler {
+  /** Calls `run` once, `delayMs` from now (0: once the frame that shows the edit has been painted); the result cancels it */
+  after(run: () => void, delayMs: number): () => void;
+}
+let scheduler: ProgramScheduler | null = null;
+/** Installs (or, with null, removes) the scheduler – a program that is waiting is made first, so nothing is left behind */
+export function setProgramScheduler(next: ProgramScheduler | null): void {
+  if (scheduler !== null && next !== scheduler) useCam.getState().flushProgram();
+  scheduler = next;
+}
 
 /** The cutters of the drawing as it stands: which part is cut with which (`lib/camTools.ts`) */
 const cutterPlan = (
@@ -989,9 +1027,47 @@ export const useCam = create<CamStore>((set, get) => {
    * being typed, a part nudged along – are one step.
    */
   const remember = (before = snap(), field: string | null = null) => {
+    // An edit of a field (a number being typed, a measure, a slider) is one that may be followed by the next within
+    // a moment: its program waits for the last of them (`later`)
+    typing = field !== null;
     if (!before || (field !== null && field === lastField)) return;
     lastField = field;
     set((s) => ({ past: [...s.past, before].slice(-HISTORY), future: [] }));
+  };
+  /**
+   * The program that waits to be made after the event (see `ProgramScheduler`): one run for however many edits come
+   * before it – it is made from the drawing as it is then, which is what each of them would have made last.
+   */
+  let waiting: { cancel: () => void; since: number } | null = null;
+  /** The last edit was of a field */
+  let typing = false;
+  const settle = () => {
+    waiting?.cancel();
+    waiting = null;
+    if (get().programPending) set({ programPending: false });
+  };
+  /**
+   * Whether the program of this edit may be made after the event. Only for a large drawing, in the drawing workspace,
+   * and only where making it now is the same as making it then: nothing is under way, the drawing is not ahead of the
+   * table, and what lies there is nothing or the drawing's own – otherwise `mayLoad` decides things in the order the
+   * edits came (an intermediate drawing that equals the table clears `ahead`, and the next one then loads), so the
+   * edit makes its program at once.
+   */
+  const mayWait = (): boolean => {
+    if (scheduler === null || useUi.getState().place !== 'cam') return false;
+    const { project, ahead } = get();
+    if (!project || ahead || !isLargeDrawing(project.items)) return false;
+    const { fileName } = useJob.getState();
+    return !jobUnderWay() && (fileName === null || ownsTable(fileName));
+  };
+  const later = (delay: number) => {
+    const now = performance.now();
+    const since = waiting?.since ?? now;
+    waiting?.cancel();
+    // (a number typed slowly or a slider held keeps pushing it back – but not beyond the longest wait)
+    const wait = Math.max(0, Math.min(delay, since + MAX_WAIT_MS - now));
+    waiting = { since, cancel: scheduler!.after(() => get().flushProgram(), wait) };
+    if (!get().programPending) set({ programPending: true });
   };
   /**
    * May the drawing's program go on the table now? Never under a job that is under way (the
@@ -1089,6 +1165,7 @@ export const useCam = create<CamStore>((set, get) => {
     items: CamItem[],
     selected: Selection = get().selected,
     take = false,
+    now = false,
   ): boolean => {
     const p = get().project;
     if (!p) return false;
@@ -1107,6 +1184,12 @@ export const useCam = create<CamStore>((set, get) => {
       // A group the drawing no longer has is no longer selected
       selected: pruneSelection(selected, held.items),
     });
+    // A large drawing's program is made after the event, one run for the edits of a moment (the drawing itself is
+    // on the table, the cuts follow); `now` – and a hand-over – make it here: they need to know whether it could be made
+    if (!take && !now && mayWait()) {
+      later(typing ? TYPING_MS : 0);
+      return true;
+    }
     return get().generate({ take });
   };
   /**
@@ -1375,11 +1458,19 @@ export const useCam = create<CamStore>((set, get) => {
     measured: NOTHING_MEASURED,
     ahead: false,
     table: null,
+    programPending: false,
+    flushProgram() {
+      if (waiting === null) return;
+      settle();
+      get().generate();
+    },
     nested: null,
     open() {
       if (!get().project) set({ project: EMPTY, selected: null, ahead: false, table: null });
     },
-    close: () =>
+    close() {
+      // (what waits for its program is made first: the table is left as the last edit made it)
+      get().flushProgram();
       set({
         project: null,
         problems: [],
@@ -1397,7 +1488,8 @@ export const useCam = create<CamStore>((set, get) => {
         future: [],
         ahead: false,
         table: null,
-      }),
+      });
+    },
     saveProject() {
       const { project, settings } = get();
       if (!project) return null;
@@ -1418,6 +1510,9 @@ export const useCam = create<CamStore>((set, get) => {
       const toolMissing =
         toolId !== undefined && !useWorkshop.getState().tools.some((t) => t.id === toolId);
       get().open();
+      // (a program that waits for the drawing as it is now is made first: `generate` below settles it, and the file may be
+      // refused – then the drawing goes back to what it was, and the table must be what that drawing makes)
+      get().flushProgram();
       // Whatever the file does not go well with leaves the drawing as it was: nothing is half taken
       const kept = { ...get(), nextId, lastField };
       try {
@@ -1451,7 +1546,8 @@ export const useCam = create<CamStore>((set, get) => {
             toolNotes: [],
           };
         });
-        update(items, null, false);
+        // (here and now: a file the program cannot be made from is refused, and everything put back – see below)
+        update(items, null, false, true);
       } catch {
         nextId = kept.nextId;
         lastField = kept.lastField;
@@ -1879,6 +1975,9 @@ export const useCam = create<CamStore>((set, get) => {
       update(p.items.map((i) => (i.id === id ? next : i)));
     },
     moveInOrder(id, by) {
+      // (the places it numbers are those of the program that was made: with the program of an edit still waiting they would be
+      // those of the edit before, and a second tap would write the numbers of an order that no longer is)
+      get().flushProgram();
       const { project, cutOrder } = get();
       const item = project?.items.find((i) => i.id === id);
       if (!project || !item || item.registration !== undefined) return false;
@@ -2195,16 +2294,19 @@ export const useCam = create<CamStore>((set, get) => {
       // The copy is selected in place of what it was made from: its group, or the groups of the copies
       update([...p.items, ...made], selected === 'all' ? 'all' : normalise(groupsOf(made)));
     },
-    array(columns, rows, gap) {
+    array(columns, rows, value, mode = 'gap') {
       const p = get().project;
-      const b = itemsBounds(chosen());
-      if (!p || !b) return;
-      const offsets = gridOffsets(columns, rows, b.maxX - b.minX + gap, b.maxY - b.minY + gap);
+      const taken = chosen();
+      const source = arraySource(p?.items ?? [], taken);
+      if (!p || !source) return false;
+      // The plan is the ghosts' (`useCamArray` → `render/ghosts.ts`): made from these numbers and the selection as it is
+      const plan = arrayPlan({ columns, rows, mode, value }, source);
+      if (plan.kind !== 'ready') return false;
       remember();
-      const made = copies(offsets.slice(0, MAX_COPIES));
-      const { selected } = get();
-      // One group stays selected (the original, as ever); several groups: the groups of the copies
-      update([...p.items, ...made], Array.isArray(selected) ? normalise(groupsOf(made)) : selected);
+      const made = copies(plan.offsets);
+      // Nothing is selected afterwards – not the original, not the whole result (600 selected parts are no help to anyone)
+      update([...p.items, ...made], null);
+      return true;
     },
     arrangeBy(shifts) {
       const p = get().project;
@@ -2385,11 +2487,15 @@ export const useCam = create<CamStore>((set, get) => {
       if (Object.keys(patch).length > 0) get().setSettings(patch);
     },
     remake(opts) {
+      // (an edit that comes through `remember` has said already whether it is a field; this one says it itself)
+      typing = opts?.typing === true;
       const p = get().project;
       return p ? update(p.items, get().selected, opts?.take === true) : false;
     },
     generate(opts) {
       const take = opts?.take === true;
+      // (this makes the program of the drawing as it stands now: whatever waited for it is done with)
+      settle();
       const { project, settings } = get();
       // The cutters this program is made for (the picture of the drawing – `useCamCutters` – asks the same plan):
       // `afterToolEdit` asks again when the tool list changes
@@ -2645,3 +2751,9 @@ function afterJob(): void {
 useMachine.subscribe(afterJob);
 useRun.subscribe(afterJob);
 useJob.subscribe(afterJob);
+
+// Leaving a place – above all the drawing workspace – brings the program up to date: the places after it read it, and a
+// start must never be made on the program of the edit before.
+useUi.subscribe((state, was) => {
+  if (state.place !== was.place) useCam.getState().flushProgram();
+});

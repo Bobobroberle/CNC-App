@@ -162,7 +162,7 @@ const setPi = (page: Page, setup: PiSetup | null) =>
     (window as unknown as Handle).lowriderPiClock = s ?? undefined;
   }, setup);
 
-/** The relay's stamps arrive with the reports once a Pi is set up (the next poll, within 200 ms) */
+/** The relay's stamps arrive with the reports once a Pi is set up (the next poll, within 100 ms) */
 const stampsArrive = (page: Page) =>
   expect
     .poll(() => page.evaluate(() => (window as unknown as Handle).lowriderMap.stamp() !== null))

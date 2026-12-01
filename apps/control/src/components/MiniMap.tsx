@@ -1,16 +1,27 @@
+import { STATUS_INTERVAL_MS } from '@lowrider/fluidnc-client';
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { CHUNK_MM, fitView, frameCorners, toScreen, type Rect } from '../lib/photomap';
 import { cameraElement, pictureSize } from '../store/camera';
 import { useJob } from '../store/job';
 import { useMachine } from '../store/machine';
-import { mapChunks } from '../store/photomap';
+import { mapChunks, usePhotoMap } from '../store/photomap';
 import { useWorkshop } from '../store/workshop';
 
 /** Width of the overview, CSS px; the height follows the machine's travel */
 const WIDTH = 96;
-/** The overview only needs a few updates a second */
-const REFRESH_MS = 200;
+/** The overview follows the machine at the rhythm of its reports (the tool is its moving part) */
+const REFRESH_MS = STATUS_INTERVAL_MS;
+
+/** A number for an object, the same for the same one: what an unchanged overview is told by without comparing its contents */
+const ids = new WeakMap<object, number>();
+let lastId = 0;
+const idOf = (o: object | null | undefined): number => {
+  if (!o) return 0;
+  let id = ids.get(o);
+  if (id === undefined) ids.set(o, (id = ++lastId));
+  return id;
+};
 
 /** Machine travel as a box. */
 function travelRect(): Rect {
@@ -58,6 +69,8 @@ export function MiniMap() {
 
   useEffect(() => {
     let palette: ReturnType<typeof colors> | null = null;
+    /** What the last picture was drawn from: ten looks a second at a machine that stands cost nothing but this comparison */
+    let drawnFrom = '';
     const draw = () => {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
@@ -65,6 +78,24 @@ export function MiniMap() {
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
+      const status = useMachine.getState().status;
+      const el0 = cameraElement();
+      const from = [
+        status?.mpos[0],
+        status?.mpos[1],
+        status?.wco[0],
+        status?.wco[1],
+        usePhotoMap.getState().version,
+        idOf(useJob.getState().analysis),
+        idOf(useJob.getState().profile),
+        idOf(useWorkshop.getState().settings.camera),
+        el0 ? pictureSize(el0).width : 0,
+        w,
+        h,
+        dpr,
+      ].join('|');
+      if (from === drawnFrom) return;
+      drawnFrom = from;
       if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
       if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
       const c = (palette ??= colors(canvas));

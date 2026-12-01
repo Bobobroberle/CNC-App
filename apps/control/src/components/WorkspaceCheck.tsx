@@ -16,11 +16,12 @@ export function WorkspaceCheck() {
   // Rounded so the check does not rerun on every status report while moving.
   const mposKey = useMachine((s) => s.status?.mpos.map((v) => Math.round(v)).join(',') ?? null);
 
+  const text = useMemo(() => lines.join('\n'), [lines]);
   const violations = useMemo(() => {
     if (wcoKey === null || mposKey === null || lines.length === 0) return null;
     const numbers = (key: string) => key.split(',').map(Number);
-    return travelViolations(lines.join('\n'), profile, numbers(wcoKey), numbers(mposKey));
-  }, [wcoKey, mposKey, lines, profile]);
+    return travelViolations(text, profile, numbers(wcoKey), numbers(mposKey));
+  }, [wcoKey, mposKey, lines, text, profile]);
 
   return (
     <Card

@@ -119,18 +119,20 @@ export function startRecorder(): () => void {
       running.overrideSum += s.status.overrides.feed;
       running.overrideCount++;
     }
-  });
-  const offTrack = useTrack.subscribe((tr) => {
-    if (!running || tr.mode !== 'live' || tr.deviation === null) return;
-    const seconds = (Date.now() - running.startedAt) / 1000;
-    running.recorder.add(seconds, tr.deviation);
-    if (Date.now() - lastPush > 1000) {
-      lastPush = Date.now();
-      useRecorder.setState({ trend: running.recorder.trend() });
+    // The deviation: one sample for every status report – a stand-still in a job (a dwell, the spindle coming up) counts as
+    // often as the reports it lasts, as it always did. It is asked here, not of the track store's own notices: that store
+    // tells its readers only what moved (`store/track.ts`), and the engine has already worked this report out – it is
+    // started first (`main.tsx`), so its subscription to the machine runs before this one.
+    if (running && s.status && s.status !== prev.status) {
+      const tr = useTrack.getState();
+      if (tr.mode === 'live' && tr.deviation !== null) {
+        running.recorder.add((Date.now() - running.startedAt) / 1000, tr.deviation);
+        if (Date.now() - lastPush > 1000) {
+          lastPush = Date.now();
+          useRecorder.setState({ trend: running.recorder.trend() });
+        }
+      }
     }
   });
-  return () => {
-    offMachine();
-    offTrack();
-  };
+  return offMachine;
 }

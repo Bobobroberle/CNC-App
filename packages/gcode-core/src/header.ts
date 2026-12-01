@@ -1,4 +1,4 @@
-import { parseProgram, type ParsedLine } from './parser';
+import { parseLine, parseProgram, splitLines, type ParsedLine } from './parser';
 
 export interface CamTool {
   /** T number, where the CAM gives one */
@@ -78,7 +78,10 @@ const isMotion = (l: ParsedLine) =>
 export function ensureModalPreamble(text: string): PreambleResult {
   let absolute = false;
   let unitsSet = false;
-  for (const line of parseProgram(text)) {
+  // The lines are read one at a time, up to the first move: a long program is not parsed whole for its first lines
+  const raw = splitLines(text);
+  for (let i = 0; i < raw.length; i++) {
+    const line = parseLine(raw[i]!, i);
     if (line.words.some((w) => w.letter === 'G' && w.value === 90)) absolute = true;
     if (line.words.some((w) => w.letter === 'G' && (w.value === 21 || w.value === 20))) {
       unitsSet = true;

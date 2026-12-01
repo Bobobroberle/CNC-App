@@ -278,7 +278,7 @@ interface MachineStore {
    */
   jogMachine(axis: 'x' | 'y', target: number, feed: number): Promise<boolean>;
   /**
-   * Asks FluidNC for its status every `everyMs` on top of the regular poll (5 Hz), until the returned function is called –
+   * Asks FluidNC for its status every `everyMs` on top of the regular poll (`STATUS_INTERVAL_MS`, 10 Hz), until the returned function is called –
    * for the strip scan, which places its pictures by the reports and wants more of them while the camera runs. Only a status
    * query goes out (the one byte the regular poll sends), never a command; without a connection, or while the socket closes,
    * a query is skipped. The relay hands every answer on to every device, so it is meant for the run itself, not for good.

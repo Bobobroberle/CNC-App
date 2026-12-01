@@ -481,15 +481,7 @@ export async function cameraSpot(page: Page, bx: number, by: number) {
  */
 export async function drawShape(
   page: Page,
-  shape:
-    | 'Rechteck'
-    | 'Kreis'
-    | 'Langloch'
-    | 'Lochraster'
-    | 'Ellipse'
-    | 'Stern'
-    | 'Zahnrad'
-    | 'Spirale',
+  shape: 'Rechteck' | 'Kreis' | 'Langloch' | 'Ellipse' | 'Stern' | 'Zahnrad' | 'Spirale',
   fields: Record<string, string> = {},
 ) {
   const cam = page.getByTestId('cam-card');

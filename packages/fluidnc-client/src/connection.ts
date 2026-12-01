@@ -96,11 +96,18 @@ export class ConnectError extends Error {
   }
 }
 
+/**
+ * How often the status is asked for, ms: 10 Hz. The one number the rest of the app's timing is counted from
+ * (what the app calls "the next report" is at most this far away) – the cross on the table, the 3D tool and the
+ * numbers follow the machine at this rhythm, and nothing is calculated beyond the last report.
+ */
+export const STATUS_INTERVAL_MS = 100;
+
 export interface ConnectionOptions {
   /** e.g. ws://192.168.1.50:81 */
   url: string;
   createSocket?: WebSocketFactory;
-  /** Status poll interval in ms; 0 disables polling. Default 200 (5 Hz). */
+  /** Status poll interval in ms; 0 disables polling. Default `STATUS_INTERVAL_MS` (100, 10 Hz). */
   statusIntervalMs?: number;
   /** Timeout for `command()` in ms. Default 10 s. */
   commandTimeoutMs?: number;
@@ -185,7 +192,7 @@ export class FluidNCConnection extends Emitter<ConnectionEvents, ConnectionExtra
   constructor(options: ConnectionOptions) {
     super();
     this.options = {
-      statusIntervalMs: 200,
+      statusIntervalMs: STATUS_INTERVAL_MS,
       commandTimeoutMs: 10_000,
       answerTimeoutMs: 8_000,
       createSocket: defaultFactory,

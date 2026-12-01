@@ -1,4 +1,4 @@
-import type { MachineStatus } from '@lowrider/fluidnc-client';
+import { STATUS_INTERVAL_MS, type MachineStatus } from '@lowrider/fluidnc-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { lookDiff, type Frame, type Look } from '../src/lib/calm';
 import { useMachine } from '../src/store/machine';
@@ -11,7 +11,8 @@ import {
 } from '../src/store/restWait';
 
 // The wait for a picture at a stop, played on a clock of its own: a camera that is late by `lag` ms, has noise or none, and
-// may stand still for a while; a machine that reports every 200 ms and stops at a known time. Nothing here sleeps.
+// may stand still for a while; a machine that reports at the app's rhythm (`STATUS_INTERVAL_MS`, 100 ms) and stops at a known time.
+// Nothing here sleeps.
 
 const FIXED = 850;
 const STOP = 1000;
@@ -95,7 +96,7 @@ class World implements Watching {
         this.last = look;
       }
       if (
-        (this.t - this.reportPhase) % (this.reports.every ?? 200) === 0 &&
+        (this.t - this.reportPhase) % (this.reports.every ?? STATUS_INTERVAL_MS) === 0 &&
         this.t >= this.reportPhase
       ) {
         const moving = this.t < STOP;
@@ -311,17 +312,22 @@ describe('the wait for a picture at a stop', () => {
     expect(quick.level).toBe(100);
   });
 
-  it('does not take the picture before the machine has said twice that it stands, however calm the picture is already', async () => {
+  it('does not take the picture before the machine has said three times that it stands – the 200 ms the position had to stand still for when two reports were that far apart', async () => {
     const w = waiter();
     // a camera that is not late: its picture is final the moment the machine stops
     const live: Camera = { lag: 0, noise: true };
     await learned(w, live);
-    // the machine reports every 0.6 s: the first Idle is a report at 1200 ms, the second one at 1800 ms. The picture is calm
-    // from the first (the learned wait is 100 ms) – but one report is not two
-    const slow = await point(w, live, { reports: { every: 600 } });
+    // the machine reports every 0.3 s: the first Idle is a report at 1200 ms, the next ones at 1500 and 1800. The picture is calm
+    // from the first (the learned wait is 100 ms) – but one report is not three: two would have been taken at 1500, 300 ms after
+    const slow = await point(w, live, { reports: { every: 300 } });
     expect(slow.result.kind).toBe('adaptive');
     expect(slow.result.ms).toBeGreaterThanOrEqual(600);
     expect(slow.level).toBe(100);
+    // at the app's own rhythm the third report is 200 ms after the first, the same stretch as before the poll went to 10 Hz
+    const quick = await point(w, live);
+    expect(quick.result.kind).toBe('adaptive');
+    expect(quick.result.ms).toBeGreaterThanOrEqual(2 * STATUS_INTERVAL_MS);
+    expect(quick.result.ms).toBeLessThan(FIXED / 2);
   });
 
   it('does not take the picture while the machine still rings: its reports must agree to 0.02 mm', async () => {

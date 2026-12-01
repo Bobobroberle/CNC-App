@@ -242,6 +242,8 @@ export const useSeries = create<SeriesStore>((set, get) => ({
   begin() {
     // Not a series with a cutter of a part's own: the card says why and the button is closed – this is the guard
     if (seriesOwnToolRows().length > 0) return;
+    // (the drawing's program is made first, if an edit still waits for it: the series takes its place on the table)
+    useCam.getState().flushProgram();
     set({ open: true });
     showTable();
     if (get().blanks.length > 0) get().make();

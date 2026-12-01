@@ -34,19 +34,20 @@ describe('asking for the status faster', () => {
     });
     afterAll(() => useMachine.getState().disconnect());
 
-    it('brings more reports than the regular poll (5 a second) until it is stopped, and then no more', async () => {
+    it('brings more reports than the regular poll (10 a second) until it is stopped, and then no more', async () => {
       const regular = await reportsIn(600);
-      // the regular poll: every 200 ms
-      expect(regular).toBeGreaterThanOrEqual(2);
-      expect(regular).toBeLessThanOrEqual(4);
+      // the regular poll: every STATUS_INTERVAL_MS (100 ms) – six in 600 ms; the window cuts a timer and a busy machine runs
+      // them late or in a bunch, so the bounds are wide – what they tell apart is 10 a second from the fast poll below
+      expect(regular).toBeGreaterThanOrEqual(3);
+      expect(regular).toBeLessThanOrEqual(9);
       const stop = useMachine.getState().pollStatus(25);
       const fast = await reportsIn(600);
-      expect(fast).toBeGreaterThanOrEqual(12);
+      expect(fast).toBeGreaterThanOrEqual(18);
       stop();
       // let the last answers in, then count again
       await wait(100);
       const after = await reportsIn(600);
-      expect(after).toBeLessThanOrEqual(4);
+      expect(after).toBeLessThanOrEqual(9);
       // stopping twice is no harm
       stop();
     });

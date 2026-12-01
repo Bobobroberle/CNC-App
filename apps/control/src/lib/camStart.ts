@@ -13,6 +13,10 @@ export const START: Record<Exclude<AnySketchType, 'text'>, AnySketch> = {
   spiral: { type: 'spiral', turns: 4, start: 2, end: 30 },
 };
 
-/** The shapes of the row of tiles; the others are folded away under "Weitere Grundformen" */
-export const SHAPES = ['rect', 'circle', 'slot', 'grid'] as const;
+/**
+ * The shapes of the row of tiles; the others are folded away under "Weitere Grundformen". There is no tile for a grid of
+ * holes: "Raster" (`components/CamRaster.tsx`) makes one of any shape – a circle and a raster. The sketch type `grid`
+ * stays for the drawings and files that have one (`START.grid` is what a test or an old drawing may still put on the table).
+ */
+export const SHAPES = ['rect', 'circle', 'slot'] as const;
 export const MORE_SHAPES = ['ellipse', 'star', 'gear', 'spiral'] as const;

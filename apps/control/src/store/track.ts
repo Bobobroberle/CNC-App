@@ -43,10 +43,38 @@ export const useTrack = create<TrackStore>(() => ({
 
 const LIVE_STATES = new Set(['Run', 'Hold', 'Jog', 'Door']);
 
+const sameVec = (a: Vec4 | null, b: Vec4 | null) =>
+  a === b || (a !== null && b !== null && a.x === b.x && a.y === b.y && a.z === b.z && a.a === b.a);
+
+/**
+ * Sets what differs and notifies only if something does. zustand tells its listeners at every `setState`, and this
+ * engine runs at every change of the machine store – a status report ten times a second, every line of the log – so
+ * a plain `setState` repainted the table, the 3D picture and every card that reads the track ten times a second with
+ * nothing moved. A position that is the same *value* keeps the object it had: `live` and `position` are compared by
+ * identity by the readers (selectors, effects), so a reader that sees a new object knows the position moved.
+ */
+function publish(next: Partial<TrackStore>): void {
+  const now = useTrack.getState();
+  const patch: Record<string, unknown> = {};
+  let changed = false;
+  for (const key of Object.keys(next) as (keyof TrackStore)[]) {
+    const before = now[key];
+    const after = next[key];
+    const same =
+      key === 'live' || key === 'position'
+        ? sameVec(before as Vec4 | null, after as Vec4 | null)
+        : Object.is(before, after);
+    if (same) continue;
+    patch[key] = after;
+    changed = true;
+  }
+  if (changed) useTrack.setState(patch);
+}
+
 /** Drops the live progress; the simulation takes over the stage again. */
 export function resetProgress(): void {
   liveProgress = -1;
-  useTrack.setState({ done: 0, maxDeviation: 0 });
+  publish({ done: 0, maxDeviation: 0 });
   update?.();
 }
 
@@ -69,7 +97,7 @@ export function startTrackingEngine(): () => void {
       trackedAnalysis = analysis;
       tracker = analysis ? new JobTracker(analysis.segments) : null;
       liveProgress = -1;
-      useTrack.setState({ maxDeviation: 0, done: 0 });
+      publish({ maxDeviation: 0, done: 0 });
     }
     // Touching the simulation hands the stage back to it.
     if (simTime !== lastSimTime) {
@@ -77,7 +105,7 @@ export function startTrackingEngine(): () => void {
       liveProgress = -1;
     }
     if (!analysis) {
-      useTrack.setState({
+      publish({
         mode: 'sim',
         position: null,
         live,
@@ -95,7 +123,7 @@ export function startTrackingEngine(): () => void {
         const onPath = hit.deviation === null || hit.deviation < Math.max(1, toolDiameter / 2);
         if (status.state === 'Run' && onPath) liveProgress = Math.max(liveProgress, hit.index);
         const prevMax = useTrack.getState().maxDeviation;
-        useTrack.setState({
+        publish({
           mode: 'live',
           index: hit.index,
           t: hit.t,
@@ -114,7 +142,7 @@ export function startTrackingEngine(): () => void {
     const state = analysis.timeline
       ? stateAtTime(analysis.timeline, analysis.segments, simTime)
       : null;
-    useTrack.setState({
+    publish({
       mode: 'sim',
       index: state?.segmentIndex ?? 0,
       t: state?.t ?? 0,

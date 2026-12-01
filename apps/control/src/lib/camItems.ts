@@ -175,6 +175,34 @@ const inBox = (p: Point, b: Bounds, grow: number) =>
   p.x >= b.minX - grow && p.x <= b.maxX + grow && p.y >= b.minY - grow && p.y <= b.maxY + grow;
 
 /**
+ * What a hit test asks of a contour again and again while the finger moves over a drawing, kept per contour (a contour is
+ * never changed, a moved or turned part has new ones): the box around its points – null for one with none – and the
+ * size of the area it encloses.
+ */
+const pointBoxes = new WeakMap<Contour, Bounds | null>();
+function pointBox(c: Contour): Bounds | null {
+  let box = pointBoxes.get(c);
+  if (box === undefined) {
+    const b = bounds(c.points);
+    box = Number.isFinite(b.minX) ? b : null;
+    pointBoxes.set(c, box);
+  }
+  return box;
+}
+const areas = new WeakMap<Contour, number>();
+function areaOf(c: Contour): number {
+  let area = areas.get(c);
+  if (area === undefined) {
+    area = Math.abs(signedArea(c.points));
+    areas.set(c, area);
+  }
+  return area;
+}
+/** Whether `p` is further than `reach` from the box – in x or in y, which is the least it can be from anything in it */
+const farFrom = (p: Point, b: Bounds, reach: number) =>
+  Math.max(b.minX - p.x, p.x - b.maxX, b.minY - p.y, p.y - b.maxY) > reach;
+
+/**
  * What a finger at `p` means: the item whose line is nearest within the
  * finger's radius; else a text whose box it is in (letters are mostly gaps);
  * else – for a tap, not for taking hold (`inside`) – the smallest closed
@@ -193,6 +221,9 @@ export function itemAt(
   let bestDistance = tolerance;
   for (const item of items) {
     for (const c of item.contours) {
+      // A contour whose box lies further off than the best so far has no line nearer than that
+      const box = pointBox(c);
+      if (!box || farFrom(p, box, bestDistance)) continue;
       const d = distanceToPath(p, c.points, c.closed);
       if (d <= bestDistance) {
         best = item;
@@ -209,8 +240,10 @@ export function itemAt(
   let bestArea = Infinity;
   for (const item of items) {
     for (const c of item.contours) {
-      const area = Math.abs(signedArea(c.points));
-      if (c.closed && area < bestArea && pointInPolygon(p, c.points)) {
+      if (!c.closed) continue;
+      const area = areaOf(c);
+      const box = pointBox(c);
+      if (area < bestArea && box && inBox(p, box, 0) && pointInPolygon(p, c.points)) {
         best = item;
         bestArea = area;
       }

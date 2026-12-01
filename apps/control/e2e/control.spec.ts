@@ -762,7 +762,7 @@ test('jogs continuously while held and stops on release', async ({ page }) => {
       '<Idle|MPos:100.000,100.000,-10.000|FS:0,0|WCO:0.000,0.000,0.000>';
   });
   // The jog counts from the position the app last read: wait until it has read this one (a status
-  // report comes every 200 ms; on a fast machine the whole test is quicker than that).
+  // report comes every 100 ms, `STATUS_INTERVAL_MS`; on a fast machine the whole test is quicker than that).
   await expect(page.getByTestId('position-tile')).toContainText('100.000');
   await page.getByRole('button', { name: 'Dauer' }).click();
   const button = page.getByRole('button', { name: /^X\+/ });
@@ -2741,13 +2741,19 @@ test('arranges the drawing by numbers: move, turn, mirror, copies in rows and co
   await arrange.getByRole('button', { name: 'Duplizieren' }).click();
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
   expect(await selectedBox(page)).toEqual([140, 40.5, 160, 80.5]);
-  // Three columns and two rows of it, 5 mm apart.
-  await arrange.getByText('Mehrfach anordnen').click();
+  // Three columns and two rows of it, 5 mm apart: the ghosts are on the table while it is typed, nothing is made yet.
+  await arrange.getByRole('button', { name: 'Raster', exact: true }).click();
   await arrange.getByLabel('Spalten').fill('3');
   await arrange.getByLabel('Reihen').fill('2');
   await arrange.getByLabel('Abstand (mm)').fill('5');
-  await arrange.getByRole('button', { name: 'Auf 6 Stück vervielfältigen' }).click();
+  await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-preview', /"count":6/);
+  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
+  await arrange.getByRole('button', { name: 'Anwenden' }).click();
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(7);
+  // Nothing is selected after a raster, and the ghosts are gone: the second part again for the angle.
+  await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-preview', /.*/);
+  await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-selected', /.*/);
+  await cam.getByRole('button', { name: '2. Rechteck 40 × 20 mm' }).click();
   // By an angle: 45° makes the upright 20 × 40 as wide as it is high.
   await arrange.getByLabel('Winkel (°)').fill('45');
   const turned = await selectedBox(page);

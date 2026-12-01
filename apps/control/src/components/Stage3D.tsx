@@ -109,8 +109,12 @@ export function Stage3D() {
     built: Built | null;
     cutAt: { index: number; t: number };
     colorsDone: number;
+    /** What the tool and the done colours were last set from: the position object and the done count (null: set both anew) */
+    tracked: { p: ReturnType<typeof useTrack.getState>['live']; done: number } | null;
     dirty: boolean;
   } | null>(null);
+  /** Sets the tool, the gantry and the done colours from the track – the rebuilt scene asks for it */
+  const applyTrack = useRef<(() => void) | null>(null);
 
   const fitRef = useRef(fitCamera);
   fitRef.current = fitCamera;
@@ -203,6 +207,7 @@ export function Stage3D() {
       built: null,
       cutAt: { index: 0, t: 0 },
       colorsDone: -1,
+      tracked: null,
       dirty: true,
     };
     three.current = state;
@@ -453,6 +458,9 @@ export function Stage3D() {
     focusRef.current =
       stock ?? (analysis && !isEmptyBounds(analysis.bounds) ? analysis.bounds : null);
     fitCamera();
+    // The new scene has the colours of nothing done and the tool where it was: the track says what they are now
+    s.tracked = null;
+    applyTrack.current?.();
     s.dirty = true;
     setRemoved(0);
   }, [
@@ -498,6 +506,11 @@ export function Stage3D() {
       // The simulated tool while simulating, the machine while it runs the job
       // (the simulation has no position in live mode).
       const p = tr.position ?? tr.live;
+      // WebGL paints the whole frame (every line of the job, the stock) for a tool that moved, so a frame is asked for only
+      // when the position or the done colours differ from what was set last: a position is the same object while the machine
+      // stands (`store/track.ts`), a status report that says "still there" costs nothing here
+      if (s.tracked && s.tracked.p === p && s.tracked.done === tr.done) return;
+      s.tracked = { p, done: tr.done };
       s.toolGroup.visible = p !== null;
       container.current?.setAttribute(
         'data-tool',
@@ -524,8 +537,15 @@ export function Stage3D() {
       }
       s.dirty = true;
     };
+    // The tool's own size is in what update() sets: after a change of tool it sets everything anew
+    if (three.current) three.current.tracked = null;
+    applyTrack.current = update;
     update();
-    return useTrack.subscribe(update);
+    const off = useTrack.subscribe(update);
+    return () => {
+      off();
+      applyTrack.current = null;
+    };
   }, [tool]);
 
   return (

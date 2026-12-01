@@ -99,6 +99,38 @@ describe('moving, turning and mirroring', () => {
     expect(gridOffsets(0, -2, 30, 20)).toEqual([]);
   });
 
+  it('stops at its limit – the original counts – and never works through the cells beyond it', () => {
+    const all = gridOffsets(3, 2, 30, 20);
+    // a limit that holds every cell, or none at all, changes nothing
+    expect(gridOffsets(3, 2, 30, 20, 6)).toEqual(all);
+    expect(gridOffsets(3, 2, 30, 20, 600)).toEqual(all);
+    expect(gridOffsets(3, 2, 30, 20, Infinity)).toEqual(all);
+    // fewer cells than the grid has: the first ones, row by row (the last row ragged)
+    expect(gridOffsets(3, 2, 30, 20, 4)).toEqual(all.slice(0, 3));
+    expect(gridOffsets(3, 2, 30, 20, 2)).toEqual([{ x: 30, y: 0 }]);
+    // the original alone is no copy: a limit of one cell – or one that is no number of cells – lists none
+    for (const limit of [1, 0, -5, NaN, 0.4]) {
+      expect(gridOffsets(3, 2, 30, 20, limit), String(limit)).toEqual([]);
+    }
+    // a whole number of cells: the fraction goes
+    expect(gridOffsets(3, 2, 30, 20, 3.9)).toEqual(all.slice(0, 2));
+    // a grid with more cells than anyone could list costs what its limit costs, not what it has
+    const started = performance.now();
+    const huge = gridOffsets(1e9, 1e9, 1, 1, 600);
+    expect(huge).toHaveLength(599);
+    expect(huge.at(-1)).toEqual({ x: 599, y: 0 });
+    expect(performance.now() - started).toBeLessThan(500);
+    // …and the same cut-off where the limit falls inside a later row
+    expect(gridOffsets(4, 1e9, 10, 100, 7)).toEqual([
+      { x: 10, y: 0 },
+      { x: 20, y: 0 },
+      { x: 30, y: 0 },
+      { x: 0, y: 100 },
+      { x: 10, y: 100 },
+      { x: 20, y: 100 },
+    ]);
+  });
+
   it('measures how far a point is from a line', () => {
     const a = { x: 0, y: 0 };
     const b = { x: 10, y: 0 };

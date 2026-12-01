@@ -396,7 +396,7 @@ describe('the card of the selection: its order and its chips', () => {
       screen.getByTestId('cam-aids'),
       screen.getByTestId('cam-color'),
       button(t('cam.arrange.turnLeftLabel')),
-      screen.getByTestId('cam-arrange-more'),
+      screen.getByTestId('cam-raster'),
     ];
     for (let i = 1; i < order.length; i++) {
       expect(before(order[i - 1]!, order[i]!), `${i - 1} before ${i}`).toBe(true);

@@ -8,7 +8,7 @@ import {
 } from '@lowrider/gcode-core';
 import { create } from 'zustand';
 import { browserStorage } from '../lib/persist';
-import type { PreparedPart } from '../lib/prepare';
+import { analysedHere, rememberAnalysis, type PreparedPart } from '../lib/prepare';
 import {
   clearProfile,
   LOWRIDER_V4_PROFILE,
@@ -191,6 +191,14 @@ export const useJob = create<JobStore>((set, get) => ({
       kinematics: profile.kinematics,
       rotaryAxis: profile.hasRotary,
     });
+    const lines = splitLines(text);
+    // (what the readiness check and the start ask of this program – is it prepared as it stands? – is answered from this
+    // analysis instead of reading the whole program again)
+    rememberAnalysis(lines, {
+      analysis,
+      kinematics: profile.kinematics,
+      rotary: profile.hasRotary,
+    });
     const header = camInfo(text);
     // Without T words, the tool named in the CAM header sets the tool circle.
     const named = analysis.tools.every((n) => n === 0)
@@ -198,7 +206,7 @@ export const useJob = create<JobStore>((set, get) => ({
       : undefined;
     set((s) => ({
       fileName,
-      lines: splitLines(text),
+      lines,
       analysis,
       header,
       ...(named?.diameter ? { toolDiameter: named.diameter } : {}),
@@ -257,6 +265,14 @@ function reanalyseProgram() {
     kinematics: profile.kinematics,
     rotaryAxis: profile.hasRotary,
   });
+  // The lines that were analysed here keep their answer for the new machine values – the others never had one
+  if (analysedHere(lines)) {
+    rememberAnalysis(lines, {
+      analysis,
+      kinematics: profile.kinematics,
+      rotary: profile.hasRotary,
+    });
+  }
   useJob.setState((s) => ({
     analysis,
     projection: analysis.usesRotary

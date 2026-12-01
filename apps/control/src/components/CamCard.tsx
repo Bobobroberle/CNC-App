@@ -2,11 +2,12 @@ import {
   MIN_PECK,
   PROBLEM_EFFECT,
   reliefCorners,
+  type Matrix,
   type OperationKind,
   type Relief,
   type Side,
 } from '@lowrider/cam';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { camKey, typingInto } from '../lib/camKeys';
 import { rowSummary } from '../lib/camBar';
@@ -130,12 +131,34 @@ function OrderBadge({ wish, place }: { wish: number; place: number | undefined }
 }
 
 /**
+ * Whether a row has to be drawn again for a new `item`: not where only the place changed of a part that the row names by its
+ * sketch or its words – moved, turned, mirrored (a part dragged with 200 others made all 200 rows draw again for every step
+ * of the finger, 70 ms). A part that is named by its contours (an imported one) draws again for every change: its size
+ * is in them. Everything else is compared as it stands, so a field the row shows can never be missed.
+ */
+export function sameRow(a: { item: CamItem; n: number }, b: { item: CamItem; n: number }): boolean {
+  if (a.n !== b.n) return false;
+  if (a.item === b.item) return true;
+  if (a.item.sketch === undefined && a.item.text === undefined) return false;
+  if (a.item.contours.length !== b.item.contours.length) return false;
+  // A mirrored part turns its contours the other way round: what the row reads of their corners is looked at again
+  const mirrored = (m: Matrix) => m.a * m.d - m.b * m.c < 0;
+  if (mirrored(a.item.placement) !== mirrored(b.item.placement)) return false;
+  const keys = new Set([...Object.keys(a.item), ...Object.keys(b.item)]);
+  for (const key of keys) {
+    if (key === 'placement' || key === 'contours') continue;
+    if (a.item[key as keyof CamItem] !== b.item[key as keyof CamItem]) return false;
+  }
+  return true;
+}
+
+/**
  * One thing of the drawing in the list: what it is, how it is cut and how deep. A row that has tabs has the
  * button "Stege einstellen" – always, selected or not, so that selecting never changes a row's height; the panel
  * of its tabs opens only on demand (that button, the box of the tabs ticked on, "Stege setzen") and only
  * for a thing that is the one selected.
  */
-function ItemRow({ item, n }: { item: CamItem; n: number }) {
+export const ItemRow = memo(function ItemRow({ item, n }: { item: CamItem; n: number }) {
   const selected = useCam((s) => isSelected(item, s.selected));
   // A tap on the one selected part lets go of it; from "everything" it picks this part.
   const alone = useCam((s) => s.selected === item.group);
@@ -153,7 +176,8 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
   // The cutter the part has when it names none: its colour's, else the drawing's
   const inheritedTool = useWorkshop((s) => s.tools.find((x) => x.id === eff.toolId));
   // Where the program cuts it among the parts cut the same way (none: it is not cut – hidden, too large …)
-  const cutPlace = useCam((s) => s.cutOrder[item.id]);
+  // (its number only: the place is a new object with every program, and a row must not draw again for that)
+  const cutPlace = useCam((s) => s.cutOrder[item.id]?.n);
   // … and where its number asks to be cut: the number is a key to sort by, so it is compared by its place among the
   // numbered parts of the rank, never as it stands (a gap in the numbers is no wish for a later place)
   const wish = useCam((s) =>
@@ -170,8 +194,6 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
   const choosable = tools.filter((x) => x.probe !== true);
   const asked = item.toolId;
   const showTool = item.kind !== 'none' && (choosable.length > 1 || asked !== undefined);
-  // (what the cards above the list make of any change of the selection – all of it, not only this row's box)
-  const selection = useCam((s) => s.selected);
   const cam = useCam.getState();
   // What the row says of how the part is cut (the bar edits it)
   const summary = rowSummary(item, colors, settings);
@@ -191,10 +213,12 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
     // Assigned, not `scrollTo({ behavior: 'instant' })`: an older Safari knows only 'auto' and 'smooth' there and
     // throws – and nothing in the app's styles makes a scroll smooth, so the assignment is at once
     if (Math.abs(by) > 0.5) scroller.scrollTop += by;
-    // (the selection may stay as it is while the cards above change: the eye alone takes a part out of what is
-    // aligned, so this row's own `hidden` is a reason to look again; and the part's cutter alone changes what the card of
+    // (what the cards above the list make of a change of the selection comes of a tap on THIS row – its box, its name, its tabs
+    // button – and then this row is, or is no longer, selected, or the one selected alone: a row must not draw again for a
+    // change of the selection that is no change of its own, 200 rows did for every tap. The eye alone takes a part out of what
+    // is aligned, so this row's own `hidden` is a reason to look again; and the part's cutter alone changes what the card of
     // the selection shows above the list – the range of the pocket's helix is the cutter's – with the selection as it was)
-  }, [selection, hidden, item.kind, item.toolId]);
+  }, [selected, alone, hidden, item.kind, item.toolId]);
   // Whatever in this row changes what the cards above the list make of it – its box, its name, its kind, "Stege einstellen",
   // the tabs box, its eye – is held in place: the card of the selection becomes the whole one, or loses its align
   // panel, and the row would be taken from under the finger.
@@ -232,7 +256,7 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
         {/* A part with a place of its own among the parts cut the same way. The number is where the program really cuts
             it (read from the program that was made); where that is not the place that was asked for – a wish that
             lies inside a contour, numbers shared – the wish is said beside it, in words */}
-        {wish !== undefined ? <OrderBadge wish={wish} place={cutPlace?.n} /> : null}
+        {wish !== undefined ? <OrderBadge wish={wish} place={cutPlace} /> : null}
         <Button
           variant="outline"
           size="icon"
@@ -398,7 +422,7 @@ function ItemRow({ item, n }: { item: CamItem; n: number }) {
       {panel ? <CamTabs item={item} n={n} /> : null}
     </li>
   );
-}
+}, sameRow);
 
 /**
  * The keys of a drawing program, while the drawing workspace is on the
@@ -526,10 +550,10 @@ export function CamCard() {
     (s) => Object.keys(s.tools.find((x) => x.id === settings.toolId)?.cutting ?? {}).length > 0,
   );
   const addLog = useMachine((s) => s.addLog);
-  const lines = useJob((s) => s.lines);
   const fileName = useJob((s) => s.fileName);
   const seriesOpen = useSeries((s) => s.open);
   const ahead = useCam((s) => s.ahead);
+  const pending = useCam((s) => s.programPending);
   const running = useJobUnderWay();
   const canUndo = useCam((s) => s.past.length > 0);
   const canRedo = useCam((s) => s.future.length > 0);
@@ -545,7 +569,8 @@ export function CamCard() {
   // Cutting values change the toolpath on the table at once.
   const set = (patch: Partial<CamSettings>) => {
     cam.setSettings(patch);
-    cam.remake();
+    // (a number of the cutting values is typed digit by digit: the program waits for the last of them)
+    cam.remake({ typing: true });
   };
   const back = () => useUi.getState().leaveCam();
   const names = jobNames(project.name);
@@ -598,7 +623,13 @@ export function CamCard() {
     .sort((a, b) => a - b);
 
   return (
-    <div className="workspace" data-testid="cam-card" ref={root}>
+    <div
+      className="workspace"
+      data-testid="cam-card"
+      // (the program of the last edit is still being made: what the table shows of it is the edit before's)
+      data-program-pending={pending ? '' : undefined}
+      ref={root}
+    >
       <div className="workspace-head cam-workspace-head" ref={pinnedHead}>
         {/* (in a wide sheet the head's row is shared with the bar and the name is cut to its icon – the name stays for
             assistive technology and as the tooltip) */}
@@ -961,8 +992,14 @@ export function CamCard() {
           variant="outline"
           disabled={!made || ahead}
           onClick={() => {
-            if (!both) downloadText(fileName ?? names.single, lines.join('\n'));
-            else for (const side of [both.front, both.back]) downloadText(side.fileName, side.text);
+            // The file is the drawing as it stands: an edit that still waits for its program makes it first
+            cam.flushProgram();
+            const job = useJob.getState();
+            const plan = useFlip.getState().plan;
+            const sides = plan !== null && job.fileName === plan.front.fileName ? plan : null;
+            if (!sides) downloadText(job.fileName ?? names.single, job.lines.join('\n'));
+            else
+              for (const side of [sides.front, sides.back]) downloadText(side.fileName, side.text);
           }}
         >
           {t('cam.download')}

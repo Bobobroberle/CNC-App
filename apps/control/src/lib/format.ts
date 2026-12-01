@@ -28,11 +28,28 @@ export function getLocale(): string {
   return locale;
 }
 
+/**
+ * One `Intl.NumberFormat` per language and set of options, made on first use: `toLocaleString` builds a new one on every
+ * call, which was a quarter of the time a drawing of 200 parts took to draw its list (every row names its measures).
+ * The text is the same – `toLocaleString` is `new Intl.NumberFormat(locale, options).format`.
+ */
+const formats = new Map<string, Intl.NumberFormat>();
+function numberFormat(grouping: boolean, min: number, max: number): Intl.NumberFormat {
+  const key = `${locale}|${grouping ? 1 : 0}|${min}|${max}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      ...(grouping ? {} : { useGrouping: false }),
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+    });
+    formats.set(key, format);
+  }
+  return format;
+}
+
 export function formatNumber(value: number, decimals = 0): string {
-  return value.toLocaleString(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return numberFormat(true, decimals, decimals).format(value);
 }
 
 /**
@@ -40,16 +57,12 @@ export function formatNumber(value: number, decimals = 0): string {
  * `parseNumber` reads "4.600" as 4.6, so a field that shows it that way could not be left alone without changing it.
  */
 export function formatField(value: number, max = 2): string {
-  return value.toLocaleString(locale, {
-    useGrouping: false,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: max,
-  });
+  return numberFormat(false, 0, max).format(value);
 }
 
 /** A number as it was typed: no decimals that are zero ("180", "12,5", "3,2"), at most `max` ("3,33"). */
 export function formatPlain(value: number, max = 2): string {
-  return value.toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: max });
+  return numberFormat(true, 0, max).format(value);
 }
 
 /**

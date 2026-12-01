@@ -7,6 +7,7 @@ import {
   modalPreamble,
   removeToolLengthTable,
   splitAtToolChanges,
+  toolChangeStarts,
 } from '../src';
 
 const real = readFileSync(
@@ -83,5 +84,33 @@ describe('splitAtToolChanges', () => {
     // The second part ends exactly where the full program ends.
     const last = interpret(parts[1]!.text).finalPosition;
     expect(last).toEqual(interpret(repaired).finalPosition);
+  });
+});
+
+describe('toolChangeStarts', () => {
+  const starts = (text: string) => toolChangeStarts(interpret(text).events);
+
+  it('is one part for a job with one tool, whatever the tool changes before the first move say', () => {
+    expect(starts('G0 X1')).toEqual([{ line: 0, tool: undefined }]);
+    expect(starts('T1 M6\nG0 X1\nT1 M6\nG1 X2 F100')).toEqual([{ line: 0, tool: 1 }]);
+    // changes before the first move are no new part: the last of them is the tool the operator mounts
+    expect(starts('T1 M6\nT2 M6\nG0 X1')).toEqual([{ line: 0, tool: 2 }]);
+  });
+
+  it('starts a part at every mid-job change to another tool, at its line', () => {
+    expect(starts('T1 M6\nG0 X1\nT2 M6\nG0 X2\nT2 M6\nG0 X3\nT1 M6\nG0 X4')).toEqual([
+      { line: 0, tool: 1 },
+      { line: 2, tool: 2 },
+      { line: 6, tool: 1 },
+    ]);
+  });
+
+  it('gives the parts splitAtToolChanges cuts, line for line', () => {
+    for (const text of ['G0 X1', 'T1 M6\nG0 X1\nT2 M6\nG0 X1\n', real]) {
+      const parts = splitAtToolChanges(text);
+      expect(toolChangeStarts(interpret(text, { recordLines: true }).events)).toEqual(
+        parts.map((p) => ({ line: p.firstLine, tool: p.tool })),
+      );
+    }
   });
 });

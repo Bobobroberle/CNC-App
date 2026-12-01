@@ -2,6 +2,7 @@ import type { Segment, Vec4 } from '@lowrider/gcode-core';
 import { frameCorners, frameHandles, type Frame } from '../lib/camEdit';
 import { COLOR_IDS, type ColorId } from '../lib/camGroups';
 import type { SnapGuide } from '../lib/camSnap';
+import type { LayerCache } from './layer';
 import { DEPTH_BUCKETS, traceSegment, type Extent, type JobPaths } from './paths';
 
 export interface Viewport {
@@ -117,6 +118,8 @@ export interface Scene {
   drawingMeasure?: MeasureMark | null;
   /** The line a two-sided part is turned over: from x/y to x/y, work XY */
   flipLine?: readonly [number, number, number, number] | null;
+  /** The copies of a raster that is being typed (the panel "Raster" is open): ghosts – dashed, in the selection colour */
+  drawingPreview?: Ghosts | null;
   /** The part of it that is selected for arranging, with the box around it */
   drawingSelected?: {
     outline: Path2D;
@@ -136,8 +139,62 @@ export interface Scene {
   drawingTabs?: readonly TabBar[];
   /** Tabs are being put by hand: every tab of the selected thing carries a grip to take hold of */
   drawingTabsGrip?: boolean;
+  /**
+   * The rest of the drawing – the parts that are not selected – with their tabs, apart from the selected parts' own
+   * (`drawing`, `drawingTabs` …): it stays the same while a finger moves the selection or the view, so `drawTable`
+   * paints it from bitmaps (`TableLayers`) where it is given them, and from the shapes directly where not.
+   */
+  drawingStatic?: DrawingStatic | null;
   /** A part longer than the table, around the section that is the job; top view only */
   sections?: SectionsMark | null;
+}
+
+/**
+ * The copies a raster would make, as the table draws them while its panel is open (`render/ghosts.ts` makes them from the
+ * same plan the button applies): the same shape again at each offset, the original not among them.
+ */
+export interface Ghosts {
+  /** The outline of what is copied – one path, drawn at every offset; null where the copies are drawn as boxes only */
+  outline: Path2D | null;
+  /** The box of one copy (the parts in sight), work XY: what is left out when it lies out of view, and the box drawn */
+  box: Extent;
+  /** Where each copy lies, as the shift from the original, work XY */
+  offsets: readonly { x: number; y: number }[];
+  /** The box of the whole raster – the original and every copy: the view may zoom out and fit to it while it is shown */
+  extent: Extent;
+}
+
+/** What of a set of parts is drawn as lines: each kind in one path (or none where the set has none of it) */
+export interface DrawingShapes {
+  outline: Path2D | null;
+  back: Path2D | null;
+  hidden: Path2D | null;
+  colored: readonly ColoredOutline[];
+}
+
+/**
+ * The parts that are not selected: their shapes and their tabs, each with a number that is the same for as long as
+ * what it was made from is (`render/shapes.ts`) – the key of the bitmap they are painted from.
+ */
+export interface DrawingStatic {
+  shapes: DrawingShapes & { id: number };
+  tabs: { id: number; bars: readonly TabBar[] };
+  /**
+   * Whether drawing it again every frame costs more than moving a bitmap: only then is it painted from bitmaps. A drawing of
+   * a few parts is drawn straight, as before – at 50 parts the picture still held 60 frames a second that way, and the
+   * bitmaps (a quarter of the view more on each side) cost memory and a redraw at every change of the selection.
+   */
+  heavy: boolean;
+}
+
+/**
+ * The bitmaps `drawTable` paints the rest of the drawing from, and whether the view is moving (a bitmap made for another
+ * view is then moved and scaled instead of drawn again).
+ */
+export interface TableLayers {
+  shapes: LayerCache;
+  tabs: LayerCache;
+  moving: boolean;
 }
 
 /** The outline of the parts of one colour: the front, and the back of a two-sided part seen through it */
@@ -332,6 +389,57 @@ export function gridStep(scale: number): number {
   return 10 ** Math.ceil(Math.log10(16 / scale));
 }
 
+/** The largest place the view is taken out to for something that is neither the job nor the table: 1 km (in mm) */
+export const MAX_VIEW_SPAN = 1_000_000;
+
+/**
+ * An extent the view may be fitted to or limited by, or null: all four numbers are finite, none lies beyond
+ * `MAX_VIEW_SPAN` from the work origin – anything else is a number that went wrong (a spacing of twenty digits), not a place,
+ * and the view that followed it would have an origin no picture can be drawn at (or none at all: NaN).
+ */
+export function viewable(e: Extent | null | undefined): Extent | null {
+  if (!e) return null;
+  const sane = (n: number) => Number.isFinite(n) && Math.abs(n) <= MAX_VIEW_SPAN;
+  return sane(e.minU) && sane(e.maxU) && sane(e.minV) && sane(e.maxV) ? e : null;
+}
+
+/**
+ * The most lines (or labels) of one kind a frame draws along one axis. A screen holds about 70 lines 16 px apart, so this
+ * is far above any real view – it is the bound for a view that is not: one taken out to an extent where a float no longer
+ * advances by a step, which a loop that adds the step would never leave (the page, PAUSE and NOT-HALT with it).
+ */
+export const MAX_GRID_LINES = 512;
+
+/**
+ * The lines at the multiples of `step` between `lo` and `hi`, counted rather than added up: the first multiple's number
+ * (`first`, from `from` – floor puts one at or before `lo`, ceil at or after it) and how many follow it, never more than
+ * `MAX_GRID_LINES`. Where more would be drawn the step becomes a whole multiple of itself that makes them fit; where no
+ * line can be told from another – a limit that is no number, a multiple beyond what a float counts exactly – there are
+ * none (null). The line n is at `(first + n) * step`.
+ */
+export function gridRun(
+  lo: number,
+  hi: number,
+  step: number,
+  from: 'floor' | 'ceil' = 'floor',
+): { first: number; count: number; step: number } | null {
+  if (!(step > 0) || !Number.isFinite(step) || !Number.isFinite(lo) || !Number.isFinite(hi)) {
+    return null;
+  }
+  if (hi < lo) return null;
+  let s = step;
+  const lines = (hi - lo) / s;
+  if (!(lines <= MAX_GRID_LINES)) {
+    s *= Math.ceil(lines / MAX_GRID_LINES);
+    if (!Number.isFinite(s)) return null;
+  }
+  const round = from === 'floor' ? Math.floor : Math.ceil;
+  const first = round(lo / s);
+  const last = Math.floor(hi / s);
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) return null;
+  return { first, count: Math.min(MAX_GRID_LINES + 1, Math.max(0, last - first + 1)), step: s };
+}
+
 function drawGrid(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors) {
   const step = gridStep(vp.scale);
   const [u0, v1] = screenToWorld(vp, 0, 0);
@@ -341,13 +449,15 @@ function drawGrid(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors) {
     const s = major ? step * 10 : step;
     ctx.strokeStyle = major ? c.gridMajor : c.grid;
     ctx.beginPath();
-    for (let u = Math.floor(u0 / s) * s; u <= u1; u += s) {
-      const [x] = worldToScreen(vp, u, 0);
+    const across = gridRun(u0, u1, s);
+    for (let n = 0; across && n < across.count; n++) {
+      const [x] = worldToScreen(vp, (across.first + n) * across.step, 0);
       ctx.moveTo(Math.round(x) + 0.5, 0);
       ctx.lineTo(Math.round(x) + 0.5, vp.height);
     }
-    for (let v = Math.floor(v0 / s) * s; v <= v1; v += s) {
-      const [, y] = worldToScreen(vp, 0, v);
+    const up = gridRun(v0, v1, s);
+    for (let n = 0; up && n < up.count; n++) {
+      const [, y] = worldToScreen(vp, 0, (up.first + n) * up.step);
       ctx.moveTo(0, Math.round(y) + 0.5);
       ctx.lineTo(vp.width, Math.round(y) + 0.5);
     }
@@ -373,11 +483,15 @@ function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors) {
   ctx.fillStyle = c.text;
   ctx.font = '12px system-ui, sans-serif';
   const label = (n: number) => String(Number(n.toFixed(3)));
-  for (let u = Math.ceil(u0 / major) * major; u <= u1; u += major) {
+  const across = gridRun(u0, u1, major, 'ceil');
+  for (let n = 0; across && n < across.count; n++) {
+    const u = (across.first + n) * across.step;
     const [x] = worldToScreen(vp, u, 0);
     rimText(ctx, label(u), x + 3, vp.height - 6, c);
   }
-  for (let v = Math.ceil(v0 / major) * major; v <= v1; v += major) {
+  const up = gridRun(v0, v1, major, 'ceil');
+  for (let n = 0; up && n < up.count; n++) {
+    const v = (up.first + n) * up.step;
     const [, y] = worldToScreen(vp, 0, v);
     rimText(ctx, label(v), 4, y - 3, c);
   }
@@ -404,7 +518,7 @@ function depthColor(c: Colors, bucket: number): { color: string; alpha: number }
 }
 
 /** World transform: mm, Y up. */
-function setWorld(ctx: CanvasRenderingContext2D, vp: Viewport) {
+export function setWorld(ctx: CanvasRenderingContext2D, vp: Viewport) {
   ctx.setTransform(
     vp.dpr * vp.scale,
     0,
@@ -471,15 +585,18 @@ export function drawTable(
     | 'drawingColored'
     | 'drawingLetters'
     | 'flipLine'
+    | 'drawingPreview'
     | 'drawingSelected'
     | 'drawingTabs'
     | 'drawingTabsGrip'
+    | 'drawingStatic'
     | 'drawingMarquee'
     | 'drawingGuides'
     | 'sections'
   >,
   c: Colors,
   labels = true,
+  layers?: TableLayers,
 ): void {
   ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
   if (labels) drawScale(ctx, vp, c);
@@ -530,53 +647,31 @@ export function drawTable(
       ctx.stroke();
     }
   }
-  if (scene.drawing) {
-    ctx.strokeStyle = c.tool;
-    ctx.lineWidth = px(1);
-    ctx.stroke(scene.drawing);
+  // The rest of the drawing (the parts that are not selected) from its bitmap, then what of it is the selection's own
+  const statics = scene.drawingStatic;
+  const bitmaps = statics?.heavy ? layers : undefined;
+  // Without a drawing (another place, nothing drawn) the bitmaps are given back. A drawing that goes light – everything is
+  // selected, the rest is nothing – keeps them: they would be made again with the next change of the selection
+  if (layers && !statics) {
+    layers.shapes.release();
+    layers.tabs.release();
   }
-  if (scene.drawingHidden) {
-    // A part the eye has hidden: still seen where it lies, but faint and dashed – it is not cut
-    ctx.strokeStyle = c.axis;
-    ctx.globalAlpha = 0.75;
-    ctx.lineWidth = px(1);
-    ctx.setLineDash([px(2), px(4)]);
-    ctx.stroke(scene.drawingHidden);
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
+  if (statics) {
+    paintStatic(ctx, vp, bitmaps?.shapes, bitmaps?.moving, statics.shapes.id, (g, gvp) =>
+      drawShapes(g, gvp, statics.shapes, c),
+    );
   }
-  for (const g of scene.drawingColored ?? []) {
-    // A colour group: its parts' outline 2 px in its colour, on a rim of the ground (it reads over a photo too). The
-    // selection, drawn after, lies over it; a hidden part is not here – it stays grey and dashed
-    if (!g.front) continue;
-    ctx.setLineDash([]);
-    ctx.strokeStyle = c.bg;
-    ctx.lineWidth = px(5);
-    ctx.stroke(g.front);
-    ctx.strokeStyle = c.groups[g.color];
-    ctx.lineWidth = px(2);
-    ctx.stroke(g.front);
-  }
-  if (scene.drawingBack) {
-    // The back, seen through the part: dashed, like a hidden edge in a drawing.
-    ctx.strokeStyle = c.tool;
-    ctx.lineWidth = px(1);
-    ctx.setLineDash([px(5), px(4)]);
-    ctx.stroke(scene.drawingBack);
-    ctx.setLineDash([]);
-  }
-  for (const g of scene.drawingColored ?? []) {
-    // … and the back of a coloured part keeps its dash, in the colour
-    if (!g.back) continue;
-    ctx.strokeStyle = c.bg;
-    ctx.lineWidth = px(5);
-    ctx.setLineDash([px(5), px(4)]);
-    ctx.stroke(g.back);
-    ctx.strokeStyle = c.groups[g.color];
-    ctx.lineWidth = px(2);
-    ctx.stroke(g.back);
-    ctx.setLineDash([]);
-  }
+  drawShapes(
+    ctx,
+    vp,
+    {
+      outline: scene.drawing ?? null,
+      back: scene.drawingBack ?? null,
+      hidden: scene.drawingHidden ?? null,
+      colored: scene.drawingColored ?? [],
+    },
+    c,
+  );
   if (scene.flipLine) {
     // The flip line: dash-dot, like a centre line.
     const [x1, y1, x2, y2] = scene.flipLine;
@@ -589,6 +684,8 @@ export function drawTable(
     ctx.stroke();
     ctx.setLineDash([]);
   }
+  // The copies a raster would make lie under the selection – the original's line stays the one that reads first
+  if (scene.drawingPreview) drawGhosts(ctx, vp, scene.drawingPreview, c);
   if (scene.drawingSelected) {
     // Selected for arranging: the accent, as for every selection.
     ctx.strokeStyle = c.live;
@@ -603,6 +700,12 @@ export function drawTable(
     ctx.closePath();
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+  // The tabs of the parts that are not selected lie over the selection's line (from their own bitmap), the selection's own over them
+  if (statics && statics.tabs.bars.length > 0) {
+    paintStatic(ctx, vp, bitmaps?.tabs, bitmaps?.moving, statics.tabs.id, (g, gvp) =>
+      drawTabs(g, gvp, statics.tabs.bars, false, c),
+    );
   }
   if (scene.drawingTabs?.length) drawTabs(ctx, vp, scene.drawingTabs, !!scene.drawingTabsGrip, c);
   if (scene.drawingGuides?.length) {
@@ -637,6 +740,176 @@ export function drawTable(
   }
   drawLetters(ctx, vp, scene.drawingLetters, c);
   ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+}
+
+/**
+ * The copies of a raster, dashed in the selection colour: one translate and one stroke of the same path per copy – and none
+ * for a copy that lies wholly out of view – or, where the copies are boxes only, one path of the boxes in view. Nothing is
+ * built per frame but that; leaves `ctx` in the table's world.
+ */
+export function drawGhosts(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  ghosts: Ghosts,
+  c: Colors,
+): void {
+  setWorld(ctx, vp);
+  const px = (n: number) => n / vp.scale;
+  const view = viewRect(vp);
+  const margin = px(3);
+  const { box, outline, offsets } = ghosts;
+  ctx.strokeStyle = c.live;
+  ctx.lineWidth = px(1.25);
+  ctx.setLineDash([px(5), px(4)]);
+  const boxes = outline === null ? new Path2D() : null;
+  let x = 0;
+  let y = 0;
+  for (const o of offsets) {
+    if (!copySeen(box, o, view, margin)) continue;
+    if (boxes) {
+      boxes.rect(box.minU + o.x, box.minV + o.y, box.maxU - box.minU, box.maxV - box.minV);
+    } else {
+      // (moved from the copy before: the transform only ever carries a shift)
+      ctx.translate(o.x - x, o.y - y);
+      x = o.x;
+      y = o.y;
+      ctx.stroke(outline!);
+    }
+  }
+  if (boxes) ctx.stroke(boxes);
+  ctx.setLineDash([]);
+  setWorld(ctx, vp);
+}
+
+/** What of the table is in view: world coordinates, y up */
+export interface ViewRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export function viewRect(vp: Viewport): ViewRect {
+  const [left, top] = screenToWorld(vp, 0, 0);
+  const [right, bottom] = screenToWorld(vp, vp.width, vp.height);
+  return { left, right, top, bottom };
+}
+
+/** Whether a copy of what lies in `box`, shifted by `o`, reaches into the view – with `margin` mm to spare */
+export function copySeen(
+  box: Extent,
+  o: { x: number; y: number },
+  view: ViewRect,
+  margin: number,
+): boolean {
+  return (
+    o.x + box.maxU >= view.left - margin &&
+    o.x + box.minU <= view.right + margin &&
+    o.y + box.maxV >= view.bottom - margin &&
+    o.y + box.minV <= view.top + margin
+  );
+}
+
+/** Whether any copy of the ghosts is in view: a preview that cannot be seen is no preview – the table then goes out to it */
+export function ghostsSeen(ghosts: Ghosts, vp: Viewport): boolean {
+  const view = viewRect(vp);
+  return ghosts.offsets.some((o) => copySeen(ghosts.box, o, view, 0));
+}
+
+/** Whether the whole raster – the original and every copy – lies in view */
+export function ghostsInside(ghosts: Ghosts, vp: Viewport): boolean {
+  const view = viewRect(vp);
+  const { extent } = ghosts;
+  return (
+    extent.minU >= view.left &&
+    extent.maxU <= view.right &&
+    extent.minV >= view.bottom &&
+    extent.maxV <= view.top
+  );
+}
+
+/**
+ * Paints something that stays the same while the view moves: from its bitmap where there is one (`key` says whether what it
+ * is made from is still the same), else straight onto `ctx`. Leaves `ctx` in the table's world, as the drawing code expects.
+ */
+function paintStatic(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  cache: LayerCache | undefined,
+  moving: boolean | undefined,
+  key: number,
+  draw: (ctx: CanvasRenderingContext2D, vp: Viewport) => void,
+): void {
+  if (!cache) {
+    draw(ctx, vp);
+    return;
+  }
+  cache.paint(ctx, vp, String(key), moving === true, draw);
+  setWorld(ctx, vp);
+}
+
+/**
+ * The lines of a set of parts, in the order they lie over each other: the plain outline, the hidden parts (faint and
+ * dashed – they are not cut), each colour group's outline on a rim of the ground and the back of a two-sided part, dashed.
+ * Sets its own line state: it is also drawn on a bitmap of its own, which starts from the defaults.
+ */
+function drawShapes(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  shapes: DrawingShapes,
+  c: Colors,
+): void {
+  const px = (n: number) => n / vp.scale;
+  setWorld(ctx, vp);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  if (shapes.outline) {
+    ctx.strokeStyle = c.tool;
+    ctx.lineWidth = px(1);
+    ctx.stroke(shapes.outline);
+  }
+  if (shapes.hidden) {
+    // A part the eye has hidden: still seen where it lies, but faint and dashed – it is not cut
+    ctx.strokeStyle = c.axis;
+    ctx.globalAlpha = 0.75;
+    ctx.lineWidth = px(1);
+    ctx.setLineDash([px(2), px(4)]);
+    ctx.stroke(shapes.hidden);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+  for (const g of shapes.colored) {
+    // A colour group: its parts' outline 2 px in its colour, on a rim of the ground (it reads over a photo too). The
+    // selection, drawn after, lies over it; a hidden part is not here – it stays grey and dashed
+    if (!g.front) continue;
+    ctx.setLineDash([]);
+    ctx.strokeStyle = c.bg;
+    ctx.lineWidth = px(5);
+    ctx.stroke(g.front);
+    ctx.strokeStyle = c.groups[g.color];
+    ctx.lineWidth = px(2);
+    ctx.stroke(g.front);
+  }
+  if (shapes.back) {
+    // The back, seen through the part: dashed, like a hidden edge in a drawing.
+    ctx.strokeStyle = c.tool;
+    ctx.lineWidth = px(1);
+    ctx.setLineDash([px(5), px(4)]);
+    ctx.stroke(shapes.back);
+    ctx.setLineDash([]);
+  }
+  for (const g of shapes.colored) {
+    // … and the back of a coloured part keeps its dash, in the colour
+    if (!g.back) continue;
+    ctx.strokeStyle = c.bg;
+    ctx.lineWidth = px(5);
+    ctx.setLineDash([px(5), px(4)]);
+    ctx.stroke(g.back);
+    ctx.strokeStyle = c.groups[g.color];
+    ctx.lineWidth = px(2);
+    ctx.stroke(g.back);
+    ctx.setLineDash([]);
+  }
 }
 
 /** A box smaller than this on the screen, CSS px, has no letter: it would hide the part it names */
@@ -688,41 +961,38 @@ function drawTabs(
   c: Colors,
 ) {
   const px = (n: number) => n / vp.scale;
-  const bar = (t: TabBar) => {
-    const path = new Path2D();
-    t.span.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
-    return path;
-  };
-  const ticks = (t: TabBar) => {
-    const path = new Path2D();
-    const reach = px(t.selected ? 9 : 7);
-    [t.span[0]!, t.span[t.span.length - 1]!].forEach((p, i) => {
-      const n = t.ends[i]!;
-      path.moveTo(p.x - n.x * reach, p.y - n.y * reach);
-      path.lineTo(p.x + n.x * reach, p.y + n.y * reach);
-    });
-    return path;
-  };
+  setWorld(ctx, vp);
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  // The selected thing's last, so its tabs lie on top
+  // The selected thing's last, so its tabs lie on top. Each kind is two paths – every bar, every tick – and four strokes:
+  // a stroke per tab was 3 200 strokes and 1 600 paths a frame at 200 parts with four tabs each
   for (const selected of [false, true]) {
+    const bars = new Path2D();
+    const ticks = new Path2D();
+    const reach = px(selected ? 9 : 7);
+    let any = false;
     for (const t of tabs) {
       if (t.selected !== selected) continue;
-      const b = bar(t);
-      const k = ticks(t);
-      ctx.strokeStyle = c.bg;
-      ctx.lineWidth = px(selected ? 9 : 7);
-      ctx.stroke(b);
-      ctx.lineWidth = px(selected ? 6 : 5);
-      ctx.stroke(k);
-      ctx.strokeStyle = selected ? c.live : c.axis;
-      ctx.lineWidth = px(selected ? 6 : 4);
-      ctx.stroke(b);
-      ctx.lineWidth = px(selected ? 3 : 2);
-      ctx.stroke(k);
+      any = true;
+      t.span.forEach((p, i) => (i ? bars.lineTo(p.x, p.y) : bars.moveTo(p.x, p.y)));
+      [t.span[0]!, t.span[t.span.length - 1]!].forEach((p, i) => {
+        const n = t.ends[i]!;
+        ticks.moveTo(p.x - n.x * reach, p.y - n.y * reach);
+        ticks.lineTo(p.x + n.x * reach, p.y + n.y * reach);
+      });
     }
+    if (!any) continue;
+    ctx.strokeStyle = c.bg;
+    ctx.lineWidth = px(selected ? 9 : 7);
+    ctx.stroke(bars);
+    ctx.lineWidth = px(selected ? 6 : 5);
+    ctx.stroke(ticks);
+    ctx.strokeStyle = selected ? c.live : c.axis;
+    ctx.lineWidth = px(selected ? 6 : 4);
+    ctx.stroke(bars);
+    ctx.lineWidth = px(selected ? 3 : 2);
+    ctx.stroke(ticks);
   }
   if (grip) {
     for (const t of tabs) {
@@ -868,6 +1138,19 @@ export function drawJobLayer(
 ): void {
   const { paths } = scene;
   if (!paths) return;
+  drawJobBase(ctx, vp, scene, c);
+  drawDoneChunks(ctx, vp, paths, c, 0, cachedDoneCount(scene) / paths.chunkSize);
+}
+
+/** Every move of the job, by depth – what the cached layer holds whatever has been done of it */
+export function drawJobBase(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  scene: Pick<Scene, 'paths' | 'showRapids'>,
+  c: Colors,
+): void {
+  const { paths } = scene;
+  if (!paths) return;
   setWorld(ctx, vp);
   const px = (n: number) => n / vp.scale;
   // Bevel joins and butt caps are much cheaper than round ones on 50k-move paths.
@@ -888,10 +1171,68 @@ export function drawJobLayer(
     ctx.stroke(path);
   });
   ctx.globalAlpha = 1;
+}
+
+/**
+ * Chunks `from` to `to` (exclusive) of the moves that are done, over the rest. The cached layer gets each full chunk
+ * added when it is done instead of being drawn all again – the layer of a 79 000-move job takes 100 ms, a chunk 0.1.
+ */
+export function drawDoneChunks(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  paths: Pick<JobPaths, 'chunks'>,
+  c: Colors,
+  from: number,
+  to: number,
+): void {
+  if (to <= from) return;
+  setWorld(ctx, vp);
+  ctx.lineJoin = 'bevel';
+  ctx.lineCap = 'butt';
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
   ctx.strokeStyle = c.done;
+  ctx.lineWidth = 2 / vp.scale;
+  for (let i = from; i < to; i++) ctx.stroke(paths.chunks[i]!);
+}
+
+/**
+ * The marker of a tool position on the table: a ring the size of the cutter (never under 4 px – a small cutter stays
+ * findable) with a cross through it, in the world's coordinates; `fill` washes the ring (the simulated tool). The machine's
+ * own marker is painted by the live layer (`render/live.ts`) with this, on a canvas of its own.
+ */
+export function drawToolMark(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  project: (p: Vec4) => [number, number],
+  p: Vec4,
+  toolDiameter: number,
+  color: string,
+  fill: boolean,
+): void {
+  setWorld(ctx, vp);
+  const px = (n: number) => n / vp.scale;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  const [u, v] = project(p);
+  const r = Math.max(toolDiameter / 2, px(4));
+  ctx.beginPath();
+  ctx.arc(u, v, r, 0, Math.PI * 2);
+  if (fill) {
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = color;
   ctx.lineWidth = px(2);
-  const fullChunks = cachedDoneCount(scene) / paths.chunkSize;
-  for (let i = 0; i < fullChunks; i++) ctx.stroke(paths.chunks[i]!);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(u - px(6), v);
+  ctx.lineTo(u + px(6), v);
+  ctx.moveTo(u, v - px(6));
+  ctx.lineTo(u, v + px(6));
+  ctx.stroke();
 }
 
 /** Per-frame overlay: the rest of the done path, the current move and the tools. */
@@ -947,27 +1288,8 @@ export function drawOverlay(
     ctx.stroke(path);
   }
 
-  const drawTool = (p: Vec4, color: string, fill: boolean) => {
-    const [u, v] = paths.project(p);
-    const r = Math.max(scene.toolDiameter / 2, px(4));
-    ctx.beginPath();
-    ctx.arc(u, v, r, 0, Math.PI * 2);
-    if (fill) {
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = px(2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(u - px(6), v);
-    ctx.lineTo(u + px(6), v);
-    ctx.moveTo(u, v - px(6));
-    ctx.lineTo(u, v + px(6));
-    ctx.stroke();
-  };
+  const drawTool = (p: Vec4, color: string, fill: boolean) =>
+    drawToolMark(ctx, vp, paths.project, p, scene.toolDiameter, color, fill);
   // Red as soon as the tool is in the material.
   const toolColor = (p: Vec4, normal: string) => (p.z < scene.surfaceZ - 1e-6 ? c.danger : normal);
   if (scene.tool) drawTool(scene.tool, toolColor(scene.tool, c.tool), true);

@@ -1,6 +1,6 @@
 import { interpret } from './interpreter';
 import { parseProgram, splitLines, type ParsedLine, type Word } from './parser';
-import type { ModalState } from './types';
+import type { ModalState, ProgramEvent } from './types';
 
 /** Writes a parsed line back with the given words, keeping N number and comments. */
 export function formatLine(line: ParsedLine, words: Word[]): string {
@@ -64,6 +64,34 @@ export function modalPreamble(state: ModalState): string {
   ].join(' ');
 }
 
+/** Where a part of a job begins: the first at line 0, then every mid-job change to another tool. */
+export interface PartStart {
+  /** 0-based line */
+  line: number;
+  /** The tool the part is cut with, if the program says (the first part's is the first M6's) */
+  tool: number | undefined;
+}
+
+/**
+ * The parts a job falls into at its tool changes, from the events of its interpretation: a change before the
+ * first move is the tool the operator mounted for the job, a change to the tool that is mounted already splits
+ * nothing, any other starts a new part at its line. One part is a job that needs no splitting.
+ */
+export function toolChangeStarts(events: readonly ProgramEvent[]): PartStart[] {
+  const starts: PartStart[] = [{ line: 0, tool: undefined }];
+  let mounted: number | undefined;
+  for (const e of events) {
+    if (e.kind !== 'toolChange') continue;
+    if (e.segmentIndex > 0 && mounted !== undefined && e.tool !== mounted) {
+      starts.push({ line: e.lineIndex, tool: e.tool });
+    } else if (starts.length === 1) {
+      starts[0]!.tool = e.tool;
+    }
+    mounted = e.tool;
+  }
+  return starts;
+}
+
 /**
  * Splits a job at every tool change after the first move, because FluidNC
  * does not stop at M6. Each later part starts with the modal state at its
@@ -73,17 +101,7 @@ export function splitAtToolChanges(text: string): JobPart[] {
   const parsed = parseProgram(text);
   const raw = splitLines(text);
   const result = interpret(parsed, { recordLines: true });
-  const starts: { line: number; tool: number | undefined }[] = [{ line: 0, tool: undefined }];
-  let mounted: number | undefined;
-  for (const e of result.events) {
-    if (e.kind !== 'toolChange') continue;
-    if (e.segmentIndex > 0 && mounted !== undefined && e.tool !== mounted) {
-      starts.push({ line: e.lineIndex, tool: e.tool });
-    } else if (starts.length === 1) {
-      starts[0]!.tool = e.tool;
-    }
-    mounted = e.tool;
-  }
+  const starts = toolChangeStarts(result.events);
   const trailingNewline = /\r?\n$/.test(text);
   return starts.map((start, k) => {
     const endLine = starts[k + 1]?.line ?? raw.length;

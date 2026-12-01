@@ -1,9 +1,10 @@
 import { analyzeProgram } from '@lowrider/gcode-core';
+import { OVERRIDE_MAX, OVERRIDE_MIN, overrideBytes } from '@lowrider/fluidnc-client';
 import { describe, expect, it } from 'vitest';
 import { operationAt, operationsOf } from '../src/lib/operations';
 import { PREVIEW_BOX, previewPath } from '../src/lib/preview';
 import { pendingWarnings, startWarnings, type StartInput } from '../src/lib/startChecks';
-import { clampOverride, OVERRIDE_RANGE } from '../src/components/Override';
+import { clampOverride, OVERRIDE_RANGE, OVERRIDE_STEP } from '../src/components/Override';
 import { useRun } from '../src/store/run';
 import { sizeOf, validRecent, withZero, ZERO_HISTORY, type UsedZero } from '../src/store/recent';
 import { Simulator } from '../src/sim/simulator';
@@ -133,11 +134,41 @@ describe('what a start asks to confirm (§6.4)', () => {
 });
 
 describe('overrides', () => {
-  it('stay between 50 and 150 %', () => {
-    expect(OVERRIDE_RANGE).toEqual({ min: 50, max: 150 });
-    expect(clampOverride(40)).toBe(50);
-    expect(clampOverride(160)).toBe(150);
+  it('take FluidNC’s own range, 10 to 200 %', () => {
+    expect(OVERRIDE_RANGE).toEqual({ min: 10, max: 200 });
+    expect(clampOverride(5)).toBe(10);
+    expect(clampOverride(-30)).toBe(10);
+    expect(clampOverride(250)).toBe(200);
     expect(clampOverride(99.6)).toBe(100);
+    // the ends themselves, and what a step of 10 from just inside an end asks for: the end, not past it
+    expect(clampOverride(10)).toBe(10);
+    expect(clampOverride(200)).toBe(200);
+    expect(clampOverride(195 + OVERRIDE_STEP)).toBe(200);
+    expect(clampOverride(14 - OVERRIDE_STEP)).toBe(10);
+    // the app's range is the one the client library clamps to: nothing the app asks for is changed on the way
+    expect([OVERRIDE_RANGE.min, OVERRIDE_RANGE.max]).toEqual([OVERRIDE_MIN, OVERRIDE_MAX]);
+  });
+
+  it('reach every percent of the range from wherever they stand – the bytes the app sends bring the simulator exactly there', () => {
+    const sim = new Simulator();
+    const first = { feed: 0x90, spindle: 0x99 } as const;
+    for (const kind of ['feed', 'spindle'] as const) {
+      for (const from of [10, 15, 55, 100, 145, 195, 200]) {
+        for (let to = OVERRIDE_RANGE.min; to <= OVERRIDE_RANGE.max; to++) {
+          sim.overrides[kind] = from;
+          // as `setFeedOverride` / `setSpindleOverride` do: the clamped goal, the bytes from the reported value
+          for (const byte of overrideBytes(kind, from, clampOverride(to))) sim.realtime(byte);
+          expect(sim.overrides[kind], `${kind} ${from} → ${to}`).toBe(to);
+        }
+      }
+      // the reset byte is one tap from either end
+      sim.overrides[kind] = OVERRIDE_RANGE.max;
+      sim.realtime(first[kind]);
+      expect(sim.overrides[kind]).toBe(100);
+      sim.overrides[kind] = OVERRIDE_RANGE.min;
+      sim.realtime(first[kind]);
+      expect(sim.overrides[kind]).toBe(100);
+    }
   });
 
   it('are taken by the simulator: slower feed, reported in the status, back to 100 %', () => {

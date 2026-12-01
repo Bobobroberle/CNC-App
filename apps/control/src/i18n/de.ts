@@ -1769,6 +1769,9 @@ export const de = {
     less: '{label} 10 % weniger',
     more: '{label} 10 % mehr',
     reset: '{label} zurück auf 100 %',
+    atLowest: 'Weniger als {min} % nimmt die Steuerung nicht.',
+    atHighest: 'Mehr als {max} % nimmt die Steuerung nicht.',
+    atHundred: 'Steht schon auf 100 %.',
   },
   macros: {
     title: 'Makros',
@@ -2587,7 +2590,6 @@ export const de = {
       rect: 'Rechteck',
       circle: 'Kreis',
       slot: 'Langloch',
-      grid: 'Lochraster',
       text: 'Text',
       ellipse: 'Ellipse',
       star: 'Stern',
@@ -2718,12 +2720,41 @@ export const de = {
       mirrorYLabel: 'Oben und unten spiegeln',
       duplicate: 'Duplizieren',
       remove: 'Löschen',
-      more: 'Mehrfach anordnen',
       angle: 'Winkel (°)',
+    },
+    // "Raster": Kopien der Auswahl in Spalten und Reihen, mit Vorschau beim Tippen
+    raster: {
+      title: 'Raster',
+      hint: 'Kopien der Auswahl in Spalten und Reihen. Die Auswahl bleibt, wo sie ist, und zählt als erstes Teil. Was du tippst, erscheint sofort als Vorschau auf dem Tisch.',
       columns: 'Spalten',
       rows: 'Reihen',
       gap: 'Abstand (mm)',
-      array: 'Auf {n} Stück vervielfältigen',
+      pitch: 'Rastermaß (mm)',
+      spacing: 'Bedeutung des Maßes',
+      modeGap: 'Abstand',
+      modePitch: 'Rastermaß',
+      gapHint: 'Abstand: der freie Raum zwischen zwei Teilen.',
+      pitchHint: 'Rastermaß: der Abstand von Mitte zu Mitte.',
+      count: '{n} von höchstens {max} Teilen · {c} × {r}',
+      size: 'Ergebnis {w} × {h} mm',
+      single: 'Spalten oder Reihen auf mindestens 2 stellen.',
+      nothing: 'Es ist nichts zum Vervielfältigen gewählt.',
+      badPitch: 'Das Rastermaß muss größer als 0 sein.',
+      over: '{c} × {r} = {n} Teile, höchstens {max}',
+      largeItems:
+        '{n} Teile aus je {each} Konturen ergäben {total} Konturen, höchstens {limit} in einer Zeichnung',
+      largePoints:
+        '{n} Teile mit je {each} Punkten ergäben {total} Punkte, höchstens {limit} in einer Zeichnung',
+      farWide: 'Das Raster wäre {size} mm breit, höchstens {limit} mm',
+      farHigh: 'Das Raster wäre {size} mm hoch, höchstens {limit} mm',
+      beyond: 'über {n}',
+      hidden:
+        'Alle gewählten Teile sind ausgeblendet: Es gibt nichts zu kopieren. Erst einblenden.',
+      overlap: 'Die Teile überlappen sich: Das Rastermaß ist kleiner als das Teil.',
+      boxes: 'Die Vorschau zeigt Rahmen statt Umrisse: Für Umrisse sind es zu viele Linien.',
+      slow: 'Anwenden kann bei so vielen Teilen einen Moment dauern.',
+      apply: 'Anwenden',
+      cancel: 'Abbrechen',
     },
     align: {
       title: 'Ausrichten und verteilen',
@@ -4158,7 +4189,7 @@ export const de = {
       zeroHistory:
         'nullpunkt historie, letzte nullpunkte, nullpunkt wiederherstellen, alter nullpunkt, nullpunkt verlauf, zero history, gemerkter nullpunkt',
       overrides:
-        'override, vorschub ändern, schneller, langsamer, spindel drehzahl ändern, prozent, 100 %, feed override, geschwindigkeit',
+        'override, vorschub ändern, schneller, langsamer, spindel drehzahl ändern, prozent, 100 %, 200 %, 10 %, doppelt so schnell, feed override, geschwindigkeit',
       jobTools:
         'werkzeuge des jobs, werkzeugabgleich, t-nummer, werkzeugliste abgleichen, job tools, welches werkzeug, fräser wählen, bit, endmill, durchmesser, länge messen, werkzeuglänge, messtaster, alternative',
       jogPanel:
@@ -4249,8 +4280,8 @@ export const de = {
         'eckenradius, ecken einzeln, ecke abrunden, abrunden, einzelne ecken, verrunden, rundung, ecken rund, radius je ecke, corner radius, fillet, rounded corners',
       camNest:
         'verschachteln, schachteln, nesting, packen, zuschnitt, rohteil füllen, teile anordnen, platte ausnutzen, verschnitt, optimieren, auf das rohteil legen, platzsparend, pack, nest, plattenaufteilung',
-      shapeGrid:
-        'lochraster, lochreihe, raster, mehrere löcher, bohrbild, grid, pattern, reihe, dübellöcher',
+      camRaster:
+        'raster, lochraster, lochreihe, mehrere löcher, bohrbild, vervielfältigen, vervielfachen, kopien, mehrfach anordnen, spalten, reihen, zeilen, rastermaß, abstand, dübellöcher, matrix, in reihe kopieren, grid, pattern, array',
       shapeText:
         'text, schrift, beschriftung, buchstaben, gravieren, gravur, name, schild, engrave, font, wörter',
       projectOpen:

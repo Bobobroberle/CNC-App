@@ -183,10 +183,10 @@ describe('CAM in the app', () => {
     expect(items()).toHaveLength(4);
     expect(box()).toEqual([140, 40, 160, 80]);
     expect(kinds()).toEqual(['outside', 'drill', 'outside', 'drill']);
-    // 3 × 2 of the copy, 5 mm apart: five more, the selection stays.
+    // 3 × 2 of the copy, 5 mm apart: five more, nothing selected afterwards.
     cam.array(3, 2, 5);
     expect(items()).toHaveLength(4 + 5 * 2);
-    expect(box()).toEqual([140, 40, 160, 80]);
+    expect(useCam.getState().selected).toBeNull();
     cam.select('all');
     expect(box()).toEqual([110, 40, 210, 125]);
     cam.duplicate();

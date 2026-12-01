@@ -1,11 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isFullDemo } from './lib/persist';
+import { browserScheduler } from './lib/programScheduler';
 import { installPressFeedback } from './lib/press';
 import { Root } from './Root';
 import { startNotifications } from './store/notify';
 import { startRecorder } from './store/recorder';
 import { startSensorLink } from './store/sensors';
+import { setProgramScheduler } from './store/cam';
 import { startClamps } from './store/clamps';
 import { startDemo } from './store/demo';
 import { startFind } from './store/find';
@@ -30,6 +32,8 @@ import './styles/index.css';
 applyTheme(useUi.getState().theme);
 
 startPlatform();
+// The program of a large drawing is made after the edit that changed it, not in it
+setProgramScheduler(browserScheduler);
 installPressFeedback();
 startTrackingEngine();
 startRecorder();

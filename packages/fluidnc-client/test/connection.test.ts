@@ -4,6 +4,7 @@ import {
   ConnectError,
   FluidNCConnection,
   Realtime,
+  STATUS_INTERVAL_MS,
   ViewOnlyError,
   type ControllerMessage,
   type MachineStatus,
@@ -193,6 +194,33 @@ describe('sending', () => {
     vi.advanceTimersByTime(400);
     expect(socket.sent.filter((d) => d === '?')).toHaveLength(5);
     c.disconnect();
+  });
+
+  it('asks for the status ten times a second by default – one named constant, nothing else sets the rhythm', async () => {
+    // The app's own timing (the wait for "the next report", the strip scan's report rate, the scan estimates) is counted from
+    // this number: changing it is a decision, not a tweak – this test is where it is written down.
+    expect(STATUS_INTERVAL_MS).toBe(100);
+    const c = new FluidNCConnection({ url: 'ws://jackpot:81', createSocket });
+    const p = c.connect();
+    socket.answer();
+    await p;
+    socket.sent = [];
+    vi.advanceTimersByTime(1000);
+    expect(socket.sent.filter((d) => d === '?')).toHaveLength(10);
+    // …and an explicit interval still wins, 0 switches the poll off
+    c.disconnect();
+    const slow = new FluidNCConnection({
+      url: 'ws://jackpot:81',
+      createSocket,
+      statusIntervalMs: 500,
+    });
+    const q = slow.connect();
+    socket.answer();
+    await q;
+    socket.sent = [];
+    vi.advanceTimersByTime(1000);
+    expect(socket.sent.filter((d) => d === '?')).toHaveLength(2);
+    slow.disconnect();
   });
 
   it('stops everything with an emergency stop', async () => {

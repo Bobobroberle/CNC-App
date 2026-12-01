@@ -35,8 +35,9 @@ export const PROJECT_VERSION = 1;
 export const PROJECT_VERSION_MAX = 2;
 /** Larger is no drawing of a LowRider: refused before it is read */
 export const PROJECT_MAX_BYTES = 20 * 1024 * 1024;
-const MAX_ITEMS = 2000;
-const MAX_POINTS = 400_000;
+/** A project file holds at most this many items and this many points of their contours: more is refused when read */
+export const MAX_ITEMS = 2000;
+export const MAX_POINTS = 400_000;
 /** A name longer than this is no name of a drawing */
 const MAX_NAME = 120;
 /** … and an id longer than this is no id of a tool */

@@ -743,3 +743,28 @@ test("a view of the stage asked for by name shows once on arrival and is not kep
   await expect(page.getByTestId('tool-strip')).toBeVisible();
   await expect(page.getByTestId('stage-3d')).toHaveCount(0);
 });
+
+test('"Raster" – and the words of the hole grid tile it replaced – lead to the panel of the selection, which they unfold', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  const faded = (anchor: string) =>
+    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
+  // Nothing drawn: no part has a panel, the search lands on the card that always is (and the tile is gone from it)
+  await expect(page.getByTestId('cam-add').getByRole('button', { name: 'Lochraster' })).toHaveCount(
+    0,
+  );
+  await find(page, 'lochraster', 'Raster', 'Zeichnen/CAM');
+  await landed(page, 'cam-draw');
+  await faded('cam-draw');
+  // A part selected: the panel itself, unfolded – and with it the ghosts, which show nothing of the program
+  await page.getByTestId('cam-add').getByRole('button', { name: 'Kreis', exact: true }).click();
+  const fold = page.getByRole('button', { name: 'Raster', exact: true });
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await find(page, 'raster', 'Raster', 'Zeichnen/CAM');
+  await landed(page, 'cam-raster');
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-preview', /"count":2/);
+  await faded('cam-raster');
+});
