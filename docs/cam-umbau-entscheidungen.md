@@ -16,6 +16,8 @@ Gesammelt im Gespräch; **gebaut sind bisher Stufe 1** (Punkte 2, 3 und 4 unten)
 
 10. **Werkzeugleiste** links senkrecht auf dem Tablet, unten als Band auf dem Maschinenbildschirm (ok). **Kopf** auf dem Maschinenbildschirm in der CAM einzeilig (dem Betreiber war es egal; Empfehlung übernommen, abweichend von DESIGN.md §4: dort muss die Statusleiste überall gleich sein). **Ein Finger auf leerer Fläche zieht den Rahmen**, mit der Geräte-Einstellung „ein Finger: Rahmen | Ansicht“ als Rückfall (ja). **Gebaut in Stufe 2:** Einstellungen → Maschine → „Ein Finger auf leerer Fläche“ (Rahmen ziehen | Ansicht schieben), je Gerät im Browser, nie synchronisiert, auf jedem Gerät zunächst „Rahmen ziehen“.
 
+11. **Kein Maschinenbildschirm** (Betreiber, 1.12.2026): Den Touchscreen an der Maschine (800 × 600) gibt es nicht; die Angabe kam aus der Annahme in DESIGN.md §1 („Bedienorte“), nicht vom Betreiber. Maßgeblich sind der Windows-Rechner (Maus) und, vielleicht irgendwann, das iPad. Folgen für Stufe 3: kein Entwurf, keine Tests und keine Werkzeugleiste als Band unten für 800 × 600; die Zielgröße ist 44 px (die 48 px für den Maschinenbildschirm entfallen); PAUSE, NOT-HALT, gehaltene Knöpfe und Jog bleiben, wie sie sind, bis das eigens geprüft ist. Der Code für schmale Fenster (das Blatt unter 1024 px) bleibt, weil das iPad hochkant ihn braucht.
+
 ## Gezeichnet, Antwort steht aus
 
 - Panel in der CAM: zu (Eigenschaften und Teile als Schubladen auf Wunsch, 60 % freie Bildfläche am Tablet) oder dauerhaft als Spalte (43 %; die Leiste oben verliert dann Fräser und Duplizieren an die Spalte). Die Zeichnungen stehen in der Layoutseite, Stand 3.
