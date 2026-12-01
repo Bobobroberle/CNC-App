@@ -432,9 +432,7 @@ describe('the islands of a pocket: the other parts of its side, whatever is cut 
     const withIsland = lines(fresh()).find((r) => r.item === pocket)!;
     expect(withIsland.stretches.length).toBeGreaterThan(4);
     cam().setItem(items()[1]!.id, { kind: 'none' });
-    expect(
-      lines(fresh()).find((r) => r.item === pocket)!.stretches.length,
-    ).toBeGreaterThan(4);
+    expect(lines(fresh()).find((r) => r.item === pocket)!.stretches.length).toBeGreaterThan(4);
   });
 
   it('a part that is hidden is no island (the program does not mention it)', () => {
@@ -932,7 +930,9 @@ describe('the back of a two-sided part: made from its mirror, put back where it 
     expect(lines(fresh()).map((r) => r.item)).toEqual([a, b]);
     // (the holes are taken away: only the registration holes make a flip)
     const without = items().filter((i) => i.registration === undefined);
-    const results = fresh().plan(input({ items: without })).results();
+    const results = fresh()
+      .plan(input({ items: without }))
+      .results();
     expect(results.map((r) => r.item)).toEqual([a]);
   });
 });

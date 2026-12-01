@@ -2164,7 +2164,7 @@ add('cam', 'Komfort', [
   [
     'cam-view2',
     'Einpassen lässt Platz für die Ansichtsknöpfe',
-    'Einpassen hält 32 px Rand an den Seiten, 64 px oben und 32 px unten und kennt die Knöpfe nicht: der Streifen der Spalte ist 56 px breit (am Maschinenbildschirm 64 px), der der Reihe 64 px hoch. Eine Zeichnung, die an der Breite hängt, kann also mit den rechten 24–32 px unter der Spalte liegen, und am Maschinenbildschirm liegen die unteren 32 px des Randes unter der Reihe. Gemessen nur für eine Zeichnung von 130 × 110 mm: an vier Fenstergrößen deckt nichts etwas zu (sie endet 126–337 px vom rechten Rand). Denkbar: Einsätze für das Einpassen und den Kasten im Bild (tableBox), nur im CAM – die Entscheidungen nennen sie bei der festen Auswahlleiste.',
+    'Einpassen hält 32 px Rand an den Seiten, oben den Platz der Legende (64 px bei einer und zwei Zeilen, 88 bei drei; seit Stufe 3.1, vorher fest 64) und 32 px unten und kennt die Knöpfe nicht: der Streifen der Spalte ist 56 px breit (am Maschinenbildschirm 64 px), der der Reihe 64 px hoch. Eine Zeichnung, die an der Breite hängt, kann also mit den rechten 24–32 px unter der Spalte liegen, und am Maschinenbildschirm liegen die unteren 32 px des Randes unter der Reihe. Gemessen nur für eine Zeichnung von 130 × 110 mm: an vier Fenstergrößen deckt nichts etwas zu (sie endet 126–337 px vom rechten Rand). Denkbar: Einsätze für das Einpassen und den Kasten im Bild (tableBox), nur im CAM – die Entscheidungen nennen sie bei der festen Auswahlleiste.',
     'klein',
   ],
   [
@@ -2184,18 +2184,114 @@ add('cam', 'Prüfen & Simulieren', [
   [
     'cam-sim5',
     'Ergebnislinie: die Kontur des fertigen Teils mit den Radien des Fräsers',
-    'Der Tisch zeigt die gezeichnete Kontur (Sollmaß) und die Fräsbahn, die der Mittelpunkt des Fräsers fährt (um den Fräserradius versetzt), aber nicht, was am Ende stehen bleibt: Innenecken – beim Außenschnitt die Zahnfüße eines Zahnrads, bei Tasche und Bohrung die Ecken – bekommen den Radius des Fräsers, weil er nicht in die Ecke kommt. Beschlossen (Betreiber, 1.12.2026): als eigene dünne Linie zusätzlich zur gezeichneten Kontur, nicht an ihrer Stelle; Fangen, Messen und Abstände bleiben am Sollmaß; eigene Linienart und Legendeneintrag, nie nur Farbe. Gebaut wird sie in Stufe 3 des CAM-Umbaus (zusammen mit cam-ux32). Gerechnet werden soll sie mit `offsetPolygons` der Bibliothek (runde Ecken wie der Fräser: außen hinaus und zurück, bei Tasche und Bohrung umgekehrt) und muss die Wahl „Ecken“ (rund, Hundeknochen, T-Knochen), die Haltestege und den Fräser je Teil („Werkzeug von Teil n“) beachten; je Teil zwischengespeichert, damit große Zeichnungen flüssig bleiben. Grenze: V-Fräser, Kugel- und Fasenfräser sind in der Bibliothek Zylinder ihres Durchmessers (die Breite hängt dort von der Tiefe ab, nicht modelliert) – dort keine Ergebnislinie oder ein Hinweis. Nicht gebaut, nichts davon gemessen.',
+    'Gebaut in Stufe 3.1 des CAM-Umbaus (Betreiber, 1.12.2026): der Tisch zeigt im CAM zusätzlich zur gezeichneten Kontur (Sollmaß) eine eigene dünne Linie dessen, was der Fräser stehen lässt – nur dort, wo sie von der gezeichneten abweicht (beim Außenschnitt die Zahnfüße eines Zahnrads und jede Kerbe, in die der Fräser nicht passt; bei Bohrung und Tasche die Ecken; bei der Tasche die Inseln mit ihren Kerben), sonst läge sie doppelt auf der Linie. Phantomlinie (langer Strich, zwei Punkte, 1,5 px) in der Farbe der gezeichneten Linie, keine neue Farbe; das Wort in der Legende lautet „Fertige Kontur (Fräser Ø n mm)“, bei mehreren Fräsern „Fertige Kontur (Radius je Fräser)“, und es steht nur, wo eine solche Linie auf dem Bild ist (ein einfaches Rechteck außen hat keine). Gerechnet in `packages/cam/src/result.ts` aus denselben Schleifen, die `toolpaths` fährt (`sideLoops`, `pocketWall`, `islandsIn`, `spursOn`; `cut()` ruft sie mit auf, die Programme der Goldendateien blieben unverändert): außen schließen, innen und Tasche öffnen, mit den Spornen der Wahl „Ecken“ (Hundeknochen, T-Knochen), dem Fräser je Teil und bei zweiseitigen Teilen der Rückseite aus der gespiegelten Kontur, zurückgespiegelt auf den Tisch. Eine Abweichung unter 0,05 mm von der gezeichneten Linie gilt als „auf der Linie“ (das Rauschen der Offsets war höchstens 0,0307 mm gemessen, nachzulesen im Kommentar von `RESULT_ON_LINE` in `result.ts`; `resultNoise.test.ts` hält 0,025 und 0,04); eine Füllung wird darum erst ab etwa 0,06 mm Tiefe gezeigt. Die Linie kann über die gezeichnete Kontur hinausreichen (Hundeknochen 0,29 r, T-Knochen r); Fangen, Messen, Abstände, Rahmen und Einpassen bleiben am Sollmaß (`resultGuard.test.ts` liest die Quellen). Während ein Finger die Auswahl hält, wird nichts gerechnet; viele oder große Teile bekommen ihre Linie in Zeitscheiben nach der Änderung. Nicht modelliert und nicht gebaut: Haltestege (cam-sim9), die Breite einer Gravur (cam-sim7), V-, Kugel- und Fasenfräser, die keinen Strich und kein Wort bekommen (cam-sim8), der genaue Kreis einer Bohrung; auch kein Schalter (cam-sim6). Auf dem Foto eines Brettes liegt im dunklen Thema ein Rand in der Farbe des Tisches unter den hellen Linien (cam-ux40). Zahlen und was ungemessen ist: CLAUDE.md, „The line of the result“. Nicht an einem iPad, in Safari oder mit GPU gesehen; die Linie hat noch kein Bediener gelesen.',
     'gross',
-    { want: true },
+    { want: true, done: true },
+  ],
+  [
+    'cam-sim6',
+    'Schalter „Ergebnislinie zeigen“',
+    'Die Ergebnislinie (cam-sim5) ist an, sobald ein Teil eine hat; einen Schalter gibt es nicht (Entscheidung der Stufe 3.1: keiner, solange die Leiste „Anzeigen“ des Layouts M fehlt). Wer sie nicht sehen will, kann sie nicht abschalten; ihr Legendeneintrag folgt der Linie und ginge mit ihr. Denkbar: ein Schalter unter „Anzeigen“ in der Leiste unten (Layout M, Stufe 3 des CAM-Umbaus), je Gerät gemerkt wie die Hilfen beim Ziehen (`useUi.aids`). Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-sim7',
+    'Ergebnislinie für eine Gravur: die Rille als Band',
+    'Eine Gravur (Art „auf der Linie“) hat keine Ergebnislinie: die Bibliothek rechnet sie nur für geschlossene Konturen der Arten außen, innen und Tasche (`finishKey`). Die Rille ist so breit wie der Fräser (bei Ø 1 mm je 0,5 mm beiderseits der gezeichneten Linie); davon zeigt der Tisch nichts, und die Legende nennt dazu nichts. Denkbar: das Band als zwei Linien beiderseits der gezeichneten oder als Fläche, die Rundung am Ende einer offenen Linie eingeschlossen. Nicht gebaut, nichts davon gemessen.',
+    'klein',
+  ],
+  [
+    'cam-sim8',
+    'Ergebnislinie für V-, Kugel- und Fasenfräser',
+    'Für einen V-, Kugel- oder Fasenfräser (und einen Messtaster als Fräser eines Teils) zeigt der Tisch keine Ergebnislinie und die Legende kein Wort dafür: die Bibliothek kennt jeden Fräser als Zylinder seines Durchmessers (`flatCutter` in `lib/camResult.ts`, im Code gelesen und in `camResult.test.ts` gehalten). Was ein V-Fräser an einer Ecke stehen lässt, hängt von der Tiefe ab – eine Linie müsste mit der Tiefe wandern; wie sie aussehen soll, ist nicht entschieden (V-Schnitzen: cam-path7). Nicht gebaut, nichts davon gemessen.',
+    'forschung',
+  ],
+  [
+    'cam-sim9',
+    'Haltestege in der Ergebnislinie',
+    'Die Ergebnislinie zeigt das Teil so, wie es ist, wenn die Stege abgetrennt sind: an einem Steg bleibt Material über die Breite des Steges, und der Fräser hebt über Breite plus Durchmesser ab; die Linie sagt dort nichts, nur der Balken zeigt den Steg. (Das Aufmaß der Schlichtbahn gehört nicht dazu: die letzte Bahn läuft auf dem Radius, das fertige Teil kennt es nicht.) Die ältere Fassung von cam-sim5 verlangte, dass die Linie die Haltestege beachtet: nicht gebaut. Denkbar: die Linie am Steg unterbrechen oder den Steg im Wort der Karte nennen.',
+    'klein',
+  ],
+  [
+    'cam-sim10',
+    'Ergebnislinie für ein Programm, das als Datei geöffnet wurde',
+    'Die Ergebnislinie wird aus der Zeichnung gerechnet – aus denselben Fräsern, Arten und Ecken, die `generate()` liest –, nicht aus dem Programm, das auf dem Tisch liegt. Ein G-Code, der als Datei geöffnet wurde, hat daher keine Ergebnislinie (es gibt keine Zeichnung dazu), und solange die Zeichnung dem Programm voraus ist (`ahead`, etwa unter einem laufenden Auftrag), zeigt die Linie die Zeichnung (im Code gelesen, nicht ausprobiert). Denkbar: sie aus den Bewegungen des Programms nachrechnen, wie es eine Abtragssimulation täte (cam-sim1). Nicht gebaut.',
+    'gross',
+  ],
+  [
+    'cam-sim11',
+    'Ergebnislinie: Zwischenspeicher im Rahmen der Quelle',
+    'Die Linien werden je Kontur zwischengespeichert (`ResultCache`, an der Kontur des Teils in einer WeakMap); ein Teil, das verschoben, gedreht oder skaliert wird, hat neue Konturen, seine Linie wird neu gerechnet – während der Finger es hält gar nicht, erst beim Loslassen. Verschieben, Drehen und Spiegeln erhalten Längen, die Linie des bewegten Teils ist also die bewegte Linie des alten; ein Zwischenspeicher im Rahmen der Quelle (die Kontur vor der Platzierung und der Radius des Fräsers) könnte sie wiederfinden, ohne zu rechnen, und beim gleichmäßigen Skalieren mit dem Radius durch den Faktor; beim ungleichmäßigen Skalieren gilt das nicht. Gedacht (aus der Geometrie, nicht an der App geprüft), nicht gebaut und nicht gemessen.',
+    'forschung',
+  ],
+  [
+    'cam-sim12',
+    'Ergebnislinie: eine Kontur von 5000 Punkten mit Spitzen blockiert Sekunden',
+    'Eine einzelne Kontur rechnet die Bibliothek in einem Stück, ohne Unterbrechung: bei kurzen Kanten (ein Kreis aus Strecken, ein nachgezeichnetes Bild) mit 5000 Punkten 0,24–0,4 s, bei einem Stern aus 5000 Punkten mit 2500 dünnen Spitzen 3,4 s mit einem Fräser von 3 mm und 6,1 s mit 8 mm (Node, eine Maschine, nur Rechnen; der Prüfer fand 3,1 und 6,2 s). Davon ist der Offset der Schleifen, den das Programm genauso macht, 2,8 und 5,7 s: die Linie ist nie der langsame Teil einer solchen Änderung, aber der Hauptthread ist im Zeitgeber so blockiert wie im Programm. Die Zeitscheibe von 8 ms kann ein Stück nicht abbrechen; `RESULT_INLINE_POINTS` (150) hält große Teile nur aus dem Zeichnen der Änderung heraus, nicht vom Hauptthread. Die Grenze `RESULT_MAX_POINTS` zählt Punkte, nicht Arbeit; die Grenzen für große Fräser (`RESULT_MAX_WORK`, `RESULT_MAX_WALKED`) sind in Node gemessen, nicht im Browser. Denkbar: die Rechnung in einen Worker oder in Scheiben des Offsets. Nicht gebaut.',
+    'forschung',
+  ],
+  [
+    'cam-sim13',
+    'Ergebnislinie: die Auswahl bei 600 schweren Teilen',
+    'Bei 600 Zahnrädern, außen geschnitten, kostet ein Tipp auf eine Zeile der Liste mit der Ergebnislinie mehr als ohne sie, und die beiden Messungen widersprechen sich im längsten Block. Umsetzer (Desktop, im Demo, Chromium ohne GPU, 5 Tipps × 2 Läufe, längster Block / Gesamtzeit): mit Linie 123 / 223 ms, ganz ohne 133 / 153 ms – danach trug die Linie nichts zum längsten Block bei. Unabhängiger Nachlauf (Desktop, 5 Tipps × 2 Läufe abwechselnd), ohne Foto: mit Linie 183 ms und 288–297 ms, ohne 115 ms und 187–200 ms, also etwa +65 ms längster Block und +95 ms insgesamt; mit dem Foto des Demos (Rand an) 153–173 / 257–311 ms gegen 101–144 / 159–208 ms. Der Rand auf dem Foto (dunkles Thema) kostete im Lauf des Umsetzers zusätzlich etwa +35 ms längster Block und +66 ms insgesamt (158 / 289 ms). Ein Wechsel der Auswahl zeichnet beide Bitmaps des Restes neu, die Linie ist rund 65 000 Punkte davon. Nicht weiter gesenkt; eine GPU und ein iPad nicht gemessen.',
+    'forschung',
   ],
 ]);
 add('cam', 'Komfort', [
   [
     'cam-ux32',
     'Legende des Tisches in der CAM: Zeichnung und Auswahl',
-    'Die Legende am Tisch (`TableView`, `.legend`) nennt nur die Farben der Fräsbahn des geladenen Programms (Eilgang, über Z0, im Material, gefahren, aktuell) und ist ohne Programm bis auf das Rastermaß leer. Die gezeichnete Linie (in der Textfarbe, im dunklen Thema weiß, ausgeblendet grau gestrichelt) und die Auswahl (violett, `--stage-select`) stehen nicht darin; aufgefallen am Zahnrad mit dem Fräser T1 (Betreiber, 1.12.2026). Beschlossen: Einträge „Zeichnung“ und „gewählt“ in der Legende der CAM, jeweils mit Linienart und Wort, nicht nur Farbe, auch ohne Programm; kommt in Stufe 3 mit der Ergebnislinie (cam-sim5), die ihren Eintrag dort bekommt. Nicht gebaut.',
+    'Gebaut in Stufe 3.1 (Betreiber, 1.12.2026, nach dem Zahnrad mit dem Fräser T1): die Legende am Tisch (`StageLegend`, was sie nennt: `lib/legend.ts`) nennt im CAM, sobald ein Teil zu sehen ist, die gezeichnete Linie („Zeichnung“) und die Auswahl („ausgewählt“, violett), auch ohne Programm; dazu nur, wo es sie gibt: ausgeblendete Teile (gepunktet), die Rückseite (gestrichelt, in der Farbe der Gruppe, wenn alle Rückteile dieselbe haben), die Farbgruppen (ein Eintrag, je Farbe Muster und Buchstabe) und die Fertige Kontur (cam-sim5). „ausgewählt“ steht, sobald ein Teil zu sehen ist, nicht erst bei einer Auswahl: ein Tipp ändert keinen Eintrag, damit der Doppeltipp vor und nach dem ersten Tipp dasselbe einpasst (gewollt). Mit einem Programm folgen Eilgang, über Z0 und im Material; „gefahren“ und „aktuell“ im CAM nur, solange der Fortschritt eines Auftrags auf dem Bild ist (sonst malt nichts diese Farben). Job, Einrichten und Fräsen behalten ihre Legende: auf einer privaten Fassung gleiche Einträge, Texte und Zeilen wie vor der Stufe, nur die Schrift ist 14 statt 13 px (DESIGN.md §7; Breite am Desktop 540 → 567 px, am Tablet 480 → 480). Das Muster ist die Linienart der Zeichnung, nie nur die Farbe; Muster dünner Linien sind 2 px hoch, Auswahl und Fräsbahn 3 px; die Farben von Zeichnung, Auswahl, ausgeblendet und der vier Farbgruppen haben ≥ 4,5:1 auf Karte und Tischgrund (`theme.test.ts`; die fünf Farben der Fräsbahn hält der Test nicht, `--stage-rapid` ist mit Absicht ein helles Grau). Das Kästchen nimmt keinen Zeiger: ein Satz im `title` war für niemanden zu erreichen und ist weg, das Wort sagt alles. Der Platz oben, den das Einpassen für den Kasten frei hält: 64 px bei einer und bei zwei Zeilen wie immer, bei drei der Kasten selbst (88 px); eine Ansicht, die der Bediener nicht bewegt hat, wird nach einer Änderung neu eingepasst, wenn ein Teil unter den Kasten reicht (cam-ux39). Gemessen auf einer privaten Fassung (Chromium ohne GPU), Kasten Breite × Höhe und Anteil am Bild: Tablet 1138 (Bild 716 × 504) – ein Teil mit Programm 1 Zeile 601 × 29 (4,8 %), ein Zahnrad mit Fertiger Kontur 2 Zeilen 636 × 52 (9,2 %), alles zugleich 3 Zeilen 636 × 75 (13,2 %); Desktop 1280 (822 × 505) – 4,2 % / 9,3 % / 9,3 % (alles zugleich: 2 Zeilen 742 × 52); iPad hochkant mit Zahnrad und allem zugleich 2 Zeilen, 706 × 52 (Projekt tablet) und 714 × 52 (Projekt desktop), der Alltagszustand dort nicht gemessen. Vor der Stufe waren es am Tablet 532 × 28 (4,1 %, aus einem Bericht, nicht nachgemessen). Nicht gebaut: die übrigen Linien des Tisches (cam-ux33), die Legende in „Anzeigen“ (die Komponente kann schon als Liste ohne Kasten, aber es gibt keinen Ort dafür), die drei Zeilen am Tablet (cam-ux36).',
     'klein',
-    { want: true },
+    { want: true, done: true },
+  ],
+  [
+    'cam-ux33',
+    'Legende: die übrigen Linien des Tisches benennen',
+    'Die Legende der Stufe 3.1 benennt die Linie der Zeichnung, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen und die Fertige Kontur. Unbenannt bleibt, was `drawTable` sonst strichelt oder zieht (im Code gelesen, nicht am Bildschirm abgezählt, und nicht alles davon steht an jedem Ort): die Haltestege, die Wendelinie, die Passmarken einer Zweiseitenarbeit, das Rohteil, der Arbeitsbereich, die Abschnitte, die Geister eines Rasters, die Fanglinien, die Abstandsmaße, die Messlinie, der Rahmen und die Griffe des gewählten Teils. Zwei sehen aus wie benannte: die Haltestege sind im dunklen Thema genau #9aa0a6, die Farbe des Legendenmusters „über Z0“ (`--stage-air`), im hellen `--stage-muted`; die Wendelinie ist ein weißer Strich-Punkt in der Textfarbe, aus der Familie der Phantomlinie der Fertigen Kontur (am Pixel gemessen vom Prüfer). Vorschlag: Einträge „Haltesteg“, „Wendelinie“ und „Passmarke“ mit eigenen Mustern, oder den Stegen eine Farbe, die kein Fräsbahn-Muster trägt. Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-ux34',
+    'Die Griffe des gewählten Teils decken Ecken der Ergebnislinie',
+    'Die Griffe des gewählten Teils (10 px mit 2 px Rand) liegen mit Absicht über allem (`drawHandles` zuletzt) und decken die Mitte der Eckbögen der Ergebnislinie, wo ein Bogen klein auf dem Bild ist. Gemessen vom Prüfer auf einer privaten Fassung (Desktop, Chromium, Fräser 6 mm, Innenschnitt eines Rechtecks): 40 × 30 mm bei 12,5 px/mm 0 % verdeckt; 120 × 80 mm bei 4,7 px/mm 22 % je Bogen beim Einpassen, 0 % nach einem Druck auf +; 300 × 200 mm bei 1,88 px/mm 100 % beim Einpassen (62 % nach einem Schritt, 29 % nach zweien, 3 % nach dreien). Wer ein Teil in einer großen Zeichnung wählt, um seine Radien zu sehen, sieht sie erst nach dem Hineinzoomen. Nicht gebaut; denkbar: die Linie über die Griffe zeichnen oder Griffe auf einem Stück der Linie ausblenden.',
+    'klein',
+  ],
+  [
+    'cam-ux35',
+    'Kurze Stücke der Ergebnislinie verlieren das Muster',
+    'Jedes Stück der Ergebnislinie fängt sein Muster neu an (ein `moveTo` je Stück; Phantomlinie: 10 px Strich, dann Punkte): ein Stück unter etwa 14,5 px ist ein einziger Strich. Beim Zahnrad mit dem Fräser 3 mm sind es 32 Stücke von je 1,93–1,97 mm (62,2 mm zusammen), am Tablet beim Einpassen bei etwa 5,5 px/mm also etwa 11 px: ein ungebrochener Splitter am Zahnfuß, kein Strich-Punkt-Bogen; bei 8 px/mm zeigen sich Strich und erster Punkt, bei 12 px/mm das ganze Muster; mit einem Fräser von 6 mm (3,76 mm je Stück) Strich und ein bis zwei Punkte. Das Muster der Legende passt dort zu nichts auf dem Bild. Gemessen vom Prüfer an den echten Stücken der Bibliothek, gezeichnet in einem eigenen Canvas mit derselben Strichelung, nicht in der gebauten App; die Aufnahmen der App (dunkles Thema) zeigen weiße Splitter. Nicht gebaut; denkbar: das Muster mit dem Stück skalieren oder Stücke unter etwa 12 px als durchgezogene Linie von 2 px.',
+    'klein',
+  ],
+  [
+    'cam-ux36',
+    'Legende am Tablet: drei Zeilen, das Rastermaß allein in einer Zeile',
+    'Am Tablet (Bild 716 px breit) hat die Legende mit allem zugleich an – ein Zahnrad mit Fertiger Kontur, Farbgruppen, ein ausgeblendetes Teil, die Rückseite – drei Zeilen: Kasten 636 × 75 px = 13,2 % des Bildes (private Fassung, Chromium ohne GPU); am Desktop und am hochkanten iPad sind es zwei Zeilen (9,3 %). Das Rastermaß steht am Desktop allein in der zweiten Zeile. Das Rastermaß unten im Bild zu zeigen hieße, seine Zeile aus dem Kasten zu nehmen, in dem der Tisch sie beschreibt (`gridRef`; die Zeile bleibt in jedem Zustand dieselbe). Denkbar: das Rastermaß unten, oder die Legende in „Anzeigen“ (cam-ux32). Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-ux37',
+    'Die Achsenbeschriftung „100“ liegt halb unter dem Kasten der Legende',
+    'Die Beschriftung der 100-mm-Linie des Rasters (`drawScale` in `render/draw.ts`) liegt bei einem eingepassten Zahnrad (4,07 px/mm) bei etwa y = 57–59 px, also halb unter dem Kasten der zweizeiligen Legende (er reicht bis 60 px): in allen vier Aufnahmen des Zahnrads sieht man nur noch „1“; vor der Stufe lag sie frei (Bildschirmfotos privater Fassungen von Umsetzer und Prüfer, am Pixel nicht ausgemessen). Denkbar: `drawScale` lässt eine Beschriftung aus oder verschiebt sie, deren Kasten den der Legende trifft. Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-ux38',
+    'Die Muster der Legende sind den Linien nur nahe',
+    'Das Bild zeichnet die gezeichnete Linie 1 px und die Fertige Kontur 1,5 px; das Muster in der Legende ist 2 px hoch (gemessen: Zeichnung 2, ausgewählt 3, Fertige Kontur 2, Fräsbahn 3). Das Muster der Phantomlinie hat dieselbe Folge Strich-Punkt-Punkt, aber in etwa zwei Dritteln der Größe, damit eine Periode in die 16 px passt. Ein Muster von 1 px wäre auf 16 px Breite am Rand des Lesbaren; nicht ausprobiert. Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-ux39',
+    'Einpassen nach einer Änderung: die Ansicht weicht dem Kasten der Legende',
+    'Seit Stufe 3.1 bleibt eine Ansicht, die der Bediener nicht bewegt hat, nach einer Änderung nur dann, wenn kein Teil des Auftrags unter dem Kasten der Legende liegt (`inView` mit dem Kasten, `lib/viewFit.ts`); sonst wird neu eingepasst, wo der Stand vor der Stufe (`25e5f4e`) die Ansicht ließ. Eine Ansicht, die der Bediener bewegt hat (Hand, Zoom, Rad), bleibt, auch unter dem Kasten. Gemessen auf einer privaten Fassung: ein Zug von 50 px, der die Fräsbahn eines Teils unter den einzeiligen Kasten legt, passt beim Loslassen neu ein (Maßstab am Tablet 3,449 → 3,131, −9 %: Umsetzer und Prüfer; Oberkante des Teils von 36,4 auf 76,5 px: der Umsetzer; vorher blieb die Ansicht); am iPad (1180 × 820) nach dem Zeichnen von drei Platten 4,0116 → 4,3644 (= Einpassen): der Prüfer. Grund: nach oben gezeichnete Teile endeten am Tablet 10,6 und 54 px unter der Oberkante, unter dem zweizeiligen Kasten, der bis 60 px reicht (mit der Regel 71,2 und 70,3 px). Das ist ein sichtbarer Sprung gegenüber vorher und eine Entscheidung des Betreibers, die aussteht; zurückzunehmen mit einer Zeile (`legendClear()` in der Bedingung `steady` von `TableView` durch `null` ersetzen). Nicht getestet: eine Legende, die eine dritte Zeile bekommt, ohne dass das Programm neu gemacht wird (die erste Farbgruppe am Tablet) – bis zur nächsten Änderung nicht neu eingepasst; der Prüfer konnte es in einem Versuch (Zahnrad und Platte) nicht herstellen.',
+    'klein',
+  ],
+  [
+    'cam-ux40',
+    'Ergebnislinie und Foto: im hellen Thema kein Rand',
+    'Auf dem Foto eines Brettes bekommen die hellen Linien des dunklen Themas einen Rand in der Farbe des Tisches (`RIM`, 1,5 px, nur mit Foto), damit sie über dem Holz lesbar sind: die Linie gegen das Holz 1,03–1,05 : 1 vorher, danach (Umsetzer, Bildpunkte des Demo-Fotos, DPR 1) der Rand gegen helles Holz 8,9 : 1 und die Linie gegen den Rand 13,7 : 1, bei dunklerem Holz 6,4 : 1 und 4,7 : 1; der Prüfer am Tablet (DPR 2,25) 11,6 : 1 und 14,6 : 1. Das helle Thema hat keinen Rand, mit Absicht: ein heller Rand dünnte die dunkle Linie von 1 px bei einem Gerätepixel je px gegen mittleres Holz von 3,2 auf 2,2 : 1 aus. Dort bleibt die dunkle Linie über dem dunklen Loch des Brettes (Leuchtdichte 0,01) schwach. Nicht gemessen: DPR 2 für die endgültige Fassung mit 1,5 px und Fasen, Zoomen und Schieben bei sehr vielen Teilen mit Foto, das Foto eines anderen Brettes. Nicht gebaut.',
+    'klein',
   ],
 ]);
 add('cam', 'Umbau des CAM-Panels: nicht gebaut', [

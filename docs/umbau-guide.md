@@ -213,7 +213,7 @@ Die fünf Schritte lesen ihren Zustand aus der **einen** Startklar-Liste (`lib/r
   Betreiber nicht bestätigt**; lehnt er sie ab, ist hier zuerst eine Beschriftung nachzuziehen (die Hinweiszeile und der Schalter „Beschriftungen zeigen“ der Entscheidung
   sind noch nicht gebaut). Der Name steht als Beschriftung für Screenreader und als `title` – sichtbar nur beim Hovern am Rechner, am Touchscreen nennt nichts die Knöpfe sichtbar, was auch §8 „Keine Information nur per Hover“ verletzt (Merkliste `cam-view4`). Die Bühne fragt dafür `place === CAM` und nicht `shellParts` (der Test
   `test/shell.test.ts` hält dieses Objekt, die Stufe 3 formt es um).
-- **Einpassen reserviert keinen Platz für die Ansichtsknöpfe.** `render/draw.ts` `fitViewport` lässt 32 px an den Seiten, 64 px oben und 32 px unten; der Streifen der
+- **Einpassen reserviert keinen Platz für die Ansichtsknöpfe.** `render/draw.ts` `fitViewport` lässt 32 px an den Seiten, oben den Platz der Legende (64 px bei einer und zwei Zeilen, bei drei der Kasten selbst: 88 px – seit Stufe 3.1, vorher fest 64) und 32 px unten; der Streifen der
   Spalte ist 56 px breit (64 px am Maschinenbildschirm), der der Reihe 64 px hoch. Eine Zeichnung, die an der Breite hängt, kann mit ihrem rechten Rand 24–32 px unter der
   Spalte liegen, und am Maschinenbildschirm liegen die unteren 32 px des Randes unter der Reihe. Gemessen ist das für **eine** Zeichnung von 130 × 110 mm: an den vier
   Fenstergrößen (1280 × 720, 1138 × 712, 820 × 1180, 800 × 600) deckt nichts etwas zu (die Zeichnung endet 126–337 px vom rechten Rand). Der Ort dafür sind die Einsätze
@@ -223,6 +223,11 @@ Die fünf Schritte lesen ihren Zustand aus der **einen** Startklar-Liste (`lib/r
   Hinweise entfallen; unter der Reihe der Betriebsarten steht immer ein Satz zum Rahmen (`FrameHint`). Am Touchscreen gibt es danach keinen Tipp, der ein einzelnes Teil
   zur Auswahl hinzufügt (Häkchen der Liste, „Alles auswählen“, „Auswahl umkehren“ bleiben; Merkliste `cam-sel16`). Das Gesetz „Gesten sind nie die einzige
   Bedienmöglichkeit“ (§8) bleibt erfüllt: Zoomen, Schieben und Einpassen haben die Knöpfe, der Rahmen die Häkchen der Liste.
+- **Die Legende des Tisches und die Fertige Kontur** (Stufe 3.1 des CAM-Umbaus, DESIGN.md §5 „die Linien des Tisches“ und §7 „Linien auf dem Tisch“, Merkliste `cam-ux32`, `cam-sim5`): im CAM nennt die Legende die gezeichnete Linie, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen und die
+  Fertige Kontur – das Teil, wie der Fräser es stehen lässt, als dünne Phantomlinie zusätzlich zur gezeichneten und nur dort, wo sie abweicht –, mit einem Programm die Farben der Fräsbahn. Job, Einrichten und Fräsen haben die Legende von früher (die Schrift ist dort jetzt 14 statt 13 px, wie DESIGN.md §7 sie verlangt).
+  Das Kästchen nimmt keinen Zeiger und trägt kein `title`: §8 „Keine Information nur per Hover“ ist dort erfüllt. **Offen:** Haltestege, Wendelinie, Passmarken und die übrigen
+  Linien des Tisches sind gezeichnet und nicht benannt (`cam-ux33`), zwei davon sehen aus wie benannte. Eine Ansicht, die der Bediener nicht bewegt hat, wird nach einer Änderung neu eingepasst, wenn ein Teil unter den Kasten der Legende reicht – eine sichtbare Änderung gegenüber dem Stand davor, die der
+  Betreiber nicht entschieden hat (`cam-ux39`, mit den gemessenen Fällen und der einen Zeile, die sie zurücknimmt, in `docs/cam-umbau-entscheidungen.md`).
 
 ## Etappe 12 (erledigt): die fünf Schritte im Einzelnen
 

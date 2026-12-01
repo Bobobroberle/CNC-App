@@ -11,6 +11,7 @@
 >
 > Das CAM wird in Stufen zu einer CAD-artigen Bedienung umgebaut (`docs/cam-umbau-entscheidungen.md`). **Stufe 2 „Gesten“ des CAM-Umbaus ist gebaut:** §4, §5, §7 und §8 sagen, was sich
 > am Tisch des CAM ändert (Rahmen statt der Schalter „Mehrfach“ und „Rahmen“, vier feste Ansichtsknöpfe). Das Layout (Symbolspalte, feste Leiste, Zielgrößen 44/48 px) ist Stufe 3 des CAM-Umbaus und noch nicht hier.
+> **Stufe 3.1 des CAM-Umbaus (die Legende des Tisches und die Ergebnislinie „Fertige Kontur“) ist gebaut:** §5 und §7 („Linien auf dem Tisch“) sagen es.
 
 ---
 
@@ -148,6 +149,8 @@ Die klassischen Rollen (Bediener, Einrichter, Service, Admin) sind hier **Aufgab
 
 **Zeichnen/CAM – der Tisch** – Ein Tipp wählt aus. Ein Zug von etwas, das kein gewähltes Teil und kein Griff ist (leere Fläche, das Innere einer Form, die Linie eines nicht gewählten Teils), zieht einen **Rahmen**: beim Ziehen zeigt der Tisch, welche Teile er beim Loslassen nähme, und ihre Zahl; beim Loslassen ersetzt er die Auswahl (Umschalt/Strg am Rechner: er fügt hinzu). Ein Druck wählt nichts – erst tippen, dann ziehen: nur ein gewähltes Teil oder ein Griff lässt sich fassen, und alles Gewählte wandert zusammen. Die Ansicht bewegen zwei Finger, das Mausrad, die mittlere Maustaste und **vier feste Knöpfe über dem Bild: Hand** (ein Finger schiebt die Ansicht, ein Tipp wählt weiter aus), **Vergrößern, Verkleinern, Einpassen**; ein Doppeltipp passt ein. Die Leertaste ist PAUSE und schiebt nichts. Wer den Rahmen am Finger nicht will, stellt je Gerät um: Einstellungen → Maschine → „Ein Finger auf leerer Fläche“ (Rahmen ziehen | Ansicht schieben). Am Touchscreen gibt es keinen Tipp, der ein einzelnes Teil zur Auswahl hinzufügt – dafür die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“. Messen und „Stege setzen“ haben ihre eigenen Regeln (dort zieht ein Finger keinen Rahmen, sondern schiebt die Ansicht).
 
+**Zeichnen/CAM – die Linien des Tisches** – Die Legende links oben auf dem Bild nennt, was dort eine Linie ist und ein Wort braucht (Muster, Dicke und Farbe: §7, „Linien auf dem Tisch“): die gezeichnete Linie, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen, die Fertige Kontur – und mit einem Programm die Farben der Fräsbahn. Die **Fertige Kontur** ist das Teil, wie der Fräser es stehen lässt (an Innenecken mit dem Radius des Fräsers); sie liegt als eigene dünne Linie **zusätzlich** zur gezeichneten und nur dort, wo sie von ihr abweicht – ein einfaches Rechteck außen hat keine, und dann steht auch kein Wort dafür in der Legende. Fangen, Messen, Abstände, Rahmen und Einpassen bleiben am gezeichneten Maß; die Fertige Kontur kennt keine Stege, keine Gravurbreite und keinen V-, Kugel- oder Fasenfräser. Die Legende nimmt keinen Zeiger: was ein Eintrag sagt, steht in seinem Wort. Eine Ansicht, die der Bediener nicht bewegt hat, wird nach einer Änderung neu eingepasst, wenn ein Teil unter den Kasten der Legende reicht (der Betreiber hat das nicht entschieden: es ist eine sichtbare Änderung gegenüber vorher).
+
 **② Werkzeuge** – Job-Werkzeuge in Reihenfolge: Typ-Icon, Ø, Schneidenlänge, Status ✓/⚠/✕. Bei Abweichung Alternativvorschlag mit einem Tap übernehmen. „Länge messen“ direkt in der Zeile. Ein als Messtaster markiertes Werkzeug **sperrt den Spindelstart** sichtbar.
 
 **③ Einrichten** – Live-Kamerabild mit maßstäblich überlagerter Bahnkontur und Fadenkreuz. Nullpunkt: Punkt im Bild antippen → Ziel wird angezeigt → „Hinfahren“ → Feinkorrektur per Jog oder Numpad. Antast-Assistenten als Kacheln (Ecke XY, Mitte Bohrung, Z-Oberfläche, Winkel ausrichten, Drehachse Mitte); jeder zeigt Skizze und Bewegungsrichtung, dann Ergebnis mit Abweichung → übernehmen/verwerfen. Nullpunkte werden je Job gespeichert (Historie der letzten 5).
@@ -232,6 +235,27 @@ Jede Meldung enthält **Bezeichnung · Ursache · Auswirkung · nächste Maßnah
 - **Inter** für UI, **JetBrains Mono** für G-Code/Konsole.
 - Zahlen: `tabular-nums`, feste Nachkommastellen, Einheit immer dabei, rechtsbündig, ohne Layoutsprung.
 - Größen: Text 14 px (Desktop) / 16 px (Maschine) · Überschriften 20–24 px · DRO 28–40 px · Run-Kennzahlen 48–72 px.
+
+### Linien auf dem Tisch (Zeichnen/CAM)
+
+Das Bild des CAM hat eine eigene Sprache aus **Muster, Dicke und Farbe – nie Farbe allein**. Eine Linie, die ein Wort braucht, steht in der Legende (Schrift 14 px wie jeder Text, Muster in der Linienart der Zeichnung; die Farben von Zeichnung, Auswahl, ausgeblendet und der vier Farbgruppen ≥ 4,5:1 auf Karte und Tischgrund, die fünf Farben der Fräsbahn hält der Test nicht); eine neue Linie bekommt ein Muster, das keine andere hat (`test/drawResult.test.ts` prüft das für die Fertige Kontur gegen alle Muster, die der Tisch zeichnet). Die Farben sind die Tokens `--stage-*`; Rot bleibt Störung, Blau der Schnitt, Violett die Auswahl.
+
+| Linie | Muster | Dicke | Farbe | Legende |
+|---|---|---|---|---|
+| Zeichnung (Sollmaß) | durchgezogen | 1 px | Text (`--stage-text`) | „Zeichnung“ |
+| ausgewählt | durchgezogen, über den gezeichneten Linien | 2,5 px | Violett (`--stage-select`) | „ausgewählt“ |
+| ausgeblendet (nicht gefräst) | kurz gestrichelt 2/4 | 1 px | gedämpft (`--stage-muted`) | „ausgeblendet“ |
+| Rückseite eines Wendeteils | gestrichelt 5/4 | 1 px | Text, bei einer Farbgruppe deren Farbe | „Rückseite“ |
+| Farbgruppe A–D | durchgezogen auf einem Rand in der Farbe des Tisches, dazu der Buchstabe | 2 px | Orange, Limette, Cyan, Rosa | „Farbgruppen“, je Farbe Muster und Buchstabe |
+| Fertige Kontur – nur wo sie von der gezeichneten abweicht | Phantomlinie: langer Strich, zwei Punkte (10/3/1,5/3/1,5/3 px) | 1,5 px | Text, keine eigene Farbe | „Fertige Kontur (Fräser Ø n mm)“, bei mehreren Fräsern „Fertige Kontur (Radius je Fräser)“ |
+
+Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, über Z0, im Material, gefahren, aktuell – je ein Eintrag; „gefahren“ und „aktuell“ im CAM nur, solange der Fortschritt eines Auftrags auf dem Bild ist). Außerhalb des CAM nennt die Legende nur diese Farben und das Raster.
+
+- **Die Legende hängt an dem, was auf dem Bild ist, nicht an der Auswahl:** ein Tipp ändert keinen Eintrag. Sie nennt „ausgewählt“, sobald ein Teil zu sehen ist, auch bei leerer Auswahl – sonst änderte der erste Tipp eines Doppeltipps den Kasten und damit den Platz, den das Einpassen frei hält. Das Wort der Fertigen Kontur steht nur, wo eine solche Linie auf dem Bild ist.
+- **Die Fertige Kontur ist eine Aussage über den Fräser, nicht über das Maß:** Fangen, Messen, Abstände, Rahmen und Einpassen gehen am gezeichneten Maß (sie kann über die Zeichnung hinausreichen). Nicht gezeigt wird, was sie nicht kennt: Haltestege, die Breite einer Gravur, die Form eines V-, Kugel- oder Fasenfräsers; für diese Fräser gibt es keine Linie und kein Wort.
+- **Auf dem Foto eines Brettes** (dunkles Thema) bekommen die hellen Linien einen Rand in der Farbe des Tisches (1,5 px je Seite), damit sie über dem Holz zu lesen sind; im hellen Thema gibt es keinen, weil ein heller Rand die dunkle 1-px-Linie dünner machte (gemessen). Dort bleibt die dunkle Linie über sehr dunklem Holz schwach.
+- **Bekannte Lücke – diese Linien sind gezeichnet und nicht benannt** (aus dem Code gelesen, am Bildschirm nicht vollständig abgezählt, und nicht jede steht an jedem Ort): die Haltestege, die Wendelinie, die Passmarken einer Zweiseitenarbeit, das Rohteil, der Arbeitsbereich, die Abschnitte, die Geister eines Rasters, die Fanglinien, die Abstandsmaße, die Messlinie, der Rahmen und die Griffe des gewählten Teils. Zwei sehen aus wie benannte: die Haltestege sind im dunklen Thema genau die Farbe des Eintrags „über Z0“, die Wendelinie ist wie die Phantomlinie ein weißer Strich-Punkt. Merkliste `cam-ux33`. Ob die Liste vollständig ist, prüft kein Test.
+- **Bekannte Schwächen der Fertigen Kontur** (Merkliste): ein Stück unter etwa 14,5 px (ein Fräser von 3 mm am Zahnfuß, beim Einpassen am Tablet) ist ein einziger Strich ohne Muster, `cam-ux35`; die Griffe des gewählten Teils decken die Mitte kleiner Eckbögen, `cam-ux34`; die Legende hat am Tablet mit allem zugleich drei Zeilen, `cam-ux36`.
 
 ### Layout, Formen, Icons, Bewegung
 
