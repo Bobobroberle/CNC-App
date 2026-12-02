@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camDom,
   connect,
   goTo,
   hold,
@@ -12,6 +13,8 @@ import {
 
 // What lies beside the five steps (DESIGN.md §3.3, §5, §6.3): the jog panel, the bottom
 // sheet of the machine's touch screen, Service & Diagnose, the message centre, the phone.
+// (Void with Layout M and deleted: "in the drawing workspace the sheet reaches the bottom edge" – the CAM has no sheet any
+// more; the sheet of the other places, at 600–1023 px, stays and is measured below.)
 
 const status = (page: Page, text: string) =>
   page.evaluate((s) => {
@@ -329,27 +332,6 @@ test.describe('the bottom sheet of the machine screen (800 × 600)', () => {
   test.use({ viewport: { width: 800, height: 600 } });
 
   const level = (page: Page) => page.locator('[data-slot="sheet"]').getAttribute('data-level');
-
-  test('in the drawing workspace the sheet reaches the bottom edge: there is no action bar', async ({
-    page,
-  }) => {
-    await openApp(page);
-    await page.getByTestId('step-cam').click();
-    await expect(page.getByTestId('cam-draw')).toBeVisible();
-    await expect(page.locator('.actionbar')).toHaveCount(0);
-    const [stage, panel] = [await box(page, '.stage-wrap'), await box(page, '.panel')];
-    expect(stage.y + stage.height).toBeLessThanOrEqual(panel.y);
-    // Down to the padding of the app and no further: no band is left where the bar was.
-    const padding = await page.evaluate(
-      () => parseFloat(getComputedStyle(document.querySelector('.app')!).paddingBottom) || 0,
-    );
-    expect(600 - (panel.y + panel.height)).toBeLessThanOrEqual(padding + 1);
-    for (const control of ['[data-testid="pause"]', '.estop']) {
-      expect(await reachable(page, control), control).toBe(true);
-    }
-    // The three rests still work there.
-    await expect.poll(() => level(page)).toBe('half');
-  });
 
   test('starts below the picture, has three rests and never reaches PAUSE, NOT-HALT or the action bar', async ({
     page,
@@ -794,7 +776,7 @@ test.describe('the phone (< 600 px)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openApp(page);
     await page.getByTestId('step-cam').click();
-    await expect(page.getByTestId('cam-draw')).toBeVisible();
+    await expect(camDom(page).tools).toBeVisible();
     await page.setViewportSize({ width: 390, height: 780 });
     await expect(page.getByTestId('monitor')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Ansicht der Bühne' })).toBeVisible();

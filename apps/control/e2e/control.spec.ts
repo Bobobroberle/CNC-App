@@ -7,9 +7,13 @@ import {
   camCard,
   cameraSpot,
   camRoot,
+  camDom,
+  closeDrawers,
   closeJog,
   connect,
+  drawnProgram,
   drawShape,
+  field,
   followMoves,
   goTo,
   hold,
@@ -23,6 +27,8 @@ import {
   openCam,
   openDemo,
   openJog,
+  openParts,
+  openProperties,
   partDepth,
   partKind,
   rested,
@@ -32,9 +38,11 @@ import {
   sent,
   stageMode,
   stageTool,
+  stripButton,
   tableGeometry,
   tableSpot,
   tableWork,
+  tool,
 } from './helpers';
 
 const realJob = fileURLToPath(
@@ -2509,22 +2517,24 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
   await expect(camCard(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Beispiel laden' })).toBeVisible();
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  // Only the cutting values that matter show; the rest is under "Erweitert".
-  await expect(cam.getByLabel('Werkzeug')).toBeVisible();
-  await expect(cam.getByLabel('Standard-Frästiefe (mm)', { exact: true })).toBeVisible();
+  // Only the cutting values that matter show – in the properties window, on the tab of the drawing as a whole; the rest is under
+  // "Erweitert".
+  const drawing = await openProperties(page, 'drawing');
+  await expect(await field(page, 'Werkzeug')).toBeVisible();
+  await expect(await field(page, 'Standard-Frästiefe (mm)')).toBeVisible();
   // … the engraving depth beside it – not under "Erweitert": the two defaults of a depth are told apart by their words
-  await expect(cam.getByLabel('Standard-Gravurtiefe (mm)', { exact: true })).toBeVisible();
-  await expect(cam.getByLabel('Vorschub (mm/min)', { exact: true })).toBeVisible();
-  await expect(cam.getByLabel('Zustellung je Durchgang (mm)', { exact: true })).toBeHidden();
-  await cam.getByText('Erweitert', { exact: true }).click();
-  await expect(cam.getByLabel('Zustellung je Durchgang (mm)', { exact: true })).toBeVisible();
+  await expect(await field(page, 'Standard-Gravurtiefe (mm)')).toBeVisible();
+  await expect(await field(page, 'Vorschub (mm/min)')).toBeVisible();
+  await expect(await field(page, 'Zustellung je Durchgang (mm)')).toBeHidden();
+  await drawing.getByText('Erweitert', { exact: true }).click();
+  await expect(await field(page, 'Zustellung je Durchgang (mm)')).toBeVisible();
   // A 100 × 60 plate with a Ø 20 hole in the middle.
   // One tap each: the plate lies with its corner on the work zero, the hole in its middle.
   await drawShape(page, 'Rechteck');
   await drawShape(page, 'Kreis');
-  await expect(cam.getByLabel('X Mitte (mm)')).toHaveValue('50');
-  await expect(cam.getByLabel('Y Mitte (mm)')).toHaveValue('30');
-  const list = page.getByTestId('cam-contours');
+  await expect(await field(page, 'X Mitte (mm)')).toHaveValue('50');
+  await expect(await field(page, 'Y Mitte (mm)')).toHaveValue('30');
+  const list = await openParts(page);
   await expect(list).toContainText('Rechteck 100 × 60 mm');
   await expect(list).toContainText('Kreis Ø 20 mm');
   await expect(await partKind(cam, 1)).toHaveValue('outside');
@@ -2544,8 +2554,10 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
   // an outline with a hole that fits the 8 mm cutter.
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  await expect(page.getByTestId('cam-contours')).toContainText('Kreis Ø 20 mm');
+  await expect(await openParts(page)).toContainText('Kreis Ø 20 mm');
   await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  // (the list is mounted only while it has parts: an empty drawing says so in the window instead)
+  await expect(page.getByTestId('cam-parts-drawer')).toContainText('Noch nichts gezeichnet');
   await expect(page.getByTestId('cam-contours')).toHaveCount(0);
   await page.getByTestId('cam-file').setInputFiles({
     name: 'schild.dxf',
@@ -2594,18 +2606,11 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
   await expect(cam).toContainText('Zeichnung: schild');
   // (the file's contours are ONE group: the bar edits them all at once – each part says how it is cut in its own row)
   await expect(
-    page.getByTestId('cam-contours').getByRole('listitem').nth(1).getByTestId('cam-summary'),
+    (await openParts(page)).getByRole('listitem').nth(1).getByTestId('cam-summary'),
   ).toContainText('Bohren ·');
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
   await expect(page.getByTestId('job-dashboard')).toContainText('schild.nc');
 });
-
-/** The program of the drawing as the workspace saves it. */
-async function drawnProgram(page: Page) {
-  const download = page.waitForEvent('download');
-  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
-  return readFileSync(await (await download).path(), 'utf8');
-}
 
 /** The box of what is selected in the drawing, work mm: left, bottom, right, top. */
 const selectedBox = async (page: Page) =>
@@ -2622,11 +2627,12 @@ test('engraves a text on a sign: from the words to the program in the Job room',
   // The sign: 200 × 80 mm.
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '200', 'Höhe (mm)': '80' });
   // A text appears at once, its words marked to be typed over – with what German needs.
-  await cam.getByTestId('cam-add').getByRole('button', { name: 'Text', exact: true }).click();
+  // (the tool opens the properties window on the tab of the part and puts the focus on the words)
+  await tool(page, 'Text').click();
   await expect(cam.getByTestId('cam-text')).toBeFocused();
   await expect(cam.getByTestId('cam-text')).toHaveValue('Text');
   await page.keyboard.type('Größe 5');
-  await expect(cam.getByLabel('Schrifthöhe (mm)')).toHaveValue('20');
+  await expect(await field(page, 'Schrifthöhe (mm)')).toHaveValue('20');
   // It was put in the middle of the sign and is selected, ready to be moved.
   await expect(cam.getByTestId('cam-selected')).toContainText('Text „Größe 5“');
   const box = await selectedBox(page);
@@ -2635,13 +2641,13 @@ test('engraves a text on a sign: from the words to the program in the Job room',
   await page.keyboard.type(' ☺');
   // What the font cannot write is named, not dropped in silence.
   await expect(cam.getByTestId('cam-text-missing')).toContainText('☺');
-  const list = page.getByTestId('cam-contours');
-  await expect(list).toContainText('2. Text „Größe 5 ☺“');
+  await expect(await openParts(page)).toContainText('2. Text „Größe 5 ☺“');
   // Text is engraved on its line, 1 mm deep unless told otherwise.
   await expect(await partKind(cam, 2)).toHaveValue('on');
   const depth = await partDepth(cam, 2);
   await expect(depth).toHaveAttribute('placeholder', '1');
   await depth.fill('0,8');
+  await openProperties(page, 'part');
   await expect(cam.getByTestId('cam-selected')).toContainText('Text „Größe 5 ☺“');
 
   // The program: the engraving at 0.8 mm comes before the outline is cut free at 6 mm.
@@ -2685,8 +2691,12 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
     ),
   });
   await expect(cam).toContainText('Zeichnung: halter');
+  // what the reader left out is said in the hint line for a while and stays in the problems window
+  await expect(camDom(page).hint).toHaveAttribute('data-kind', 'import');
+  await expect(camDom(page).hint).toContainText('Einzelheiten unter Probleme');
+  await stripButton(page, 'Probleme').click();
   await expect(cam.getByTestId('cam-notes')).toContainText('1× Text nicht übernommen');
-  const list = page.getByTestId('cam-contours');
+  const list = await openParts(page);
   await expect(list.getByRole('listitem')).toHaveCount(4);
   await expect(list).toContainText('Kontur 120 × 60 mm');
   await expect(list).toContainText('Kontur 40 × 20 mm');
@@ -2709,10 +2719,17 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
   expect(await selectedBox(page)).toEqual([0, 0, 120, 60]);
 
   // Only the slot has corners the cutter cannot reach; freed, the cutter runs into them.
-  await expect(cam.getByLabel('Ecken Kontur 1')).toHaveCount(0);
+  // (the options of a part – corners, side, tabs, cutter – are in the properties window, for the one group that is selected)
+  const part = await openProperties(page, 'part');
+  await expect(part.getByLabel('Ecken Kontur 1')).toHaveCount(0);
   const before = await drawnProgram(page);
-  await cam.getByLabel('Ecken Kontur 2').selectOption('dogbone');
-  await expect(cam).toContainText('Der runde Fräser lässt in jeder Innenecke seinen Radius stehen');
+  await openProperties(page, 'part');
+  await (await field(page, 'Ecken Kontur 2')).selectOption('dogbone');
+  // (the note that says what the relief does stands below the list of the parts, in the parts window)
+  await openParts(page);
+  await expect(page.getByTestId('cam-parts-drawer')).toContainText(
+    'Der runde Fräser lässt in jeder Innenecke seinen Radius stehen',
+  );
   // Mirrored by its group, the slot lies from 50 to 90 mm; the 8 mm cutter stops 4 mm from its corner.
   const corner = `X${(50 + 4 / Math.SQRT2).toFixed(3)} Y${(20 + 4 / Math.SQRT2).toFixed(3)}`;
   expect(before).not.toContain(corner);
@@ -2732,11 +2749,11 @@ test('saves the drawing as a project file and opens it again – refusing what i
   await goTo(page, 'CAM');
   await drawShape(page, 'Rechteck');
   await drawShape(page, 'Kreis');
-  const list = page.getByTestId('cam-contours');
-  await expect(list).toContainText('Kreis Ø 20 mm');
-  const rows = await list.locator('li').count();
+  await expect(await openParts(page)).toContainText('Kreis Ø 20 mm');
+  const rows = await page.getByTestId('cam-contours').locator('li').count();
 
-  // Saved as a file of its own
+  // Saved as a file of its own (the button is on the tab of the drawing as a whole)
+  await openProperties(page, 'drawing');
   const download = page.waitForEvent('download');
   await page.getByTestId('cam-project-save').click();
   const file = await download;
@@ -2744,12 +2761,14 @@ test('saves the drawing as a project file and opens it again – refusing what i
   const saved = await file.path();
 
   // Emptied, and opened again: the drawing is back, and "Rückgängig" brings the empty one back
+  await openParts(page);
   await page.getByRole('button', { name: 'Zeichnung leeren' }).click();
-  await expect(list).toHaveCount(0);
+  await expect(page.getByTestId('cam-parts-drawer')).toContainText('Noch nichts gezeichnet');
   await page.getByTestId('cam-project-file').setInputFiles(saved);
   await expect(page.getByTestId('cam-contours').locator('li')).toHaveCount(rows);
   await expect(page.getByTestId('cam-contours')).toContainText('Kreis Ø 20 mm');
   await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(page.getByTestId('cam-parts-drawer')).toContainText('Noch nichts gezeichnet');
   await expect(page.getByTestId('cam-contours')).toHaveCount(0);
 
   // What is no project is refused – with its reason – and changes nothing
@@ -2761,6 +2780,7 @@ test('saves the drawing as a project file and opens it again – refusing what i
   await page.getByTestId('messages-flag').click();
   await expect(page.getByTestId('message-centre')).toContainText('beschädigt oder unvollständig');
   await expect(page.getByTestId('cam-contours')).toHaveCount(0);
+  await expect(page.getByTestId('cam-parts-drawer')).toContainText('Noch nichts gezeichnet');
 });
 
 test('arranges the drawing by numbers: move, turn, mirror, copies in rows and columns', async ({
@@ -2769,57 +2789,61 @@ test('arranges the drawing by numbers: move, turn, mirror, copies in rows and co
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   const cam = camRoot(page);
-  const arrange = cam.getByTestId('cam-arrange');
-  await expect(arrange).toHaveCount(0);
+  // the card of the selection is the properties window's tab "Teil" – asked for again whenever a step needs it (it shares the place
+  // with the parts window, and the one that was opened last is the one that shows); the list of the parts is the other window
+  const arrange = async () => (await openProperties(page, 'part')).getByTestId('cam-arrange');
+  const rows = async () => (await openParts(page)).getByRole('listitem');
+  // nothing drawn: nothing selected, no card of a selection
+  await expect(cam.getByTestId('cam-bar')).toHaveAttribute('data-state', 'empty');
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   // What was added is selected; its lower left corner stands in the fields.
-  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 40 × 20 mm');
-  await expect(arrange.getByLabel('X links (mm)')).toHaveValue('0');
-  await arrange.getByLabel('X links (mm)').fill('100');
-  await arrange.getByLabel('Y unten (mm)').fill('50,5');
+  await expect((await arrange()).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20 mm');
+  await expect(await field(page, 'X links (mm)')).toHaveValue('0');
+  await (await field(page, 'X links (mm)')).fill('100');
+  await (await field(page, 'Y unten (mm)')).fill('50,5');
   expect(await selectedBox(page)).toEqual([100, 50.5, 140, 70.5]);
   // A quarter turn around its middle: upright now.
-  await arrange.getByRole('button', { name: 'Um 90° nach links drehen' }).click();
+  await (await arrange()).getByRole('button', { name: 'Um 90° nach links drehen' }).click();
   expect(await selectedBox(page)).toEqual([110, 40.5, 130, 80.5]);
-  await expect(arrange.getByLabel('X links (mm)')).toHaveValue('110');
+  await expect(await field(page, 'X links (mm)')).toHaveValue('110');
   // It is still the rectangle it was drawn as, standing at 90° now.
-  await expect(cam.getByTestId('cam-contours')).toContainText('Rechteck 40 × 20 mm');
-  await expect(arrange.getByLabel('Winkel (°)')).toHaveValue('90');
-  await arrange.getByRole('button', { name: 'Links und rechts spiegeln' }).click();
+  await expect(await openParts(page)).toContainText('Rechteck 40 × 20 mm');
+  await expect(await field(page, 'Winkel (°)')).toHaveValue('90');
+  await (await arrange()).getByRole('button', { name: 'Links und rechts spiegeln' }).click();
   expect(await selectedBox(page)).toEqual([110, 40.5, 130, 80.5]);
   // A copy beside it, selected in its place.
-  await arrange.getByRole('button', { name: 'Duplizieren' }).click();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
+  await (await arrange()).getByRole('button', { name: 'Duplizieren' }).click();
+  await expect(await rows()).toHaveCount(2);
   expect(await selectedBox(page)).toEqual([140, 40.5, 160, 80.5]);
   // Three columns and two rows of it, 5 mm apart: the ghosts are on the table while it is typed, nothing is made yet.
-  await arrange.getByRole('button', { name: 'Raster', exact: true }).click();
-  await arrange.getByLabel('Spalten').fill('3');
-  await arrange.getByLabel('Reihen').fill('2');
-  await arrange.getByLabel('Abstand (mm)').fill('5');
+  await (await arrange()).getByRole('button', { name: 'Raster', exact: true }).click();
+  await (await field(page, 'Spalten')).fill('3');
+  await (await field(page, 'Reihen')).fill('2');
+  await (await field(page, 'Abstand (mm)')).fill('5');
   await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-preview', /"count":6/);
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
-  await arrange.getByRole('button', { name: 'Anwenden' }).click();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(7);
+  await expect(await rows()).toHaveCount(2);
+  await (await arrange()).getByRole('button', { name: 'Anwenden' }).click();
+  await expect(await rows()).toHaveCount(7);
   // Nothing is selected after a raster, and the ghosts are gone: the second part again for the angle.
   await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-preview', /.*/);
   await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-selected', /.*/);
-  await cam.getByRole('button', { name: '2. Rechteck 40 × 20 mm' }).click();
+  await (await openParts(page)).getByRole('button', { name: '2. Rechteck 40 × 20 mm' }).click();
   // By an angle: 45° makes the upright 20 × 40 as wide as it is high.
-  await arrange.getByLabel('Winkel (°)').fill('45');
+  await (await field(page, 'Winkel (°)')).fill('45');
   const turned = await selectedBox(page);
   expect(turned[2]! - turned[0]!).toBeCloseTo(60 / Math.SQRT2, 0);
   expect(turned[3]! - turned[1]!).toBeCloseTo(60 / Math.SQRT2, 0);
   // Everything at once goes back to the work zero; a tap on a row selects that part alone.
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
-  await arrange.getByRole('button', { name: 'Alles auswählen' }).click();
-  await expect(arrange.getByTestId('cam-selected')).toContainText('7 Teile');
-  await arrange.getByLabel('X links (mm)').fill('0');
-  await arrange.getByLabel('Y unten (mm)').fill('0');
+  await (await arrange()).getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await (await arrange()).getByRole('button', { name: 'Alles auswählen' }).click();
+  await expect((await arrange()).getByTestId('cam-selected')).toContainText('7 Teile');
+  await (await field(page, 'X links (mm)')).fill('0');
+  await (await field(page, 'Y unten (mm)')).fill('0');
   expect((await selectedBox(page)).slice(0, 2)).toEqual([0, 0]);
-  await cam.getByRole('button', { name: '1. Rechteck 40 × 20 mm' }).click();
-  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 40 × 20 mm');
-  await arrange.getByRole('button', { name: 'Löschen' }).click();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(6);
+  await (await openParts(page)).getByRole('button', { name: '1. Rechteck 40 × 20 mm' }).click();
+  await expect((await arrange()).getByTestId('cam-selected')).toContainText('Rechteck 40 × 20 mm');
+  await (await arrange()).getByRole('button', { name: 'Löschen' }).click();
+  await expect(await rows()).toHaveCount(6);
   // Still a job without errors.
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
   await jobView(page, 'Prüfen');
@@ -2836,13 +2860,32 @@ test('the drawing is a drawing tool: one click adds, handles change, keys delete
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   const cam = camRoot(page);
   const table = page.getByTestId('table-view');
-  const list = cam.getByTestId('cam-contours');
-  const width = cam.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true });
+  const bar = cam.getByTestId('cam-bar');
+  // the parts and the card of a selection lie in windows over the picture, which take the taps that land on them: they are looked at
+  // and put away again before a gesture on the table
+  const rows = async () => (await openParts(page)).getByRole('listitem');
+  const noParts = async () => {
+    await openParts(page);
+    await expect(page.getByTestId('cam-parts-drawer')).toContainText('Noch nichts gezeichnet');
+    await expect(page.getByTestId('cam-contours')).toHaveCount(0);
+    await closeDrawers(page);
+  };
+  /** The words the card of the selection says of what is selected */
+  const cardSays = async () => {
+    const text = await (await openProperties(page, 'part'))
+      .getByTestId('cam-selected')
+      .textContent();
+    await closeDrawers(page);
+    return text ?? '';
+  };
+  // the width of the part: the bar's own field – in the top row, no window needed
+  const width = () => cam.getByLabel('Breite Kontur 1 (mm)', { exact: true });
   // One click: the rectangle lies on the table, selected, its numbers beside it.
   await drawShape(page, 'Rechteck');
-  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(await rows()).toHaveCount(1);
+  await closeDrawers(page);
   expect(await selectedBox(page)).toEqual([0, 0, 100, 60]);
-  await expect(width).toHaveValue('100');
+  await expect(width()).toHaveValue('100');
   await restingTable(page);
 
   // The handle on its right side, pulled to the right: wider, the left side stays.
@@ -2862,21 +2905,22 @@ test('the drawing is a drawing tool: one click adds, handles change, keys delete
   expect(wide[2]! % 1).toBe(0);
   await page.mouse.up();
   await expect(table).not.toHaveAttribute('data-drawing-label');
-  await expect(width).toHaveValue(String(wide[2]));
-  await expect(list).toContainText(`Rechteck ${wide[2]} × 60 mm`);
+  await expect(width()).toHaveValue(String(wide[2]));
+  await expect(await openParts(page)).toContainText(`Rechteck ${wide[2]} × 60 mm`);
+  await closeDrawers(page);
 
   // A typed width changes the picture at once.
-  await width.fill('150');
+  await width().fill('150');
   await expect.poll(() => selectedBox(page)).toEqual([0, 0, 150, 60]);
   // In a field the keys belong to the field: nothing is nudged or deleted.
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Backspace');
-  await expect(width).toHaveValue('15');
-  await width.fill('150');
+  await expect(width()).toHaveValue('15');
+  await width().fill('150');
   await expect.poll(() => selectedBox(page)).toEqual([0, 0, 150, 60]);
 
   // Out of the field, the arrows nudge: 1 mm, with Shift 10 mm, with Alt 0.1 mm.
-  await cam.getByTestId('cam-selected').click();
+  await width().evaluate((el) => (el as HTMLElement).blur());
   await page.keyboard.press('ArrowRight');
   await expect.poll(() => selectedBox(page)).toEqual([1, 0, 151, 60]);
   await page.keyboard.press('Shift+ArrowUp');
@@ -2888,37 +2932,42 @@ test('the drawing is a drawing tool: one click adds, handles change, keys delete
   const undo = cam.getByRole('button', { name: 'Rückgängig' });
   const redo = cam.getByRole('button', { name: 'Wiederholen' });
   await page.keyboard.press('Delete');
-  await expect(list).toHaveCount(0);
+  await noParts();
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await expect(page.getByText('zeichnung.nc')).toHaveCount(0);
   await page.keyboard.press('Control+z');
-  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(await rows()).toHaveCount(1);
+  await closeDrawers(page);
   await expect.poll(() => selectedBox(page)).toEqual([0.9, 10, 150.9, 70]);
   await expect(redo).toBeEnabled();
   await page.keyboard.press('Control+Shift+z');
-  await expect(list).toHaveCount(0);
+  await noParts();
   await undo.click();
-  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(await rows()).toHaveCount(1);
+  await closeDrawers(page);
 
   // Ctrl+D duplicates, Ctrl+C / Ctrl+V copy within the drawing, Esc lets go.
   await page.keyboard.press('Control+d');
-  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(await rows()).toHaveCount(2);
+  await closeDrawers(page);
   await page.keyboard.press('Control+c');
   await page.keyboard.press('Control+v');
-  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await expect(await rows()).toHaveCount(3);
+  await closeDrawers(page);
   await undo.click();
   await undo.click();
-  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(await rows()).toHaveCount(1);
+  await closeDrawers(page);
   await expect(redo).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(table).not.toHaveAttribute('data-drawing-selected');
-  await expect(cam.getByTestId('cam-selected')).toHaveCount(0);
+  await expect(bar).toHaveAttribute('data-state', 'none');
 
   // A tap on its line selects it again; the dot above it turns it – a quarter to the left.
   await restingTable(page);
   const line = await tableSpot(page, { x: 75.9, y: 10 });
   await page.mouse.click(line.x, line.y);
-  await expect(cam.getByTestId('cam-selected')).toContainText('Rechteck 150 × 60 mm');
+  expect(await cardSays()).toContain('Rechteck 150 × 60 mm');
   const middle = await tableSpot(page, { x: 75.9, y: 40 });
   const top = await tableSpot(page, { x: 75.9, y: 70 });
   await page.mouse.move(top.x, top.y - 30);
@@ -2929,10 +2978,11 @@ test('the drawing is a drawing tool: one click adds, handles change, keys delete
   await page.mouse.move(middle.x - 120, middle.y, { steps: 5 });
   await expect(table).toHaveAttribute('data-drawing-label', '90°');
   await page.mouse.up();
-  await expect(cam.getByTestId('cam-arrange').getByLabel('Winkel (°)')).toHaveValue('90');
+  await expect(await field(page, 'Winkel (°)')).toHaveValue('90');
+  await closeDrawers(page);
   await expect.poll(() => selectedBox(page)).toEqual([45.9, -35, 105.9, 115]);
   // It is still a rectangle of 150 × 60: its own width grows upwards now.
-  await width.fill('100');
+  await width().fill('100');
   await expect.poll(() => selectedBox(page)).toEqual([45.9, -35, 105.9, 65]);
 
   // A circle is added into the selected plate and keeps its middle when its size is typed.
@@ -2956,16 +3006,24 @@ test('the demo: the aligned program lies on the table until the drawing is put t
   const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   // The demo's sign is drawn by its measures: its plate can be changed like one drawn by hand.
-  await cam.getByRole('button', { name: '1. Rechteck 280 × 160 mm' }).click();
-  await expect(cam.getByTestId('cam-arrange').getByLabel('Eckenradius (mm)')).toHaveValue('10');
+  await (await openParts(page)).getByRole('button', { name: '1. Rechteck 280 × 160 mm' }).click();
+  await expect(await field(page, 'Eckenradius (mm)')).toHaveValue('10');
+  await closeDrawers(page);
   // The program turned onto the board stays on the table – said in words, with the way out – and
-  // the drawing is drawn over it all the same, so it can be worked on with the finger.
-  const notice = cam.getByTestId('cam-other-job');
+  // the drawing is drawn over it all the same, so it can be worked on with the finger. The line under the picture says it with
+  // its button; the problems window has the whole sentence.
   const frame = '40.00,20.00;320.00,20.00;320.00,180.00;40.00,180.00';
-  await expect(notice).toContainText('demo-schild_ausgerichtet.nc');
+  await expect(camDom(page).hint).toHaveAttribute('data-kind', 'table');
+  await expect(camDom(page).hint).toHaveAttribute('title', /demo-schild_ausgerichtet\.nc/);
+  await stripButton(page, 'Probleme').click();
+  await expect(cam.getByTestId('cam-other-job')).toContainText('demo-schild_ausgerichtet.nc');
+  await closeDrawers(page);
   await expect(table).toHaveAttribute('data-drawing-frame', frame);
-  await notice.getByRole('button', { name: 'Zeichnung auf den Tisch legen' }).click();
-  await expect(notice).toHaveCount(0);
+  await camDom(page).hint.getByRole('button', { name: 'Zeichnung auf den Tisch legen' }).click();
+  await expect(camDom(page).hint).not.toHaveAttribute('data-kind', 'table');
+  await stripButton(page, 'Probleme').click();
+  await expect(cam.getByTestId('cam-other-job')).toHaveCount(0);
+  await closeDrawers(page);
   await expect(table).toHaveAttribute('data-drawing-frame', frame);
   // Nothing was changed by that: there is nothing to take back.
   await expect(cam.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();

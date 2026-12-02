@@ -4,12 +4,11 @@ import { t } from '../i18n';
 import type { CamItem } from '../lib/camItems';
 import { checkText, faceOf } from '../lib/camText';
 import { useCam } from '../store/cam';
-import { NumberField } from './camParts';
 import { Fold } from './Fold';
 import { pinnedHeight } from './usePinned';
 import { Alert } from '../ui/alert';
-import { Field, FieldLabel } from '../ui/field';
-import { NativeSelect } from '../ui/native-select';
+import { PropRow, PropSection } from '../ui/prop-row';
+import { ChoiceRow, NumberRow, SelectRow } from './cam/PropFields';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
 import { Textarea } from '../ui/textarea';
 
@@ -111,20 +110,16 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
     : '';
 
   return (
-    <div className="flex flex-col gap-2" data-testid="cam-text-block">
+    <div className="prop-list" data-testid="cam-text-block">
       {/* (brought into view it stops below the sticky tabs of the properties window: `.cam-text-fields` has the scroll margin) */}
-      <div
-        ref={fields}
-        className="cam-text-fields flex flex-col gap-2"
-        data-testid="cam-text-fields"
-      >
-        <h3 className="font-medium text-muted-foreground text-sm">{t('cam.text.block')}</h3>
-        <Field>
-          <FieldLabel>{t('cam.text.label')}</FieldLabel>
+      <div ref={fields} className="cam-text-fields prop-list" data-testid="cam-text-fields">
+        <PropSection>{t('cam.text.block')}</PropSection>
+        <PropRow label={t('camChrome.props.words')}>
           <Textarea
             ref={field}
             rows={2}
             value={words}
+            aria-label={t('cam.text.label')}
             placeholder={t('cam.text.placeholder')}
             data-testid="cam-text"
             onChange={(e) => {
@@ -134,37 +129,35 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
               store(e.target.value, face, 'text');
             }}
           />
-        </Field>
-        <div className="grid grid-cols-2 gap-2 items-end">
-          <Field data-find="text-font">
-            <FieldLabel>{t('cam.text.font')}</FieldLabel>
-            <NativeSelect
-              value={face}
-              data-testid="cam-font"
-              onChange={(e) => {
-                const next = e.target.value as FontId;
-                setFace(next);
-                shown.current.face = next;
-                // the typed words go with the face (they may be what the face is chosen for)
-                store(words.trim() === '' ? sketch.text : words, next, 'font');
-              }}
-            >
-              {FONT_IDS.map((id) => (
-                <option key={id} value={id}>
-                  {faceName(id)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <NumberField
-            label="cam.text.height"
-            value={sketch.height}
-            min={0.01}
-            onChange={(v) =>
-              v !== undefined && cam.setSketch(item.id, { ...sketch, height: v }, 'height')
-            }
-          />
-        </div>
+        </PropRow>
+        <SelectRow
+          word={t('cam.text.font')}
+          find="text-font"
+          aria-label={t('cam.text.font')}
+          value={face}
+          data-testid="cam-font"
+          onChange={(e) => {
+            const next = e.target.value as FontId;
+            setFace(next);
+            shown.current.face = next;
+            // the typed words go with the face (they may be what the face is chosen for)
+            store(words.trim() === '' ? sketch.text : words, next, 'font');
+          }}
+        >
+          {FONT_IDS.map((id) => (
+            <option key={id} value={id}>
+              {faceName(id)}
+            </option>
+          ))}
+        </SelectRow>
+        <NumberRow
+          label="cam.text.height"
+          value={sketch.height}
+          min={0.01}
+          onChange={(v) =>
+            v !== undefined && cam.setSketch(item.id, { ...sketch, height: v }, 'height')
+          }
+        />
       </div>
       {check && check.missing.length > 0 && check.strokes === 0 ? (
         <Alert ref={note} variant="warning" data-testid="cam-text-missing" data-nothing="">
@@ -180,40 +173,39 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
           {t('cam.text.missing', { font: faceName(face), list: check.missing.join(' ') })} {way}
         </Alert>
       ) : null}
-      <Fold title={t('cam.text.more')} testId="cam-text-more">
+      <Fold title={t('cam.text.more')} testId="cam-text-more" bodyClassName="prop-fold">
         <div className="contents">
-          <SegmentedControl role="group" aria-label={t('cam.text.align')}>
-            {ALIGNS.map((a) => (
-              <SegmentedControlItem
-                key={a}
-                pressed={sketch.align === a}
-                onClick={() => cam.setSketch(item.id, { ...sketch, align: a })}
-              >
-                {t(`cam.text.aligns.${a}`)}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              label="cam.text.spacing"
-              value={Math.round(sketch.spacing * 100)}
-              min={-Infinity}
-              onChange={(v) =>
-                v !== undefined &&
-                cam.setSketch(item.id, { ...sketch, spacing: v / 100 }, 'spacing')
-              }
-            />
-            <NumberField
-              label="cam.text.lineSpacing"
-              value={Math.round(sketch.lineSpacing * 100)}
-              min={10}
-              onChange={(v) =>
-                v !== undefined &&
-                cam.setSketch(item.id, { ...sketch, lineSpacing: v / 100 }, 'lineSpacing')
-              }
-            />
-          </div>
-          <p className="text-muted-foreground text-sm">{t('cam.text.hint')}</p>
+          <ChoiceRow word={t('camChrome.props.textAlign')}>
+            <SegmentedControl role="group" aria-label={t('cam.text.align')}>
+              {ALIGNS.map((a) => (
+                <SegmentedControlItem
+                  key={a}
+                  pressed={sketch.align === a}
+                  onClick={() => cam.setSketch(item.id, { ...sketch, align: a })}
+                >
+                  {t(`cam.text.aligns.${a}`)}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+          </ChoiceRow>
+          <NumberRow
+            label="cam.text.spacing"
+            value={Math.round(sketch.spacing * 100)}
+            min={-Infinity}
+            onChange={(v) =>
+              v !== undefined && cam.setSketch(item.id, { ...sketch, spacing: v / 100 }, 'spacing')
+            }
+          />
+          <NumberRow
+            label="cam.text.lineSpacing"
+            value={Math.round(sketch.lineSpacing * 100)}
+            min={10}
+            onChange={(v) =>
+              v !== undefined &&
+              cam.setSketch(item.id, { ...sketch, lineSpacing: v / 100 }, 'lineSpacing')
+            }
+          />
+          <p className="prop-note">{t('cam.text.hint')}</p>
         </div>
       </Fold>
     </div>

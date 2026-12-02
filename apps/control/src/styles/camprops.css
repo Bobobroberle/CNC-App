@@ -1,0 +1,227 @@
+/*
+ * The rows of the properties window (Layout M, decision 8; `ui/prop-row.tsx`, `components/cam/PropFields.tsx`): the name of a
+ * value on the left, the value on the right, one row per value, a grid of symbol buttons for what can be done. After the model
+ * of Estlcam – whose coloured value fields are NOT taken over: a field is the plain `--input` surface, a value that differs is
+ * marked by a dot and a word (`Deviation`). Imported after `camchrome.css`, whose `--target` (44 px) these rules read.
+ *
+ * Every row is a control high – `--target` and the two borders of a field's shell – and 8 px from the next, and no row changes
+ * its height with a state: what a value says besides stands below it in a place of its own. A class that is a grid or a flex
+ * box takes `[hidden]` back (a registration hole hides its actions, a closed fold its form).
+ */
+
+/* ---------- a row: the name left, the value right ---------- */
+
+.prop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.5rem;
+  min-width: 0;
+  min-height: calc(var(--target) + 2px);
+}
+.prop-row[hidden] {
+  display: none;
+}
+
+/* The name: 14 px in the text colour (the muted one is 4.5:1 and is kept for what is only a note) – up to two lines in the
+   row's height, so a long German word wraps and never makes the row taller */
+.prop-label {
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+.prop-sub {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.prop-value {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.prop-value > * {
+  min-width: 0;
+}
+
+/* A number: the field fills the value, its unit is a quiet suffix after the number (inside the field's edge, taking no pointer) */
+.prop-num {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+}
+.prop-num [data-slot='input-control'] {
+  width: 100%;
+}
+.prop-num[data-unit] [data-slot='input'] {
+  padding-right: 2.75rem;
+}
+.prop-unit {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  transform: translateY(-50%);
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+/* Two values of one row (the size, the place): each field with its short caption, the unit once after the row's name */
+.prop-cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  flex: 1 1 0;
+}
+.prop-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.prop-cap {
+  flex: none;
+  min-width: 1rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+  color: var(--foreground);
+}
+.prop-cell [data-slot='input-control'] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* A select and a segmented choice fill the value; the switch stays at its left edge */
+.prop-value [data-slot='select-control'],
+.prop-value [data-slot='segmented-control'] {
+  flex: 1 1 0;
+  width: 100%;
+}
+.prop-value [data-slot='segmented-control'] > [data-slot='segmented-control-item'] {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.25rem;
+  font-size: var(--text-sm);
+}
+
+/* A heading between groups of rows */
+.prop-section {
+  margin: 0.25rem 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+
+/* A note under a row: quiet, 14 px */
+.prop-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+
+/* The rows of a block: 8 px apart */
+.prop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.prop-fold {
+  gap: 0.5rem;
+  /* 8 px under the fold's own button (the fold's body brings 4 px and 12 px of its own) */
+  padding-top: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+
+/* ---------- a grid of symbol buttons ---------- */
+
+.symbol-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.symbol-grid[hidden] {
+  display: none;
+}
+.symbol-grid > [data-slot='button'] {
+  flex: none;
+}
+/* With the words on ("Beschriftungen zeigen"): the word beside the symbol, 14 px, one line */
+.symbol-grid .grid-button {
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.symbol-grid .grid-button:not([class*='size-target']) {
+  padding-inline: 0.75rem;
+}
+.prop-word {
+  white-space: nowrap;
+}
+
+/* ---------- the blocks of the window ---------- */
+
+/* What is selected: its name and the way to let go of it, then its rows and its grids – 8 px apart */
+.cam-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.prop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: var(--target);
+}
+.prop-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The options of a part (side, tabs, direction, relief, cutter) and the panel of its tabs: the same rows */
+.cam-part-options,
+.cam-part-options-of,
+.cam-drawing-props {
+  gap: 0.5rem;
+}
+.cam-tabs {
+  gap: 0.5rem;
+}
+
+/* Words that stay words: a few buttons side by side, as wide as their word needs, wrapping – 8 px apart */
+.prop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.prop-buttons > [data-slot='button'] {
+  flex: 1 1 auto;
+}
+/* A button that is a row of its own, as wide as the value column and the name together */
+.prop-wide {
+  width: 100%;
+}
+
+/* The fold of a colour's "Mehr Optionen" (the `Depth` component has no body class of its own) */
+.cam-color-card [data-slot='collapsible-panel'] > div {
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+
+.prop-grow {
+  flex: 1 1 0;
+  min-width: 0;
+}

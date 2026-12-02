@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camCard,
+  camDom,
+  closeDrawers,
   connect,
   drawShape,
   expectReadableHint,
@@ -12,6 +15,7 @@ import {
   restingTable,
   sent,
   stageTool,
+  stripButton,
 } from './helpers';
 
 // The five steps of the flow as DESIGN.md §5 asks for them: what each one must
@@ -591,11 +595,11 @@ test('the CAM tab opens the drawing workspace, and a loaded program survives goi
   // A fresh app has no drawing: the tab opens one (it must not bounce back to the Job).
   await page.getByTestId('step-cam').click();
   await expect(page.getByTestId('step-cam')).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   await page.getByTestId('step-job').click();
   await loadJob(page);
   await page.getByTestId('step-cam').click();
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   await page.getByTestId('step-job').click();
   await expect(page.getByTestId('job-loaded')).toContainText('schild.nc');
 });
@@ -611,7 +615,7 @@ test('the drawing workspace shows only the CAM and the status bar – and nothin
   await page.getByTestId('jog-toggle').click();
   // … the CAM tab leaves the jog panel behind and shows no part of the shell around the picture.
   await page.getByTestId('step-cam').click();
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   await expect(page.getByTestId('jog-panel')).toHaveCount(0);
   for (const gone of ['jog-toggle', 'tool-strip', 'live-inset']) {
     await expect(page.getByTestId(gone), gone).toHaveCount(0);
@@ -624,19 +628,16 @@ test('the drawing workspace shows only the CAM and the status bar – and nothin
   await expect(page.getByTestId('pause')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'NOT-HALT' })).toBeInViewport({ ratio: 1 });
   // What is left of the stage: the table with the view cluster over it (Hand · + · − · Einpassen – the stage head's own
-  // Einpassen is gone in the CAM place), Großbild.
+  // Einpassen is gone in the CAM place). Großbild is not: it puts a panel away, and the CAM has none (only the series flow).
   await expect(page.getByTestId('table-view')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Einpassen' })).toBeVisible();
-  await expect(page.getByTestId('stage-wide')).toBeVisible();
-  // No empty band where the action bar was: the panel reaches the bottom edge of the window.
-  const [panel, window] = [
-    (await page.locator('.panel').first().boundingBox())!,
-    page.viewportSize()!,
-  ];
+  await expect(page.getByTestId('stage-wide')).toHaveCount(0);
+  // No empty band where the action bar was: the chrome's grid reaches the bottom edge of the window.
+  const [shell, window] = [(await camCard(page).boundingBox())!, page.viewportSize()!];
   const padding = await page.evaluate(
     () => parseFloat(getComputedStyle(document.querySelector('.app')!).paddingBottom) || 0,
   );
-  expect(window.height - (panel.y + panel.height)).toBeLessThanOrEqual(padding + 1);
+  expect(window.height - (shell.y + shell.height)).toBeLessThanOrEqual(padding + 1);
 
   // The keys of the stage views and a tap on the table reach nothing here.
   const before = (await sent(page)).length;
@@ -658,7 +659,7 @@ test('the drawing workspace shows only the CAM and the status bar – and nothin
     ['manuell', 'jog-toggle'],
   ] as const) {
     await page.getByTestId('step-cam').click();
-    await expect(page.getByTestId('cam-draw')).toBeVisible();
+    await expect(camDom(page).tools).toBeVisible();
     await page.keyboard.press('Control+k');
     await page.getByTestId('find-input').fill(query);
     await page.keyboard.press('Enter');
@@ -672,7 +673,7 @@ test('Folgen does not follow the tool into the drawing workspace, which has no s
 }) => {
   await ready(page);
   await page.getByTestId('step-cam').click();
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   const fitted = await restingTable(page);
   // On in Einrichten …
   await page.getByTestId('step-setup').click();
@@ -681,7 +682,7 @@ test('Folgen does not follow the tool into the drawing workspace, which has no s
   await expect(follow).toHaveAttribute('aria-pressed', 'true');
   // … the table of the drawing stays where the drawing is.
   await page.getByTestId('step-cam').click();
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   const now = await restingTable(page);
   expect(now.scale).toBeCloseTo(fitted.scale, 3);
   expect(now.originX).toBeCloseTo(fitted.originX, 0);
@@ -703,15 +704,22 @@ test('a drawing is worked on while a job runs: the program that runs stays, the 
   await expect(page.getByTestId('running-job')).toBeVisible();
   // The drawing can be worked on …
   await page.getByTestId('step-cam').click();
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   await drawShape(page, 'Rechteck');
   await drawShape(page, 'Kreis');
   // … with its picture on the table, though another program runs there …
   await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-frame', /.+/);
-  // … the hint says what lies on the table and why the drawing does not go there …
+  // … the hint line says what lies on the table and why the drawing does not go there (its full sentence is its title) …
+  const line = camDom(page).hint;
+  await expect(line).toHaveAttribute('data-kind', 'table');
+  await expect(line).toHaveAttribute('title', /Job läuft/);
+  await expect(line).toHaveAttribute('title', /schild\.nc/);
+  // … the same, in the problems window …
+  await stripButton(page, 'Probleme').click();
   const hint = page.getByTestId('cam-other-job');
   await expect(hint).toContainText('Job läuft');
   await expect(hint).toContainText('schild.nc');
+  await closeDrawers(page);
   // … neither the hint's button nor the hand-over can put it there while the job runs.
   await expect(page.getByTestId('cam-show-drawing')).toBeDisabled();
   await page.getByTestId('cam-show-drawing').click({ force: true });

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -140,6 +141,51 @@ export async function openProperties(page: Page, tab?: PropsTab): Promise<Locato
 }
 
 /**
+ * Everything selected, by the properties window's own button "Alles auswählen" (the tab "Teil"; a key acts only while nothing is
+ * typed into, and the window is the place the button lives in). The window stays open – `closeDrawers` before a gesture on the
+ * table.
+ */
+export async function selectAllParts(page: Page): Promise<void> {
+  const win = await openProperties(page, 'part');
+  await win.getByRole('button', { name: 'Alles auswählen' }).click();
+}
+
+/**
+ * Nothing selected, by the "Auswahl aufheben" button of the properties window (the tab "Teil"). Where nothing is selected
+ * already, nothing is done. The window stays open if it had to be opened.
+ */
+export async function selectNoParts(page: Page): Promise<void> {
+  const bar = camDom(page).bar;
+  if ((await bar.getAttribute('data-state')) !== 'parts') return;
+  const win = await openProperties(page, 'part');
+  await win.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await expect(bar).toHaveAttribute('data-state', 'none');
+}
+
+/**
+ * The program of the drawing as the workspace saves it ("Als .nc speichern", on the tab "Zeichnung" of the properties window),
+ * as text. The window is opened for it and put away again if it was not open – the next thing a spec does is usually a gesture
+ * on the table, which an open window would take. A single-part drawing is one file; the two sides of a two-sided one are two
+ * downloads and this reads the first.
+ */
+export async function drawnProgram(page: Page): Promise<string> {
+  const win = camDom(page).propsDrawer;
+  const was = await win.isVisible();
+  const body = win.locator('.panel-body');
+  // The window is left as it was found, its scroll offset included: reading the program must not leave the window scrolled to
+  // the foot of the tab "Zeichnung" for whoever opens it next (that the two tabs share one scroller is a thing of its own,
+  // measured in `e2e/camchrome.spec.ts`, not something this helper may hide or cause)
+  const scrolled = await body.evaluate((el) => el.scrollTop);
+  await openProperties(page, 'drawing');
+  const download = page.waitForEvent('download');
+  await win.getByRole('button', { name: 'Als .nc speichern' }).click();
+  const text = readFileSync(await (await download).path(), 'utf8');
+  await body.evaluate((el, y) => (el.scrollTop = y), scrolled);
+  if (!was) await closeDrawers(page);
+  return text;
+}
+
+/**
  * Makes sure the list of the parts is on the screen and returns the list (`cam-contours`). Idempotent. Needs at least one
  * part for the list to exist. The window opens by the strip's "Teile" and stays open until it is closed (`closeDrawers`):
  * a spec that taps the table afterwards closes it first – a window over the table takes the taps that land on it.
@@ -179,25 +225,31 @@ export async function closeDrawers(page: Page): Promise<void> {
 export async function field(page: Page, label: string | RegExp): Promise<Locator> {
   const dom = camDom(page);
   const exact = typeof label === 'string' ? { exact: true } : {};
+  // (a checkbox of the app is a `role=checkbox` span and, beside it, a hidden `input[type=checkbox]` with the same label: only
+  // what is not hidden from assistive technology is "the field")
+  const shown = page.locator(':not([aria-hidden="true"])');
   let found: Locator | null = null;
   await expect
     .poll(
       async () => {
         found = null;
-        const inBar = dom.bar.getByLabel(label, exact);
+        const inBar = dom.bar.getByLabel(label, exact).and(shown);
         if ((await inBar.count()) > 0) {
           found = inBar;
           return true;
         }
         for (const tab of ['part', 'drawing'] as const) {
-          const there = dom.propsDrawer.getByTestId(`cam-props-${tab}`).getByLabel(label, exact);
+          const there = dom.propsDrawer
+            .getByTestId(`cam-props-${tab}`)
+            .getByLabel(label, exact)
+            .and(shown);
           if ((await there.count()) > 0) {
             await openProperties(page, tab);
             found = there;
             return true;
           }
         }
-        const anywhere = dom.root.getByLabel(label, exact);
+        const anywhere = dom.root.getByLabel(label, exact).and(shown);
         if ((await anywhere.count()) > 0) {
           found = anywhere;
           return true;

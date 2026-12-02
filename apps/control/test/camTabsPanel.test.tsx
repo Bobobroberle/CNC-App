@@ -92,8 +92,9 @@ describe('the tab panel of a part, in the options of the properties', () => {
     expect(within(blocks()[2]!).queryByTestId('cam-tabs')).not.toBeNull();
     expect(within(blocks()[2]!).queryByTestId('cam-tabs-open')).toBeNull();
     expect(buttons()).toHaveLength(2);
-    // the panel belongs to part 3: its fields are named by its number
-    expect(within(panels()[0]!).getByLabelText(t('cam.tabCountOf', { n: 3 }))).not.toBeNull();
+    // the panel belongs to part 3 (its group says so); its fields are named by their words, as the browser always said them
+    expect(panels()[0]!.getAttribute('aria-label')).toBe(t('cam.tabPanel', { n: 3 }));
+    expect(within(panels()[0]!).getByLabelText(t('cam.tabCountField'))).not.toBeNull();
     // and it moves on demand to the first block
     fireEvent.click(within(blocks()[0]!).getByTestId('cam-tabs-open'));
     expect(panels()).toHaveLength(1);

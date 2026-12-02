@@ -6,11 +6,10 @@ import { flipMethod, knownThickness, useCam } from '../store/cam';
 import { useMachine } from '../store/machine';
 import { cameraCalibrated } from '../store/photomap';
 import { useWorkshop } from '../store/workshop';
-import { mm, NumberField } from './camParts';
+import { mm } from './camParts';
+import { CheckRow, NumberRow } from './cam/PropFields';
 import { FlipPicture } from './FlipPicture';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
-import { Label } from '../ui/label';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
 
 const AXES: FlipAxis[] = ['x', 'y'];
@@ -45,16 +44,14 @@ export function CamSides() {
 
   return (
     <div className="cam-sides" data-testid="cam-sides" data-find="cam-sides">
-      <Label className="min-h-target gap-3 font-normal">
-        <Checkbox
-          checked={two !== null}
-          onCheckedChange={(checked) => cam.setTwoSided(checked ? {} : null)}
-        />
-        <span>{t('flip.both')}</span>
-      </Label>
+      <CheckRow
+        word={t('flip.both')}
+        checked={two !== null}
+        onCheckedChange={(checked) => cam.setTwoSided(checked ? {} : null)}
+      />
       {two ? (
         <>
-          <p className="text-muted-foreground text-sm">{t('flip.intro')}</p>
+          <p className="prop-note">{t('flip.intro')}</p>
           <div className="flip-ways" role="group" aria-label={t('flip.way')}>
             {AXES.map((axis) => {
               const side = over(axis);
@@ -68,7 +65,7 @@ export function CamSides() {
                 >
                   <FlipPicture axis={axis} />
                   <strong>{t(`flip.ways.${axis}`)}</strong>
-                  <span className="text-muted-foreground text-sm">
+                  <span className="prop-note">
                     {t(`flip.swaps.${axis}`)}
                     {side ? ` · ${t(`flip.over.${side}`)}` : ''}
                   </span>
@@ -76,7 +73,7 @@ export function CamSides() {
               );
             })}
           </div>
-          <NumberField
+          <NumberRow
             label="flip.thickness"
             value={two.thickness}
             min={0.1}
@@ -84,12 +81,10 @@ export function CamSides() {
             onChange={(v) => cam.setTwoSided({ thickness: v })}
           />
           {two.thickness === undefined && known !== undefined ? (
-            <p className="text-muted-foreground text-sm">
-              {t('flip.thicknessFromStock', { mm: mm(known) })}
-            </p>
+            <p className="prop-note">{t('flip.thicknessFromStock', { mm: mm(known) })}</p>
           ) : null}
           {cameraCalibrated(camera) ? (
-            <SegmentedControl role="group" aria-label={t('flip.find')}>
+            <SegmentedControl role="group" aria-label={t('flip.find')} className="w-full *:flex-1">
               {(['camera', 'pins'] as const).map((m) => (
                 <SegmentedControlItem
                   key={m}
@@ -101,7 +96,7 @@ export function CamSides() {
               ))}
             </SegmentedControl>
           ) : null}
-          <p className="text-muted-foreground text-sm" data-testid="flip-method">
+          <p className="prop-note" data-testid="flip-method">
             {method === 'camera'
               ? t('flip.byCamera', { d: mm(d) })
               : t(cameraCalibrated(camera) ? 'flip.byPins' : 'flip.byPinsNoCamera', {
@@ -111,7 +106,7 @@ export function CamSides() {
           </p>
           {holes.length === 2 ? (
             <div className="flex gap-3 justify-between">
-              <p className="text-muted-foreground text-sm tabular-nums" data-testid="flip-holes">
+              <p className="prop-note tabular-nums" data-testid="flip-holes">
                 {t('flip.holes', {
                   d: mm(d),
                   apart: formatNumber(distance(holeCentre(holes[0]!), holeCentre(holes[1]!)), 0),
@@ -124,7 +119,7 @@ export function CamSides() {
               )}
             </div>
           ) : null}
-          <p className="text-muted-foreground text-sm">{t('flip.holesHint')}</p>
+          <p className="prop-note">{t('flip.holesHint')}</p>
         </>
       ) : null}
     </div>

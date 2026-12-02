@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camDom,
   camRoot,
+  closeDrawers,
   drawShape,
   expectReadableHint,
   goTo,
@@ -11,10 +13,15 @@ import {
   onStage,
   openApp,
   openDemo,
+  openParts,
+  openProperties,
   partKind,
   restingTable,
+  selectNoParts,
+  setField,
   startJob,
   tableSpot,
+  tool,
 } from './helpers';
 
 // A series on scattered blanks, on the simulated machine of the demo with its series
@@ -90,8 +97,21 @@ async function openSeriesScene(page: Page) {
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   const cam = camRoot(page);
-  await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  // (an empty drawing: "Zeichnung leeren" is in the parts window, and there only where something is drawn)
+  await openParts(page);
+  const clear = cam.getByRole('button', { name: 'Zeichnung leeren' });
+  if ((await clear.count()) > 0) await clear.click();
+  await closeDrawers(page);
   return cam;
+}
+
+/**
+ * The entry of the series flow – a card of the drawing's tab "Zeichnung" in the properties window – and its button. The window is
+ * opened for it (the flow takes the place of the chrome, which hides the window with it).
+ */
+async function seriesEntry(page: Page) {
+  const win = await openProperties(page, 'drawing');
+  return win.getByTestId('series-entry');
 }
 
 /** Runs the loaded program from the (simulated) SD card to its end. */
@@ -107,7 +127,7 @@ test('a series from the table picture: blanks found, one refused, one left out, 
   const cam = await openSeriesScene(page);
 
   // Without a motif there is nothing to spread.
-  const entry = page.getByTestId('series-entry');
+  const entry = await seriesEntry(page);
   await expect(entry.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })).toBeDisabled();
   await expect(entry).toContainText('Zuerst das Motiv zeichnen');
 
@@ -128,7 +148,9 @@ test('a series from the table picture: blanks found, one refused, one left out, 
   await (await partKind(cam, 2)).selectOption('drill');
 
   // One entry, then a short sequence: find the blanks, check the motif, cut.
-  await entry.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' }).click();
+  await (await seriesEntry(page))
+    .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
+    .click();
   const series = page.getByTestId('series-card');
   await expect(series.locator('.flip-steps li.current')).toHaveText(/Rohlinge finden/);
   await expect(series).toContainText('festgeklebt');
@@ -248,10 +270,13 @@ test('a series with a name on every blank: scanned anew, measured with the camer
   test.setTimeout(240_000);
   const cam = await openSeriesScene(page);
   // The motif: a text – it gives the names their size and their place.
-  await cam.getByRole('button', { name: 'Text', exact: true }).click();
-  await cam.getByTestId('cam-text').fill('Name');
-  await cam.getByLabel('Schrifthöhe (mm)').fill('8');
-  await page.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' }).click();
+  await tool(page, 'Text').click();
+  // (the tool opens the properties window on the tab of the part, with the words focused)
+  await camDom(page).propsDrawer.getByTestId('cam-text').fill('Name');
+  await setField(page, 'Schrifthöhe (mm)', '8');
+  await (await seriesEntry(page))
+    .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
+    .click();
   const series = page.getByTestId('series-card');
 
   // A fresh scan of a part of the table: the two tags in front, the square and the round
@@ -388,7 +413,8 @@ test('in the series flow a drag on the table moves the view – no frame, nothin
   };
 
   // The control: before the flow the same drag – from empty table across the motif – draws a frame that takes it
-  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   const drawn = await restingTable(page);
   await across(async () => {
@@ -397,15 +423,15 @@ test('in the series flow a drag on the table moves the view – no frame, nothin
   await expect(table).toHaveAttribute('data-drawing-selected', '0.0,0.0,40.0,16.0');
   expect(await restingTable(page)).toEqual(drawn);
 
-  await cam
-    .getByTestId('series-entry')
+  await (await seriesEntry(page))
     .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
     .click();
   const series = page.getByTestId('series-card');
   await series.getByRole('button', { name: 'Auf dem Tisch-Bild suchen' }).click();
   await expect(page.getByTestId('series-found')).toHaveText('6 Rohlinge gefunden');
-  // the cards that talk of a frame went with the drawing's cards; the flow selects nothing
+  // the hint line that talks of a frame went with the strip, the windows and the column; the flow selects nothing
   await expect(page.getByTestId('cam-frame-hint')).toHaveCount(0);
+  await expect(camDom(page).strip).toHaveCount(0);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
 
   // The buttons of the view: Hand is closed – there one finger moves the view as it is – the others work
@@ -469,61 +495,61 @@ test('in the series flow a drag on the table moves the view – no frame, nothin
   near(again.originY, fitted.originY, 1);
 });
 
-// The head of the drawing's workspace is ONE row in a wide sheet and clips the drawing's own title there (bar.spec.ts) –
-// the series flow replaces the drawing in the same panel with a head of its own, which has no bar, and must keep its title.
-test.describe('the machine screen (800 × 600)', () => {
-  test.use({ viewport: { width: 800, height: 600 } });
+// The series flow replaces the drawing's chrome (column, strip, windows – and the bar is hidden) and keeps a panel beside the
+// picture with a head of its own, which must keep its title on the screen. "Großbild" – the picture alone, the panel away – exists
+// only here. (Void with Layout M and deleted: the case at 800 × 600 that read the head in the wide sheet at both rests – no sheet, no
+// machine screen. That the chrome comes back after the flow and the table is the same node is measured in `e2e/camchrome.spec.ts`.)
+test('the series flow keeps its title on the screen beside the way back, and "Großbild" puts its panel away and back', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '16' });
+  await (await seriesEntry(page))
+    .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
+    .click();
+  const series = page.getByTestId('series-card');
+  await expect(series).toBeVisible();
+  // the chrome of the drawing is away: nothing of it is in the page, the bar is hidden
+  for (const gone of [camDom(page).tools, camDom(page).strip, camDom(page).propsDrawer]) {
+    await expect(gone).toHaveCount(0);
+  }
+  await expect(page.getByTestId('cam-topbar')).toBeHidden();
 
-  test('the series flow keeps its title on the screen in the wide sheet, beside the way back, at both rests', async ({
-    page,
-  }) => {
-    await openApp(page);
-    await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-    const sheet = page.locator('[data-slot="sheet"]');
-    await page.locator('[data-slot="sheet-larger"]').click();
-    await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '16' });
-    // (the drawing's own title is the clipped one: the control that guards the test)
-    const drawingTitle = (await camRoot(page).locator('.workspace-head h2').boundingBox())!;
-    expect(drawingTitle.width).toBeLessThanOrEqual(1.5);
-    await page
-      .getByTestId('series-entry')
-      .getByRole('button', { name: 'Serie: auf Rohlinge verteilen' })
-      .click();
-    const series = page.getByTestId('series-card');
-    await expect(series).toBeVisible();
-
-    const title = series.locator('.workspace-head h2');
-    const back = series.getByTestId('series-back');
-    const measure = async () => {
-      // `toBeVisible` cannot tell: a title clipped to 1 px has a box and is "visible" – the box and the clip are read
-      const style = await title.evaluate((el) => {
-        const c = getComputedStyle(el);
-        return { position: c.position, clip: c.clipPath };
-      });
-      expect(style.position).not.toBe('absolute');
-      expect(style.clip).toBe('none');
-      const t = (await title.boundingBox())!;
-      const b = (await back.boundingBox())!;
-      const head = (await series.locator('.workspace-head').boundingBox())!;
-      // a line of text with room for words, in the head, on the way back's row and not over it
-      expect(t.height).toBeGreaterThanOrEqual(16);
-      expect(t.width).toBeGreaterThanOrEqual(100);
-      expect(t.x).toBeGreaterThanOrEqual(b.x + b.width);
-      expect(t.y).toBeGreaterThanOrEqual(head.y - 0.5);
-      expect(t.y + t.height).toBeLessThanOrEqual(head.y + head.height + 0.5);
-      expect(Math.abs(t.y + t.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(2);
-      // the head is the one row it always was, not the drawing's head with a bar under it
-      expect(head.height).toBeLessThan(b.height + 12);
-    };
-    await expect(title).toContainText('Serie: ');
-    await measure();
-
-    // the half rest, where the body is a hundred pixels: the pinned head with its title is still in reach
-    await page.locator('[data-slot="sheet-smaller"]').click();
-    await expect(sheet).toHaveAttribute('data-level', 'half');
-    await measure();
-    const reach = await inReach(page, title, page.locator('.panel-body'));
-    expect(reach.inside).toBe(true);
-    expect(reach.reached).toBe(true);
+  const title = series.locator('.workspace-head h2');
+  const back = series.getByTestId('series-back');
+  // `toBeVisible` cannot tell: a title clipped to 1 px has a box and is "visible" – the box and the clip are read
+  const style = await title.evaluate((el) => {
+    const c = getComputedStyle(el);
+    return { position: c.position, clip: c.clipPath };
   });
+  expect(style.position).not.toBe('absolute');
+  expect(style.clip).toBe('none');
+  const t = (await title.boundingBox())!;
+  const b = (await back.boundingBox())!;
+  const head = (await series.locator('.workspace-head').boundingBox())!;
+  // a line of text with room for words, in the head, on the way back's row and not over it
+  expect(t.height).toBeGreaterThanOrEqual(16);
+  expect(t.width).toBeGreaterThanOrEqual(100);
+  expect(t.x).toBeGreaterThanOrEqual(b.x + b.width);
+  expect(t.y).toBeGreaterThanOrEqual(head.y - 0.5);
+  expect(t.y + t.height).toBeLessThanOrEqual(head.y + head.height + 0.5);
+  expect(Math.abs(t.y + t.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(2);
+  // the head is the one row it always was, not the drawing's head with a bar under it
+  expect(head.height).toBeLessThan(b.height + 12);
+  await expect(title).toContainText('Serie: ');
+  const reach = await inReach(page, title, page.locator('.panel-body'));
+  expect(reach.inside).toBe(true);
+  expect(reach.reached).toBe(true);
+
+  // Großbild: the panel goes, the picture takes the room; again, and it is back
+  const wide = page.getByTestId('stage-wide');
+  const picture = page.getByTestId('stage-canvas');
+  const before = (await picture.boundingBox())!;
+  await wide.click();
+  await expect(series).toBeHidden();
+  await expect.poll(async () => (await picture.boundingBox())!.width).toBeGreaterThan(before.width);
+  await wide.click();
+  await expect(series).toBeVisible();
+  await expect.poll(async () => (await picture.boundingBox())!.width).toBe(before.width);
 });

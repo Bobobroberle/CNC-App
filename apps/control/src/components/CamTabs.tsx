@@ -4,14 +4,12 @@ import type { CamItem } from '../lib/camItems';
 import { tabDefaultsOf } from '../lib/camGroups';
 import { looseContours, TAB_LIMITS, tabsMissing, tabValues } from '../lib/camTabs';
 import { useCam } from '../store/cam';
-import { mm, NumberField } from './camParts';
+import { mm } from './camParts';
+import { ChoiceRow, CheckRow, NumberPair, NumberRow } from './cam/PropFields';
 import { Deviation } from './Depth';
 import { pinnedHeight } from './usePinned';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
-import { Field, FieldLabel } from '../ui/field';
-import { Label } from '../ui/label';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
 import { Reason } from '../ui/tooltip';
 
@@ -58,28 +56,17 @@ export function CamTabs({ item, n }: { item: CamItem; n: number }) {
   const closed = item.contours.filter((c) => c.closed).length;
   const differs = (own: number | undefined, usual: number) => own !== undefined && own !== usual;
 
-  const field = (
-    key: 'count' | 'width' | 'height',
-    visible: string,
-    name: string,
-    usual: number,
-    min: number,
-  ) => (
-    <Field>
-      <FieldLabel>
-        {visible}
-        {differs(spec?.[key], usual) ? <Deviation recommended={mm(usual)} /> : null}
-      </FieldLabel>
-      <NumberField
-        bare
-        label={{ text: name }}
-        value={spec?.[key]}
-        min={min}
-        placeholder={mm(usual)}
-        onChange={(v) => cam.setTabs(item.id, { [key]: v })}
-      />
-    </Field>
-  );
+  // (a field is named by its visible label – "Stegbreite (mm)", "Anzahl Stege" – as the browser always said it: it lay in a `Field`,
+  // whose label gave the control its name; the group around the panel says whose they are)
+  const own = (key: 'count' | 'width' | 'height', visible: string, usual: number, min: number) => ({
+    label: { text: visible },
+    value: spec?.[key],
+    min,
+    placeholder: mm(usual),
+    onChange: (v: number | undefined) => cam.setTabs(item.id, { [key]: v }),
+  });
+  const dot = (key: 'width' | 'height', usual: number) =>
+    differs(spec?.[key], usual) ? <Deviation recommended={mm(usual)} /> : null;
 
   return (
     <div
@@ -103,79 +90,82 @@ export function CamTabs({ item, n }: { item: CamItem; n: number }) {
           {t('cam.tabsClose')}
         </Button>
       </div>
-      <SegmentedControl
-        role="group"
-        aria-label={t('cam.tabMode', { n })}
-        className="w-full *:flex-1"
-      >
-        <SegmentedControlItem
-          pressed={!manual}
-          data-testid="cam-tabs-auto"
-          onClick={() => {
-            setTooMany(false);
-            cam.spreadTabs(item.id);
+      <ChoiceRow word={t('camChrome.props.tabMode')}>
+        <SegmentedControl role="group" aria-label={t('cam.tabMode', { n })}>
+          <SegmentedControlItem
+            pressed={!manual}
+            data-testid="cam-tabs-auto"
+            onClick={() => {
+              setTooMany(false);
+              cam.spreadTabs(item.id);
+            }}
+          >
+            {t('cam.tabAuto')}
+          </SegmentedControlItem>
+          <SegmentedControlItem
+            pressed={manual}
+            data-testid="cam-tabs-manual"
+            onClick={() => setTooMany(!cam.manualTabs(item.id))}
+          >
+            {t('cam.tabManual')}
+          </SegmentedControlItem>
+        </SegmentedControl>
+      </ChoiceRow>
+      <div className="cam-tabs-fields prop-list">
+        {manual ? null : (
+          <NumberRow
+            {...own('count', t('cam.tabCountField'), defaults.count, TAB_LIMITS.count.min)}
+            mark={
+              differs(spec?.count, defaults.count) ? (
+                <Deviation recommended={mm(defaults.count)} />
+              ) : null
+            }
+          />
+        )}
+        {/* the width and the height of a tab belong together: one row, the unit once */}
+        <NumberPair
+          label={t('camChrome.props.tab')}
+          unit="mm"
+          name={`${t('camChrome.props.tab')} (mm)`}
+          mark={
+            <>
+              {dot('width', defaults.width)}
+              {dot('height', defaults.height)}
+            </>
+          }
+          first={{
+            ...own('width', t('cam.tabWidthField'), defaults.width, TAB_LIMITS.width.min),
+            caption: t('camChrome.bar.sizeShort.w'),
           }}
-        >
-          {t('cam.tabAuto')}
-        </SegmentedControlItem>
-        <SegmentedControlItem
-          pressed={manual}
-          data-testid="cam-tabs-manual"
-          onClick={() => setTooMany(!cam.manualTabs(item.id))}
-        >
-          {t('cam.tabManual')}
-        </SegmentedControlItem>
-      </SegmentedControl>
-      <div className="cam-tabs-fields">
-        {manual
-          ? null
-          : field(
-              'count',
-              t('cam.tabCountField'),
-              t('cam.tabCountOf', { n }),
-              defaults.count,
-              TAB_LIMITS.count.min,
-            )}
-        {field(
-          'width',
-          t('cam.tabWidthField'),
-          t('cam.tabWidthOf', { n }),
-          defaults.width,
-          TAB_LIMITS.width.min,
-        )}
-        {field(
-          'height',
-          t('cam.tabHeightField'),
-          t('cam.tabHeightOf', { n }),
-          defaults.height,
-          TAB_LIMITS.height.min,
-        )}
+          second={{
+            ...own('height', t('cam.tabHeightField'), defaults.height, TAB_LIMITS.height.min),
+            caption: t('camChrome.bar.sizeShort.h'),
+          }}
+        />
       </div>
-      <p className="text-muted-foreground text-sm">{t('cam.tabNote')}</p>
+      <p className="prop-note">{t('cam.tabNote')}</p>
       {/* Only the even spread is moved off the corners: places put by hand stay where they are put. The box is
           there in both modes – by hand it is closed with its reason – so that the way between the two modes does
           not push the buttons below it away from under the finger. */}
-      <div className="flex flex-col" data-find="cam-tabs-avoid" data-testid="cam-tabs-avoid">
+      <div className="prop-list" data-find="cam-tabs-avoid" data-testid="cam-tabs-avoid">
         <Reason reason={manual ? t('cam.tabAvoidByHand') : null} className="block w-full">
-          <Label className="min-h-target gap-3 font-normal">
-            <Checkbox
-              checked={avoidCorners}
-              disabled={manual}
-              aria-label={t('cam.tabAvoidOf', { n })}
-              onCheckedChange={(on) => cam.setTabs(item.id, { avoidCorners: on })}
-            />
-            <span>
-              {t('cam.tabAvoid')}
-              {spec?.avoidCorners !== undefined &&
+          <CheckRow
+            word={t('cam.tabAvoid')}
+            mark={
+              spec?.avoidCorners !== undefined &&
               spec.avoidCorners !== (defaults.avoidCorners === true) ? (
                 <Deviation
                   recommended={t(defaults.avoidCorners ? 'cam.tabAvoidOn' : 'cam.tabAvoidOff')}
                 />
-              ) : null}
-            </span>
-          </Label>
+              ) : null
+            }
+            checked={avoidCorners}
+            disabled={manual}
+            aria-label={t('cam.tabAvoidOf', { n })}
+            onCheckedChange={(on) => cam.setTabs(item.id, { avoidCorners: on })}
+          />
         </Reason>
-        <p className="text-muted-foreground text-sm">{t('cam.tabAvoidNote')}</p>
+        <p className="prop-note">{t('cam.tabAvoidNote')}</p>
       </div>
       <div className="cam-tabs-actions">
         {manual ? (
@@ -202,7 +192,7 @@ export function CamTabs({ item, n }: { item: CamItem; n: number }) {
         </Button>
       </div>
       {manual && placing ? (
-        <p className="text-muted-foreground text-sm" data-testid="cam-tabs-hint">
+        <p className="prop-note" data-testid="cam-tabs-hint">
           {t('cam.tabPlaceHint', { max: TAB_LIMITS.places })}
         </p>
       ) : null}

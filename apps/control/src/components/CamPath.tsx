@@ -14,7 +14,8 @@ import { formatNumber } from '../lib/format';
 import { useCam } from '../store/cam';
 import { useItemDiameter } from '../store/camTools';
 import { useUi } from '../store/ui';
-import { mm, NumberField } from './camParts';
+import { mm } from './camParts';
+import { ChoiceRow, NumberRow } from './cam/PropFields';
 import { Fold } from './Fold';
 import { Button } from '../ui/button';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
@@ -38,6 +39,7 @@ export function PathPanel({ item, n }: { item: CamItem; n: number }) {
         testId="cam-path"
         open={open}
         onOpenChange={change}
+        bodyClassName="prop-fold"
       >
         <Entering item={item} n={n} />
       </Fold>
@@ -51,6 +53,7 @@ export function PathPanel({ item, n }: { item: CamItem; n: number }) {
         testId="cam-path"
         open={open}
         onOpenChange={change}
+        bodyClassName="prop-fold"
       >
         <Drilling item={item} />
       </Fold>
@@ -68,28 +71,26 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
   const range = helixRange(tool);
   return (
     <div className="contents">
-      <SegmentedControl
-        role="group"
-        aria-label={t('cam.path.entry', { n })}
-        className="w-full *:flex-1"
-      >
-        {ENTRIES.map((e) => (
-          <SegmentedControlItem
-            key={e}
-            pressed={entry === e}
-            data-testid={`cam-entry-${e}`}
-            onClick={() => cam.setPath(item.id, { entry: e })}
-          >
-            {t(`cam.path.entries.${e}`)}
-          </SegmentedControlItem>
-        ))}
-      </SegmentedControl>
-      <p className="text-muted-foreground text-sm" data-testid="cam-entry-note">
+      <ChoiceRow word={t('cam.path.entryTitle')}>
+        <SegmentedControl role="group" aria-label={t('cam.path.entry', { n })}>
+          {ENTRIES.map((e) => (
+            <SegmentedControlItem
+              key={e}
+              pressed={entry === e}
+              data-testid={`cam-entry-${e}`}
+              onClick={() => cam.setPath(item.id, { entry: e })}
+            >
+              {t(`cam.path.entries.${e}`)}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+      </ChoiceRow>
+      <p className="prop-note" data-testid="cam-entry-note">
         {t(`cam.path.${entry}Note`)}
       </p>
       {entry === 'helix' ? (
         <>
-          <NumberField
+          <NumberRow
             key={`${item.id}helix`}
             label="cam.path.helixDiameter"
             value={item.helixDiameter}
@@ -97,7 +98,7 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
             placeholder={mm(range.usual)}
             onChange={(v) => cam.setPath(item.id, { helixDiameter: v })}
           />
-          <p className="text-muted-foreground text-sm" data-testid="cam-helix-note">
+          <p className="prop-note" data-testid="cam-helix-note">
             {t('cam.path.helixDiameterNote', {
               usual: mm(range.usual),
               least: mm(range.least),
@@ -115,8 +116,8 @@ function Drilling({ item }: { item: CamItem }) {
   const cam = useCam.getState();
   return (
     <div className="contents">
-      <div className="grid grid-cols-2 gap-2 items-end">
-        <NumberField
+      <div className="contents">
+        <NumberRow
           key={`${item.id}peck`}
           label="cam.path.peck"
           value={item.peck}
@@ -124,7 +125,7 @@ function Drilling({ item }: { item: CamItem }) {
           placeholder={t('cam.path.off')}
           onChange={(v) => cam.setPath(item.id, { peck: v })}
         />
-        <NumberField
+        <NumberRow
           key={`${item.id}retract`}
           label="cam.path.peckRetract"
           value={item.peckRetract}
@@ -135,7 +136,7 @@ function Drilling({ item }: { item: CamItem }) {
           onChange={(v) => cam.setPath(item.id, { peckRetract: v })}
         />
       </div>
-      <p className="text-muted-foreground text-sm" data-testid="cam-peck-note">
+      <p className="prop-note" data-testid="cam-peck-note">
         {t('cam.path.peckNote', { min: formatNumber(MIN_PECK, 2) })}
       </p>
     </div>
@@ -172,6 +173,7 @@ export function OrderPanel({
       testId="cam-order"
       open={open}
       onOpenChange={(next) => useUi.getState().setDepth('camOrder', next ? 'more' : 'simple')}
+      bodyClassName="prop-fold"
     >
       <div className="contents">
         {mine ? (
@@ -185,7 +187,7 @@ export function OrderPanel({
                   })
                 : t('cam.order.none')}
             </p>
-            <div className="cam-actions">
+            <div className="prop-buttons">
               <Button
                 variant="outline"
                 aria-label={t('cam.order.earlierLabel')}
@@ -219,9 +221,9 @@ export function OrderPanel({
             </div>
           </>
         ) : group ? (
-          <p className="text-muted-foreground text-sm">{t('cam.order.group')}</p>
+          <p className="prop-note">{t('cam.order.group')}</p>
         ) : null}
-        <p className="text-muted-foreground text-sm">{t('cam.order.hint')}</p>
+        <p className="prop-note">{t('cam.order.hint')}</p>
         {/* Always there while the panel is (closed, with its reason, where no part has a number): the first number
             must not make the card taller and push the list below it away – the order is changed with the finger here */}
         <div className="flex flex-col gap-2">

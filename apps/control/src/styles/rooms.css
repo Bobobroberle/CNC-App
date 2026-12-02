@@ -874,20 +874,6 @@
   white-space: nowrap;
 }
 
-.cam-options {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-/* Beside the tabs where the panel is wide enough, below them where it is not */
-.cam-options [data-slot='select-control'] {
-  flex: 1 1 190px;
-  width: auto;
-}
-
 /* The keys are named where a mouse says there is a keyboard */
 .cam-keys {
   display: none;
@@ -902,43 +888,6 @@
   .cam-keys {
     display: block;
   }
-}
-
-/* What is selected: its numbers and what can be done with it */
-.cam-selection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
-}
-
-.cam-selection.flex {
-  flex-direction: row;
-}
-
-/* The arranging buttons: as many beside each other as fit */
-.cam-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 0.5rem;
-}
-
-.cam-actions [data-slot='button'] {
-  white-space: normal;
-}
-
-.cam-actions.two {
-  grid-template-columns: 1fr 1fr;
-}
-
-/* The align buttons: the horizontal three above the vertical three */
-.cam-actions.three {
-  grid-template-columns: repeat(3, 1fr);
-}
-
-.cam-actions[hidden] {
-  display: none;
 }
 
 .cam-clear {
@@ -2079,16 +2028,10 @@
   gap: 0.5rem 0.75rem;
 }
 
-.cam-tabs-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  gap: 0.5rem 0.75rem;
-}
-
 .cam-tabs-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: 0.5rem;
 }
 
 .cam-tabs-actions > [data-slot='button'] {

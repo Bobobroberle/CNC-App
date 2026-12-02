@@ -17,19 +17,20 @@ import { formatNumber } from '../../lib/format';
 import { useCam, type CamItem } from '../../store/cam';
 import { useWorkshop } from '../../store/workshop';
 import { Button } from '../../ui/button';
-import { Checkbox } from '../../ui/checkbox';
-import { Label } from '../../ui/label';
-import { NativeSelect } from '../../ui/native-select';
+import { PropSection } from '../../ui/prop-row';
 import { colorLetter } from '../CamColors';
 import { CamTabs } from '../CamTabs';
 import { describeItem } from '../camParts';
+import { CheckRow, SelectRow } from './PropFields';
 
 /**
  * What a part has beyond kind and depth – the options block of the properties window, for the part (or the parts of the
  * one group) that is selected: its side in a two-sided drawing, the holding tabs and the way to set them, the way round,
  * the relief of the corners the cutter cannot reach, a cutter of its own. It was the block under every row of the list;
- * the row is lean now and these are shown where the selection's numbers are. The panel of a part's tabs (`CamTabs`) opens
- * under the tabs' box on demand only, as it did in the row.
+ * the row is lean now and these are shown where the selection's numbers are – `CamArrange` puts the block between its rows
+ * of values and its grids of actions, as the rows of the same kind: the name of an option on the left, its control on the
+ * right (`PropFields`), the switch of the tabs with its "Stege einstellen" beside it. The panel of a part's tabs (`CamTabs`)
+ * opens under them on demand only, as it did in the row.
  *
  * Which parts: `optionParts` – the contours of the one group selected (a file's contours each have their own), or the one
  * part among "everything"; several groups have none. Each part is named by its number in the list of the parts, as the
@@ -92,13 +93,14 @@ function PartOptionsOf({ item, n, named }: { item: CamItem; n: number; named: bo
       }
     >
       {named ? (
-        <p className="text-sm font-medium">
+        <PropSection>
           {t('camChrome.windows.optionsOf', { name: `${n}. ${describeItem(item)}` })}
-        </p>
+        </PropSection>
       ) : null}
-      <div className="cam-options">
+      <div className="cam-options prop-list">
         {sided ? (
-          <NativeSelect
+          <SelectRow
+            word={t('camChrome.props.side')}
             aria-label={t('flip.sideOf', { n })}
             value={item.side}
             onChange={(e) => cam.setItem(item.id, { side: e.target.value as Side })}
@@ -108,37 +110,40 @@ function PartOptionsOf({ item, n, named }: { item: CamItem; n: number; named: bo
                 {t(`flip.sides.${side}`)}
               </option>
             ))}
-          </NativeSelect>
+          </SelectRow>
         ) : null}
         {through(item.kind) ? (
-          <Label className="min-h-target gap-3 font-normal">
-            <Checkbox
-              checked={item.tabs}
-              onCheckedChange={(checked) => {
-                cam.setItem(item.id, { tabs: checked });
-                // The tabs are shown on the table with the part selected: that is where they are set
-                if (checked) cam.openTabs(item.id);
-              }}
-            />
-            <span>{t('cam.tabs')}</span>
-          </Label>
-        ) : null}
-        {item.tabs && through(item.kind) && !panel ? (
-          <Button
-            variant="outline"
-            aria-label={t('cam.tabsOpenOf', { n })}
-            data-find="cam-tabs-open"
-            data-testid="cam-tabs-open"
-            // (a hidden part has no tabs on the table: its panel would close at once)
-            disabled={hidden}
-            reason={t('cam.hide.noTabs')}
-            onClick={() => cam.openTabs(item.id)}
-          >
-            {t('cam.tabsOpen')}
-          </Button>
+          <CheckRow
+            word={t('cam.tabs')}
+            aria-label={t('cam.tabs')}
+            checked={item.tabs}
+            onCheckedChange={(checked) => {
+              cam.setItem(item.id, { tabs: checked });
+              // The tabs are shown on the table with the part selected: that is where they are set
+              if (checked) cam.openTabs(item.id);
+            }}
+            extra={
+              item.tabs && !panel ? (
+                <Button
+                  variant="outline"
+                  className="prop-grow"
+                  aria-label={t('cam.tabsOpenOf', { n })}
+                  data-find="cam-tabs-open"
+                  data-testid="cam-tabs-open"
+                  // (a hidden part has no tabs on the table: its panel would close at once)
+                  disabled={hidden}
+                  reason={t('cam.hide.noTabs')}
+                  onClick={() => cam.openTabs(item.id)}
+                >
+                  {t('cam.tabsOpen')}
+                </Button>
+              ) : null
+            }
+          />
         ) : null}
         {hasDirection(item) ? (
-          <NativeSelect
+          <SelectRow
+            word={t('camChrome.props.direction')}
             aria-label={t('cam.direction', { n })}
             value={item.climb === undefined ? 'job' : item.climb ? 'climb' : 'conventional'}
             onChange={(e) =>
@@ -157,10 +162,11 @@ function PartOptionsOf({ item, n, named }: { item: CamItem; n: number; named: bo
                   : t(`cam.directions.${d}`)}
               </option>
             ))}
-          </NativeSelect>
+          </SelectRow>
         ) : null}
         {hasCorners(item) ? (
-          <NativeSelect
+          <SelectRow
+            word={t('camChrome.props.relief')}
             aria-label={t('cam.relief', { n })}
             value={item.relief ?? 'none'}
             onChange={(e) =>
@@ -174,10 +180,11 @@ function PartOptionsOf({ item, n, named }: { item: CamItem; n: number; named: bo
                 {t(`cam.reliefs.${r}`)}
               </option>
             ))}
-          </NativeSelect>
+          </SelectRow>
         ) : null}
         {showTool ? (
-          <NativeSelect
+          <SelectRow
+            word={t('camChrome.props.tool')}
             aria-label={t('cam.partTool', { n })}
             data-find="cam-part-tool"
             data-testid="cam-part-tool"
@@ -217,7 +224,7 @@ function PartOptionsOf({ item, n, named }: { item: CamItem; n: number; named: bo
                 </option>
               );
             })}
-          </NativeSelect>
+          </SelectRow>
         ) : null}
       </div>
       {panel ? <CamTabs item={item} n={n} /> : null}

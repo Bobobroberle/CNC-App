@@ -4,19 +4,21 @@ import { t, type MessageKey } from '../i18n';
 import { EDGES, unitsOf, type Axis, type Edge, type Spread } from '../lib/camArrange';
 import { frameAngle, frameSize, selectionFrame } from '../lib/camEdit';
 import { isSelected, itemsBounds, partsOf, type CamItem } from '../lib/camItems';
-import { drawn, measures, withMeasure } from '../lib/camMeasures';
+import { drawn, measureRows, withMeasure, type Measure } from '../lib/camMeasures';
 import { defaultNestGap } from '../lib/camNest';
 import { useCam } from '../store/cam';
 import { useCamCutters } from '../store/camTools';
 import { widestCutter } from '../lib/camTools';
 import { useUi } from '../store/ui';
 import { useWorkshop } from '../store/workshop';
-import { describeItem, describeGroup, mm, NumberField } from './camParts';
+import { describeItem, describeGroup, mm } from './camParts';
 import { Icon, type IconName } from './Icon';
 import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
-import { Checkbox } from '../ui/checkbox';
-import { Label } from '../ui/label';
+import { SymbolButton } from '../ui/name-hint';
+import { PropSection, SymbolGrid } from '../ui/prop-row';
+import { CheckRow, GridButton, NumberPair, NumberRow, type NumberRowProps } from './cam/PropFields';
+import { PartOptions } from './cam/PartOptions';
 import { Fold } from './Fold';
 import { OrderPanel, PathPanel } from './CamPath';
 import { ColorSelect } from './CamColors';
@@ -51,7 +53,9 @@ const withIcon = (icon: IconName, text: string) => (
 /**
  * Aligning and spreading what is selected, as in a drawing program: the units are the groups, each rigid.
  * Aligned to the whole box of the selection (the part that lies furthest out stays); spread along an axis
- * with the two outermost staying. Each button is one step of undo.
+ * with the two outermost staying. Each button is one step of undo – a grid of symbols, six to align and four to spread
+ * (their names are the long words, the symbols come from Lucide's align family; with the labels on the short word stands
+ * beside them), the notes below each grid.
  */
 function AlignPanel({ units, nest }: { units: number; nest: NestFields }) {
   const cam = useCam.getState();
@@ -65,37 +69,36 @@ function AlignPanel({ units, nest }: { units: number; nest: NestFields }) {
       testId="cam-align"
       open={open}
       onOpenChange={(next) => useUi.getState().setDepth('camAlign', next ? 'more' : 'simple')}
+      bodyClassName="prop-fold"
     >
       <div className="contents">
-        <p className="text-muted-foreground text-sm">{t('cam.align.hint', { n: units })}</p>
-        <div className="cam-actions three">
+        <SymbolGrid label={t('camChrome.props.align')}>
           {EDGES.map((edge) => (
-            <Button
+            <GridButton
               key={edge}
-              variant="outline"
-              aria-label={t(`cam.align.${edge}Label`)}
+              icon={EDGE_ICONS[edge]}
+              name={t(`cam.align.${edge}Label`)}
+              word={t(`cam.align.${edge}`)}
               onClick={() => cam.align(edge)}
-            >
-              {withIcon(EDGE_ICONS[edge], t(`cam.align.${edge}`))}
-            </Button>
+            />
           ))}
-        </div>
-        <p className="text-sm font-medium">{t('cam.align.spreadTitle')}</p>
-        <p className="text-muted-foreground text-sm">{t('cam.align.spreadHint')}</p>
-        <div className="cam-actions two">
+        </SymbolGrid>
+        <p className="prop-note">{t('cam.align.hint', { n: units })}</p>
+        <PropSection>{t('cam.align.spreadTitle')}</PropSection>
+        <SymbolGrid label={t('cam.align.spreadTitle')}>
           {SPREADS.map(({ axis, mode, icon }) => (
-            <Button
+            <GridButton
               key={`${axis}${mode}`}
-              variant="outline"
+              icon={icon}
               disabled={units < 3}
               reason={t('cam.align.needThree')}
-              aria-label={t(`cam.align.spread.${axis}.${mode}Label`)}
+              name={t(`cam.align.spread.${axis}.${mode}Label`)}
+              word={t(`cam.align.spread.${axis}.${mode}`)}
               onClick={() => cam.distribute(axis, mode)}
-            >
-              {withIcon(icon, t(`cam.align.spread.${axis}.${mode}`))}
-            </Button>
+            />
           ))}
-        </div>
+        </SymbolGrid>
+        <p className="prop-note">{t('cam.align.spreadHint')}</p>
         <NestPanel {...nest} />
       </div>
     </Fold>
@@ -136,27 +139,23 @@ function NestPanel({ gap, setGap, rotate, setRotate }: NestFields) {
   const answer = useRef<HTMLDivElement>(null);
   return (
     <>
-      <p className="text-sm font-medium">{t('cam.nest.title')}</p>
-      <p className="text-muted-foreground text-sm" data-testid="cam-nest-hint">
+      <PropSection>{t('cam.nest.title')}</PropSection>
+      <p className="prop-note" data-testid="cam-nest-hint">
         {t('cam.nest.hint')}
       </p>
-      {twoSided ? <p className="text-muted-foreground text-sm">{t('cam.nest.twoSided')}</p> : null}
-      <div className="grid grid-cols-2 gap-2 items-end">
-        <NumberField
-          label="cam.nest.gap"
-          value={gap}
-          placeholder={mm(defaultNestGap(tool))}
-          onChange={setGap}
-        />
-        <Label className="min-h-target gap-3 font-normal">
-          <Checkbox
-            checked={rotate}
-            data-testid="cam-nest-rotate"
-            onCheckedChange={(on) => setRotate(on)}
-          />
-          <span>{t('cam.nest.rotate')}</span>
-        </Label>
-      </div>
+      {twoSided ? <p className="prop-note">{t('cam.nest.twoSided')}</p> : null}
+      <NumberRow
+        label="cam.nest.gap"
+        value={gap}
+        placeholder={mm(defaultNestGap(tool))}
+        onChange={setGap}
+      />
+      <CheckRow
+        word={t('cam.nest.rotate')}
+        checked={rotate}
+        data-testid="cam-nest-rotate"
+        onCheckedChange={(on) => setRotate(on)}
+      />
       <Button
         variant="outline"
         data-find="cam-nest"
@@ -221,7 +220,10 @@ function NestPanel({ gap, setGap, rotate, setRotate }: NestFields) {
   );
 }
 
-/** The corners of a rectangle as the fields have them: the label, and the place in `Radii` (lower left first) */
+/**
+ * The corners of a rectangle as the fields have them: the label, the place in `Radii` (lower left first) and the caption in
+ * the row of its two – above (oben) the upper pair, below (unten) the lower, each left and right
+ */
 const CORNERS: { key: 'ul' | 'ur' | 'll' | 'lr'; at: 0 | 1 | 2 | 3 }[] = [
   { key: 'ul', at: 3 },
   { key: 'ur', at: 2 },
@@ -231,13 +233,27 @@ const CORNERS: { key: 'ul' | 'ur' | 'll' | 'lr'; at: 0 | 1 | 2 | 3 }[] = [
 
 /**
  * A radius for each corner of the selected rectangle – folded away until wanted (one radius for all is the field
- * above). Each corner is its own number and its own steps of undo.
+ * above). Each corner is its own number and its own steps of undo; the two upper corners share a row, the two lower ones
+ * too (left, right).
  */
 function RadiiFold({ item, sketch }: { item: CamItem; sketch: Sketch & { type: 'rect' } }) {
   const cam = useCam.getState();
   const open = useUi((s) => s.depth.camRadii === 'more');
   const shown = tidySketch(sketch) as Sketch & { type: 'rect' };
   const all: Radii = shown.radii ?? [shown.r, shown.r, shown.r, shown.r];
+  const corner = (key: (typeof CORNERS)[number]['key'], at: 0 | 1 | 2 | 3, caption: string) => ({
+    label: `cam.radii.${key}` as const,
+    caption,
+    value: all[at],
+    min: 0,
+    onChange: (v: number | undefined) => {
+      if (v === undefined) return;
+      const next = [...all] as unknown as [number, number, number, number];
+      next[at] = v;
+      cam.setSketch(item.id, { ...sketch, r: Math.max(...next), radii: next }, `radius-${key}`);
+    },
+  });
+  const [ul, ur, ll, lr] = CORNERS;
   return (
     <Fold
       title={t('cam.radii.title')}
@@ -245,29 +261,26 @@ function RadiiFold({ item, sketch }: { item: CamItem; sketch: Sketch & { type: '
       testId="cam-radii"
       open={open}
       onOpenChange={(next) => useUi.getState().setDepth('camRadii', next ? 'more' : 'simple')}
+      bodyClassName="prop-fold"
     >
       <div className="contents">
-        <div className="grid grid-cols-2 gap-2 items-end">
-          {CORNERS.map(({ key, at }) => (
-            <NumberField
-              key={`i${item.id}${key}`}
-              label={`cam.radii.${key}`}
-              value={all[at]}
-              min={0}
-              onChange={(v) => {
-                if (v === undefined) return;
-                const next = [...all] as unknown as [number, number, number, number];
-                next[at] = v;
-                cam.setSketch(
-                  item.id,
-                  { ...sketch, r: Math.max(...next), radii: next },
-                  `radius-${key}`,
-                );
-              }}
-            />
-          ))}
-        </div>
-        <p className="text-muted-foreground text-sm">{t('cam.radii.hint')}</p>
+        <NumberPair
+          key={`i${item.id}top`}
+          label={t('camChrome.props.rowTop')}
+          unit="mm"
+          name={t('camChrome.props.rowTop')}
+          first={corner(ul!.key, ul!.at, t('camChrome.props.capLeft'))}
+          second={corner(ur!.key, ur!.at, t('camChrome.props.capRight'))}
+        />
+        <NumberPair
+          key={`i${item.id}bottom`}
+          label={t('camChrome.props.rowBottom')}
+          unit="mm"
+          name={t('camChrome.props.rowBottom')}
+          first={corner(ll!.key, ll!.at, t('camChrome.props.capLeft'))}
+          second={corner(lr!.key, lr!.at, t('camChrome.props.capRight'))}
+        />
+        <p className="prop-note">{t('cam.radii.hint')}</p>
       </div>
     </Fold>
   );
@@ -301,11 +314,13 @@ function useKeepPlace(): (button: HTMLElement) => void {
 }
 
 /**
- * What is selected in the drawing, in numbers: the measures of a drawn
- * shape, the words of a text, where it lies and how it is turned – each
- * changing the picture at once – and what can be done with it (delete,
- * copy, turn, mirror). On the table the same thing follows the finger and
- * its handles.
+ * What is selected in the drawing, in numbers – the "Teil" tab of the properties window, in the manner of Estlcam (decision 8):
+ * one row per value, its name on the left and its field on the right (`ui/prop-row.tsx`, `PropFields`), the width and the
+ * height, the place, the corners' radii where two belong together in one row; then what the part has beyond that (`PartOptions`),
+ * then what can be done with it as grids of symbol buttons (`SymbolGrid`/`GridButton`: duplicate, delete, select all, invert,
+ * group, ungroup; turn and mirror; align and distribute inside their fold), then the folds of how it is entered or drilled, of its
+ * place in the order, and of the raster. Each control has the accessible name it had as a card with words. On the table the
+ * same thing follows the finger and its handles.
  */
 export function CamArrange() {
   const project = useCam((s) => s.project);
@@ -361,12 +376,16 @@ export function CamArrange() {
   if (!box || !frame) {
     return (
       <div className="cam-selection" data-testid="cam-arrange">
-        <div className="flex gap-3 justify-between">
-          <p className="text-muted-foreground text-sm">{t('cam.arrange.hint')}</p>
-          <Button variant="outline" data-find="cam-select-all" onClick={cam.selectAll}>
-            {t('cam.arrange.all')}
-          </Button>
-        </div>
+        <p className="prop-note">{t('cam.arrange.hint')}</p>
+        <SymbolGrid label={t('camChrome.props.edit')}>
+          <GridButton
+            icon="selectAll"
+            name={t('cam.arrange.all')}
+            word={t('cam.arrange.all')}
+            data-find="cam-select-all"
+            onClick={() => cam.selectAll()}
+          />
+        </SymbolGrid>
         {/* (only where a part has a place of its own: then every number can be taken away from here too) */}
         <OrderPanel single={null} group={false} place={undefined} />
       </div>
@@ -375,11 +394,33 @@ export function CamArrange() {
   const size = frameSize(frame);
   // Fields start anew with every other thing that is selected.
   const key = one ? `i${one.id}` : `g${String(selected)}`;
+  // One measure of the drawn shape as a field: typed it changes the sketch (one step of undo per measure)
+  const measureOf = (m: Measure) => ({
+    label: m.label,
+    value: m.value,
+    min: m.min ?? 0.01,
+    placeholder: m.hint,
+    onChange: (v: number | undefined) =>
+      one &&
+      sketch &&
+      v !== undefined &&
+      cam.setSketch(one.id, withMeasure(sketch, m.field, v), m.field),
+  });
+  const place = (label: string, first: NumberRowProps, second: NumberRowProps, k: string) => (
+    <NumberPair
+      key={`${key}${k}`}
+      label={label}
+      unit="mm"
+      name={`${label} (mm)`}
+      first={{ ...first, caption: t('camChrome.props.capX') }}
+      second={{ ...second, caption: t('camChrome.props.capY') }}
+    />
+  );
 
   return (
     <div className="cam-selection" data-testid="cam-arrange">
-      <div className="flex gap-3 justify-between">
-        <p className="tabular-nums" data-testid="cam-selected">
+      <div className="prop-head">
+        <p className="prop-title tabular-nums" data-testid="cam-selected">
           <strong>{what}</strong>{' '}
           {sketch || lone?.sketch ? null : (
             <span className="text-muted-foreground text-sm">
@@ -387,88 +428,91 @@ export function CamArrange() {
             </span>
           )}
         </p>
-        <Button
+        <SymbolButton
           variant="outline"
-          size="sm"
-          aria-label={t('cam.arrange.deselect')}
-          title={t('cam.arrange.deselect')}
+          size="icon"
+          name={t('cam.arrange.deselect')}
           onClick={() => cam.select(null)}
         >
-          ×
-        </Button>
+          <Icon name="close" size={22} />
+        </SymbolButton>
       </div>
       {/* A text: the words, the face and the height come first – what it needs every time, above the switches */}
       {one && sketch?.type === 'text' ? <TextBlock key={key} item={one} sketch={sketch} /> : null}
-      <div className="grid gap-2 grid-cols-3 items-end">
+      <div className="prop-list">
         {one && sketch && shownSketch
-          ? measures(shownSketch).map((m) => (
-              <NumberField
-                key={`${key}${m.field}`}
-                label={m.label}
-                value={m.value}
-                min={m.min ?? 0.01}
-                placeholder={m.hint}
-                onChange={(v) =>
-                  v !== undefined && cam.setSketch(one.id, withMeasure(sketch, m.field, v), m.field)
-                }
-              />
-            ))
+          ? measureRows(shownSketch).map((row) =>
+              row.kind === 'one' ? (
+                <NumberRow key={`${key}${row.measure.field}`} {...measureOf(row.measure)} />
+              ) : (
+                <NumberPair
+                  key={`${key}${row.measures[0].field}${row.measures[1].field}`}
+                  label={t(row.word)}
+                  unit="mm"
+                  name={`${t(row.word)} (mm)`}
+                  first={{ ...measureOf(row.measures[0]), caption: t(row.captions[0]) }}
+                  second={{ ...measureOf(row.measures[1]), caption: t(row.captions[1]) }}
+                />
+              ),
+            )
           : null}
         {!sketch && !hole ? (
-          <>
-            <NumberField
-              key={`${key}w`}
-              label="cam.fields.w"
-              value={size.w}
-              min={0.01}
-              onChange={(w) => w !== undefined && size.w > 0 && cam.scale(w / size.w)}
-            />
-            <NumberField
-              key={`${key}h`}
-              label="cam.fields.h"
-              value={size.h}
-              min={0.01}
-              onChange={(h) => h !== undefined && size.h > 0 && cam.scale(h / size.h)}
-            />
-          </>
+          <NumberPair
+            key={`${key}size`}
+            label={t('camChrome.props.size')}
+            unit="mm"
+            name={`${t('camChrome.props.size')} (mm)`}
+            first={{
+              label: 'cam.fields.w',
+              caption: t('camChrome.bar.sizeShort.w'),
+              value: size.w,
+              min: 0.01,
+              onChange: (w) => w !== undefined && size.w > 0 && cam.scale(w / size.w),
+            }}
+            second={{
+              label: 'cam.fields.h',
+              caption: t('camChrome.bar.sizeShort.h'),
+              value: size.h,
+              min: 0.01,
+              onChange: (h) => h !== undefined && size.h > 0 && cam.scale(h / size.h),
+            }}
+          />
         ) : null}
-        {byCentre ? (
-          <>
-            <NumberField
-              key={`${key}cx`}
-              label="cam.arrange.cx"
-              value={(box.minX + box.maxX) / 2}
-              min={-Infinity}
-              onChange={(x) => x !== undefined && cam.centreTo(x, (box.minY + box.maxY) / 2)}
-            />
-            <NumberField
-              key={`${key}cy`}
-              label="cam.arrange.cy"
-              value={(box.minY + box.maxY) / 2}
-              min={-Infinity}
-              onChange={(y) => y !== undefined && cam.centreTo((box.minX + box.maxX) / 2, y)}
-            />
-          </>
-        ) : (
-          <>
-            <NumberField
-              key={`${key}x`}
-              label="cam.arrange.x"
-              value={box.minX}
-              min={-Infinity}
-              onChange={(x) => x !== undefined && cam.moveTo(x, box.minY)}
-            />
-            <NumberField
-              key={`${key}y`}
-              label="cam.arrange.y"
-              value={box.minY}
-              min={-Infinity}
-              onChange={(y) => y !== undefined && cam.moveTo(box.minX, y)}
-            />
-          </>
-        )}
+        {byCentre
+          ? place(
+              t('camChrome.props.centre'),
+              {
+                label: 'cam.arrange.cx',
+                value: (box.minX + box.maxX) / 2,
+                min: -Infinity,
+                onChange: (x) => x !== undefined && cam.centreTo(x, (box.minY + box.maxY) / 2),
+              },
+              {
+                label: 'cam.arrange.cy',
+                value: (box.minY + box.maxY) / 2,
+                min: -Infinity,
+                onChange: (y) => y !== undefined && cam.centreTo((box.minX + box.maxX) / 2, y),
+              },
+              'c',
+            )
+          : place(
+              t('camChrome.props.place'),
+              {
+                label: 'cam.arrange.x',
+                value: box.minX,
+                min: -Infinity,
+                onChange: (x) => x !== undefined && cam.moveTo(x, box.minY),
+              },
+              {
+                label: 'cam.arrange.y',
+                value: box.minY,
+                min: -Infinity,
+                onChange: (y) => y !== undefined && cam.moveTo(box.minX, y),
+              },
+              'p',
+            )}
         {own && !hole && sketch?.type !== 'circle' ? (
-          <NumberField
+          <NumberRow
             key={`${key}a`}
             label="cam.arrange.angle"
             value={frameAngle(frame)}
@@ -476,111 +520,110 @@ export function CamArrange() {
             onChange={(a) => a !== undefined && cam.setAngle(a)}
           />
         ) : null}
+        {/* One choice for the whole selection, always as tall as itself: the rows below never move */}
+        {!hole ? <ColorSelect /> : null}
       </div>
       {one && sketch?.type === 'rect' ? <RadiiFold item={one} sketch={sketch} /> : null}
-      {!sketch && !hole ? (
-        <p className="text-muted-foreground text-sm">{t('cam.arrange.evenly')}</p>
-      ) : null}
-      {hole ? <p className="text-muted-foreground text-sm">{t('flip.holeMoves')}</p> : null}
-      <div className="cam-actions two" hidden={hole}>
-        <Button
-          variant="outline"
-          onClick={(e) => {
-            keep(e.currentTarget);
-            cam.duplicate();
-          }}
-        >
-          <span className="with-icon">
-            <Icon name="copy" size={20} /> {t('cam.arrange.duplicate')}
-          </span>
-        </Button>
-        <Button variant="outline" onClick={cam.removeSelection}>
-          <span className="with-icon">
-            <Icon name="trash" size={20} /> {t('cam.arrange.remove')}
-          </span>
-        </Button>
-      </div>
-      <div className="cam-actions two">
-        <Button
-          variant="outline"
+      {!sketch && !hole ? <p className="prop-note">{t('cam.arrange.evenly')}</p> : null}
+      {hole ? <p className="prop-note">{t('flip.holeMoves')}</p> : null}
+      {/* What the part has beyond kind and depth – its side, its tabs, its way round, its corners, its cutter: values like the rows
+          above, so they stand with them, and the grids of what can be done come after */}
+      <PartOptions />
+      <SymbolGrid label={t('camChrome.props.edit')} testId="cam-edit-actions">
+        {!hole ? (
+          <GridButton
+            icon="copy"
+            name={t('cam.arrange.duplicate')}
+            word={t('cam.arrange.duplicate')}
+            onClick={(e) => {
+              keep(e.currentTarget);
+              cam.duplicate();
+            }}
+          />
+        ) : null}
+        {!hole ? (
+          <GridButton
+            icon="trash"
+            name={t('cam.arrange.remove')}
+            word={t('cam.arrange.remove')}
+            onClick={() => cam.removeSelection()}
+          />
+        ) : null}
+        <GridButton
+          icon="selectAll"
+          name={t('cam.arrange.all')}
+          word={t('cam.arrange.all')}
           data-find="cam-select-all"
           onClick={(e) => {
             keep(e.currentTarget);
             cam.selectAll();
           }}
-        >
-          {t('cam.arrange.all')}
-        </Button>
-        <Button
-          variant="outline"
+        />
+        <GridButton
+          icon="invertSelection"
+          name={t('cam.arrange.invert')}
+          word={t('cam.arrange.invert')}
           data-find="cam-invert"
           onClick={(e) => {
             keep(e.currentTarget);
             cam.invertSelection();
           }}
-        >
-          {t('cam.arrange.invert')}
-        </Button>
-      </div>
-      {/* Only where one of the two can act: a single plain part has nothing to group with and nothing to take apart */}
-      {!hole && (units.length >= 2 || apart) ? (
-        <div className="cam-actions two" data-find="cam-group">
-          <Button
-            variant="outline"
-            disabled={units.length < 2}
-            reason={t('cam.group.needTwo')}
-            onClick={(e) => {
-              keep(e.currentTarget);
-              cam.group();
-            }}
-          >
-            {withIcon('group', t('cam.group.group'))}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!apart}
-            reason={t('cam.group.nothingToUngroup')}
-            onClick={(e) => {
-              keep(e.currentTarget);
-              cam.ungroup();
-            }}
-          >
-            {withIcon('ungroup', t('cam.group.ungroup'))}
-          </Button>
-        </div>
-      ) : null}
-      {/* One choice for the whole selection, always as tall as itself: the rows below the card never move */}
-      {!hole ? <ColorSelect /> : null}
-      <div className="cam-actions" hidden={hole}>
-        <Button
-          variant="outline"
-          aria-label={t('cam.arrange.turnLeftLabel')}
+        />
+        {/* Only where one of the two can act: a single plain part has nothing to group with and nothing to take apart */}
+        {!hole && (units.length >= 2 || apart) ? (
+          <>
+            <GridButton
+              icon="group"
+              name={t('cam.group.group')}
+              word={t('cam.group.group')}
+              data-find="cam-group"
+              disabled={units.length < 2}
+              reason={t('cam.group.needTwo')}
+              onClick={(e) => {
+                keep(e.currentTarget);
+                cam.group();
+              }}
+            />
+            <GridButton
+              icon="ungroup"
+              name={t('cam.group.ungroup')}
+              word={t('cam.group.ungroup')}
+              disabled={!apart}
+              reason={t('cam.group.nothingToUngroup')}
+              onClick={(e) => {
+                keep(e.currentTarget);
+                cam.ungroup();
+              }}
+            />
+          </>
+        ) : null}
+      </SymbolGrid>
+      <SymbolGrid label={t('camChrome.props.turn')} hidden={hole}>
+        <GridButton
+          icon="turnLeft"
+          name={t('cam.arrange.turnLeftLabel')}
+          word={t('cam.arrange.turnLeft')}
           onClick={() => cam.rotate(90)}
-        >
-          {t('cam.arrange.turnLeft')}
-        </Button>
-        <Button
-          variant="outline"
-          aria-label={t('cam.arrange.turnRightLabel')}
+        />
+        <GridButton
+          icon="turnRight"
+          name={t('cam.arrange.turnRightLabel')}
+          word={t('cam.arrange.turnRight')}
           onClick={() => cam.rotate(-90)}
-        >
-          {t('cam.arrange.turnRight')}
-        </Button>
-        <Button
-          variant="outline"
-          aria-label={t('cam.arrange.mirrorXLabel')}
+        />
+        <GridButton
+          icon="mirrorX"
+          name={t('cam.arrange.mirrorXLabel')}
+          word={t('cam.arrange.mirrorX')}
           onClick={() => cam.mirror('x')}
-        >
-          {t('cam.arrange.mirrorX')}
-        </Button>
-        <Button
-          variant="outline"
-          aria-label={t('cam.arrange.mirrorYLabel')}
+        />
+        <GridButton
+          icon="mirrorY"
+          name={t('cam.arrange.mirrorYLabel')}
+          word={t('cam.arrange.mirrorY')}
           onClick={() => cam.mirror('y')}
-        >
-          {t('cam.arrange.mirrorY')}
-        </Button>
-      </div>
+        />
+      </SymbolGrid>
       {alignable.length >= 2 && !hole ? (
         <AlignPanel
           units={alignable.length}

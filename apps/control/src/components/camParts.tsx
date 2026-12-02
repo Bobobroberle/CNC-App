@@ -114,6 +114,9 @@ export function NumberField({
   );
 }
 
+/** The props of a `NumberField`, for the rows that wrap one (`components/cam/PropFields.tsx`) */
+export type NumberFieldProps = Parameters<typeof NumberField>[0];
+
 function describeContour(c: Contour): string {
   if (c.circle) return t('cam.circleLabel', { d: mm(c.circle.r * 2) });
   if (!c.closed) return t('cam.lineLabel', { l: mm(pathLength(c.points, false)) });

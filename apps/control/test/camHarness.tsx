@@ -38,8 +38,9 @@ import { resetTools, scene } from './camToolsFixtures';
  *     properties) is closed – a lookup that "finds" what the operator cannot see passes for nothing.
  *
  * Where each thing lies: the list of the parts, its rows, the eye, the order's mark, "Alle einblenden" – `'parts'`; the card of
- * the selection (header, measures, arranging, grouping, colour, entry and order, the raster, a text's block) and, under it, the
- * options of the ONE group that is selected (side, tabs and their panel, direction, relief, the part's cutter) – `'props'`
+ * the selection (header, measures as rows – the width and height, the place in one row each –, colour, the options of the ONE
+ * group that is selected: side, tabs and their panel, direction, relief, the part's cutter – which `CamArrange` puts between its
+ * rows and its grids –, the symbol grids of what can be done, arranging, entry and order, the raster, a text's block) – `'props'`
  * (the tab "Teil"); the cutter and depths of the drawing, "Erweitert", the colour groups, the sides, the series entry, the
  * project – `'drawing'` (the tab "Zeichnung"); what is not cut or cut differently, the cutters of the program, the notes of the
  * two sides – `'problems'`. The kind and the depth of the selection are the top bar's, the hand-over and the aids the strip's,

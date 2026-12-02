@@ -97,3 +97,82 @@ export function withMeasure(sketch: AnySketch, field: string, v: number): AnySke
   }
   return { ...sketch, [field]: v } as AnySketch;
 }
+
+/**
+ * The measures as the rows of the properties window have them (Layout M): most are a row of their own, and two that belong
+ * together – the width and the height, the length and the width of a slot, the two radii of an ellipse, a star, a gear, a spiral – share one row, because
+ * the window is short of height. A pair says its row's word and a short caption for each field (`camChrome.props`,
+ * `camChrome.bar.sizeShort`); every field keeps its own whole label as its accessible name, so a pair is only a layout.
+ */
+export type MeasureRow =
+  | { kind: 'one'; measure: Measure }
+  | {
+      kind: 'pair';
+      /** The row's word */
+      word: MessageKey;
+      /** The caption of each field */
+      captions: [MessageKey, MessageKey];
+      measures: [Measure, Measure];
+    };
+
+/** What is paired, by the field names of the shape: the first field, the second, and what they are called together */
+const PAIRS: Partial<
+  Record<
+    AnySketch['type'],
+    { fields: [string, string]; word: MessageKey; captions: [MessageKey, MessageKey] }
+  >
+> = {
+  rect: {
+    fields: ['w', 'h'],
+    word: 'camChrome.props.size',
+    captions: ['camChrome.bar.sizeShort.w', 'camChrome.bar.sizeShort.h'],
+  },
+  slot: {
+    fields: ['l', 'w'],
+    word: 'camChrome.props.size',
+    captions: ['camChrome.bar.sizeShort.l', 'camChrome.bar.sizeShort.w'],
+  },
+  ellipse: {
+    fields: ['rx', 'ry'],
+    word: 'camChrome.props.radii',
+    captions: ['camChrome.bar.sizeShort.rx', 'camChrome.bar.sizeShort.ry'],
+  },
+  // the two radii that make a star, a toothed wheel and a spiral
+  star: {
+    fields: ['outer', 'inner'],
+    word: 'camChrome.props.radii',
+    captions: ['camChrome.props.capOuter', 'camChrome.props.capInner'],
+  },
+  gear: {
+    fields: ['outer', 'root'],
+    word: 'camChrome.props.radii',
+    captions: ['camChrome.props.capOuter', 'camChrome.props.capRoot'],
+  },
+  spiral: {
+    fields: ['start', 'end'],
+    word: 'camChrome.props.radii',
+    captions: ['camChrome.props.capStart', 'camChrome.props.capEnd'],
+  },
+};
+
+export function measureRows(s: AnySketch): MeasureRow[] {
+  const all = measures(s);
+  const pair = PAIRS[s.type];
+  if (!pair) return all.map((measure) => ({ kind: 'one', measure }));
+  const first = all.find((m) => m.field === pair.fields[0]);
+  const second = all.find((m) => m.field === pair.fields[1]);
+  const rows: MeasureRow[] = [];
+  for (const m of all) {
+    if (m === first && first && second) {
+      rows.push({
+        kind: 'pair',
+        word: pair.word,
+        captions: pair.captions,
+        measures: [first, second],
+      });
+    } else if (m !== second || !first) {
+      rows.push({ kind: 'one', measure: m });
+    }
+  }
+  return rows;
+}

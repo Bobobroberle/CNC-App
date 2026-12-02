@@ -1,11 +1,13 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import {
   camRoot,
+  closeDrawers,
   drawShape,
   goTo,
   inReach,
   onStage,
   openApp,
+  openParts,
   restingTable,
   tableGeometry,
   tableSpot,
@@ -21,9 +23,13 @@ import {
  * that the hand turns a drag on a part into a move of the VIEW and that it is its switch, not another change, that
  * makes the difference (the same drag with the hand off moves the part); that the hand shows by more than colour;
  * that there is ONE "Einpassen" in the place; and where the four buttons lie at the viewports that matter – a column
- * where the picture is tall enough, a row where it is not (the machine's screen at the sheet's half rest) – whole
- * inside the picture, ≥ the touch target, ≥ 8 px apart, clear of the head of the stage and of the sheet, each
- * reached by a touch at its middle (`inReach`), and no button of them taking the touch that belongs to the picture.
+ * where the picture is tall enough, a row where it is not (a window so short that the picture is under 264 px) – whole
+ * inside the picture, ≥ the touch target, ≥ 8 px apart, clear of PAUSE, each reached by a touch at its middle
+ * (`inReach`), and no button of them taking the touch that belongs to the picture. That the cluster is clear of the
+ * tool column, the bar, the strip, the legend and an open window is measured with the rest of the chrome in
+ * `e2e/camchrome.spec.ts`.
+ * Void with Layout M, deleted and not ported: the machine screen at 800 × 600 with the sheet's rests (decision 11: there is
+ * no such screen, and no sheet in the CAM).
  *
  * Two plates and a circle (work mm): A rectangle 0 0 40 20 · B rectangle 100 40 130 70 · C circle Ø 20 at 60 100.
  */
@@ -32,12 +38,9 @@ const A = { x: 20, y: 10 };
 const A_EDGE = { x: 0, y: 10 }; // the left side of A: a press there takes A once A is selected
 const B = { x: 115, y: 55 };
 
-async function drawing(page: Page, sheetFull = false) {
+async function drawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  // (on the machine's screen the drawing is made at the sheet's largest rest – the table lies behind it – and then
-  // the sheet goes back to the half rest, where the table is above it)
-  if (sheetFull) await page.locator('[data-slot="sheet-larger"]').click();
   const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
@@ -51,11 +54,10 @@ async function drawing(page: Page, sheetFull = false) {
     'X Mitte (mm)': '60',
     'Y Mitte (mm)': '100',
   });
+  // (the list lies in the parts window, which is mounted only while it is open; no window stays over the table)
+  await expect(await openParts(page)).toBeVisible();
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(3);
-  if (sheetFull) {
-    await page.locator('[data-slot="sheet-smaller"]').click();
-    await expect(page.locator('[data-slot="sheet"]')).toHaveAttribute('data-level', 'half');
-  }
+  await closeDrawers(page);
   return restingTable(page);
 }
 
@@ -68,7 +70,6 @@ const zoomOut = (page: Page) =>
 const fit = (page: Page) => cluster(page).getByRole('button', { name: 'Einpassen', exact: true });
 const buttons = (page: Page) => [hand(page), zoomIn(page), zoomOut(page), fit(page)];
 const picture = (page: Page) => page.locator('.stage-canvas');
-const sheet = (page: Page) => page.locator('[data-slot="sheet"]');
 
 /** The box of what is selected, in work mm as the table says it (u/v are x/y) */
 const selectedBox = (page: Page) =>
@@ -297,13 +298,13 @@ const overlap = (a: Spot, b: Spot) =>
 
 /**
  * The geometry of the cluster at the viewport the page has now: whole inside the picture, each button the touch
- * target at least, 8 px between neighbours, clear of the head of the stage, of the sheet and of PAUSE and NOT-HALT,
+ * target at least, 8 px between neighbours, clear of the head of the stage and of PAUSE and NOT-HALT,
  * reached by a touch at its middle, and in a column or a row as the picture's height asks. Returns the layout.
  */
 async function geometry(page: Page): Promise<'column' | 'row'> {
-  // the touch target the page asks for here: 48 px, 56 on the machine's own touch screen (coarse pointer under
-  // 1024 px) – read from the token through a box that is that high, never written down as a number. The box is put
-  // where the cluster lives: the CAM chrome has a token of its own (`TARGET_MIN`), the rest of the app keeps 48.
+  // the touch target the page asks for here – read from the token through a box that is that high, never written down as a
+  // number. The box is put where the cluster lives: the CAM chrome has a token of its own (`TARGET_MIN`, 44 px), the rest of
+  // the app keeps 48 (56 on a coarse pointer under 1024 px).
   const target = await page.evaluate(() => {
     const probe = document.createElement('div');
     probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--target)';
@@ -314,10 +315,6 @@ async function geometry(page: Page): Promise<'column' | 'row'> {
     return px;
   });
   expect(target).toBeGreaterThanOrEqual(TARGET_MIN);
-  const machineScreen = await page.evaluate(
-    () => matchMedia('(pointer: coarse) and (max-width: 1023px)').matches,
-  );
-  if (machineScreen) expect(target).toBeGreaterThanOrEqual(55.5);
   const canvas = (await picture(page).boundingBox())!;
   const boxes = await Promise.all(buttons(page).map(async (b) => (await b.boundingBox())!));
   for (const [i, box] of boxes.entries()) {
@@ -346,9 +343,8 @@ async function geometry(page: Page): Promise<'column' | 'row'> {
     expect(gap, `gap before button ${i}`).toBeGreaterThanOrEqual(7.5);
     expect(overlap(a, b), `buttons ${i - 1} and ${i} do not overlap`).toBe(false);
   }
-  // clear of the head of the stage, PAUSE and NOT-HALT, and of the sheet
+  // clear of the head of the stage (there is none in the drawing workspace) and of PAUSE and NOT-HALT
   const around: Locator[] = [page.locator('.stage-head'), page.getByTestId('pause')];
-  if ((await sheet(page).count()) > 0) around.push(sheet(page));
   for (const other of around) {
     if (!(await other.isVisible())) continue;
     const box = (await other.boundingBox())!;
@@ -392,52 +388,25 @@ test('iPad upright 820 × 1180: a column', async ({ page }) => {
   expect(await geometry(page)).toBe('column');
 });
 
-test('the machine screen 800 × 600: a row in the bottom right corner at the sheet’s half rest and at the peek, a column on a taller screen, nothing at full', async ({
+test('a window so short that the picture is under 264 px: a row in the bottom right corner – and a column again once it is tall enough', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 800, height: 600 });
-  await drawing(page, true);
-  await expect(sheet(page)).toHaveAttribute('data-level', 'half');
-  // the machine's own screen is a touch screen under 1024 px: its targets are the larger ones
+  await page.setViewportSize({ width: 1138, height: 500 });
+  await drawing(page);
   const canvas = (await picture(page).boundingBox())!;
-  expect(canvas.height, 'the picture is short at the half rest').toBeLessThan(264);
+  expect(canvas.height, 'the picture is short').toBeLessThan(264);
   expect(await geometry(page)).toBe('row');
   const row = await Promise.all(buttons(page).map(async (b) => (await b.boundingBox())!));
-  // the bottom right corner: the legend and the head are not there at the half rest, and nothing else is
+  // the bottom right corner: nothing else of the picture's own lies there
   expect(
     canvas.y + canvas.height - Math.max(...row.map((b) => b.y + b.height)),
   ).toBeLessThanOrEqual(16);
-
-  // the sheet at its handle: the head of the stage is back (74 px), so the picture is 242 px – still too short for a
-  // column of four 56 px buttons (264 px with the margins): the row stays, and it is the picture's height that says so
-  await sheet(page).locator('[data-slot="sheet-smaller"]').click();
-  await expect(sheet(page)).toHaveAttribute('data-level', 'peek');
-  await rest(page);
-  const peeked = (await picture(page).boundingBox())!;
-  expect(peeked.height).toBeGreaterThan(canvas.height);
-  expect(await geometry(page)).toBe(peeked.height <= 264 ? 'row' : 'column');
-
-  // a taller screen of the same width: the picture has the room again and the buttons stand in a column
-  await page.setViewportSize({ width: 800, height: 900 });
+  // a taller window of the same width: the picture has the room again and the buttons stand in a column
+  await page.setViewportSize({ width: 1138, height: 712 });
   await rest(page);
   const tall = (await picture(page).boundingBox())!;
   expect(tall.height, 'the picture is tall enough for a column').toBeGreaterThan(264);
   expect(await geometry(page)).toBe('column');
-  await page.setViewportSize({ width: 800, height: 600 });
-  await rest(page);
-
-  // the sheet at its largest covers the picture – and the buttons with it: what lies at the place of each is the sheet
-  await sheet(page).locator('[data-slot="sheet-larger"]').click();
-  await sheet(page).locator('[data-slot="sheet-larger"]').click();
-  await expect(sheet(page)).toHaveAttribute('data-level', 'full');
-  for (const [i, b] of buttons(page).entries()) {
-    const box = (await b.boundingBox())!;
-    const hit = await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-slot="sheet"]') !== null,
-      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-    );
-    expect(hit, `at full the sheet is over button ${i}`).toBe(true);
-  }
 });
 
 /* ---------- a finger ---------- */

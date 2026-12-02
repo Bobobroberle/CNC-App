@@ -21,6 +21,8 @@ import {
   EyeOffIcon,
   FileTextIcon,
   FileUpIcon,
+  FlipHorizontal2Icon,
+  FlipVertical2Icon,
   GroupIcon,
   KeyboardIcon,
   LayersIcon,
@@ -30,6 +32,8 @@ import {
   MoveIcon,
   PlayIcon,
   RectangleHorizontalIcon,
+  RotateCcwSquareIcon,
+  RotateCwSquareIcon,
   RulerIcon,
   ScanIcon,
   SearchIcon,
@@ -130,6 +134,16 @@ const PATHS = {
   // The strip's two window buttons where the strip is too narrow for their words (Layout M): the problems, the parts
   problems: 'M12 3l10 18H2zM12 10v5M12 18h.01',
   parts: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  // The actions of the properties window (Layout M): every part of the drawing selected, the selection turned over, a part turned by a
+  // quarter or mirrored (Lucide's own signs, below)
+  selectAll:
+    'M3 8V5a2 2 0 012-2h3M16 3h3a2 2 0 012 2v3M21 16v3a2 2 0 01-2 2h-3M8 21H5a2 2 0 01-2-2v-3M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13 13h3v3h-3z',
+  invertSelection:
+    'M3 6h8v12H3zM13 9V7a1 1 0 011-1h2M18 6h2a1 1 0 011 1v2M21 15v2a1 1 0 01-1 1h-2M16 18h-2a1 1 0 01-1-1v-2',
+  turnLeft: 'M10 10h8v8h-8zM3 10V4M3 4h6M3 4a9 9 0 019-1',
+  turnRight: 'M6 10h8v8H6zM21 10V4M21 4h-6M21 4a9 9 0 00-9-1',
+  mirrorX: 'M12 3v18M8 7L3 17h5zM16 7l5 10h-5z',
+  mirrorY: 'M3 12h18M7 8h10l-5-5zM7 16h10l-5 5z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -186,6 +200,11 @@ const LUCIDE: Partial<Record<IconName, LucideIcon>> = {
   parts: ListIcon,
   eye: EyeIcon,
   eyeOff: EyeOffIcon,
+  turnLeft: RotateCcwSquareIcon,
+  turnRight: RotateCwSquareIcon,
+  // (Lucide names the sign by its axis: the vertical axis, triangles left and right, is what "mirror left and right" shows)
+  mirrorX: FlipVertical2Icon,
+  mirrorY: FlipHorizontal2Icon,
 };
 
 /**

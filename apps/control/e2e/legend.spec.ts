@@ -2,15 +2,21 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   camCard,
   camRoot,
+  closeDrawers,
   drawShape,
   drawThreePlates,
+  field,
   goTo,
   onStage,
   openApp,
   openDemo,
+  openParts,
+  openProperties,
   partKind,
   rested,
   restingTable,
+  selectNoParts,
+  setField,
   stageMode,
   startJob,
   tableGeometry,
@@ -66,20 +72,37 @@ const plate = (page: Page, x: number, w = 30, h = 20) =>
 
 /** The part whose row is `n`, alone in the selection (a tap on the name of the one that is selected would let go of it) */
 async function pick(page: Page, n: number) {
-  const name = cam(page)
-    .getByTestId('cam-contours')
-    .getByRole('button', { name: new RegExp(`^${n}\\. `) });
+  // (the list lies in the parts window, mounted only while it is open)
+  const name = (await openParts(page)).getByRole('button', { name: new RegExp(`^${n}\\. `) });
   if ((await name.getAttribute('aria-pressed')) !== 'true') await name.click();
   await expect(name).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** The eye of the part in row `n` (1-based) */
+async function eye(page: Page, n: number) {
+  await (
+    await openParts(page)
+  )
+    .getByTestId('cam-eye')
+    .nth(n - 1)
+    .click();
 }
 
 /** A colour for the part in row `n` ('a'–'d') */
 async function colour(page: Page, n: number, id: 'a' | 'b' | 'c' | 'd') {
   await pick(page, n);
-  await cam(page)
-    .getByTestId('cam-arrange')
-    .getByRole('combobox', { name: 'Farbe', exact: true })
-    .selectOption(id);
+  await (await field(page, 'Farbe')).selectOption(id);
+}
+
+/** "Von beiden Seiten fräsen", on or off (the drawing's, on the tab "Zeichnung" of the properties window) */
+async function bothSides(page: Page, on: boolean) {
+  await (await field(page, 'Von beiden Seiten fräsen')).setChecked(on);
+}
+
+/** The part in row `n` cut from the back (its own choice, in the options of the part selected alone) */
+async function fromTheBack(page: Page, n: number) {
+  await pick(page, n);
+  await (await field(page, `Seite Kontur ${n}`)).selectOption('back');
 }
 
 /**
@@ -91,7 +114,7 @@ async function everything(page: Page) {
   await openCam(page);
   await drawShape(page, 'Zahnrad');
   for (const x of [60, 110, 160, 210]) await plate(page, x);
-  await expect(cam(page).getByTestId('cam-contours').getByRole('listitem')).toHaveCount(5);
+  await expect((await openParts(page)).getByRole('listitem')).toHaveCount(5);
   for (const [n, id] of [
     [1, 'a'],
     [2, 'b'],
@@ -100,9 +123,11 @@ async function everything(page: Page) {
   ] as const) {
     await colour(page, n, id);
   }
-  await cam(page).getByTestId('cam-eye').nth(4).click();
-  await cam(page).getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
-  await cam(page).getByLabel('Seite Kontur 2').selectOption('back');
+  await eye(page, 5);
+  await bothSides(page, true);
+  await fromTheBack(page, 2);
+  // (the windows are away: they lie over the picture, and what is measured here is the picture's)
+  await closeDrawers(page);
   await restingTable(page);
 }
 
@@ -162,10 +187,10 @@ function expectOrdered(m: Layout, room: number, what: string) {
 }
 
 /** A cutter of its own for part `n` (the entry of the result then names each part's cutter: another word and another width) */
-const ownCutter = (page: Page, n: number, tool = 't3') =>
-  cam(page)
-    .getByRole('combobox', { name: `Werkzeug von Teil ${n}` })
-    .selectOption(tool);
+const ownCutter = async (page: Page, n: number, tool = 't3') => {
+  await pick(page, n);
+  await (await field(page, `Werkzeug von Teil ${n}`)).selectOption(tool);
+};
 
 /* ---------- which entries, in which state ---------- */
 
@@ -202,12 +227,12 @@ test('lists the lines of the drawing as they come: nothing drawn, a part, no pro
   await expect.poll(() => ids(page)).toEqual(['drawn', 'selected', ...MATERIAL, 'grid']);
 
   // a hidden part is named only while one is hidden – with the only part hidden the line of the drawing is the dotted one
-  await cam(page).getByTestId('cam-eye').first().click();
+  await eye(page, 1);
   await expect.poll(() => ids(page)).toEqual(['hidden', 'grid']);
   await expect(legend(page).locator('[data-legend="hidden"]')).toHaveText('ausgeblendet');
   await plate(page, 60);
   await expect.poll(() => ids(page)).toEqual(['drawn', 'selected', 'hidden', ...MATERIAL, 'grid']);
-  await cam(page).getByTestId('cam-eye').first().click();
+  await eye(page, 1);
   await expect.poll(() => ids(page)).toEqual(['drawn', 'selected', ...MATERIAL, 'grid']);
 
   // the colour groups in use: the word, and the letter of each – the letter is the carrier
@@ -234,13 +259,13 @@ test('lists the lines of the drawing as they come: nothing drawn, a part, no pro
   expect(await swatch('[data-legend="selected"] > i')).toBe(3);
   expect(await swatch('[data-legend-group] > i')).toBe(2);
   // a coloured part that is hidden is drawn grey on the table, so its colour is not on the picture
-  await cam(page).getByTestId('cam-eye').nth(1).click();
+  await eye(page, 2);
   await expect(groups.locator('[data-legend-group]')).toHaveText(['C']);
-  await cam(page).getByTestId('cam-eye').nth(1).click();
+  await eye(page, 2);
 
   // the back of a two-sided part
-  await cam(page).getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
-  await cam(page).getByLabel('Seite Kontur 1').selectOption('back');
+  await bothSides(page, true);
+  await fromTheBack(page, 1);
   await expect.poll(() => ids(page)).toContain('back');
   await expect(legend(page).locator('[data-legend="back"]')).toHaveText('Rückseite');
   expect(await ids(page)).toEqual(['drawn', 'selected', 'back', 'groups', ...MATERIAL, 'grid']);
@@ -267,9 +292,9 @@ test('names the finished contour where a line of it is on the picture: one cutte
   await (await partKind(cam(page), 2)).selectOption({ label: 'Außen' });
   await expect(result).toHaveText('Fertige Kontur (Fräser Ø 8 mm)');
   // nothing left that has a line: no word
-  await cam(page).getByTestId('cam-eye').first().click();
+  await eye(page, 1);
   await expect(result).toHaveCount(0);
-  await cam(page).getByTestId('cam-eye').first().click();
+  await eye(page, 1);
   await expect(result).toHaveText('Fertige Kontur (Fräser Ø 8 mm)');
 });
 
@@ -346,10 +371,7 @@ test('is moved by no tap: the selection changes no entry, no box, no room – th
   const idsBefore = await ids(page);
   const table = page.getByTestId('table-view');
   // let go of the selection and take it up again, by the row's name
-  await cam(page)
-    .getByTestId('cam-arrange')
-    .getByRole('button', { name: 'Auswahl aufheben' })
-    .click();
+  await selectNoParts(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   expect(await ids(page)).toEqual(idsBefore);
   expect((await layout(page)).legend).toEqual(before.legend);
@@ -360,11 +382,9 @@ test('is moved by no tap: the selection changes no entry, no box, no room – th
 
   // … and by a double tap on the table: it is the fitted view, so the double tap zooms in (the first tap selects, the second takes
   // it back – the legend is the same before, between and after, and the fit it compares with is the one it was made with)
-  await cam(page)
-    .getByTestId('cam-arrange')
-    .getByRole('button', { name: 'Auswahl aufheben' })
-    .click();
+  await selectNoParts(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await closeDrawers(page);
   const at = await tableSpot(page, { x: 24, y: 24 });
   expect(await onStage(page, at)).toBe(true);
   await page.mouse.dblclick(at.x, at.y);
@@ -381,7 +401,10 @@ async function pocket(page: Page) {
   await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '30' });
   await (await partKind(cam(page), 1)).selectOption('pocket');
-  await cam(page).locator('[data-find="cam-tool"] select').selectOption('t3');
+  await (await openProperties(page, 'drawing'))
+    .locator('[data-find="cam-tool"] select')
+    .selectOption('t3');
+  await closeDrawers(page);
   await expect(legend(page).locator('[data-legend="result"]')).toHaveText(
     'Fertige Kontur (Fräser Ø 6 mm)',
   );
@@ -421,65 +444,80 @@ test('does not blink while a finger holds the only part that has a line: the ent
   expect(await ids(page)).toEqual(idsBefore);
 });
 
-test('the room does not hang on the zoom: gear and four colour groups at the width of a tablet, the legend’s box lies within it at every grid size', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await openCam(page);
-  await drawShape(page, 'Zahnrad');
-  for (const x of [60, 110, 160]) await plate(page, x);
-  for (const [n, id] of [
-    [1, 'a'],
-    [2, 'b'],
-    [3, 'c'],
-    [4, 'd'],
-  ] as const) {
-    await colour(page, n, id);
-  }
-  await drawShape(page, 'Rechteck', {
-    'Breite (mm)': '20',
-    'Höhe (mm)': '220',
-    'X links (mm)': '260',
-    'Y unten (mm)': '0',
-  });
-  await restingTable(page);
-  const cluster = page.getByTestId('view-cluster');
-  const grid = legend(page).locator('[data-legend="grid"]');
-  const first = await fittedRoom(page, { x: 270, y: 224 });
-  // Measured: at 1138 px these entries are two rows with "Raster 10 mm" – the second 9 px short of full – and the room is the
-  // box's with the widest the line can say (88: it is three rows with "Raster 1.000 mm"); at 1280 px 64, the box has room to spare
-  if (test.info().project.name === 'tablet') {
-    expect(first.room, 'the room of a box that is two rows only by a hair').toBeGreaterThanOrEqual(
-      87,
-    );
-    expect(first.room).toBeLessThanOrEqual(90);
-  } else {
-    expect(first.room).toBeGreaterThanOrEqual(63);
-    expect(first.room).toBeLessThanOrEqual(66);
-  }
-  // The box with the line of the grid as the table writes it – "Raster 10 mm" at the fit, two rows with the second all but full
-  // at 1138 px – and zoomed out, in and in again with every other size the line says: it never lies lower than the room the fit
-  // keeps, and the fit asked from there keeps the same
-  const sizes = new Set([await grid.textContent()]);
-  const step = async (name: 'Verkleinern' | 'Vergrößern', times: number) => {
-    for (let i = 0; i < times; i++) {
-      await cluster.getByRole('button', { name }).click();
-      await restingTable(page);
-      const m = await layout(page);
-      sizes.add(await grid.textContent());
-      expect(
-        m.legend.bottom,
-        `the box (${m.rows} rows, "${await grid.textContent()}") lies within the room ${first.room}`,
-      ).toBeLessThanOrEqual(first.room);
+for (const [name, size] of [
+  ['the viewport of the project', null],
+  ['an iPad upright, 820 × 1180', { width: 820, height: 1180 }],
+] as const) {
+  test(`the room does not hang on the zoom: gear and four colour groups, the legend’s box lies within it at every grid size – ${name}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    if (size) await page.setViewportSize(size);
+    await openCam(page);
+    await drawShape(page, 'Zahnrad');
+    for (const x of [60, 110, 160]) await plate(page, x);
+    for (const [n, id] of [
+      [1, 'a'],
+      [2, 'b'],
+      [3, 'c'],
+      [4, 'd'],
+    ] as const) {
+      await colour(page, n, id);
     }
-  };
-  await step('Verkleinern', 3);
-  const out = await fittedRoom(page, { x: 270, y: 224 });
-  await step('Vergrößern', 8);
-  const closer = await fittedRoom(page, { x: 270, y: 224 });
-  expect(sizes.size, `the grid said more than one size: ${[...sizes]}`).toBeGreaterThan(1);
-  for (const r of [out.room, closer.room]) expect(Math.abs(r - first.room)).toBeLessThan(0.6);
-});
+    // a tall part decides the fit, so the room at the top is what is measured – upright the picture is tall, so the part is too
+    const tallBy = size ? 700 : 220;
+    await drawShape(page, 'Rechteck', {
+      'Breite (mm)': '20',
+      'Höhe (mm)': String(tallBy),
+      'X links (mm)': '260',
+      'Y unten (mm)': '0',
+    });
+    // (the windows lie over the picture: what is measured here is the picture's)
+    await closeDrawers(page);
+    await restingTable(page);
+    const cluster = page.getByTestId('view-cluster');
+    const grid = legend(page).locator('[data-legend="grid"]');
+    const first = await fittedRoom(page, { x: 270, y: tallBy + 4 });
+    // Measured (Layout M; the picture is 1060 px wide at 1138, 1202 at 1280 and 742 at 820): this drawing's entries are one row at the
+    // desktop's width and two at the tablet's and upright, so the room is the 64 px every place keeps – the three rows and the box's
+    // own room (88) are reached by the fullest state of all (`lies inside the picture …`, upright). The room is read from the fit,
+    // and the grid's line is zoomed through its sizes below: it must never lie lower than that room.
+    const m = await layout(page);
+    console.log(
+      `${test.info().project.name} ${name}: ${m.rows} rows at rest, room of the fit ${first.room.toFixed(1)}`,
+    );
+    expect(first.room, `${m.rows} rows at rest: the room of the fit`).toBeGreaterThanOrEqual(
+      roomOf(m) - 1,
+    );
+    if (!size) {
+      expect(m.rows).toBeLessThanOrEqual(2);
+      expect(first.room).toBeLessThanOrEqual(66);
+    } else {
+      expect(first.room).toBeLessThanOrEqual(90);
+    }
+    // The box with the line of the grid as the table writes it – and zoomed out, in and in again with every other size the line says:
+    // it never lies lower than the room the fit keeps, and the fit asked from there keeps the same
+    const sizes = new Set([await grid.textContent()]);
+    const step = async (name: 'Verkleinern' | 'Vergrößern', times: number) => {
+      for (let i = 0; i < times; i++) {
+        await cluster.getByRole('button', { name }).click();
+        await restingTable(page);
+        const now = await layout(page);
+        sizes.add(await grid.textContent());
+        expect(
+          now.legend.bottom,
+          `the box (${now.rows} rows, "${await grid.textContent()}") lies within the room ${first.room}`,
+        ).toBeLessThanOrEqual(first.room);
+      }
+    };
+    await step('Verkleinern', 3);
+    const out = await fittedRoom(page, { x: 270, y: tallBy + 4 });
+    await step('Vergrößern', 8);
+    const closer = await fittedRoom(page, { x: 270, y: tallBy + 4 });
+    expect(sizes.size, `the grid said more than one size: ${[...sizes]}`).toBeGreaterThan(1);
+    for (const r of [out.room, closer.room]) expect(Math.abs(r - first.room)).toBeLessThan(0.6);
+  });
+}
 
 /* ---------- where it lies ---------- */
 
@@ -524,6 +562,7 @@ for (const [name, size] of [
     await expect(legend(page).locator('[data-legend="result"]')).toHaveText(
       'Fertige Kontur (Radius je Fräser)',
     );
+    await closeDrawers(page);
     await restingTable(page);
     const many = await layout(page);
     expectOrdered(many, 64, 'a gear and a pocket of another cutter, their program');
@@ -538,12 +577,13 @@ for (const [name, size] of [
     expectOrdered(all, roomOf(all), 'everything the drawing names');
     expect(all.rows).toBeLessThanOrEqual(3);
     // (a two-sided job is one cutter's: with a cutter of its own on a part there is no program – and no line – so the sides go first)
-    await cam(page).getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).uncheck();
+    await bothSides(page, false);
     await (await partKind(cam(page), 4)).selectOption({ label: 'Innen' });
     await ownCutter(page, 4);
     await expect(legend(page).locator('[data-legend="result"]')).toHaveText(
       'Fertige Kontur (Radius je Fräser)',
     );
+    await closeDrawers(page);
     await restingTable(page);
     const manyAll = await layout(page);
     expectOrdered(
@@ -672,46 +712,66 @@ test('a part that grows up into the legend’s box by its fields fits the view a
   test.setTimeout(120_000);
   await openCam(page);
   await drawShape(page, 'Zahnrad');
-  // the gear and its finished contour: the box is two rows (61 px) at the width of both projects
-  const rows: string[] = [];
-  for (const y of [100, 140, 170, 200, 230]) {
-    // each plate lies above the last one – 200 is where the view that stayed would leave it at 10 px from the top (measured on
-    // the build without the rule: the box over the part's upper edge at 200 and at 230)
-    await drawShape(page, 'Rechteck', {
-      'Breite (mm)': '30',
-      'Höhe (mm)': '20',
-      'X links (mm)': '20',
-      'Y unten (mm)': String(y),
-    });
+  // The box is one row (38 px) at the width of both projects now that the picture is wide (Layout M; two rows, 61 px, beside the
+  // panel). A view that holds the part in sight and clear of the box STAYS – so each edit below lifts the plate by exactly what puts
+  // its toolpath 20 px from the picture's top on a view that stays (under the box, inside the picture). The fit that follows is the
+  // rule at work: a view that stayed would show the scale unchanged and the part under the box.
+  let y = 100;
+  await drawShape(page, 'Rechteck', {
+    'Breite (mm)': '30',
+    'Höhe (mm)': '20',
+    'X links (mm)': '20',
+    'Y unten (mm)': String(y),
+  });
+  await closeDrawers(page);
+  const fit = async () => {
+    await page
+      .getByTestId('view-cluster')
+      .getByRole('button', { name: 'Einpassen', exact: true })
+      .click();
+    return restingTable(page);
+  };
+  await fit();
+  /** The top of the selected plate's toolpath (the cutter T1, Ø 8, reaches 4 mm beyond its upper edge) in px below the picture's top */
+  const reach = async () => {
     const g = await restingTable(page);
-    const m = await layout(page);
-    // the box of the plate just drawn (it is the one selected): minU, minV, maxU, maxV in mm
-    const [minU, , maxU, maxV] = (
-      (await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? ''
-    )
-      .split(',')
-      .map(Number) as [number, number, number, number];
-    const left = g.originX + minU * g.scale;
-    const right = g.originX + maxU * g.scale;
-    const top = g.originY - maxV * g.scale;
-    rows.push(`y ${y}: top ${top.toFixed(1)}, box bottom ${m.legend.bottom.toFixed(1)}`);
-    // (the part's own box, which lies a cutter's radius inside the toolpath the fit keeps room for)
-    const spans = left < m.legend.right && right > m.legend.left;
-    if (spans)
-      expect(
-        top,
-        `the plate at y ${y} lies under the legend: ${rows.join('; ')}`,
-      ).toBeGreaterThanOrEqual(m.legend.bottom);
+    const maxV = Number(
+      ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '').split(
+        ',',
+      )[3],
+    );
+    return { g, top: g.originY - maxV * g.scale - 4 * g.scale };
+  };
+  const seen: string[] = [];
+  for (let k = 0; k < 3; k++) {
+    const before = await reach();
+    const box = await layout(page);
+    expect(
+      before.top,
+      `the fit keeps the room (${box.legend.bottom} px box)`,
+    ).toBeGreaterThanOrEqual(box.legend.bottom);
+    // the lift that would put the toolpath at 20 px – under the box (38) – on the view as it stands
+    y += (before.top - 20) / before.g.scale;
+    await setField(page, 'Y unten (mm)', y.toFixed(2).replace('.', ','));
+    await closeDrawers(page);
+    await expect.poll(async () => (await restingTable(page)).scale).not.toBe(before.g.scale);
+    const after = await reach();
+    const boxAfter = await layout(page);
+    seen.push(
+      `${k}: scale ${before.g.scale.toFixed(3)} → ${after.g.scale.toFixed(3)}, toolpath top ${before.top.toFixed(1)} → ${after.top.toFixed(1)}, box bottom ${boxAfter.legend.bottom.toFixed(1)}`,
+    );
+    expect(after.g.scale, `the view was fitted anew: ${seen.join('; ')}`).toBeLessThan(
+      before.g.scale - 0.01,
+    );
+    expect(after.top, `no part under the box: ${seen.join('; ')}`).toBeGreaterThanOrEqual(
+      boxAfter.legend.bottom,
+    );
+    // …and the view the edit left is the one "Einpassen" makes
+    const resting = await restingTable(page);
+    const fitted = await fit();
+    expect(Math.abs(fitted.scale - resting.scale), seen.join('; ')).toBeLessThan(0.01);
   }
-  // and the view the edits left is the one "Einpassen" makes – a double tap then zooms in first (the first tap of a pair
-  // is taken back and the view answers), as it does after the plates of the other cases
-  const resting = await restingTable(page);
-  await page
-    .getByTestId('view-cluster')
-    .getByRole('button', { name: 'Einpassen', exact: true })
-    .click();
-  const fitted = await restingTable(page);
-  expect(Math.abs(fitted.scale - resting.scale), rows.join('; ')).toBeLessThan(0.01);
+  console.log(`${test.info().project.name}: ${seen.join(' | ')}`);
 });
 
 test('a part dropped under the legend’s box by a drag: the view stays while the finger holds it, and fits anew on release – the part then lies below the box', async ({

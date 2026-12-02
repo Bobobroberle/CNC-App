@@ -14,12 +14,10 @@ import { formatNumber } from '../lib/format';
 import { useCam } from '../store/cam';
 import { useUi } from '../store/ui';
 import { useWorkshop } from '../store/workshop';
-import { mm, NumberField } from './camParts';
+import { mm } from './camParts';
 import { Deviation, Depth } from './Depth';
 import { Fold } from './Fold';
-import { Field, FieldLabel } from '../ui/field';
-import { NativeSelect } from '../ui/native-select';
-import type { ReactNode } from 'react';
+import { NumberPair, NumberRow, SelectRow } from './cam/PropFields';
 
 /** The letter of a colour as it is written: "A" */
 export const colorLetter = (id: ColorId) => id.toUpperCase();
@@ -94,45 +92,29 @@ export function ColorSelect() {
   const mine = new Set(parts.map((i) => colorOf(i) ?? ''));
   const value = mine.size === 1 ? [...mine][0]! : 'mixed';
   return (
-    <Field data-find="cam-color" data-testid="cam-color">
-      <FieldLabel>{t('cam.colors.select')}</FieldLabel>
-      <NativeSelect
-        aria-label={t('cam.colors.select')}
-        data-testid="cam-color-select"
-        value={value}
-        onChange={(e) =>
-          useCam.getState().setColor(e.target.value === '' ? null : (e.target.value as ColorId))
-        }
-      >
-        {value === 'mixed' ? (
-          <option value="mixed" disabled>
-            {t('cam.colors.mixed')}
-          </option>
-        ) : null}
-        <option value="">{t('cam.colors.none')}</option>
-        {COLOR_IDS.map((id) => (
-          <option key={id} value={id}>
-            {t('cam.colors.option', { letter: colorLetter(id), name: colorName(id) })}
-          </option>
-        ))}
-      </NativeSelect>
-    </Field>
-  );
-}
-
-/**
- * A labelled control of a colour's card. The label is plain text and the control carries its own name ("Tiefe (mm)
- * von Farbe A": the visible label first): four colours in one card must not each have a field called "Tiefe (mm)", and
- * a Base UI `FieldLabel` would take the name over from the control.
- */
-function Labelled({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col items-stretch gap-1.5">
-      <span className="inline-flex items-center gap-2 font-medium text-foreground text-sm/4.5">
-        {label}
-      </span>
-      {children}
-    </div>
+    <SelectRow
+      word={t('cam.colors.select')}
+      find="cam-color"
+      rowId="cam-color"
+      aria-label={t('cam.colors.select')}
+      data-testid="cam-color-select"
+      value={value}
+      onChange={(e) =>
+        useCam.getState().setColor(e.target.value === '' ? null : (e.target.value as ColorId))
+      }
+    >
+      {value === 'mixed' ? (
+        <option value="mixed" disabled>
+          {t('cam.colors.mixed')}
+        </option>
+      ) : null}
+      <option value="">{t('cam.colors.none')}</option>
+      {COLOR_IDS.map((id) => (
+        <option key={id} value={id}>
+          {t('cam.colors.option', { letter: colorLetter(id), name: colorName(id) })}
+        </option>
+      ))}
+    </SelectRow>
   );
 }
 
@@ -157,57 +139,38 @@ function ColorCard({ id }: { id: ColorId }) {
   // A field with a value that differs from the drawing's carries the dot (§2): seen, never prevented
   const differs = (own: number | undefined, usual: number) => own !== undefined && own !== usual;
   const number = (key: 'depth' | 'engraveDepth', visible: string, name: string, usual: number) => (
-    <Labelled
-      label={
-        <>
-          {visible}
-          {differs(values[key], usual) ? (
-            <Deviation from="drawing" recommended={`${mm(usual)} mm`} />
-          ) : null}
-        </>
+    <NumberRow
+      label={{ text: name }}
+      visible={visible}
+      mark={
+        differs(values[key], usual) ? (
+          <Deviation from="drawing" recommended={`${mm(usual)} mm`} />
+        ) : null
       }
-    >
-      <NumberField
-        bare
-        label={{ text: name }}
-        value={values[key]}
-        min={0.01}
-        placeholder={mm(usual)}
-        onChange={(v) => cam.setColorValue(id, { [key]: v })}
-      />
-    </Labelled>
+      value={values[key]}
+      min={0.01}
+      placeholder={mm(usual)}
+      onChange={(v) => cam.setColorValue(id, { [key]: v })}
+    />
   );
-  const tab = (
+  /** A tab value of the colour as a field: named "Stegbreite (mm) von Farbe A", its row says the visible word */
+  const tabField = (
     key: 'count' | 'width' | 'height',
-    visible: string,
     name: string,
     usual: number,
     min: number,
-  ) => (
-    <Labelled
-      label={
-        <>
-          {visible}
-          {differs(values.tabs?.[key], usual) ? (
-            // (the number of tabs is a bare number, the others are millimetres)
-            <Deviation
-              from="drawing"
-              recommended={key === 'count' ? mm(usual) : `${mm(usual)} mm`}
-            />
-          ) : null}
-        </>
-      }
-    >
-      <NumberField
-        bare
-        label={{ text: name }}
-        value={values.tabs?.[key]}
-        min={min}
-        placeholder={mm(usual)}
-        onChange={(v) => cam.setColorValue(id, { tabs: { [key]: v } })}
-      />
-    </Labelled>
-  );
+  ) => ({
+    label: { text: name },
+    value: values.tabs?.[key],
+    min,
+    placeholder: mm(usual),
+    onChange: (v: number | undefined) => cam.setColorValue(id, { tabs: { [key]: v } }),
+  });
+  // (the number of tabs is a bare number, the others are millimetres)
+  const tabDot = (key: 'count' | 'width' | 'height', usual: number) =>
+    differs(values.tabs?.[key], usual) ? (
+      <Deviation from="drawing" recommended={key === 'count' ? mm(usual) : `${mm(usual)} mm`} />
+    ) : null;
   return (
     <section className="cam-color-card" data-testid={`cam-color-${id}`} aria-label={colorLabel(id)}>
       <div className="cam-color-head">
@@ -220,7 +183,7 @@ function ColorCard({ id }: { id: ColorId }) {
           {hidden > 0 ? ` · ${t('cam.colors.hiddenParts', { n: hidden })}` : ''}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="prop-list">
         {number(
           'depth',
           t('cam.colors.depth'),
@@ -233,9 +196,8 @@ function ColorCard({ id }: { id: ColorId }) {
           t('cam.colors.engraveDepthOf', { letter }),
           settings.engraveDepth,
         )}
-      </div>
-      <Labelled label={t('cam.colors.direction')}>
-        <NativeSelect
+        <SelectRow
+          word={t('cam.colors.direction')}
           aria-label={t('cam.colors.directionOf', { letter })}
           data-testid={`cam-color-${id}-direction`}
           value={values.climb === undefined ? 'job' : values.climb ? 'climb' : 'conventional'}
@@ -256,10 +218,9 @@ function ColorCard({ id }: { id: ColorId }) {
                 : t(`cam.directions.${d}`)}
             </option>
           ))}
-        </NativeSelect>
-      </Labelled>
-      <Labelled label={t('cam.colors.tool')}>
-        <NativeSelect
+        </SelectRow>
+        <SelectRow
+          word={t('cam.colors.tool')}
           aria-label={t('cam.colors.toolOf', { letter })}
           data-testid={`cam-color-${id}-tool`}
           value={values.toolId ?? ''}
@@ -282,36 +243,50 @@ function ColorCard({ id }: { id: ColorId }) {
               {toolText(x)}
             </option>
           ))}
-        </NativeSelect>
+        </SelectRow>
         {chosen && chosen.kind !== 'flat' ? (
-          <p className="text-muted-foreground text-sm">{t('cam.colors.toolHint')}</p>
+          <p className="prop-note">{t('cam.colors.toolHint')}</p>
         ) : null}
-      </Labelled>
+      </div>
       <Depth
         area={`camColor${letter}`}
         more={
-          <div className="grid grid-cols-3 gap-2">
-            {tab(
-              'count',
-              t('cam.colors.tabCount'),
-              t('cam.colors.tabCountOf', { letter }),
-              settings.tabs.count,
-              0,
-            )}
-            {tab(
-              'width',
-              t('cam.colors.tabWidth'),
-              t('cam.colors.tabWidthOf', { letter }),
-              settings.tabs.width,
-              0.1,
-            )}
-            {tab(
-              'height',
-              t('cam.colors.tabHeight'),
-              t('cam.colors.tabHeightOf', { letter }),
-              settings.tabs.height,
-              0.1,
-            )}
+          <div className="contents">
+            <NumberRow
+              {...tabField('count', t('cam.colors.tabCountOf', { letter }), settings.tabs.count, 0)}
+              visible={t('cam.colors.tabCount')}
+              mark={tabDot('count', settings.tabs.count)}
+            />
+            {/* the width and the height of a tab belong together: one row, the unit once */}
+            <NumberPair
+              label={t('camChrome.props.tab')}
+              unit="mm"
+              name={`${t('camChrome.props.tab')} (mm)`}
+              mark={
+                <>
+                  {tabDot('width', settings.tabs.width)}
+                  {tabDot('height', settings.tabs.height)}
+                </>
+              }
+              first={{
+                ...tabField(
+                  'width',
+                  t('cam.colors.tabWidthOf', { letter }),
+                  settings.tabs.width,
+                  0.1,
+                ),
+                caption: t('camChrome.bar.sizeShort.w'),
+              }}
+              second={{
+                ...tabField(
+                  'height',
+                  t('cam.colors.tabHeightOf', { letter }),
+                  settings.tabs.height,
+                  0.1,
+                ),
+                caption: t('camChrome.bar.sizeShort.h'),
+              }}
+            />
           </div>
         }
       />
@@ -336,12 +311,13 @@ export function ColorGroups() {
       testId="cam-colors"
       open={open}
       onOpenChange={(next) => useUi.getState().setDepth('camColors', next ? 'more' : 'simple')}
+      bodyClassName="prop-fold"
     >
       {used.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t('cam.colors.empty')}</p>
+        <p className="prop-note">{t('cam.colors.empty')}</p>
       ) : (
         <>
-          <p className="text-muted-foreground text-sm">{t('cam.colors.hint')}</p>
+          <p className="prop-note">{t('cam.colors.hint')}</p>
           {used.map((id) => (
             <ColorCard key={id} id={id} />
           ))}

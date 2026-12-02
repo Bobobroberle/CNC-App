@@ -261,9 +261,12 @@ describe('how deep a part is cut, in the bar of the selection', () => {
     expect(
       within(card).getByRole('textbox', { name: 'Gravurtiefe (mm) von Farbe A' }),
     ).not.toBeNull();
-    // (the visible captions hold the words, so the name of the field – which adds the colour – holds the caption)
-    expect(card.textContent).toContain('Frästiefe (mm)');
-    expect(card.textContent).toContain('Gravurtiefe (mm)');
+    // (the row names the value with the short word and sets the unit as a quiet suffix after the number; the name of the field –
+    // which adds the colour – keeps the whole label)
+    const words = Array.from(card.querySelectorAll('.prop-label')).map((el) => el.textContent);
+    expect(words).toContain('Frästiefe');
+    expect(words).toContain('Gravurtiefe');
+    expect(card.querySelectorAll('.prop-unit').length).toBeGreaterThanOrEqual(2);
   });
 
   it('says in the panel of the tabs that their height is no cutting depth', () => {
@@ -274,6 +277,12 @@ describe('how deep a part is cut, in the bar of the selection', () => {
     for (const name of ['Anzahl Stege', 'Stegbreite (mm)', 'Steghöhe (mm)']) {
       expect(within(panel).getByRole('textbox', { name }), name).not.toBeNull();
     }
+    // (the row says the short word; the width and the height of a tab are one row, the unit said once after its word)
+    const words = Array.from(panel.querySelectorAll('.prop-label')).map((el) => el.textContent);
+    expect(words).toEqual(expect.arrayContaining(['Anzahl Stege']));
+    const pair = within(panel).getByRole('group', { name: 'Steg (mm)' });
+    expect(within(pair).getByRole('textbox', { name: 'Stegbreite (mm)' })).not.toBeNull();
+    expect(within(pair).getByRole('textbox', { name: 'Steghöhe (mm)' })).not.toBeNull();
     expect(panel.textContent).toContain(
       'Die Steghöhe ist das Material, das am Steg stehen bleibt – keine Frästiefe.',
     );

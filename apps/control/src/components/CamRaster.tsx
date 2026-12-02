@@ -22,7 +22,8 @@ import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
 import { Fold } from './Fold';
-import { mm, NumberField } from './camParts';
+import { mm } from './camParts';
+import { ChoiceRow, NumberRow } from './cam/PropFields';
 
 const whole = (n: number) => formatNumber(n, 0);
 
@@ -87,6 +88,7 @@ export function CamRaster({ hidden }: { hidden?: boolean }) {
       open={open}
       onOpenChange={(next) => useCamArray.getState().setOpen(next)}
       hidden={hidden}
+      bodyClassName="prop-fold"
     >
       {/* (made while it is open only: a closed panel does not follow every move of a finger over the drawing) */}
       {open ? <RasterBody /> : null}
@@ -121,59 +123,58 @@ function RasterBody() {
 
   return (
     <div className="contents">
-      <p className="text-muted-foreground text-sm">{t('cam.raster.hint')}</p>
-      {/* (the third is wider: "Rastermaß (mm)" is one line there as "Abstand (mm)" is – a label that wraps is a row 18 px taller) */}
-      <div className="grid items-end gap-2 grid-cols-[1fr_1fr_1.4fr]">
-        <NumberField
-          label="cam.raster.columns"
-          value={columns}
-          min={0}
-          max={MAX_FIELD}
-          onChange={(v) => set({ columns: v })}
+      <p className="prop-note">{t('cam.raster.hint')}</p>
+      <NumberRow
+        label="cam.raster.columns"
+        value={columns}
+        min={0}
+        max={MAX_FIELD}
+        onChange={(v) => set({ columns: v })}
+      />
+      <NumberRow
+        label="cam.raster.rows"
+        value={rows}
+        min={0}
+        max={MAX_FIELD}
+        onChange={(v) => set({ rows: v })}
+      />
+      {mode === 'gap' ? (
+        <NumberRow
+          key="gap"
+          label="cam.raster.gap"
+          value={gap}
+          placeholder={mm(DEFAULT_GAP)}
+          onChange={(v) => set({ gap: v })}
         />
-        <NumberField
-          label="cam.raster.rows"
-          value={rows}
+      ) : (
+        <NumberRow
+          key="pitch"
+          label="cam.raster.pitch"
+          value={pitch}
           min={0}
-          max={MAX_FIELD}
-          onChange={(v) => set({ rows: v })}
+          placeholder={source ? mm(defaultPitch(source.box)) : undefined}
+          onChange={(v) => set({ pitch: v })}
         />
-        {mode === 'gap' ? (
-          <NumberField
-            key="gap"
-            label="cam.raster.gap"
-            value={gap}
-            placeholder={mm(DEFAULT_GAP)}
-            onChange={(v) => set({ gap: v })}
-          />
-        ) : (
-          <NumberField
-            key="pitch"
-            label="cam.raster.pitch"
-            value={pitch}
-            min={0}
-            placeholder={source ? mm(defaultPitch(source.box)) : undefined}
-            onChange={(v) => set({ pitch: v })}
-          />
-        )}
-      </div>
-      <SegmentedControl role="group" aria-label={t('cam.raster.spacing')}>
-        <SegmentedControlItem
-          pressed={mode === 'gap'}
-          data-testid="cam-raster-gap"
-          onClick={() => choose('gap')}
-        >
-          {t('cam.raster.modeGap')}
-        </SegmentedControlItem>
-        <SegmentedControlItem
-          pressed={mode === 'pitch'}
-          data-testid="cam-raster-pitch"
-          onClick={() => choose('pitch')}
-        >
-          {t('cam.raster.modePitch')}
-        </SegmentedControlItem>
-      </SegmentedControl>
-      <p className="text-muted-foreground text-sm">
+      )}
+      <ChoiceRow word={t('camChrome.props.rasterMode')}>
+        <SegmentedControl role="group" aria-label={t('cam.raster.spacing')}>
+          <SegmentedControlItem
+            pressed={mode === 'gap'}
+            data-testid="cam-raster-gap"
+            onClick={() => choose('gap')}
+          >
+            {t('cam.raster.modeGap')}
+          </SegmentedControlItem>
+          <SegmentedControlItem
+            pressed={mode === 'pitch'}
+            data-testid="cam-raster-pitch"
+            onClick={() => choose('pitch')}
+          >
+            {t('cam.raster.modePitch')}
+          </SegmentedControlItem>
+        </SegmentedControl>
+      </ChoiceRow>
+      <p className="prop-note">
         {t(mode === 'gap' ? 'cam.raster.gapHint' : 'cam.raster.pitchHint')}
       </p>
       {/* (one place of a fixed size: the count and the notes, or the one refusal – the longest state is about seven lines) */}
@@ -226,7 +227,7 @@ function RasterBody() {
           </>
         )}
       </div>
-      <div className="cam-actions two">
+      <div className="prop-buttons">
         <Button
           variant="outline"
           data-testid="cam-raster-apply"

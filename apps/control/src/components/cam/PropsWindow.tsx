@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { registerFold } from '../../lib/reveal';
 import { useUi, type PropsTab } from '../../store/ui';
@@ -6,7 +6,6 @@ import { FloatWindow } from '../../ui/float';
 import { CamArrange } from '../CamArrange';
 import { SubNav } from '../SubNav';
 import { DrawingProps } from './DrawingProps';
-import { PartOptions } from './PartOptions';
 
 /**
  * One tab of the properties window. Both are in the page whichever is shown – the other is `hidden` – and each registers how
@@ -27,6 +26,19 @@ function TabPanel({ tab, children }: { tab: PropsTab; children: ReactNode }) {
       return true;
     });
   }, [tab]);
+  // Both tabs lie in the window's one scroller: what was scrolled on the other tab must not be where this one opens (the part's
+  // first fields a screen above the top). A tab that comes up starts at its top; the quick search scrolls on from there.
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (shown) {
+      const scroller = root.current?.closest('.panel-body');
+      if (scroller) scroller.scrollTop = 0;
+    }
+  }, [shown]);
   return (
     <div
       ref={root}
@@ -42,8 +54,8 @@ function TabPanel({ tab, children }: { tab: PropsTab; children: ReactNode }) {
 
 /**
  * "Eigenschaften": a window over the picture with two tabs – "Teil", the selection as it was in the card beside the picture
- * (the measures, what can be done with the parts, arranging, colour, entry and order, the raster – `CamArrange` – and under it
- * what a part has beyond kind and depth, `PartOptions`), and "Zeichnung", what is the drawing's as a whole (`DrawingProps`).
+ * (the measures, what a part has beyond kind and depth – `PartOptions`, which `CamArrange` puts between the rows and the grids –,
+ * what can be done with the parts, arranging, entry and order, the raster – `CamArrange`), and "Zeichnung", what is the drawing's as a whole (`DrawingProps`).
  * The body is the window's scroller and carries `panel-body`, the class every scroller of the panels is known by
  * (the tabs' panel, a text's fields, the number pad scroll in it as they scrolled in the panel).
  */
@@ -75,7 +87,6 @@ export function PropsWindow() {
       />
       <TabPanel tab="part">
         <CamArrange />
-        <PartOptions />
       </TabPanel>
       <TabPanel tab="drawing">
         <DrawingProps />
