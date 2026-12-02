@@ -3218,7 +3218,7 @@ export const en: DictionaryShape = {
       displayGroup: 'What the picture shows',
       labels: 'Show labels',
       labelsHint:
-        'Puts its word beside the symbol buttons of the tool column and the properties window. The column gets wider and the picture narrower. The other symbol buttons of the drawing (top bar, strip under the picture, view buttons, windows) keep their symbol. Even without this choice a long press (half a second) on a symbol button of the drawing shows its name – and triggers nothing.',
+        'Puts its word beside the symbol buttons of the tool column and the properties window. The column gets wider and the picture narrower. The other symbol buttons of the drawing (top bar, strip under the picture, view buttons, windows) keep their symbol. Even without this choice a long press (half a second) on a symbol button of the drawing shows its name – and triggers nothing. Only the eye and the ✕ in the rows of the parts list and “Wide view” in the series flow do not have it.',
       labelsSaved: 'Applies to this device and is remembered.',
     },
     hint: {

@@ -7,11 +7,14 @@ import {
   installFakeFluidNC,
   openApp,
   openJog,
+  openProperties,
   sent,
 } from './helpers';
 
 // The rare functions can be hidden (Einstellungen → Maschine → Funktionen): their cards and
 // buttons go, the quick search leads back to the switch – and nothing reaches FluidNC.
+// The series entry lies in the tab "Zeichnung" of the drawing workspace's properties window, so it is
+// shown (visible) only with that window open – and it is not there at all (no element) while hidden.
 
 const anchor = (page: Page, name: string) => page.locator(`[data-find~="${name}"]`);
 const feature = (page: Page, id: 'series' | 'jigs' | 'macros') => page.getByTestId(`feature-${id}`);
@@ -42,6 +45,7 @@ test('hidden functions: the entry points go, the search leads to the switch, sho
   await expect(anchor(page, 'macros')).toHaveCount(1);
   await closeJog(page);
   await goTo(page, 'CAM');
+  await openProperties(page, 'drawing');
   await expect(page.getByTestId('series-entry')).toBeVisible();
 
   // Hidden: the three go, one by one
@@ -79,6 +83,7 @@ test('hidden functions: the entry points go, the search leads to the switch, sho
   await feature(page, 'macros').click();
   await expect(anchor(page, 'macro-editor')).toHaveCount(1);
   await goTo(page, 'CAM');
+  await openProperties(page, 'drawing');
   await expect(page.getByTestId('series-entry')).toBeVisible();
   await goTo(page, 'Job');
   await expect(anchor(page, 'jigs')).toHaveCount(1);

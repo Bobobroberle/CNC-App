@@ -11,9 +11,11 @@ import { Label } from '../ui/label';
  * room for (the tiers of the top bar and the strip are measured without words). Off by default, because the symbols are the
  * point (DESIGN.md §7: the exception to "icons always with a label" is an assumption the operator has not confirmed; this
  * is the way back). **This device's choice**: it lives in the browser (`useUi.labels`, key `lowrider-control.camLabels`, like
- * `oneFinger`) and is never one of the settings the Pi hands to the other devices. **A long press (500 ms) names EVERY symbol
- * button of the drawing workspace** – the column, the grids, the top bar, the strip, the view's buttons, the windows' close
- * buttons (`SymbolButton`, `ui/name-hint.tsx`) – whatever is chosen here. The same switch is in the strip's menu "Anzeigen".
+ * `oneFinger`) and is never one of the settings the Pi hands to the other devices. **A long press (500 ms) names the symbol
+ * buttons of the drawing workspace** – the column, the grids, the top bar, the strip, the view's buttons, the windows' close
+ * buttons (`SymbolButton`, `ui/name-hint.tsx`) – whatever is chosen here; **not the eye and the × of the parts window's rows
+ * and the series flow's "Großbild"** (an `aria-label` and a `title`, nothing more). The same switch is in the strip's menu
+ * "Anzeigen".
  *
  * The quick search finds the card by `cam-labels` (the entry `camLabels`, Einstellungen → Maschine).
  */
