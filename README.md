@@ -91,7 +91,7 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   unteren Rand des Streifens unter dem Bild), solange ihre Karte im Bild ist – und liegen nur
   einmal vor, in ihrer Karte. _G-Code erzeugen_ im CAM ist bewusst nicht angedockt und kein Halten: es
   steht im Streifen am rechten Ende, weit von der Leiste und der Spalte, an denen man zeichnet, und die Hinweiszeile
-  nennt vorher, welches Programm auf dem Tisch liegt und dass die Zeichnung es ersetzt.
+  sagt vorher – solange ein anderes Programm als das der Zeichnung auf dem Tisch liegt oder die Zeichnung weiter ist –, dass das so ist, und hat den Knopf _Zeichnung auf den Tisch legen_ daneben.
 - Breiten: ab 1024 px (quer) Bild links und Bedienfeld rechts (zwischen 1024 und 1279 px schmaler);
   von 600 bis 1023 px und hochkant ab 600 px liegt das Bedienfeld als Blatt unten in drei Stellungen
   – zugeklappt, halb (so beginnt es: das Bild bleibt frei darüber) und ganz –, bewegt nur mit
@@ -287,7 +287,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   Leisten übrig lassen (mit „Beschriftungen zeigen“ aus am Tablet 1138 × 712 rund 61 % des Fensters, hochkant 66 %; gemessen). **Links die
   Werkzeugspalte** (Rechteck, Kreis, Langloch, Text, Datei, Weitere Formen, Messen – nur Symbole; ein langes Drücken
   zeigt den Namen). **Oben eine Leiste** in einer Zeile: Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“,
-  Rückgängig, Wiederholen (was bei einem schmalen Fenster nicht passt, lässt sie weg; es steht im Fenster _Eigenschaften_). **Unten der
+  Rückgängig, Wiederholen (was bei einem schmalen Fenster nicht passt, lässt sie weg; es steht im Fenster _Eigenschaften_ – der Fräser mehrerer Teile zugleich nicht, die Optionen dort gibt es nur bei einer gewählten Gruppe). **Unten der
   Streifen**: Hinweiszeile, _Fangen_, _Anzeigen_, _Probleme_ (mit der Zahl), _Teile_ und rechts _G-Code erzeugen_. **Fenster** über dem Bild,
   eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. Wo die
   Karten des früheren Panels jetzt liegen, steht in [umbau-guide.md](docs/umbau-guide.md), „Umbau des CAM-Layouts“; die Maße und die
@@ -329,7 +329,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
       Art und Tiefe des gewählten Teils stehen in der _oberen Leiste_, immer im Bild: nach einem Tipp auf ein Teil muss nichts
       gescrollt werden, um sie zu sehen (das Aufdecken des Panels, das es früher gab, ist weg). Gemessen im Browser-Test (`e2e/camflow.spec.ts`: Tablet 1138 × 712, Desktop 1280 × 720): ein Tipp
       auf ein Teil auf dem Tisch, danach Art, Tiefe und die Größe in Reichweite, eine Tiefe und eine Breite getippt – über das Fenster _Eigenschaften_
-      4 Tipps und 1 Taste („…“, dann die Breite), über das Breitenfeld der oberen Leiste 2 Tipps und 1 Taste; die Hand scrollt dabei nie, und jedes Ziel
+      4 Tipps (das Teil, die Tiefe, „…“, die Breite) und 1 Taste, die Breite allein über das Breitenfeld der oberen Leiste 2 Tipps und 1 Taste; die Hand scrollt dabei nie, und jedes Ziel
       muss vor dem Tipp in Reichweite sein, sonst scheitert der Test (gemessen ist die Reichweite, nicht eine beobachtete Null an Scroll-Gesten); nicht an einem echten iPad.
     - **In Zahlen:** Im Fenster _Eigenschaften_ (Reiter _Teil_; das „…“ der oberen Leiste öffnet es, die Größe steht auch in der Leiste) stehen die Werte des gewählten Teils als Zeilen „Name links, Wert rechts“ – seine eigenen Maße
       (Breite, Höhe, Eckenradius, Durchmesser, Länge, bei einem Lochraster aus einer alten Zeichnung
