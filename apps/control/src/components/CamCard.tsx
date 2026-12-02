@@ -4,6 +4,7 @@ import { useCam } from '../store/cam';
 import { useSeries } from '../store/series';
 import { useUi } from '../store/ui';
 import { Button } from '../ui/button';
+import { AlarmBanner } from './AlarmBanner';
 import { CamDrawers } from './cam/CamDrawers';
 import { CamStrip } from './cam/CamStrip';
 import { CamTools } from './cam/CamTools';
@@ -71,6 +72,10 @@ export function CamCard({ picture }: { picture?: ReactNode }) {
         {picture}
         {seriesOpen ? null : <CamDrawers />}
       </div>
+      {/* An alarm is a row of the grid of its own between the picture and the strip: it takes the room it needs from the
+          picture and lies over nothing – the strip's buttons and the foot of a window stay in reach (`App` leaves the banner
+          of the stage out for this place, so there is exactly one) */}
+      <AlarmBanner />
       {seriesOpen ? null : <CamStrip />}
     </div>
   );

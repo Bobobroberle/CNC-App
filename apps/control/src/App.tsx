@@ -30,6 +30,7 @@ import { t } from './i18n';
 import { holdCount } from './lib/holds';
 import { useJob } from './store/job';
 import { useCamera } from './store/camera';
+import { useMachine } from './store/machine';
 import { useSeries } from './store/series';
 import { cameraCalibrated } from './store/photomap';
 import { openJobFiles } from './store/recent';
@@ -138,6 +139,8 @@ export function App() {
   const place: Place = stored === 'console' && !expert ? 'settings' : stored;
   const jogOpen = useUi((s) => s.jogOpen);
   const panelHidden = useUi((s) => s.panelHidden);
+  // (the drawing workspace moves the toasts out of the banner's way while an alarm shows: `camchrome.css`)
+  const inAlarm = useMachine((s) => s.alarm !== null || s.status?.state === 'Alarm');
   const sheet = useMediaQuery(SHEET);
   const phone = useMediaQuery(PHONE);
   const title = usePlaceTitle(place, jogOpen);
@@ -195,6 +198,7 @@ export function App() {
       data-place={place}
       data-bare={!phone && !shellParts(place).actionBar ? '' : undefined}
       data-jog={jogOpen ? '' : undefined}
+      data-alarm={inAlarm ? '' : undefined}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -221,7 +225,8 @@ export function App() {
                   {/* The drawing workspace has the chrome of its own around the picture (Stage 3): the table is
                       mounted at this one place whatever the series flow does beside it */}
                   {shellParts(place).chrome ? <CamStage /> : <Stage />}
-                  <AlarmBanner />
+                  {/* (the drawing workspace holds its own banner, a row of its grid: one banner in the page) */}
+                  {shellParts(place).chrome ? null : <AlarmBanner />}
                 </div>
                 {/* A tool change the job waits for is asked wherever the panel is: with "Großbild"
                     it lies under the picture instead of going missing with the panel. */}

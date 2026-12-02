@@ -20,14 +20,16 @@
   --cam-tools-w: var(--cam-col);
 }
 
-/* One grid, three rows and a column: no gap between its areas (the empty ones must take no room) */
+/* One grid, four rows and a column: no gap between its areas (the empty ones must take no room – `alarm` is empty
+   unless the machine is in an alarm) */
 .cam-grid {
   display: grid;
   grid-template-columns: var(--cam-tools-w) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
     'tools top'
     'tools pic'
+    'tools alarm'
     'tools strip';
   height: 100%;
   min-width: 0;
@@ -72,6 +74,32 @@
   height: var(--cam-row);
   box-sizing: border-box;
   padding: 0.25rem 0.5rem;
+}
+
+/*
+ * An alarm is a row of the grid between the picture and the strip (`CamCard` mounts the banner here and `App` leaves the
+ * stage's own out for this place). It used to lie over the foot of the stage (`stage.css`, `position: absolute`) and covered
+ * the whole strip – Fangen, Anzeigen, Probleme, Teile and "G-Code erzeugen" could not be tapped – and the foot of an open
+ * window. As a row it takes its room from the picture, so the windows (a share of the picture's height) shrink with it.
+ * Its hold ("Entsperren") is no control of the chrome: it keeps the app's own token (48 px, 56 on a finger under 1024 px).
+ */
+.cam-grid > .alarm {
+  grid-area: alarm;
+  position: static;
+  margin: 0 0.5rem 0.5rem;
+  --target: 3rem;
+}
+@media (pointer: coarse) and (max-width: 1023px) {
+  .cam-grid > .alarm {
+    --target: 3.5rem;
+  }
+}
+/* A toast lies at the foot of the main area: with an alarm shown it would cover the banner's words (it takes no tap, but
+   it hides what the banner says). While an alarm shows the toasts lie at the top of the picture instead, right of the column
+   and under the top bar (one target and its margin each) – over the legend for a moment, never over a control's name */
+.app[data-place='cam'][data-alarm] .toasts {
+  align-self: start;
+  padding: calc(2.75rem + 0.5rem) 0 0 calc(2.75rem + 0.5rem + 0.5rem);
 }
 
 /* Großbild stays at the right end of the row – also where the bar is away (the series flow) */
