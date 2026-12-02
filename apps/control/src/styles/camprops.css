@@ -181,7 +181,9 @@
 .symbol-grid > [data-slot='button'] {
   flex: none;
 }
-/* With the words on ("Beschriftungen zeigen"): the word beside the symbol, 14 px, one line */
+/* With the words on ("Beschriftungen zeigen"): the word beside the symbol, 14 px, one line. The grid is then a fixed one of two
+   equal columns – the symbol at the left of its cell, the word after it, cut with an ellipsis where it is long (the button's
+   title has the whole name) – and not chips of their own widths that wrap into an orphan row. */
 .symbol-grid .grid-button {
   font-size: var(--text-sm);
   line-height: 1.25;
@@ -190,7 +192,26 @@
 .symbol-grid .grid-button:not([class*='size-target']) {
   padding-inline: 0.75rem;
 }
+.symbol-grid:has(> .grid-button[data-labelled]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.symbol-grid:has(> .grid-button[data-labelled])[hidden] {
+  display: none;
+}
+.symbol-grid > .grid-button[data-labelled] {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.grid-button .icon {
+  flex: none;
+}
 .prop-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

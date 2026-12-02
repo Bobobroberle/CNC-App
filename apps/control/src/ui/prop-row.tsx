@@ -157,7 +157,8 @@ export function PropSection({ children, className }: { children: ReactNode; clas
 
 /**
  * A grid of symbol buttons: a group of its own name (the buttons carry theirs), as many to a line as fit, 8 px apart. The
- * buttons are 44 px squares; with "Beschriftungen zeigen" they widen to hold their word (`GridButton`) and the line wraps.
+ * buttons are 44 px squares; with "Beschriftungen zeigen" the grid is a fixed one of two equal columns, the symbol left and its
+ * word right (`GridButton`, `camprops.css`) – the same cells for every grid, never chips of their own widths that wrap.
  */
 export function SymbolGrid({
   label,

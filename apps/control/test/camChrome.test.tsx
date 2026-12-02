@@ -12,6 +12,7 @@ import { t } from '../src/i18n';
 import { reveal } from '../src/lib/reveal';
 import { runCommand } from '../src/store/find';
 import { useJob } from '../src/store/job';
+import { useMachine } from '../src/store/machine';
 import { useUi } from '../src/store/ui';
 import { cleanupCam, openDrawers, renderCam, resetCam } from './camHarness';
 import { useCamImport } from '../src/store/camImport';
@@ -159,12 +160,73 @@ describe('the strip', () => {
     expect(cam().selected).toBe(null);
   });
 
+  it('says it as a warning where the hand-over made a program without a part – the one tap stays – and says nothing where every part is cut', () => {
+    const said = () =>
+      useMachine
+        .getState()
+        .log.filter((e) => e.key?.startsWith('cam.generatedNotCut'))
+        .map((e) => e.text);
+    // every part cut: only the plain "generated" line
+    renderCam(null);
+    useJob.getState().unload();
+    fireEvent.click(screen.getByTestId('cam-hand-over'));
+    expect(useUi.getState().place).toBe('job');
+    expect(said()).toEqual([]);
+    cleanupCam();
+    // a 2 × 2 hole is too small for the 6 mm cutter: the program is made without it, and the operator is told where he lands
+    resetCam();
+    cam().add([rectangle(0, 0, 40, 30)]);
+    cam().add([rectangle(100, 0, 2, 2)]);
+    cam().setItem(items()[1]!.id, { kind: 'inside' });
+    expect(cam().problems).toEqual([{ row: 1, code: 'tool-too-large' }]);
+    renderCam(null);
+    useJob.getState().unload();
+    const go = screen.getByTestId('cam-hand-over') as HTMLButtonElement;
+    expect(go.disabled).toBe(false);
+    fireEvent.click(go);
+    // one tap handed it over, as ever
+    expect(useUi.getState().place).toBe('job');
+    expect(said()).toEqual([
+      t('cam.generatedNotCutOne', {
+        list: t('cam.problems.tool-too-large', { n: 2, min: '0,05' }),
+      }),
+    ]);
+    const entry = useMachine.getState().log.find((e) => e.key === 'cam.generatedNotCutOne')!;
+    expect(entry.kind).toBe('error');
+    expect(entry.text).toContain('Kontur 2');
+  });
+
+  it('keeps the room of the problems’ count in the button whether it shows or not – a button of the strip does not move when a problem comes', () => {
+    renderCam(null);
+    const problems = stripButton(t('camChrome.strip.problems'));
+    const slot = problems.querySelector('.cam-strip-count-slot');
+    expect(slot).not.toBeNull();
+    expect(slot!.textContent).toBe('');
+    act(() => {
+      cam().add([rectangle(100, 0, 2, 2)]);
+      cam().setItem(items()[1]!.id, { kind: 'inside' });
+    });
+    // the same slot now holds the mark: no new element in the row
+    expect(problems.querySelector('.cam-strip-count-slot')).toBe(slot);
+    expect(slot!.textContent).toBe('1');
+  });
+
   it('closes the hand-over where nothing is in sight to cut, with the reason', () => {
     cam().setHidden(items()[0]!.id, true);
     renderCam(null);
     const go = screen.getByTestId('cam-hand-over') as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     expect(go.getAttribute('data-reason')).toBe(t('cam.hide.allHidden'));
+  });
+
+  it('says why the hand-over is closed with words of the workspace – never "in dieser Karte", the CAM has no card', () => {
+    cleanupCam();
+    resetCam();
+    renderCam(null);
+    const go = screen.getByTestId('cam-hand-over') as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    expect(go.getAttribute('data-reason')).toBe(t('camChrome.strip.nothingToCut'));
+    expect(go.getAttribute('data-reason')).not.toContain('Karte');
   });
 });
 

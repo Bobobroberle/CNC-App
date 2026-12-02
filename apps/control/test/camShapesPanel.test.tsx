@@ -11,6 +11,7 @@ import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
 import { useWorkshop } from '../src/store/workshop';
+import { openAlignNotes } from './alignNotes';
 import { closeWindows, inWindow, renderCam, resetChrome, stubObservers } from './camHarness';
 
 /**
@@ -232,6 +233,9 @@ describe('packing the selected parts onto the stock', () => {
     act(() => cam().select([a, b]));
     const panel = inWindow('props').getByTestId('cam-align');
     expect(within(panel).getByTestId('cam-nest')).not.toBeNull();
+    // one line says what it does; the words of what it is stand in the fold "Hinweise" – opened, they are what is read
+    expect(within(panel).getByTestId('cam-nest-short').textContent).toBe(t('cam.nest.short'));
+    openAlignNotes(panel);
     const hint = within(panel).getByTestId('cam-nest-hint').textContent!;
     expect(hint).toBe(t('cam.nest.hint'));
     // said plainly: the boxes are packed, shapes do not interlock; what lies in a box goes with it; no rim
@@ -316,7 +320,8 @@ describe('packing the selected parts onto the stock', () => {
     renderCam('props');
     const [a, b, , lying] = items().map((i) => i.group) as [number, number, number, number];
     act(() => cam().select([a, b]));
-    // the hint says before the tap that this can happen
+    // the hint says before the tap that this can happen (in the fold "Hinweise", opened)
+    openAlignNotes(inWindow('props').getByTestId('cam-align'));
     expect(inWindow('props').getByTestId('cam-nest-hint').textContent).toContain(
       'darauf zu liegen kommen',
     );

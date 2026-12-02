@@ -16,6 +16,7 @@ import {
   showDrawer,
   stubObservers,
 } from './camHarness';
+import { openAlignNotes } from './alignNotes';
 
 /**
  * The eye of a part is in its row, and the list is the window "Teile" (`renderCam('parts')`): what the eyes have hidden
@@ -135,7 +136,7 @@ describe('the eye of a part in the list', () => {
     expect(inWindow('props').queryByTestId('cam-align')).toBeNull();
     // two in sight and a hidden one: the hint counts two, and spreading needs three
     act(() => cam().select([a, b, c]));
-    expect(inWindow('props').getByTestId('cam-align').textContent).toContain(
+    expect(openAlignNotes(inWindow('props').getByTestId('cam-align')).textContent).toContain(
       t('cam.align.hint', { n: 2 }),
     );
     const spread = within(inWindow('props').getByTestId('cam-align')).getByRole('button', {

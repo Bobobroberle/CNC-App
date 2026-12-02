@@ -54,14 +54,19 @@ const withIcon = (icon: IconName, text: string) => (
  * Aligning and spreading what is selected, as in a drawing program: the units are the groups, each rigid.
  * Aligned to the whole box of the selection (the part that lies furthest out stays); spread along an axis
  * with the two outermost staying. Each button is one step of undo – a grid of symbols, six to align and four to spread
- * (their names are the long words, the symbols come from Lucide's align family; with the labels on the short word stands
- * beside them), the notes below each grid.
+ * (their names are the long words, the symbols are Lucide's align family and this app's own distribute glyphs – equal gaps
+ * against equal centres –; with the labels on the short word stands beside them), one line under each grid saying what it
+ * does, and the whole sentences – what stays, what a group counts as, what nesting leaves out – in the fold "Hinweise" at the
+ * section's end (closed until opened once).
  */
 function AlignPanel({ units, nest }: { units: number; nest: NestFields }) {
   const cam = useCam.getState();
   // Open until it is folded once, and then as it was left: it shows and goes with the selection, so what was
   // chosen must not come back at every new one (the depth of the drawing's area, `useUi.depth`)
   const open = useUi((s) => (s.depth.camAlign ?? 'more') !== 'simple');
+  // The whole sentences of the section stand under "Hinweise" at its end, closed until opened once (and then as it was left)
+  const notesOpen = useUi((s) => s.depth.camAlignNotes === 'more');
+  const twoSided = useCam((s) => s.project?.twoSided != null);
   return (
     <Fold
       title={t('cam.align.title')}
@@ -83,7 +88,9 @@ function AlignPanel({ units, nest }: { units: number; nest: NestFields }) {
             />
           ))}
         </SymbolGrid>
-        <p className="prop-note">{t('cam.align.hint', { n: units })}</p>
+        <p className="prop-note" data-testid="cam-align-short">
+          {t('cam.align.short')}
+        </p>
         <PropSection>{t('cam.align.spreadTitle')}</PropSection>
         <SymbolGrid label={t('cam.align.spreadTitle')}>
           {SPREADS.map(({ axis, mode, icon }) => (
@@ -98,8 +105,33 @@ function AlignPanel({ units, nest }: { units: number; nest: NestFields }) {
             />
           ))}
         </SymbolGrid>
-        <p className="prop-note">{t('cam.align.spreadHint')}</p>
+        <p className="prop-note" data-testid="cam-spread-short">
+          {t('cam.align.spreadShort')}
+        </p>
         <NestPanel {...nest} />
+        {/* What the three sections say beyond their one line each – before it stood open, 16 lines of it in the window */}
+        <Fold
+          title={t('cam.align.notes')}
+          testId="cam-align-notes"
+          open={notesOpen}
+          onOpenChange={(next) =>
+            useUi.getState().setDepth('camAlignNotes', next ? 'more' : 'simple')
+          }
+          bodyClassName="prop-fold"
+        >
+          <div className="contents">
+            <p className="prop-note" data-testid="cam-align-hint">
+              {t('cam.align.hint', { n: units })}
+            </p>
+            <p className="prop-note" data-testid="cam-spread-hint">
+              {t('cam.align.spreadHint')}
+            </p>
+            <p className="prop-note" data-testid="cam-nest-hint">
+              {t('cam.nest.hint')}
+            </p>
+            {twoSided ? <p className="prop-note">{t('cam.nest.twoSided')}</p> : null}
+          </div>
+        </Fold>
       </div>
     </Fold>
   );
@@ -125,7 +157,6 @@ function NestPanel({ gap, setGap, rotate, setRotate }: NestFields) {
   const stock = useWorkshop((s) => s.setup.stock);
   // The gap leaves room for the widest cutter of the program
   const tool = widestCutter(useCamCutters());
-  const twoSided = useCam((s) => s.project?.twoSided != null);
   const items = useCam((s) => s.project?.items);
   const selected = useCam((s) => s.selected);
   const report = useCam((s) => s.nested);
@@ -140,10 +171,9 @@ function NestPanel({ gap, setGap, rotate, setRotate }: NestFields) {
   return (
     <>
       <PropSection>{t('cam.nest.title')}</PropSection>
-      <p className="prop-note" data-testid="cam-nest-hint">
-        {t('cam.nest.hint')}
+      <p className="prop-note" data-testid="cam-nest-short">
+        {t('cam.nest.short')}
       </p>
-      {twoSided ? <p className="prop-note">{t('cam.nest.twoSided')}</p> : null}
       <NumberRow
         label="cam.nest.gap"
         value={gap}

@@ -115,7 +115,14 @@ test('packs three plates onto the stock with the room between them, says so in t
   await selectAllParts(page);
   const align = await alignFold(page);
   await expect(align).toBeVisible();
-  // the words say what it is: the boxes, nothing interlocks
+  // one line says what it does; the words of what it is – the boxes, nothing interlocks – stand in the fold "Hinweise" at the end
+  // of the section, closed until it is opened
+  await expect(align.getByTestId('cam-nest-short')).toHaveText(
+    'Packt die Rahmen der Teile auf das Rohteil.',
+  );
+  await expect(align.getByTestId('cam-nest-hint')).toBeHidden();
+  await align.getByRole('button', { name: 'Hinweise', exact: true }).click();
+  await expect(align.getByTestId('cam-nest-hint')).toBeVisible();
   await expect(align.getByTestId('cam-nest-hint')).toContainText('Rahmen der Teile');
   await expect(align.getByTestId('cam-nest-hint')).toContainText('nicht ineinander');
   // the gap meant when none is typed: the cutter and 2 mm, shown as the field's placeholder

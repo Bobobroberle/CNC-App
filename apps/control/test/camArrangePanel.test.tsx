@@ -19,6 +19,7 @@ import {
   showDrawer,
   stubObservers,
 } from './camHarness';
+import { openAlignNotes } from './alignNotes';
 
 /**
  * The arranging tools of the drawing, in the layout of the chrome: the BOXES of the list are in the window "Teile"
@@ -202,13 +203,50 @@ describe('the arranging tools of the drawing', () => {
     fireEvent.click(button(t('cam.group.group')));
     act(() => cam().select('all'));
     expect(header()).toContain(t('cam.arrange.partsOf', { n: 2, m: 3 }));
-    expect(inWindow('props').getByTestId('cam-align').textContent).toContain(
+    // (the count is in the sentence under "Hinweise": opened, it is what the operator reads – the one line under the buttons has none)
+    expect(openAlignNotes(inWindow('props').getByTestId('cam-align')).textContent).toContain(
       t('cam.align.hint', { n: 2 }),
     );
     // the group alone: one thing made of two contours – never "2 Teile" next to a Gruppieren that needs two
     act(() => cam().select(items()[0]!.group));
     expect(header()).toContain(t('cam.arrange.groupOf', { m: 2 }));
     expect(header()).not.toContain(t('cam.arrange.parts', { n: 2 }));
+  });
+
+  it('says in one line under each grid what its buttons do, and keeps the whole sentences in a fold "Hinweise" that starts closed', () => {
+    useUi.setState({ depth: {} });
+    renderCam('props');
+    act(() => cam().select('all'));
+    const align = inWindow('props').getByTestId('cam-align');
+    // one line each: what the buttons do (the sentences were permanent paragraphs of 3, 3 and 10 lines)
+    expect(within(align).getByTestId('cam-align-short').textContent).toBe(t('cam.align.short'));
+    expect(within(align).getByTestId('cam-spread-short').textContent).toBe(
+      t('cam.align.spreadShort'),
+    );
+    expect(within(align).getByTestId('cam-nest-short').textContent).toBe(t('cam.nest.short'));
+    for (const key of ['cam.align.short', 'cam.align.spreadShort', 'cam.nest.short'] as const) {
+      expect(t(key).length, key).toBeLessThanOrEqual(60);
+    }
+    // the whole sentences are there, but the fold is closed: they are hidden, and the fold says so
+    const trigger = within(align).getByRole('button', { name: t('cam.align.notes') });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    for (const id of ['cam-align-hint', 'cam-spread-hint', 'cam-nest-hint']) {
+      expect(within(align).getByTestId(id).closest('[hidden]'), id).not.toBeNull();
+    }
+    // opened it shows them in full, and what it was left as is remembered (it comes back as it was, with the next selection)
+    const fold = openAlignNotes(align);
+    expect(within(fold).getByTestId('cam-align-hint').textContent).toBe(
+      t('cam.align.hint', { n: 3 }),
+    );
+    expect(within(fold).getByTestId('cam-spread-hint').textContent).toBe(t('cam.align.spreadHint'));
+    expect(within(fold).getByTestId('cam-nest-hint').textContent).toBe(t('cam.nest.hint'));
+    expect(useUi.getState().depth.camAlignNotes).toBe('more');
+    act(() => cam().select([a, b]));
+    expect(
+      within(inWindow('props').getByTestId('cam-align'))
+        .getByRole('button', { name: t('cam.align.notes') })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
   });
 
   it('remembers whether the align panel was folded: it does not open again with every new selection', () => {
@@ -309,7 +347,7 @@ describe('the arranging tools of the drawing', () => {
     act(() => cam().select('all'));
     expect(header()).toContain(t('cam.arrange.parts', { n: 3 }));
     expect(header()).not.toContain(t('cam.arrange.parts', { n: 5 }));
-    expect(inWindow('props').getByTestId('cam-align').textContent).toContain(
+    expect(openAlignNotes(inWindow('props').getByTestId('cam-align')).textContent).toContain(
       t('cam.align.hint', { n: 3 }),
     );
     // one part with its holes ("everything" of a two-sided plate): the part, not "1 Teile"

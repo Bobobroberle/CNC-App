@@ -221,7 +221,8 @@ export function ChoiceRow({
 /**
  * One button of a symbol grid (`SymbolGrid`): its symbol alone, 44 px square – its name is the accessible name, the tooltip
  * and what a long press shows (`SymbolButton`). With "Beschriftungen zeigen" (`useUi.labels`) the word stands beside the
- * symbol and the button is as wide as both need. A closed one keeps its reason (`reason`, shown on a tap).
+ * symbol and the grid is a fixed one of two equal columns (`data-labelled`, `camprops.css`: the symbol left, the word right, cut
+ * with an ellipsis where it is long – the button's title has it whole). A closed one keeps its reason (`reason`, shown on a tap).
  */
 export function GridButton({
   icon,
@@ -242,6 +243,7 @@ export function GridButton({
       variant="outline"
       size={labels ? 'default' : 'icon'}
       className={cn('grid-button', className)}
+      data-labelled={labels ? '' : undefined}
       {...props}
     >
       <Icon name={icon} size={22} />
