@@ -3159,6 +3159,16 @@ export const de = {
     generated: 'G-Code aus der Zeichnung {name} erzeugt.',
     download: 'Als .nc speichern',
   },
+  // The chrome of the drawing workspace (Layout M, Stage 3.2): one group per lane, so that three agents write
+  // their texts into the same file without sharing a line – strip and windows (A), the top bar (B), the tool column,
+  // the hint line and the labels (C).
+  camChrome: {
+    strip: {},
+    windows: {},
+    bar: {},
+    tools: {},
+    hint: {},
+  },
   flip: {
     both: 'Von beiden Seiten fräsen',
     intro:
