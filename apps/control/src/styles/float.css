@@ -1,0 +1,68 @@
+/*
+ * Windows and flyouts over the picture of the drawing workspace (`ui/float.tsx`, Layout M). A window lies where its
+ * parent puts it (`CamDrawers`: absolute in the canvas, right of the view's buttons); the flyout lies beside its
+ * button. Both are opaque surfaces – the picture is never read through them – and take no press that is meant for the
+ * table (`data-no-gesture`).
+ */
+.float-window {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--foreground);
+}
+.float-window[hidden] {
+  display: none;
+}
+.float-window-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.float-window-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.float-window-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem;
+}
+
+.flyout-host {
+  position: relative;
+  display: inline-flex;
+}
+.flyout {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+.flyout[hidden] {
+  display: none;
+}
+.flyout[data-side='right'] {
+  left: calc(100% + 0.5rem);
+  top: 0;
+}
+.flyout[data-side='top'] {
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+}
