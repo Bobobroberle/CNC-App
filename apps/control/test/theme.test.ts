@@ -422,13 +422,17 @@ describe('the words of the bar of the selection and of a row of the list', () =>
   });
 });
 
-describe('the head of a workspace', () => {
-  // The drawing's head carries a bar and is laid out by the room (a grid, its title clipped in a wide sheet); the series
-  // flow replaces the drawing in the same panel with a head of its own – a row, a title – that none of that may reach.
+describe('the head of the series flow’s panel – the only head of a workspace left', () => {
+  // The drawing workspace has no panel head any more (its way back, bar, undo and redo are the top bar of the chrome, `cambar.css`);
+  // the series flow still has a panel beside the picture, with a plain sticky head – a row, a title – that nothing of the
+  // drawing's old head may reach.
   const styles = (file: string) => readFileSync(join(__dirname, '../src/styles', file), 'utf8');
-  const source = (file: string) => readFileSync(join(__dirname, '../src/components', file), 'utf8');
+  const components = (file: string) =>
+    readFileSync(join(__dirname, '../src/components', file), 'utf8');
   const rooms = styles('rooms.css');
   const shell = styles('shell.css');
+  const camchrome = styles('camchrome.css');
+  const cambar = styles('cambar.css');
 
   /** The text between the braces of the first block that opens with `head` */
   function block(text: string, head: string): string {
@@ -441,37 +445,65 @@ describe('the head of a workspace', () => {
     }
     throw new Error(`no end of ${head}`);
   }
-  const names = (text: string) =>
-    [...text.matchAll(/([^{}]*)\{[^{}]*\}/g)].map((m) =>
-      m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),
-    );
 
-  it('marks the drawing’s head with a class of its own, and the series flow’s head has none of it', () => {
-    expect(source('CamCard.tsx')).toMatch(/className="workspace-head cam-workspace-head"/);
-    expect(source('SeriesCard.tsx')).toMatch(/className="workspace-head"/);
-    expect(source('SeriesCard.tsx')).not.toMatch(/cam-workspace-head/);
+  it('is the plain `.workspace-head` of the series flow, and no class of the drawing’s old head is left anywhere', () => {
+    expect(components('SeriesCard.tsx')).toMatch(/className="workspace-head"/);
+    for (const [name, text] of [
+      ['CamCard.tsx', components('CamCard.tsx')],
+      ['SeriesCard.tsx', components('SeriesCard.tsx')],
+      ['rooms.css', rooms],
+      ['shell.css', shell],
+      ['camchrome.css', camchrome],
+      ['cambar.css', cambar],
+    ] as const) {
+      expect(text, name).not.toMatch(/cam-workspace-head/);
+    }
+    // the panel's container is not queried by the drawing any more: no rule of the style sheets asks it
+    for (const [name, text] of [
+      ['rooms.css', rooms],
+      ['shell.css', shell],
+      ['camchrome.css', camchrome],
+      ['cambar.css', cambar],
+    ] as const) {
+      expect(text, name).not.toMatch(/@container cam-workspace/);
+    }
   });
 
-  it('keeps the shared head a row – the grid, the areas and the clip belong to the drawing’s head', () => {
+  it('keeps the head a row – one row at every width, no grid, no areas, no clip', () => {
     expect(block(rooms, '\n.workspace-head {')).toMatch(/display:\s*flex/);
+    expect(block(rooms, '\n.workspace-head {')).toMatch(/position:\s*sticky/);
     expect(block(rooms, '\n.workspace-head {')).not.toMatch(/grid-/);
     expect(block(rooms, '\n.workspace-head h2 {')).toMatch(/flex:\s*1/);
     expect(block(rooms, '\n.workspace-head h2 {')).not.toMatch(
       /grid-area|clip-path|position:\s*absolute/,
     );
-    expect(block(rooms, '\n.cam-workspace-head {')).toMatch(/display:\s*grid/);
-    expect(block(rooms, '\n.cam-workspace-head h2 {')).toMatch(/grid-area:\s*title/);
   });
 
-  it('clips the title in a wide sheet only on the drawing’s head', () => {
-    const wide = block(rooms, '@container cam-workspace (min-width: 700px)');
-    expect(wide).toMatch(/clip-path/);
-    expect(names(wide)).toContain('.cam-workspace-head h2');
-    for (const selector of names(wide)) expect(selector, selector).not.toMatch(/\.workspace-head/);
+  it('has no rule that unpins the head at the half rest of a sheet any more, and nothing of the old reveal – no mark, no pinned token – is left in the chrome', () => {
+    // (the half rest of a sheet no longer unpins a head of two lines: the series flow's head is one row at every width)
+    expect(shell).not.toMatch(/\.workspace-head/);
+    expect(rooms).not.toMatch(/data-reveal/);
+    expect(camchrome).not.toMatch(/data-reveal|--cam-pinned/);
   });
 
-  it('lets only the drawing’s head scroll away in a narrow sheet at the half rest', () => {
-    const narrow = block(shell, '@container cam-workspace (max-width: 699px)');
-    expect(names(narrow)).toEqual([".main > .panel[data-level='half'] .cam-workspace-head"]);
+  it('puts nothing in the top bar or the chrome that fades or mutes the bar: no opacity, no muted colour (the placeholder excepted)', () => {
+    // Every rule of cambar.css and camchrome.css whose selector names the top bar, the bar of the selection or the buttons
+    // of the row – the words of the bar are the plain text colour, and no rule fades anything (the number in force in a field
+    // is the one exception, held by the describe above)
+    const PLACEHOLDER = '::placeholder';
+    for (const [name, text] of [
+      ['cambar.css', cambar],
+      ['camchrome.css', camchrome],
+    ] as const) {
+      const rules = [
+        ...text.matchAll(/([^{}]*\.cam-(?:bar|topbar|top|head-)[^{}]*)\{([^{}]*)\}/g),
+      ].map((m) => ({ selector: m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(), body: m[2]! }));
+      expect(rules.length, name).toBeGreaterThan(5);
+      for (const rule of rules) {
+        expect(rule.body, `${name}: ${rule.selector}`).not.toMatch(/opacity/);
+        if (rule.selector.includes(PLACEHOLDER)) continue;
+        expect(rule.body, `${name}: ${rule.selector}`).not.toMatch(/muted/);
+      }
+    }
   });
 });

@@ -24,6 +24,7 @@ import {
   GroupIcon,
   KeyboardIcon,
   LayersIcon,
+  ListIcon,
   MagnetIcon,
   MapPinIcon,
   MoveIcon,
@@ -37,6 +38,7 @@ import {
   StarIcon,
   StepForwardIcon,
   TrendingUpIcon,
+  TriangleAlertIcon,
   Trash2Icon,
   TypeIcon,
   Undo2Icon,
@@ -125,6 +127,9 @@ const PATHS = {
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
   close: 'M6 6l12 12M18 6L6 18',
   place: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  // The strip's two window buttons where the strip is too narrow for their words (Layout M): the problems, the parts
+  problems: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  parts: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -177,6 +182,8 @@ const LUCIDE: Partial<Record<IconName, LucideIcon>> = {
   layers: LayersIcon,
   close: XIcon,
   place: ArrowDownToLineIcon,
+  problems: TriangleAlertIcon,
+  parts: ListIcon,
   eye: EyeIcon,
   eyeOff: EyeOffIcon,
 };

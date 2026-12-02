@@ -112,13 +112,8 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
 
   return (
     <div className="flex flex-col gap-2" data-testid="cam-text-block">
-      {/* (brought into view it stops below the sticky head: the scroll margin of the targets, `--cam-pinned`) */}
-      <div
-        ref={fields}
-        className="flex flex-col gap-2"
-        data-testid="cam-text-fields"
-        data-reveal="fields"
-      >
+      {/* (brought into view it stops below the sticky tabs of the properties window: `.cam-text-fields` has the scroll margin) */}
+      <div ref={fields} className="cam-text-fields flex flex-col gap-2" data-testid="cam-text-fields">
         <h3 className="font-medium text-muted-foreground text-sm">{t('cam.text.block')}</h3>
         <Field>
           <FieldLabel>{t('cam.text.label')}</FieldLabel>

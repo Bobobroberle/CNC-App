@@ -60,6 +60,7 @@ export function PropsWindow() {
       title={name}
       closeLabel={t('camChrome.windows.close', { name })}
       testId="cam-props-window"
+      find="cam-props"
       className="cam-drawer cam-drawer-props"
       bodyClassName="cam-win-body"
     >

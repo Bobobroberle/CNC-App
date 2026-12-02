@@ -38,7 +38,7 @@ export function SnapButton() {
       }}
     >
       <Icon name="magnet" size={20} filled={snap} />
-      <span>{word}</span>
+      <span className="cam-strip-word">{word}</span>
     </Button>
   );
 }
@@ -62,11 +62,12 @@ export function ShowMenu() {
           className="cam-strip-switch"
           aria-expanded={shown}
           aria-haspopup="true"
+          title={t('camChrome.tools.display')}
           data-testid="cam-display-button"
           onClick={toggle}
         >
           <Icon name="layers" size={20} />
-          <span>{t('camChrome.tools.display')}</span>
+          <span className="cam-strip-word">{t('camChrome.tools.display')}</span>
         </Button>
       )}
     >

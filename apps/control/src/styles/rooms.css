@@ -378,8 +378,7 @@
 .jig-block,
 .jig-teach,
 .flip-turn-step,
-.flip-locate,
-.cam-add {
+.flip-locate {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -388,8 +387,7 @@
 .sensor-panel,
 .photo-map-panel,
 .recording-panel,
-.recording-player,
-.cam-add {
+.recording-player {
   gap: 0.5rem;
 }
 
@@ -640,20 +638,12 @@
 /* ---------- drawing workspace ---------- */
 
 /*
- * The head of a workspace (the drawing's and the series flow's, which replaces it in the same panel) stays in reach while
- * it scrolls: the way back and the name.
- * The DRAWING's head (`.cam-workspace-head`, components/CamCard.tsx) carries more: undo and redo, and under them the bar of
- * the selection (`.cam-bar`, components/CamBar.tsx) – kind and depth of what is selected, never a scroll away. It is one
- * element, laid out two ways by the room the workspace has (a container query on `.workspace`, not on the screen: the side
- * column is about 380 px, the sheet along the bottom of a small screen 700 px and more):
- *   - narrow (the side column, a sheet below 700 px): two lines – the row of buttons, the bar under it;
- *   - wide (a sheet of 700 px and more, 800 × 600 and an iPad upright): ONE row – the way back, the bar, undo, redo – so
- *     that kind and depth are editable at the sheet's `half` too, where the body is a hundred pixels. The name of the
- *     drawing and of the way back are cut to what fits (they stay in the page for assistive technology; the way back is
- *     an icon with its name as the tooltip there).
- * The series flow's head has no bar: it stays one row – the way back and its title – at every width, so none of the
- * rules for the drawing's head below may name `.workspace-head` alone.
+ * The head of the series flow's panel – the one panel the drawing workspace still has beside its picture (everything else of
+ * the drawing lives in the chrome around the picture: `camchrome.css`, `cambar.css`, `camtools.css`) – stays in reach while it
+ * scrolls: the way back and the title, one row at every width.
  */
+/* (No rule asks this container any more – the drawing's panel head that did is gone –; it stays so that the series flow's
+   panel lays out as it always did: inline-size containment is part of that layout.) */
 .workspace {
   container: cam-workspace / inline-size;
 }
@@ -688,70 +678,21 @@
   white-space: nowrap;
 }
 
-/* The drawing's head: a grid of its own (after the shared rule, same weight: its display and gap win) */
-.cam-workspace-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas:
-    'back title undo redo'
-    'bar bar bar bar';
-  gap: 0.125rem var(--gap);
-}
-
-.cam-workspace-head h2 {
-  grid-area: title;
-}
-
-.cam-head-back {
-  grid-area: back;
-}
-
-.cam-head-undo {
-  grid-area: undo;
-}
-
-.cam-head-redo {
-  grid-area: redo;
-}
-
-@container cam-workspace (min-width: 700px) {
-  .cam-workspace-head {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: 'back bar undo redo';
-  }
-  /* Kept in the page (it names the drawing, and the tests read it), not on the screen: the sheet's handle says where one is */
-  .cam-workspace-head h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .cam-back-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
 /*
- * What the workspace pins at the top of its panel (its sticky head) is measured and written on the panel as
- * `--cam-pinned` (components/usePinned.ts; 9.25rem is the head with its bar in the side column, for the moment before it is
- * measured and where nothing measures). Whatever is brought into view – the quick search's target, a field the number pad or the focus
- * scrolls to, the panel of a part's tabs, a text's fields – stops below it, not under it: a scroll margin on the things
- * that are scrolled to. (Not a scroll padding on the panel: it counts the head's own buttons as "under" the padding –
- * measured: with it Playwright's `click()` on "Rückgängig", which scrolls its target into view first, moved the panel from
- * 450 to 158 px; whether a real tap or a Tab to that button does the same was not measured.) The head itself is no target.
+ * What the series flow's panel pins at the top (its sticky head) is measured and written on the panel as `--cam-pinned`
+ * (components/usePinned.ts; 9.25rem is the fallback for the moment before it is measured). Whatever is brought into view in
+ * it – the quick search's target, a field the number pad or the focus scrolls to – stops below it, not under it: a scroll
+ * margin on the things that are scrolled to. (Not a scroll padding on the panel: it counts the head's own buttons as "under"
+ * the padding – measured: with it Playwright's `click()` on a button of the head, which scrolls its target into view first,
+ * moved the panel.) The head itself is no target.
  */
-.workspace :is([data-find], [data-reveal], input, textarea, select) {
+.workspace :is([data-find], input, textarea, select) {
   scroll-margin-top: calc(var(--cam-pinned, 9.25rem) + 0.5rem);
 }
 
-/* The head itself is no target – and neither is anything in it, the bar's field and kind included: the head is pinned, so
-   it is always in view, and a margin that counts its own height would scroll the panel up for a tap on it */
-.workspace-head :is([data-find], [data-reveal], input, textarea, select) {
+/* The head itself is no target – and neither is anything in it: the head is pinned, so it is always in view, and a margin
+   that counts its own height would scroll the panel up for a tap on it */
+.workspace-head :is([data-find], input, textarea, select) {
   scroll-margin-top: 0;
 }
 
@@ -947,23 +888,6 @@
   width: auto;
 }
 
-/* The shapes to add: one tap each, as many beside each other as fit */
-.cam-tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 0.5rem;
-}
-
-.cam-tools [data-slot='button'] {
-  flex-direction: column;
-  gap: 2px;
-  min-height: 3.75rem;
-  padding: 0.375rem 0.25rem;
-  font-size: var(--text-sm);
-  line-height: 1.2;
-  white-space: normal;
-}
-
 /* The keys are named where a mouse says there is a keyboard */
 .cam-keys {
   display: none;
@@ -1019,43 +943,6 @@
 
 .cam-clear {
   align-self: flex-start;
-}
-
-/*
- * The mode chips of the selection – "Messen" is the one that is left since the frame and the Mehrfachauswahl became
- * gestures – in a row: the box with its tick (the state is never the colour alone), a short word, and the whole row is the
- * 48 px target. The accessible name of the box is the full one; the hint of a mode that is on stands below the row, never in it.
- */
-.cam-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.cam-chip {
-  min-height: var(--target);
-  /* tight: the chips share the panel's width (the grid has three columns; about 111 px each at tablet size) and the word is never cut short */
-  padding: 0 0.25rem;
-  justify-content: center;
-  gap: 0.375rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--card);
-  font-weight: 400;
-  cursor: pointer;
-}
-
-/* The mode that is on: the selection's outline and fill, as a selected row has them */
-.cam-chip:has([aria-checked='true']) {
-  border-color: var(--ring);
-  background: var(--input);
-}
-
-.cam-chip-word {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- accuracy check ---------- */

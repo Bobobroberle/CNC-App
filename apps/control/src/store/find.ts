@@ -17,6 +17,7 @@ import { useCam } from './cam';
 import { showTable, useJob } from './job';
 import { useStageTools } from './tools';
 import { openCam } from './camPlace';
+import { useSeries } from './series';
 import { placeHasStage, shellParts, useUi, type Place, type StageView } from './ui';
 import { useWorkshop } from './workshop';
 
@@ -155,6 +156,16 @@ export function runCommand(id: string, features?: Readonly<Record<FeatureId, boo
     if (wanted && !shellParts(useUi.getState().place).stageTools) {
       useUi.getState().go('setup');
       useUi.getState().setArrival('setup', wanted);
+    }
+    // "Großbild" puts the panel beside the picture away. The drawing workspace has none – only the series flow brings one
+    // (and the button with it) – so there it would set a flag that changes nothing now and hides the panel of the next place:
+    // from there the entry leads to Einrichten, where the button is, as the views of the stage do.
+    if (
+      command.action === 'wide' &&
+      shellParts(useUi.getState().place).chrome &&
+      !useSeries.getState().open
+    ) {
+      useUi.getState().go('setup');
     }
     VIEW[command.action!]();
     reveal(command.anchor);

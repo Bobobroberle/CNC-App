@@ -87,7 +87,6 @@ describe('who uses the line of the result', () => {
       'lib/camPress.ts',
       'lib/camArrange.ts',
       'lib/camNest.ts',
-      'lib/camReveal.ts',
       'lib/gesture.ts',
       'render/hits.ts',
       'render/ghosts.ts',

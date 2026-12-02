@@ -6,10 +6,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * one panel beside the picture). Re-exported from `helpers.ts`; a spec asks for a thing here and never writes down
  * where it lies, so the layout moves in this file and not in 590 locators.
  *
- * ON TODAY'S LAYOUT (one panel beside the picture, `cam-card` its root) every call that has to "open" something is a
- * NO-OP and every locator is an alias of what the specs wrote by hand before: the specs stay exactly as green as they
- * were. What changes with the new layout is marked `LAYOUT M:` at each function – that is the whole list of edits.
- * No helper here may click, scroll or wait for something that does not exist today.
+ * THE LAYOUT (Layout M; there is no panel beside the picture – the series flow's excepted): the tool column `cam-add` on the
+ * left, the bar `cam-bar` in the top bar, the strip `cam-strip` under the picture, and three windows over it – the parts
+ * (`cam-parts-drawer`), the properties (`cam-props-window`, tabs "Teil" and "Zeichnung") and the problems. A window
+ * opens by its button – the parts and the problems by the strip, the properties by the top bar's "…" (`cam-top-props`) – and is a
+ * layout reveal, never a job for the machine; `openProperties`/`openParts` do that for a spec, idempotently, and
+ * `closeDrawers` puts the windows away before a gesture on the table (a window over the table takes the taps that land on it).
  *
  * Imports nothing but Playwright (`helpers.ts` re-exports this file; a module that imported `helpers.ts` back would be
  * a cycle).
@@ -18,7 +20,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /**
  * The smallest touch target of the CAM chrome (bar, tool column, strip, windows, the cluster, the fields and rows of
  * the properties and parts windows), in px: 44 in the design (`--cam-target: 2.75rem`), a half pixel of room for the
- * rounding of boxes. Today every one of them is still 48 px, so a check against this number passes either way.
+ * rounding of boxes (the chrome's `--target`, `.cam-chrome` in `camchrome.css`).
  */
 export const TARGET_MIN = 43.5;
 
@@ -33,31 +35,31 @@ export const SAFETY_MIN = 47.5;
  * The element that exists exactly while the drawing workspace is shown: `data-testid="cam-card"` – the shell of the CAM
  * place, with `data-program-pending` while the program of the last edit is still being made. For "is the CAM there",
  * "the program is pending" and the like; to look INSIDE the workspace use `camRoot`.
- * LAYOUT M: unchanged (the shell keeps the id, as the DOM contract says).
  */
 export const camCard = (page: Page): Locator => page.getByTestId('cam-card');
 
 /**
  * Everything the drawing workspace consists of: what a spec scopes its locators to (`const cam = camRoot(page)`).
  * The main area (`main.main`): the bar, the tool column, the strip and the windows are laid around and over the
- * picture and are not under `cam-card` (Stage 3.2, S3.1: the bar already is not; the panel still is, until S3.3).
+ * picture; the series flow's panel lies beside it. One scope holds all of them (`cam-card` is the grid and holds the
+ * chrome, but not that panel).
  */
 export const camRoot = (page: Page): Locator => page.locator('main.main');
 
 /**
- * The named pieces of the workspace as locators. Those that do not exist today (the strip) match nothing – count 0 –
- * until they are built; nothing here waits for anything.
- * LAYOUT M: `root` as above; `bar` stays `cam-bar` (one bar, in the chrome); `tools` is `cam-add` (the symbol column);
- * `strip` is `cam-strip`; `propsDrawer` is the properties window (`cam-arrange` inside it); `partsDrawer` is
- * `cam-parts-drawer` (with `cam-contours` inside); `hint` is the hint line in the strip (`cam-frame-hint`).
+ * The named pieces of the workspace as locators; nothing here waits for anything (a piece that is not mounted – the strip
+ * and the windows during the series flow – matches nothing, count 0). `root` as above; `bar` is `cam-bar` (kind and depth,
+ * in the top bar); `tools` is `cam-add` (the symbol column); `strip` is `cam-strip`; `propsDrawer` is the properties window
+ * (`cam-arrange` inside it); `partsDrawer` is `cam-parts-drawer` (with `cam-contours` inside, mounted while it is open);
+ * `hint` is the hint line in the strip (`cam-frame-hint`).
  */
 export interface CamDom {
   root: Locator;
-  /** How the selection is cut: kind and depth (and, later, the measures) – one bar, as tall in every state */
+  /** How the selection is cut: kind and depth – one bar, as tall in every state (its size, cutter, copy and delete are the group beside it) */
   bar: Locator;
-  /** The tiles that put a shape, a text or a file on the table (later: the symbol column) */
+  /** The symbol column: the tools that put a shape, a text or a file on the table, and Messen */
   tools: Locator;
-  /** The row of the switches and of the hand-over under the picture – not there yet */
+  /** The row under the picture: the hint line, the switches, the problems, the parts, the hand-over */
   strip: Locator;
   /** Hand, +, −, Einpassen over the table */
   cluster: Locator;
@@ -65,7 +67,7 @@ export interface CamDom {
   canvas: Locator;
   /** The measures, the arranging, the colour, the tabs – everything a selected part has beyond kind and depth */
   propsDrawer: Locator;
-  /** The list of the parts (today: the card "Wie") */
+  /** The window of the list of the parts */
   partsDrawer: Locator;
   /** The sentence that says what a drag on the table does */
   hint: Locator;
@@ -89,7 +91,6 @@ export function camDom(page: Page): CamDom {
 /**
  * Into the drawing workspace the way an operator goes, from wherever the app stands. Idempotent: where the workspace is
  * shown nothing is done. Returns `camRoot`.
- * LAYOUT M: unchanged unless the entry moves – the button of the Job room and the tab "CAM" are both tried.
  */
 export async function openCam(page: Page): Promise<Locator> {
   if ((await camCard(page).count()) === 0) {
@@ -102,10 +103,10 @@ export async function openCam(page: Page): Promise<Locator> {
 }
 
 /**
- * A button of the tool column by its name: Rechteck, Kreis, Langloch, Text, Datei, Weitere Grundformen (the fold of
- * the four more shapes – not the shapes themselves, which are `tool` as well once the fold is open).
- * LAYOUT M: the symbol column; the names are the buttons' `aria-label`s (the same words), so this stays an exact role
- * match.
+ * A button of the tool column by its name: Rechteck, Kreis, Langloch, Text, "Datei (DXF, SVG)", "Weitere Formen" (the
+ * flyout of the four more shapes – not the shapes themselves, Ellipse, Stern, Zahnrad and Spirale, which are `tool` as well
+ * once the flyout is open), Messen. The names are the buttons' `aria-label`s (the same words, also where the labels
+ * switch shows the word beside the symbol), so this stays an exact role match.
  */
 export const tool = (page: Page, name: string): Locator =>
   camDom(page).tools.getByRole('button', { name, exact: true });
@@ -117,15 +118,14 @@ export type PropsTab = 'part' | 'drawing';
  * Makes sure the properties window is on the screen – open, on the tab asked for (`'part'`: the selection's numbers,
  * arranging, colour, tabs …; `'drawing'`: the cutter, the depths, the colours, the sides, the project; without `tab` the
  * tab that is up stays) – and returns the window. Idempotent; a spec that reads or types one of the properties calls this
- * first and never taps something to find it. The window opens by the strip's "Eigenschaften" (the top bar's "…", `cam-more`, once the strip's
- * door is gone), a layout reveal and no job for the machine.
+ * first and never taps something to find it. The window opens by the top bar's "…" (`cam-top-props`, "Eigenschaften öffnen":
+ * it opens on the tab of what is selected, and a tab asked for here is then chosen by its own button), a layout reveal and
+ * no job for the machine. The strip has no door to it.
  */
 export async function openProperties(page: Page, tab?: PropsTab): Promise<Locator> {
   const win = camDom(page).propsDrawer;
   if (!(await win.isVisible())) {
-    // the strip's temporary door while it is there, else the top bar's "…" (lane B: `cam-more`)
-    const door = camDom(page).strip.getByTestId('cam-props-toggle');
-    await ((await door.count()) > 0 ? door : camDom(page).root.getByTestId('cam-more')).click();
+    await camDom(page).root.getByTestId('cam-top-props').click();
     await expect(win).toBeVisible();
   }
   if (tab !== undefined) {
@@ -217,7 +217,8 @@ export async function setField(page: Page, label: string | RegExp, value: string
 
 /**
  * A button of the strip under the picture by its name: Fangen, Anzeigen, Probleme (the count is its description, not its
- * name), Teile, Eigenschaften, G-Code erzeugen. Matched whole.
+ * name), Teile, G-Code erzeugen. Matched whole – the name is the same where the strip shows the symbol alone. The properties
+ * window is not one of them: its door is the top bar's "…" (`openProperties`).
  */
 export const stripButton = (page: Page, name: string): Locator =>
   camDom(page).strip.getByRole('button', { name, exact: true });
@@ -256,11 +257,10 @@ export const camScroller = (page: Page, of?: Locator): Locator =>
     : camDom(page).propsDrawer.locator('.panel-body');
 
 /**
- * `inReach` with the container found for you: the scroll box the control lies in (`.panel-body`, today's panel and
- * tomorrow's windows both carry it), else the whole workspace. Pass `container` where the control must lie inside
- * something else – the picture, the strip under the picture.
- * LAYOUT M: unchanged – a window body is a `.panel-body`; a control in the fixed bar has none above it and is measured
- * against the workspace.
+ * `inReach` with the container found for you: the scroll box the control lies in (`.panel-body`: a window's body, and the
+ * series flow's panel), else the whole workspace. Pass `container` where the control must lie inside something else – the
+ * picture, the strip under the picture. A control in the fixed bar has no scroller above it and is measured against the
+ * workspace.
  */
 export async function reach(page: Page, control: Locator, container?: Locator) {
   if (container) return inReach(page, control, container);

@@ -15,6 +15,7 @@ import { useJob } from '../src/store/job';
 import { useMachine } from '../src/store/machine';
 import { useSeries } from '../src/store/series';
 import { useUi } from '../src/store/ui';
+import { stubObservers } from './camHarness';
 import { cam, items, program, scene } from './camToolsFixtures';
 
 /** A scheduler the test runs by hand: what is waiting, for how long, and a way to let it all happen */
@@ -489,6 +490,8 @@ describe('the program of a large drawing, made after the edit', () => {
     const { render, cleanup, screen } = await import('@testing-library/react');
     const { CamCard } = await import('../src/components/CamCard');
     const { createElement } = await import('react');
+    // (the bar's and the windows' segmented controls observe their size; jsdom has no observers)
+    stubObservers();
     const view = render(createElement(CamCard));
     try {
       const root = () => view.container.querySelector('[data-testid="cam-card"]')!;
@@ -501,6 +504,7 @@ describe('the program of a large drawing, made after the edit', () => {
       expect(screen).toBeDefined();
     } finally {
       cleanup();
+      vi.unstubAllGlobals();
     }
   });
 });

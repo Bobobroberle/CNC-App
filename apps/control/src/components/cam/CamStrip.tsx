@@ -1,4 +1,3 @@
-import { SlidersHorizontalIcon } from 'lucide-react';
 import { t } from '../../i18n';
 import { partsOf } from '../../lib/camItems';
 import { splitProblems } from '../../lib/camProblems';
@@ -9,6 +8,7 @@ import { useUi, type CamDrawer } from '../../store/ui';
 import { useJobUnderWay } from '../../store/underway';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
+import { Icon, type IconName } from '../Icon';
 import { CamHint } from './CamHint';
 import { ShowMenu, SnapButton } from './CamStripAids';
 
@@ -17,21 +17,25 @@ import { ShowMenu, SnapButton } from './CamStripAids';
  * so as the state of the button: `aria-expanded`, and a look that is more than a colour – a rim of the selection's blue, a
  * tint and a bolder word (`.cam-strip-window[data-open]`). One window is open at a time (`useUi.camDrawer`): the tap on
  * another button changes windows.
+ *
+ * It holds a symbol and its word (`.cam-strip-icon`, `.cam-strip-word`): the strip shows the word, and – where the strip
+ * is too narrow for the words (a container query on the strip, `camchrome.css`) – the symbol alone. The word stays in the
+ * page, clipped, so the name of the button is the same at every width; `title` shows it on hover.
  */
 function WindowButton({
   drawer,
   testId,
+  icon,
+  word,
   children,
   description,
-  className,
-  name,
 }: {
   drawer: Exclude<CamDrawer, null>;
   testId: string;
-  children: React.ReactNode;
-  className?: string;
-  /** The accessible name where the visible word can be left out (the temporary door at a narrow picture) */
-  name?: string;
+  icon: IconName;
+  word: string;
+  /** What follows the word (the count of the problems) */
+  children?: React.ReactNode;
   /** Read out after the name – what the visible count says in words */
   description?: string;
 }) {
@@ -40,14 +44,18 @@ function WindowButton({
   return (
     <Button
       variant="outline"
-      className={`cam-strip-window${className ? ` ${className}` : ''}`}
+      className="cam-strip-window"
       aria-expanded={open}
-      aria-label={name}
       aria-description={description}
+      title={word}
       data-open={open ? '' : undefined}
       data-testid={testId}
       onClick={() => setDrawer(open ? null : drawer)}
     >
+      <span className="cam-strip-icon">
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="cam-strip-word">{word}</span>
       {children}
     </Button>
   );
@@ -65,6 +73,8 @@ function ProblemsButton() {
     <WindowButton
       drawer="problems"
       testId="cam-problems-toggle"
+      icon="problems"
+      word={t('camChrome.strip.problems')}
       description={
         count === 0
           ? t('camChrome.strip.problemsNone')
@@ -73,7 +83,6 @@ function ProblemsButton() {
             : t('camChrome.strip.problemsMany', { n: count })
       }
     >
-      <span>{t('camChrome.strip.problems')}</span>
       {count > 0 ? (
         <Badge variant="error" className="cam-strip-count" aria-hidden="true">
           {count}
@@ -116,6 +125,7 @@ function HandOver() {
               : 'missing'
       }
       disabled={shown.length === 0 || flipBlocked || toolRefused || running}
+      data-find="cam-hand-over"
       data-testid="cam-hand-over"
       onClick={() => {
         const cam = useCam.getState();
@@ -135,8 +145,11 @@ function HandOver() {
 
 /**
  * The strip under the picture (Layout M, the grid row `strip` of the chrome), left to right: the hint line – it takes
- * what the buttons leave –, "Fangen", "Anzeigen", "Probleme", "Teile" and "G-Code erzeugen" at the right end. Words, not
- * symbols: symbols are for the elements of the drawing (DESIGN.md). Every control is one target (44 px) and 8 px from the next.
+ * what the buttons leave –, "Fangen", "Anzeigen", "Probleme", "Teile" and "G-Code erzeugen" at the right end. The properties
+ * window has no button here: its door is the top bar's "…". Words, not symbols: symbols are for the elements of the
+ * drawing (DESIGN.md) – **except where the strip is narrow** (an iPad upright, a small window): then the four words
+ * of the aids and the windows become their symbols, so the hint line keeps its room (`camchrome.css`, a container query on
+ * the strip; the name of every button stays the word). Every control is one target (44 px) and 8 px from the next.
  */
 export function CamStrip() {
   return (
@@ -151,22 +164,12 @@ export function CamStrip() {
       <SnapButton />
       <ShowMenu />
       <ProblemsButton />
-      <WindowButton drawer="parts" testId="cam-parts-toggle">
-        {t('camChrome.strip.parts')}
-      </WindowButton>
-      {/* A DOOR OF MY OWN, until the top bar has its "…" (lane B) that opens the properties: without one nothing opens the
-          window. At a narrow picture it is a symbol of one target (the word is the accessible name) – it yields, the hint
-          line does not. When the bar's button is there this one can go – nothing else depends on it but `openProperties`
-          in e2e/cam.ts. */}
       <WindowButton
-        drawer="props"
-        testId="cam-props-toggle"
-        className="cam-strip-door"
-        name={t('camChrome.strip.props')}
-      >
-        <span className="cam-strip-door-word">{t('camChrome.strip.props')}</span>
-        <SlidersHorizontalIcon aria-hidden="true" className="cam-strip-door-icon" />
-      </WindowButton>
+        drawer="parts"
+        testId="cam-parts-toggle"
+        icon="parts"
+        word={t('camChrome.strip.parts')}
+      />
       <HandOver />
     </div>
   );

@@ -94,7 +94,6 @@ import { mm } from './camParts';
 import { provideLoupe } from './Loupe';
 import { StageLegend } from './StageLegend';
 import { activeTool, grabStage, tapStage } from './StageTools';
-import { askingForReveal } from './tableReveal';
 import { usePanZoom, type StageViewHost } from './usePanZoom';
 import { useArrayPreview, type PreviewCause } from './useArrayPreview';
 import { useLegendEntries } from './useLegendEntries';
@@ -1480,8 +1479,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       fitOrZoom(p);
     },
   };
-  // A gesture that leaves another selection asks the panel to show its card (`tableReveal.ts`)
-  const gesture = usePanZoom(canvasEl, askingForReveal(host));
+  const gesture = usePanZoom(canvasEl, host);
   // Double tap: back to the whole picture – or, from there, closer to the spot.
   function fitOrZoom(p: Point) {
     const vp = viewportRef.current;

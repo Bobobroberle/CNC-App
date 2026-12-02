@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { circle, rectangle } from '@lowrider/cam';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CamWorkspace } from '../src/components/cam/CamWorkspace';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
 import { itemsBounds } from '../src/lib/camItems';
 import { START } from '../src/lib/camStart';
@@ -12,19 +11,20 @@ import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
 import { useWorkshop } from '../src/store/workshop';
+import { closeWindows, inWindow, renderCam, resetChrome, stubObservers } from './camHarness';
 
-// jsdom has no observers; the segmented controls want them
-class Quiet {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', Quiet);
+/**
+ * The numbers of the further shapes, the radii of a rectangle's corners and the packing onto the stock are all in the card of
+ * the selection – the tab "Teil" of the window "Eigenschaften" (`renderCam('props')`). The id and label queries see into a
+ * window that is closed, so every lookup goes through `inWindow`, which refuses one that is closed. (The undo is the top bar's:
+ * it is there whatever window is open.) This file keeps its own scene.
+ */
 
 const cam = () => useCam.getState();
 const items = () => cam().project!.items;
+/** A button of the bar at the top (undo, redo): always on the screen */
 const button = (name: string) => screen.getByRole('button', { name });
-const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+const field = (label: string) => inWindow('props').getByLabelText(label) as HTMLInputElement;
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });
 const boxes = () =>
@@ -49,6 +49,9 @@ function scene() {
   useUi.getState().setDepth('camRadii', 'simple');
   useUi.getState().setDepth('camAlign', 'more');
   openCam();
+  stubObservers();
+  closeWindows();
+  resetChrome();
 }
 
 // (the tiles of the further shapes – the fold "Weitere Grundformen", one tap each – are the flyout "Weitere Formen" of the
@@ -60,14 +63,14 @@ describe('the numbers of the further shapes', () => {
 
   it('shows each shape its own fields, and a number typed changes the drawing at once', () => {
     cam().addSketch(START.ellipse);
-    render(<CamWorkspace />);
+    renderCam('props');
     type(t('cam.fields.rx'), '55');
     expect(items()[0]!.sketch).toEqual({ type: 'ellipse', rx: 55, ry: 25 });
     type(t('cam.fields.ry'), '30,5');
     expect(items()[0]!.sketch).toEqual({ type: 'ellipse', rx: 55, ry: 30.5 });
     expect(boxes()[0]![2]! - boxes()[0]![0]!).toBeCloseTo(110, 6);
     // placed by its middle, as a circle is
-    expect(screen.getByLabelText(t('cam.arrange.cx'))).not.toBeNull();
+    expect(inWindow('props').getByLabelText(t('cam.arrange.cx'))).not.toBeNull();
 
     act(() => cam().addSketch(START.star));
     type(t('cam.fields.points'), '7');
@@ -75,8 +78,8 @@ describe('the numbers of the further shapes', () => {
     type(t('cam.fields.inner'), '16');
     expect(items()[1]!.sketch).toEqual({ type: 'star', points: 7, outer: 40, inner: 16 });
     // a star has no middle of its box: placed by its lower left corner, like a rectangle
-    expect(screen.queryByLabelText(t('cam.arrange.cx'))).toBeNull();
-    expect(screen.getByLabelText(t('cam.arrange.x'))).not.toBeNull();
+    expect(inWindow('props').queryByLabelText(t('cam.arrange.cx'))).toBeNull();
+    expect(inWindow('props').getByLabelText(t('cam.arrange.x'))).not.toBeNull();
 
     act(() => cam().addSketch(START.gear));
     type(t('cam.fields.teeth'), '24');
@@ -92,12 +95,14 @@ describe('the numbers of the further shapes', () => {
 
   it('shows a number as it is drawn: 99 tips are 32, and the field says so', () => {
     cam().addSketch(START.star);
-    render(<CamWorkspace />);
+    renderCam('props');
     type(t('cam.fields.points'), '99');
     // what was typed is kept, what is drawn and said is what the star can be
     expect(items()[0]!.sketch).toMatchObject({ points: 99 });
     expect(field(t('cam.fields.points')).value).toBe('32');
-    expect(screen.getByTestId('cam-selected').textContent).toContain('Stern mit 32 Spitzen');
+    expect(inWindow('props').getByTestId('cam-selected').textContent).toContain(
+      'Stern mit 32 Spitzen',
+    );
     // an inner radius beyond the outer one is shown as the outer one
     type(t('cam.fields.inner'), '50');
     expect(field(t('cam.fields.inner')).value).toBe('30');
@@ -105,7 +110,7 @@ describe('the numbers of the further shapes', () => {
 
   it('does not take a number below what a shape can be', () => {
     cam().addSketch(START.gear);
-    render(<CamWorkspace />);
+    renderCam('props');
     // 5 teeth are fewer than a gear can have (6): ignored, the shape stays as it is
     type(t('cam.fields.teeth'), '5');
     expect(items()[0]!.sketch).toMatchObject({ teeth: 16 });
@@ -118,7 +123,7 @@ describe('the radii of the corners of a rectangle', () => {
   beforeEach(scene);
   afterEach(cleanup);
 
-  const fold = () => screen.getByTestId('cam-radii');
+  const fold = () => inWindow('props').getByTestId('cam-radii');
   const open = () => {
     const trigger = fold().querySelector<HTMLElement>('[data-fold-trigger]')!;
     if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger);
@@ -126,13 +131,13 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('is folded away under "Ecken einzeln", only for a rectangle, remembered once opened', () => {
     cam().addSketch(START.circle);
-    render(<CamWorkspace />);
-    expect(screen.queryByTestId('cam-radii')).toBeNull();
+    renderCam('props');
+    expect(inWindow('props').queryByTestId('cam-radii')).toBeNull();
     act(() => cam().addSketch(START.rect));
     const trigger = fold().querySelector<HTMLElement>('[data-fold-trigger]')!;
     expect(trigger.textContent).toBe(t('cam.radii.title'));
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('textbox', { name: t('cam.radii.ul') })).toBeNull();
+    expect(inWindow('props').queryByRole('textbox', { name: t('cam.radii.ul') })).toBeNull();
     fireEvent.click(trigger);
     expect(useUi.getState().depth.camRadii).toBe('more');
     for (const corner of ['ul', 'ur', 'll', 'lr'] as const) {
@@ -144,7 +149,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('puts the number of a corner on that corner – and the field for all says "verschieden"', () => {
     cam().addSketch(START.rect);
-    render(<CamWorkspace />);
+    renderCam('props');
     open();
     // the one radius for all is a number as long as the corners are alike
     expect(field(t('cam.fields.r')).value).toBe('0');
@@ -175,7 +180,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('takes all four corners with the radius for all – and shows it as one radius again', () => {
     cam().addSketch(START.rect);
-    render(<CamWorkspace />);
+    renderCam('props');
     open();
     type(t('cam.radii.ul'), '12');
     type(t('cam.radii.lr'), '3');
@@ -195,7 +200,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('holds a radius to half of the shorter side in what it draws, and shows it so', () => {
     cam().addSketch(START.rect);
-    render(<CamWorkspace />);
+    renderCam('props');
     open();
     type(t('cam.radii.ll'), '500');
     // 100 × 60: 30 at most
@@ -216,16 +221,16 @@ describe('packing the selected parts onto the stock', () => {
     useWorkshop.getState().setSetup({ stock: null, fixtures: [], fixtureFrame: 'machine' });
   });
 
-  const result = () => screen.queryByTestId('cam-nest-result');
+  const result = () => inWindow('props').queryByTestId('cam-nest-result');
   const gap = () => field(t('cam.nest.gap'));
 
   it('is in the align panel: shown from two units, with the words of what it is – boxes, no interlocking', () => {
-    render(<CamWorkspace />);
+    renderCam('props');
     const [a, b] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select(a));
-    expect(screen.queryByTestId('cam-nest')).toBeNull();
+    expect(inWindow('props').queryByTestId('cam-nest')).toBeNull();
     act(() => cam().select([a, b]));
-    const panel = screen.getByTestId('cam-align');
+    const panel = inWindow('props').getByTestId('cam-align');
     expect(within(panel).getByTestId('cam-nest')).not.toBeNull();
     const hint = within(panel).getByTestId('cam-nest-hint').textContent!;
     expect(hint).toBe(t('cam.nest.hint'));
@@ -236,9 +241,9 @@ describe('packing the selected parts onto the stock', () => {
   });
 
   it('is closed with its reason where there is no stock – "Rohteil eingeben"', () => {
-    render(<CamWorkspace />);
+    renderCam('props');
     act(() => cam().select('all'));
-    const nest = screen.getByTestId('cam-nest');
+    const nest = inWindow('props').getByTestId('cam-nest');
     expect(nest.hasAttribute('disabled')).toBe(true);
     expect(nest.getAttribute('data-reason')).toBe(t('cam.nest.needStock'));
     expect(nest.getAttribute('data-reason')).toContain('Rohteil eingeben');
@@ -247,26 +252,26 @@ describe('packing the selected parts onto the stock', () => {
     expect(result()).toBeNull();
     // the stock is entered: it can act (the panel follows the stock where it is, no reload)
     act(() => stock(130, 40));
-    expect(screen.getByTestId('cam-nest').hasAttribute('disabled')).toBe(false);
-    expect(screen.getByTestId('cam-nest').getAttribute('data-reason')).toBeNull();
+    expect(inWindow('props').getByTestId('cam-nest').hasAttribute('disabled')).toBe(false);
+    expect(inWindow('props').getByTestId('cam-nest').getAttribute('data-reason')).toBeNull();
   });
 
   it('shows the default gap as the placeholder – the cutter and 2 mm – and packs with the one typed', () => {
     stock(130, 40);
-    render(<CamWorkspace />);
+    renderCam('props');
     const [a, b] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select([a, b]));
     expect(gap().value).toBe('');
     // the 6 mm cutter
     expect(gap().placeholder).toBe('8');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(boxes().slice(0, 2)).toEqual([
       [0, 0, 60, 40],
       [68, 0, 128, 40],
     ]);
     act(() => cam().undo());
     type(t('cam.nest.gap'), '10');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(boxes().slice(0, 2)).toEqual([
       [0, 0, 60, 40],
       [70, 0, 130, 40],
@@ -275,11 +280,11 @@ describe('packing the selected parts onto the stock', () => {
 
   it('says what it did in the card, names what has no place, and is gone with the next change', () => {
     stock(130, 40);
-    render(<CamWorkspace />);
+    renderCam('props');
     act(() => cam().select('all'));
     type(t('cam.nest.gap'), '10');
     const was = cam().past.length;
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(cam().past.length).toBe(was + 1);
     const line = result()!;
     expect(line.textContent).toContain('2 Teile verschachtelt.');
@@ -298,7 +303,7 @@ describe('packing the selected parts onto the stock', () => {
     // redone, it is the drawing it was made for again – but a report is of one moment: it does not come back
     expect(cam().nested).not.toBeNull();
     // another change takes the report away
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(result()).not.toBeNull();
     act(() => cam().nudge(1, 0));
     expect(result()).toBeNull();
@@ -308,13 +313,15 @@ describe('packing the selected parts onto the stock', () => {
     // a fourth part lies on the stock, not selected: the first of the two packed lands on it
     cam().add([rectangle(10, 10, 60, 40)]);
     stock(200, 100);
-    render(<CamWorkspace />);
+    renderCam('props');
     const [a, b, , lying] = items().map((i) => i.group) as [number, number, number, number];
     act(() => cam().select([a, b]));
     // the hint says before the tap that this can happen
-    expect(screen.getByTestId('cam-nest-hint').textContent).toContain('darauf zu liegen kommen');
+    expect(inWindow('props').getByTestId('cam-nest-hint').textContent).toContain(
+      'darauf zu liegen kommen',
+    );
     type(t('cam.nest.gap'), '8');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     const line = result()!;
     const warning = within(line).getByTestId('cam-nest-overlapped');
     expect(warning.textContent).toBe(
@@ -328,47 +335,47 @@ describe('packing the selected parts onto the stock', () => {
       cam().select([a, b]);
     });
     expect(result()).toBeNull();
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(within(result()!).queryByTestId('cam-nest-overlapped')).toBeNull();
   });
 
   it('counts more than one part that has no place', () => {
     stock(70, 40);
-    render(<CamWorkspace />);
+    renderCam('props');
     act(() => cam().select('all'));
     type(t('cam.nest.gap'), '10');
-    fireEvent.click(screen.getByTestId('cam-nest'));
-    expect(screen.getByTestId('cam-nest-unplaced').textContent).toBe(
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
+    expect(inWindow('props').getByTestId('cam-nest-unplaced').textContent).toBe(
       '2 Teile passen nicht auf das Rohteil und bleiben, wo sie waren: Kontur 60 × 40 mm, Kontur 60 × 40 mm.',
     );
   });
 
   it('says so where the parts lie so already, and where a hole went with its plate', () => {
     stock(130, 40);
-    render(<CamWorkspace />);
+    renderCam('props');
     const [a, b] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select([a, b]));
     type(t('cam.nest.gap'), '10');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     // the same again: nothing to move
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(result()!.textContent).toContain(t('cam.nest.nothingMoved'));
     expect(result()!.getAttribute('data-nest-moved')).toBe('0');
     // a hole that lies in the first plate rides along with it – said, though nothing has to move
     act(() => cam().add([circle(20, 20, 10)]));
     act(() => cam().select([a, b]));
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(result()!.textContent).toContain(t('cam.nest.riders', { n: 1 }));
     expect(result()!.textContent).toContain(t('cam.nest.nothingMoved'));
   });
 
   it('stays while the selection changes, and does not say a word of the old one about a new one', () => {
     stock(130, 40);
-    render(<CamWorkspace />);
+    renderCam('props');
     const [a, b, c] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select([a, b]));
     type(t('cam.nest.gap'), '10');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(result()).not.toBeNull();
     // another selection is another question
     act(() => cam().select([b, c]));
@@ -382,21 +389,21 @@ describe('packing the selected parts onto the stock', () => {
   it('asks for turning with a box of its own, off at first – 90° only', () => {
     // 45 wide and 200 high: a plate of 60 × 40 fits only turned (40 × 60), three of them one above the other
     stock(45, 200);
-    render(<CamWorkspace />);
+    renderCam('props');
     act(() => cam().select('all'));
-    const box = () => screen.getByRole('checkbox', { name: t('cam.nest.rotate') });
+    const box = () => inWindow('props').getByRole('checkbox', { name: t('cam.nest.rotate') });
     expect(t('cam.nest.rotate')).toContain('90°');
     expect(box().getAttribute('aria-checked')).toBe('false');
     // each box is a full target: the label around it is the target
     expect(box().closest('label')).not.toBeNull();
     type(t('cam.nest.gap'), '0');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(cam().nested!.rotate).toBe(false);
     expect(cam().nested!.placed).toEqual([]);
     expect(boxes()[0]).toEqual([300, 300, 360, 340]);
     fireEvent.click(box());
     expect(box().getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(screen.getByTestId('cam-nest'));
+    fireEvent.click(inWindow('props').getByTestId('cam-nest'));
     expect(cam().nested!.rotate).toBe(true);
     expect(cam().nested!.unplaced).toEqual([]);
     // every plate stands turned: 40 wide, 60 high, one above the other
@@ -410,10 +417,10 @@ describe('packing the selected parts onto the stock', () => {
   it('warns a two-sided drawing to group what belongs together first', () => {
     stock(400, 100);
     cam().setTwoSided({});
-    render(<CamWorkspace />);
+    renderCam('props');
     act(() => cam().select('all'));
     expect(
-      within(screen.getByTestId('cam-align')).queryByText(t('cam.nest.twoSided')),
+      within(inWindow('props').getByTestId('cam-align')).queryByText(t('cam.nest.twoSided')),
     ).not.toBeNull();
   });
 });

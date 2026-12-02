@@ -16,17 +16,18 @@ function pinnedBy(head: Element | null): number {
 }
 
 /**
- * The height of what is pinned at the top of a scrolling panel – the sticky head of the drawing workspace – in px,
- * 0 where the head is not sticky. Everything that brings something into view (the quick search, the focus of a field,
- * the number pad, the panel of a part's tabs, a text's fields, the reveal after a tap on the table) must stop below it:
- * one reader for them all, and the same number the style sheet reads as `var(--cam-pinned)`.
+ * The height of what is pinned at the top of a scrolling panel in px, 0 where nothing is sticky: the sticky head of the series
+ * flow's panel (`.workspace-head`), or the tabs of the properties window (`.subnav`, which stay in reach while the window's
+ * body scrolls). Everything that brings something into view in such a panel (the panel of a part's tabs, a text's fields)
+ * must stop below it: one reader for them, and the same number the style sheet reads as `var(--cam-pinned)` where a head
+ * writes it (`usePinnedHead`).
  */
 export function pinnedHeight(scroller: Element | null): number {
-  return pinnedBy(scroller?.querySelector('.workspace-head') ?? null);
+  return pinnedBy(scroller?.querySelector('.workspace-head, .subnav') ?? null);
 }
 
 /**
- * A callback ref for the sticky head of a workspace: while it shows, the panel that scrolls it
+ * A callback ref for the sticky head of the series flow's panel: while it shows, the panel that scrolls it
  * (`.panel-body`) carries what the head pins as `--cam-pinned` – its height, or `0px` where it is not sticky (written,
  * never left out: the style sheet's fallback is the head with its bar in the side column). It is kept up to date by
  * observing what changes it: the head (it grows when its content wraps, when a bar is added to it), the panel (its

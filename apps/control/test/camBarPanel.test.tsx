@@ -60,7 +60,8 @@ describe('where the bar is and what it says when there is no part to edit', () =
   it('says that nothing is drawn, with an empty drawing – no controls', () => {
     renderCam();
     expect(bar().getAttribute('data-state')).toBe('empty');
-    expect(bar().textContent).toBe('Noch nichts gezeichnet – oben eine Form antippen.');
+    // (the tools are the column's, at the left of the picture: the sentence says where)
+    expect(bar().textContent).toBe('Noch nichts gezeichnet – links eine Form antippen.');
     expect(bar().querySelector('select, input, button')).toBeNull();
   });
 

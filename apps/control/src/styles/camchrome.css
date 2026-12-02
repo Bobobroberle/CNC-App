@@ -43,11 +43,9 @@
   min-height: var(--cam-row);
   box-sizing: border-box;
   padding: 0.25rem 0.5rem;
-  /* the bar's rules ask this container for its room (`@container cam-workspace`, rooms.css): the wide, one-row form */
-  container: cam-workspace / inline-size;
 }
 
-/* The column of the tools. Not `.cam-tools`: rooms.css names that the old tile group of the add card (a grid of 96 px tiles) */
+/* The cell of the grid that holds the column of the tools (`.cam-toolcol`, camtools.css) */
 .cam-toolcell {
   grid-area: tools;
   display: flex;
@@ -91,15 +89,10 @@
   display: none;
 }
 
-/* The top bar: the way back, the bar of the selection, undo and redo – the head's one row, out of the panel */
+/* The top bar takes the room of the top row (its own rules – the row, its container `cambar`, its tiers – are `cambar.css`) */
 .cam-topbar {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: 'back bar undo redo';
-  align-items: center;
-  gap: var(--gap);
 }
 
 /* Kept in the page (it names the drawing, and the tests read it), not on the screen; the way back is its icon, its name the tooltip */
@@ -110,12 +103,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-/* The panel beside the picture has no head to pin any more: the element stays for what reads it, and is not there */
-.panel-body .cam-workspace-head {
-  display: none;
-  position: static;
 }
 
 /* ---------- the windows over the picture (components/cam/CamDrawers.tsx, ui/float.tsx) ---------- */
@@ -147,10 +134,8 @@
   width: 24rem;
 }
 
-/* What the window holds is a stack of the cards' contents, as the panel's room was; no scroll margin of the old pinned
-   head applies here (nothing is pinned) – `--cam-pinned` is written 0 for whatever reads it */
+/* What the window holds is a stack of the cards' contents, as the panel's room was */
 .cam-win-body {
-  --cam-pinned: 0px;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -211,24 +196,42 @@ button.cam-summary:focus-visible {
 }
 
 /*
- * A narrow picture (an iPad upright: 742 px of strip): the words of the strip do not fit at their size, and the hand-over
- * is at the right end – it must never be pushed out of the picture. So the buttons give up part of their padding first, and
- * the temporary door "Eigenschaften" becomes a symbol of one target (its word stays its accessible name). The hint line is
- * never what gives way: it keeps about 110 px there, whole in its title.
+ * The strip's own room decides what its four word buttons – Fangen, Anzeigen, Probleme, Teile – show (a container query on
+ * the strip, not the screen): with room, the word (Fangen and Anzeigen with their symbol, as ever); in a narrow strip (an
+ * iPad upright, a small window) the symbol alone, one target square – so the hint line keeps its room and nothing is
+ * hidden: every control stays, and its word stays in the page as its name, clipped (`title` shows it on hover). The count
+ * of the problems stays visible (a digit beside the symbol). "G-Code erzeugen" keeps its words.
+ *
+ * The threshold is the width of the strip's content, in rem (a rem is 16 px): the words need 119 + 132 + 105 + 68 (Fangen,
+ * Anzeigen, Probleme, Teile) + 169 (G-Code erzeugen) = 593 px, the five gaps 40, a count of two digits on Probleme 42 –
+ * 675 px – and the hint line should keep about 140 px: 815 px; the threshold is 832, so the hint has 157 px there with a
+ * count and 199 without (measured, headless Chromium, Inter, 14 px; `test/camStripCss.test.ts` holds the numbers). Below
+ * it the symbols need 4 × 44 + 169 + 40 = 385 px (419 with a count) and leave the hint 447 px at the threshold,
+ * 221 px at a window of 700 px and 121 px at 600.
  */
-.cam-strip-door-icon {
+.cam-strip {
+  container: camstrip / inline-size;
+}
+/* Probleme and Teile have a symbol only where the word is not shown */
+.cam-strip-icon {
   display: none;
 }
-@media (max-width: 899px) {
-  .cam-strip > [data-slot='button'],
-  .cam-strip > .flyout-host > [data-slot='button'] {
+@container camstrip (max-width: 52rem) {
+  .cam-strip-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cam-strip-icon {
+    display: inline-flex;
+  }
+  .cam-strip .cam-strip-switch,
+  .cam-strip .cam-strip-window {
+    min-width: var(--target);
     padding-inline: 0.5rem;
-  }
-  .cam-strip-door-word {
-    display: none;
-  }
-  .cam-strip-door-icon {
-    display: block;
   }
 }
 
@@ -249,6 +252,6 @@ button.cam-summary:focus-visible {
 
 /* The properties' tabs are pinned at the top of the window's body: what is brought into view – a field the quick search
    or the number pad scrolls to, a card the search puts at the top – stops below them, not under them */
-.cam-drawer-props .float-window-body :is([data-find], [data-reveal], input, textarea, select) {
+.cam-drawer-props .float-window-body :is([data-find], .cam-text-fields, input, textarea, select) {
   scroll-margin-top: calc(var(--target) + 0.75rem);
 }

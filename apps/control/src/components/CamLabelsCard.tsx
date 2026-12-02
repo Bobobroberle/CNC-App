@@ -12,14 +12,12 @@ import { Label } from '../ui/label';
  * of the settings the Pi hands to the other devices. A long press on a symbol shows its name whatever is chosen here.
  * The same switch is in the strip's menu "Anzeigen".
  *
- * The anchor on the card is that of the card "Darstellung" beside it, which this card belongs to: the quick search has no
- * entry of its own for it yet (a new anchor needs a command in `lib/commands.ts` – `labels` – and then the anchor
- * `cam-labels` in its place here; the integrator does both).
+ * The quick search finds the card by `cam-labels` (the entry `camLabels`, Einstellungen → Maschine).
  */
 export function CamLabelsCard() {
   const labels = useUi((s) => s.labels);
   return (
-    <Card className="gap-3 p-4" data-testid="cam-labels-card" data-find="appearance">
+    <Card className="gap-3 p-4" data-testid="cam-labels-card" data-find="cam-labels">
       <CardTitle render={<h2 />}>{t('camChrome.tools.labels')}</CardTitle>
       <Label className="min-h-target gap-3 font-normal">
         <Checkbox

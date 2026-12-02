@@ -2504,12 +2504,8 @@ export const en: DictionaryShape = {
     back: 'Back to the job',
     advanced: 'Advanced',
     steps: {
-      draw: '1 · Draw',
       how: '2 · How is it cut?',
-      done: '3 · Look and hand over',
     },
-    addHint:
-      'Tap – the shape lies on the table picture at once. Move it there with a finger or the mouse, pull its handles to change the size and to turn it.',
     otherJob:
       'The table shows "{file}" right now, not this drawing. That program stays as it is – only the button puts the drawing there. Align an aligned program anew afterwards.',
     otherJobRunning:
@@ -2578,7 +2574,6 @@ export const en: DictionaryShape = {
       'svg-units':
         'The file gives no size in mm – read at 96 dots per inch. Please check one measure.',
     },
-    addShape: 'Add',
     shapes: {
       rect: 'Rectangle',
       circle: 'Circle',
@@ -2589,7 +2584,6 @@ export const en: DictionaryShape = {
       gear: 'Gear',
       spiral: 'Spiral',
     },
-    moreShapes: 'More basic shapes',
     fields: {
       w: 'Width (mm)',
       h: 'Height (mm)',
@@ -2680,16 +2674,12 @@ export const en: DictionaryShape = {
       frameKeys: 'Shift/Ctrl adds.',
       frameHintView: 'One finger on empty table moves the view (Settings → Machine).',
       frameKeysView: 'Shift/Ctrl + drag draws a frame.',
-      aids: 'Snapping and gaps',
       snap: 'Snap',
       snapHint:
         'While a part is dragged it snaps to edges and middles of other parts and to the stock.',
       snapAlt: 'On a computer the Alt key (Option) turns snapping off for one drag.',
       gaps: 'Show gaps',
       measure: 'Measure',
-      measureShort: 'Measure',
-      measureHint:
-        'A tap on the table sets point A, the next tap point B, a third starts over. The points snap to corners, edge middles and circle centres (Alt key: free) and can be moved. Nothing is selected or changed by it.',
       parts: '{n} parts',
       partsOf: '{n} parts, {m} contours',
       groupOf: 'Group of {m} contours',
@@ -2789,7 +2779,6 @@ export const en: DictionaryShape = {
       pointB: 'B',
       live: '{d} mm',
       liveDetail: 'ΔX {dx} · ΔY {dy} · {a}°',
-      title: 'Measurement',
       onlyA: 'Point A is set. A tap on the table sets point B.',
       distance: 'Distance',
       dx: 'ΔX',
@@ -2852,7 +2841,7 @@ export const en: DictionaryShape = {
       nothingToUngroup: 'The selection holds no group of several parts.',
     },
     pick: 'Contour {n} in the selection',
-    empty: 'Nothing drawn yet – tap a shape, a text or a file above.',
+    empty: 'Nothing drawn yet – tap a shape, a text or a file on the left.',
     rectLabel: 'Rectangle {w} × {h} mm',
     slotLabel: 'Slot {l} × {w} mm',
     gridLabel: 'Hole grid {nx} × {ny}, Ø {d} mm',
@@ -2906,7 +2895,7 @@ export const en: DictionaryShape = {
         none: 'not cut',
         mixed: 'read-only',
       },
-      empty: 'Nothing drawn yet – tap a shape above.',
+      empty: 'Nothing drawn yet – tap a shape on the left.',
       none: 'Nothing selected – tap a part.',
       defaults: 'Drawing default: cutting depth {depth} mm · engraving depth {engrave} mm · {tool}',
       holes:
@@ -3122,7 +3111,6 @@ export const en: DictionaryShape = {
       problemsOne: '1 problem',
       problemsMany: '{n} problems',
       parts: 'Parts',
-      props: 'Properties',
     },
     windows: {
       parts: 'Parts',
@@ -4363,6 +4351,16 @@ export const en: DictionaryShape = {
         'advanced, stepdown, step down, plunge, ramp, rpm, allowance, finishing, climb, conventional, stepover, safe height, tab width, tab height',
       bothSides:
         'flip, two sided, two-sided, back side, turn over, both sides, double sided, pins, registration holes, second side, front',
+      camParts:
+        'parts, parts list, list of parts, contours, contour list, objects, items, elements, what is drawn, see all parts, pick parts, order of the parts, teile, teileliste, liste der teile, konturen',
+      camProps:
+        'properties, property, parameters, settings of a part, part properties, values of the part, options, window, three dots, more, details, size and tool, inspector, attributes, eigenschaften, parameter, teileigenschaften',
+      camProblems:
+        'problems, problem, warnings, warning, errors, issues, notes on manufacturing, not cut, cut differently, what is wrong, probleme, warnungen, fehler, hinweise zur fertigung',
+      camMoreShapes:
+        'more shapes, further shapes, other shapes, shape menu, choose a shape, even more shapes, shape choice, flyout, weitere formen, weitere grundformen, mehr formen, formenmenü',
+      camLabels:
+        'show labels, labels, labels of the symbols, symbols with words, words beside symbols, names of the buttons, button names, text on the symbols, wider symbol column, names beside icons, beschriftungen zeigen, beschriftungen',
       camDone:
         'generate gcode, create g-code, generate, hand over, done, export, save as nc, download, post processor, compute toolpath',
       camUndo: 'undo, back, redo, repeat, last step back, deleted by mistake',

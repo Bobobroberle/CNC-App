@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { circle, rectangle } from '@lowrider/cam';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CamCard } from '../src/components/CamCard';
+import { act, cleanup, fireEvent, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
 import { COMMANDS } from '../src/lib/commands';
 import { useCam } from '../src/store/cam';
@@ -10,18 +9,37 @@ import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
+import {
+  closeWindows,
+  inWindow,
+  renderCam,
+  resetChrome,
+  showDrawer,
+  stubObservers,
+} from './camHarness';
 
-class Quiet {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', Quiet);
+/**
+ * The panels of the toolpath options in the layout of the chrome: the way a pocket is entered, how a hole is drilled and the
+ * place in the order are folds of the card of the selection – the tab "Teil" of the window "Eigenschaften", for the one part
+ * that is selected (`renderCam('props')`); the mark of the place in the order is in the row of the part (window "Teile");
+ * what is cut differently, or not at all, is in the window "Probleme"; the drawing's defaults of the corners and the route are
+ * under "Erweitert" on the tab "Zeichnung". Windows are exclusive, so a test that reads two switches (`showDrawer`) and looks the
+ * elements up again. (This file keeps its own scene.)
+ */
 
 const cam = () => useCam.getState();
 const items = () => cam().project!.items;
-const rows = () => screen.getAllByRole('listitem').filter((li) => li.classList.contains('cam-row'));
-const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+/** The tab "Teil" of the properties, switched to (a window of the list or the problems was open before) */
+const props = () => {
+  showDrawer('props');
+  return inWindow('props');
+};
+/** The marks of the places in the order, in the rows of the list (window "Teile") */
+const badges = () => {
+  showDrawer('parts');
+  return inWindow('parts').queryAllByTestId('cam-order-badge');
+};
+const field = (name: string) => props().getByRole('textbox', { name }) as HTMLInputElement;
 const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
 describe('the panels of the toolpath options', () => {
@@ -42,32 +60,35 @@ describe('the panels of the toolpath options', () => {
     useUi.getState().setDepth('camPath', 'simple');
     useUi.getState().setDepth('camOrder', 'simple');
     openCam();
+    stubObservers();
+    closeWindows();
+    resetChrome();
   });
   afterEach(cleanup);
 
   it('"Eintauchen" is there for the one pocket that is selected: three ways, a hint for each, the hole of the helix', () => {
     cam().add([rectangle(0, 0, 60, 40)]);
     act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
-    render(<CamCard />);
-    const fold = screen.getByTestId('cam-path');
+    renderCam('props');
+    const fold = props().getByTestId('cam-path');
     expect(fold.getAttribute('data-find')).toBe('cam-path-entry');
     // folded away until it is wanted – and open again as it was left
     expect(useUi.getState().depth.camPath).toBe('simple');
     fireEvent.click(within(fold).getByRole('button', { name: t('cam.path.entryTitle') }));
     expect(useUi.getState().depth.camPath).toBe('more');
-    const ramp = screen.getByTestId('cam-entry-ramp');
+    const ramp = props().getByTestId('cam-entry-ramp');
     expect(ramp.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('cam-entry-note').textContent).toBe(t('cam.path.rampNote'));
-    expect(screen.queryByTestId('cam-helix-note')).toBeNull();
+    expect(props().getByTestId('cam-entry-note').textContent).toBe(t('cam.path.rampNote'));
+    expect(props().queryByTestId('cam-helix-note')).toBeNull();
     // the choice is the drawing's: one step, and the hint follows it
-    fireEvent.click(screen.getByTestId('cam-entry-helix'));
+    fireEvent.click(props().getByTestId('cam-entry-helix'));
     expect(items()[0]!.entry).toBe('helix');
-    expect(screen.getByTestId('cam-entry-helix').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('cam-entry-note').textContent).toBe(t('cam.path.helixNote'));
+    expect(props().getByTestId('cam-entry-helix').getAttribute('aria-pressed')).toBe('true');
+    expect(props().getByTestId('cam-entry-note').textContent).toBe(t('cam.path.helixNote'));
     // the field shows what an empty one takes, and the range with the cutter's numbers (6 mm: 9, 6.5 … 12)
     const hole = field(t('cam.path.helixDiameter'));
     expect(hole.placeholder).toBe('9');
-    expect(screen.getByTestId('cam-helix-note').textContent).toBe(
+    expect(props().getByTestId('cam-helix-note').textContent).toBe(
       t('cam.path.helixDiameterNote', { usual: '9', least: '6,5', most: '12' }),
     );
     type(hole, '8');
@@ -75,20 +96,20 @@ describe('the panels of the toolpath options', () => {
     type(hole, '');
     expect(items()[0]!.helixDiameter).toBeUndefined();
     // straight down says what it risks
-    fireEvent.click(screen.getByTestId('cam-entry-plunge'));
+    fireEvent.click(props().getByTestId('cam-entry-plunge'));
     expect(items()[0]!.entry).toBe('plunge');
-    expect(screen.getByTestId('cam-entry-note').textContent).toBe(t('cam.path.plungeNote'));
-    expect(screen.queryByTestId('cam-helix-note')).toBeNull();
+    expect(props().getByTestId('cam-entry-note').textContent).toBe(t('cam.path.plungeNote'));
+    expect(props().queryByTestId('cam-helix-note')).toBeNull();
     // back to the ramp: no key
-    fireEvent.click(screen.getByTestId('cam-entry-ramp'));
+    fireEvent.click(props().getByTestId('cam-entry-ramp'));
     expect('entry' in items()[0]!).toBe(false);
   });
 
   it('"Bohren in Stufen" is there for a hole: the step, and the retract only with a step', () => {
     cam().add([circle(30, 20, 6)]);
     act(() => cam().setItem(items()[0]!.id, { kind: 'drill', tabs: false }));
-    render(<CamCard />);
-    const fold = screen.getByTestId('cam-path');
+    renderCam('props');
+    const fold = props().getByTestId('cam-path');
     expect(fold.getAttribute('data-find')).toBe('cam-path-peck');
     fireEvent.click(within(fold).getByRole('button', { name: t('cam.path.peckTitle') }));
     const peck = field(t('cam.path.peck'));
@@ -101,7 +122,7 @@ describe('the panels of the toolpath options', () => {
       t('cam.path.peckRetractNeedsPeck'),
     );
     expect(retract.getAttribute('aria-description')).toBe(t('cam.path.peckRetractNeedsPeck'));
-    expect(screen.getByTestId('cam-peck-note').textContent).toBe(
+    expect(props().getByTestId('cam-peck-note').textContent).toBe(
       t('cam.path.peckNote', { min: '0,05' }),
     );
     type(peck, '2');
@@ -118,35 +139,35 @@ describe('the panels of the toolpath options', () => {
   it('is not there for what has no choice, for several parts, or for a hole of the registration', () => {
     cam().add([rectangle(0, 0, 60, 40), rectangle(80, 0, 60, 40)]);
     act(() => cam().ungroup());
-    render(<CamCard />);
+    renderCam('props');
     // outlines: nothing to choose
     act(() => cam().select(items()[0]!.group));
-    expect(screen.queryByTestId('cam-path')).toBeNull();
+    expect(props().queryByTestId('cam-path')).toBeNull();
     // two pockets selected: no panel (it is for the one part)
     act(() => {
       for (const i of items()) cam().setItem(i.id, { kind: 'pocket', tabs: false });
       cam().select([items()[0]!.group, items()[1]!.group]);
     });
-    expect(screen.queryByTestId('cam-path')).toBeNull();
+    expect(props().queryByTestId('cam-path')).toBeNull();
     act(() => cam().select(items()[1]!.group));
-    expect(screen.queryByTestId('cam-path')).not.toBeNull();
+    expect(props().queryByTestId('cam-path')).not.toBeNull();
   });
 
   it('"Ecken meiden" is in the panel of the tabs – automatic only – with the hint, and a part\'s own choice is marked', () => {
     cam().addSketch({ type: 'rect', w: 100, h: 60, r: 0 });
-    render(<CamCard />);
-    fireEvent.click(screen.getByTestId('cam-tabs-open'));
+    renderCam('props');
+    fireEvent.click(props().getByTestId('cam-tabs-open'));
     const box = () =>
-      within(screen.getByTestId('cam-tabs')).getByRole('checkbox', {
+      within(props().getByTestId('cam-tabs')).getByRole('checkbox', {
         name: t('cam.tabAvoidOf', { n: 1 }),
       });
     expect(box().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByTestId('cam-tabs-avoid').textContent).toContain(t('cam.tabAvoidNote'));
+    expect(props().getByTestId('cam-tabs-avoid').textContent).toContain(t('cam.tabAvoidNote'));
     // off for this part: its own choice, said by the mark
     fireEvent.click(box());
     expect(items()[0]!.tabSpec).toEqual({ mode: 'auto', avoidCorners: false });
     expect(box().getAttribute('aria-checked')).toBe('false');
-    expect(screen.getByTestId('cam-tabs-avoid').textContent).toContain(
+    expect(props().getByTestId('cam-tabs-avoid').textContent).toContain(
       t('depth.deviates', { value: t('cam.tabAvoidOn') }),
     );
     // on again: it is what the drawing says, no choice of its own
@@ -156,24 +177,24 @@ describe('the panels of the toolpath options', () => {
     act(() => cam().setSettings({ tabs: { ...cam().settings.tabs, avoidCorners: false } }));
     fireEvent.click(box());
     expect(items()[0]!.tabSpec).toEqual({ mode: 'auto', avoidCorners: true });
-    expect(screen.getByTestId('cam-tabs-avoid').textContent).toContain(
+    expect(props().getByTestId('cam-tabs-avoid').textContent).toContain(
       t('depth.deviates', { value: t('cam.tabAvoidOff') }),
     );
     act(() => cam().setSettings({ tabs: { ...cam().settings.tabs, avoidCorners: true } }));
     expect(box().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByTestId('cam-tabs-avoid').textContent).not.toContain(
+    expect(props().getByTestId('cam-tabs-avoid').textContent).not.toContain(
       t('depth.deviates', { value: t('cam.tabAvoidOn') }),
     );
     act(() => cam().setTabs(items()[0]!.id, { avoidCorners: undefined }));
     // by hand there is nothing to move – the box stays (the buttons below it must not move between the two modes),
     // closed, with its reason, and the part keeps its value
-    fireEvent.click(screen.getByTestId('cam-tabs-manual'));
-    expect(screen.queryByTestId('cam-tabs-avoid')).not.toBeNull();
+    fireEvent.click(props().getByTestId('cam-tabs-manual'));
+    expect(props().queryByTestId('cam-tabs-avoid')).not.toBeNull();
     expect(box().hasAttribute('data-disabled')).toBe(true);
-    expect(screen.getByTestId('cam-tabs-avoid').textContent).toContain(t('cam.tabAvoidByHand'));
+    expect(props().getByTestId('cam-tabs-avoid').textContent).toContain(t('cam.tabAvoidByHand'));
     fireEvent.click(box());
     expect(items()[0]!.tabSpec!.avoidCorners).toBeUndefined();
-    fireEvent.click(screen.getByTestId('cam-tabs-auto'));
+    fireEvent.click(props().getByTestId('cam-tabs-auto'));
     expect(box().hasAttribute('data-disabled')).toBe(false);
   });
 
@@ -191,22 +212,23 @@ describe('the panels of the toolpath options', () => {
       COMMANDS.find((c) => c.id === id)!.anchor.find(
         (anchor) => document.querySelector(`[data-find~="${anchor}"]`) !== null,
       ) ?? `${id}: nothing`;
-    // an empty drawing: the panels of a part are not there, the cards that always are are – every chain ends in one
+    // an empty drawing: the panels of a part are not there, the places that always are are – the drawing's tab (the defaults
+    // under "Erweitert") and the hint line, which is mounted whatever is drawn: every chain ends in one
     cam().close();
     openCam();
-    const view = render(<CamCard />);
+    const view = renderCam(null);
     const there = (id: string) => first(id);
     expect(there('tabsAvoid')).toBe('cam-avoid-default');
     expect(there('camRoute')).toBe('cam-route');
     for (const id of ['camEntry', 'camHelix', 'camPeck', 'camOrder', 'camOrderReset']) {
-      expect(there(id), id).toBe('cam-draw');
+      expect(there(id), id).toBe('cam-frame');
     }
     view.unmount();
     cleanup();
     // a pocket selected alone: its way in is there, the hole's is not (the chain ends at the sentence beside it), the order is
     cam().add([rectangle(0, 0, 60, 40)]);
     act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
-    render(<CamCard />);
+    renderCam(null);
     expect(first('camEntry')).toBe('cam-path-entry');
     expect(first('camHelix')).toBe('cam-path-entry');
     expect(first('camPeck')).toBe('cam-frame');
@@ -228,16 +250,16 @@ describe('the panels of the toolpath options', () => {
 
   it('has the drawing\'s defaults under "Erweitert": tabs off the corners, shorter travel', () => {
     cam().addSketch({ type: 'rect', w: 100, h: 60, r: 0 });
-    render(<CamCard />);
-    const avoid = screen.getByTestId('cam-avoid-default');
-    const route = screen.getByTestId('cam-route');
+    renderCam('drawing');
+    const avoid = inWindow('drawing').getByTestId('cam-avoid-default');
+    const route = inWindow('drawing').getByTestId('cam-route');
     expect(avoid.getAttribute('aria-checked')).toBe('true');
     expect(route.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(avoid);
     expect(cam().settings.tabs.avoidCorners).toBe(false);
     fireEvent.click(route);
     expect(cam().settings.routeShort).toBe(false);
-    expect(screen.getByText(t('cam.routeShortNote'))).not.toBeNull();
+    expect(inWindow('drawing').getByText(t('cam.routeShortNote'))).not.toBeNull();
     fireEvent.click(route);
     expect(cam().settings.routeShort).toBe(true);
   });
@@ -249,48 +271,48 @@ describe('the panels of the toolpath options', () => {
       for (const i of items()) cam().setItem(i.id, { kind: 'drill', tabs: false });
       cam().select(items()[1]!.group);
     });
-    render(<CamCard />);
-    const fold = screen.getByTestId('cam-order');
+    renderCam('props');
+    const fold = props().getByTestId('cam-order');
     expect(fold.getAttribute('data-find')).toBe('cam-order');
     fireEvent.click(within(fold).getByRole('button', { name: t('cam.order.title') }));
-    expect(screen.getByTestId('cam-order-place').textContent).toBe(
+    expect(props().getByTestId('cam-order-place').textContent).toBe(
       t('cam.order.place', { n: 2, m: 3, kind: t('cam.order.kinds.drill') }),
     );
     // no number yet: nothing to give back, and no badge in any row
-    expect((screen.getByTestId('cam-order-auto') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryAllByTestId('cam-order-badge')).toHaveLength(0);
+    expect((props().getByTestId('cam-order-auto') as HTMLButtonElement).disabled).toBe(true);
+    expect(badges()).toHaveLength(0);
     // (the card is as tall with the first number as without: the count and the way back are there, closed, with no number)
-    expect(screen.getByTestId('cam-order-counted').textContent).toBe(t('cam.order.countedNone'));
-    expect((screen.getByTestId('cam-order-reset') as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByTestId('cam-order-earlier'));
-    expect(screen.getByTestId('cam-order-place').textContent).toBe(
+    expect(props().getByTestId('cam-order-counted').textContent).toBe(t('cam.order.countedNone'));
+    expect((props().getByTestId('cam-order-reset') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(props().getByTestId('cam-order-earlier'));
+    expect(props().getByTestId('cam-order-place').textContent).toBe(
       t('cam.order.place', { n: 1, m: 3, kind: t('cam.order.kinds.drill') }),
     );
     // the first cannot go earlier – and says why on a tap
-    expect((screen.getByTestId('cam-order-earlier') as HTMLButtonElement).disabled).toBe(true);
+    expect((props().getByTestId('cam-order-earlier') as HTMLButtonElement).disabled).toBe(true);
     // every part of the kind has its place now: a small number in its row, in the head of the row (no row grows)
-    const badges = screen.getAllByTestId('cam-order-badge');
-    expect(badges.map((b) => b.textContent)).toEqual([
+    const shown = badges();
+    expect(shown.map((b) => b.textContent)).toEqual([
       `${t('cam.order.badge', { n: 2 })}${t('cam.order.badgeLabel', { n: 2 })}`,
       `${t('cam.order.badge', { n: 1 })}${t('cam.order.badgeLabel', { n: 1 })}`,
       `${t('cam.order.badge', { n: 3 })}${t('cam.order.badgeLabel', { n: 3 })}`,
     ]);
-    for (const b of badges) expect(b.closest('.cam-head')).not.toBeNull();
-    expect(screen.getByTestId('cam-order-counted').textContent).toBe(
+    for (const b of shown) expect(b.closest('.cam-head')).not.toBeNull();
+    expect(props().getByTestId('cam-order-counted').textContent).toBe(
       t('cam.order.counted', { n: 3 }),
     );
     // later; then the part back to the route
-    fireEvent.click(screen.getByTestId('cam-order-later'));
+    fireEvent.click(props().getByTestId('cam-order-later'));
     expect(items()[1]!.seq).toBe(1);
-    fireEvent.click(screen.getByTestId('cam-order-auto'));
+    fireEvent.click(props().getByTestId('cam-order-auto'));
     expect(items()[1]!.seq).toBeUndefined();
-    expect(screen.getAllByTestId('cam-order-badge')).toHaveLength(2);
+    expect(badges()).toHaveLength(2);
     // every number gone, in one tap
-    fireEvent.click(screen.getByTestId('cam-order-reset'));
+    fireEvent.click(props().getByTestId('cam-order-reset'));
     expect(items().every((i) => i.seq === undefined)).toBe(true);
-    expect(screen.queryAllByTestId('cam-order-badge')).toHaveLength(0);
-    expect((screen.getByTestId('cam-order-reset') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId('cam-order-counted').textContent).toBe(t('cam.order.countedNone'));
+    expect(badges()).toHaveLength(0);
+    expect((props().getByTestId('cam-order-reset') as HTMLButtonElement).disabled).toBe(true);
+    expect(props().getByTestId('cam-order-counted').textContent).toBe(t('cam.order.countedNone'));
   });
 
   it('says in a row the place the program really cuts a part at – and the wish beside it where that is not met', () => {
@@ -304,18 +326,18 @@ describe('the panels of the toolpath options', () => {
     // the numbers written are the wishes: the outer plate 1, the inner one 2 – the program cuts them the other way round
     expect(items().map((i) => i.seq)).toEqual([0, 1]);
     expect(cam().cutOrder[items()[0]!.id]!.n).toBe(2);
-    render(<CamCard />);
+    renderCam('parts');
     const text = (b: HTMLElement) => b.textContent;
-    const badges = screen.getAllByTestId('cam-order-badge');
+    const shown = badges();
     // "Nr. 2 (Wunsch 1)" for the outer plate: where it is cut, and what was asked for – never the wish as its place
-    expect(badges.map(text)).toEqual([
+    expect(shown.map(text)).toEqual([
       `${t('cam.order.badgeWish', { n: 2, w: 1 })}${t('cam.order.badgeWishLabel', { n: 2, w: 1 })}`,
       `${t('cam.order.badgeWish', { n: 1, w: 2 })}${t('cam.order.badgeWishLabel', { n: 1, w: 2 })}`,
     ]);
-    expect(badges[0]!.textContent).not.toContain(t('cam.order.badgeLabel', { n: 1 }));
+    expect(shown[0]!.textContent).not.toContain(t('cam.order.badgeLabel', { n: 1 }));
     // a part that is not cut (hidden) has no place at all: the wish alone, and the words say it is not cut
     act(() => cam().setHidden(items()[0]!.id, true));
-    const hidden = screen.getAllByTestId('cam-order-badge')[0]!;
+    const hidden = badges()[0]!;
     expect(hidden.textContent).toBe(
       `${t('cam.order.badgeIdle', { w: 1 })}${t('cam.order.badgeIdleLabel', { w: 1 })}`,
     );
@@ -333,23 +355,23 @@ describe('the panels of the toolpath options', () => {
       cam().clearOrder(items()[1]!.id);
     });
     expect(items().map((i) => i.seq)).toEqual([0, undefined, 1, 3, 4, 5]);
-    render(<CamCard />);
-    const badges = screen.getAllByTestId('cam-order-badge');
+    renderCam('parts');
+    const shown = badges();
     // the numbers 3, 4, 5 are cut at the places 3, 4, 5 (the part without a number comes last): all as asked
     const cut = [1, 2, 3, 4, 5];
-    expect(badges.map((b) => b.textContent)).toEqual(
+    expect(shown.map((b) => b.textContent)).toEqual(
       cut.map((n) => `${t('cam.order.badge', { n })}${t('cam.order.badgeLabel', { n })}`),
     );
     expect(cam().cutOrder[items()[1]!.id]!.n).toBe(6);
     // the same after the kind of a numbered part changed (its number is dropped): the rest still read as cut
     act(() => cam().setItem(items()[0]!.id, { kind: 'on' }));
-    const after = screen.getAllByTestId('cam-order-badge').map((b) => b.textContent);
+    const after = badges().map((b) => b.textContent);
     expect(after).toEqual(
       [1, 2, 3, 4].map((n) => `${t('cam.order.badge', { n })}${t('cam.order.badgeLabel', { n })}`),
     );
     // and after a numbered part is hidden: not cut, so the wish alone – the others close up
     act(() => cam().setHidden(items()[2]!.id, true));
-    const texts = screen.getAllByTestId('cam-order-badge').map((b) => b.textContent);
+    const texts = badges().map((b) => b.textContent);
     expect(texts.filter((x) => x!.includes(t('cam.order.badgeIdleLabel', { w: 1 })))).toHaveLength(
       1,
     );
@@ -359,19 +381,19 @@ describe('the panels of the toolpath options', () => {
   it('says what a group is: no place for it, and the way out', () => {
     cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 40, 30)]);
     act(() => cam().select(items()[0]!.group));
-    render(<CamCard />);
+    renderCam('props');
     // (the contours of one file are one group)
-    const fold = screen.getByTestId('cam-order');
+    const fold = props().getByTestId('cam-order');
     fireEvent.click(within(fold).getByRole('button', { name: t('cam.order.title') }));
     expect(within(fold).getByText(t('cam.order.group'))).not.toBeNull();
-    expect(screen.queryByTestId('cam-order-earlier')).toBeNull();
+    expect(props().queryByTestId('cam-order-earlier')).toBeNull();
   });
 
   it('is not there with nothing selected and no number in the drawing', () => {
     cam().add([circle(20, 20, 6), circle(80, 20, 6)]);
     act(() => cam().select(null));
-    render(<CamCard />);
-    expect(screen.queryByTestId('cam-order')).toBeNull();
+    renderCam('props');
+    expect(props().queryByTestId('cam-order')).toBeNull();
     // with a number somewhere the way to take all of them away is there with any selection
     act(() => {
       cam().ungroup();
@@ -379,8 +401,8 @@ describe('the panels of the toolpath options', () => {
       cam().moveInOrder(items()[0]!.id, 1);
       cam().select(null);
     });
-    expect(screen.queryByTestId('cam-order')).not.toBeNull();
-    expect(screen.queryByTestId('cam-order-earlier')).toBeNull();
+    expect(props().queryByTestId('cam-order')).not.toBeNull();
+    expect(props().queryByTestId('cam-order-earlier')).toBeNull();
   });
 
   it('shows what is cut but not as asked apart from what is not cut at all – a note, not a fault', () => {
@@ -393,9 +415,9 @@ describe('the panels of the toolpath options', () => {
       cam().setPath(items()[0]!.id, { entry: 'helix' });
       cam().setPath(items()[1]!.id, { peck: 2 });
     });
-    render(<CamCard />);
+    renderCam('problems');
     // not cut at all: the contour 3, a cutter too large for it – in the list of faults, as ever
-    const faults = screen.getByTestId('cam-problems');
+    const faults = inWindow('problems').getByTestId('cam-problems');
     expect(
       within(faults)
         .getAllByRole('listitem')
@@ -403,7 +425,7 @@ describe('the panels of the toolpath options', () => {
     ).toEqual([t('cam.problems.tool-too-large', { n: 3 })]);
     expect(within(faults).getAllByRole('listitem')[0]!.classList.contains('error')).toBe(true);
     // cut, but differently: the helix of 1, the peck of 2 – under a word of their own, without the fault's edge
-    const notes = screen.getByTestId('cam-differences');
+    const notes = inWindow('problems').getByTestId('cam-differences');
     expect(within(notes).getByText(t('cam.differs'))).not.toBeNull();
     const list = within(notes).getAllByTestId('cam-difference');
     expect(list.map((li) => li.textContent).sort()).toEqual(

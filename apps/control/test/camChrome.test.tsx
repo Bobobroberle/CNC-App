@@ -46,14 +46,43 @@ describe('the strip', () => {
     const names = within(strip())
       .getAllByRole('button')
       .map((b) => b.textContent);
-    // the hint line's and the aids' buttons (lane C) come first; the windows' and the hand-over close the row
-    expect(names.slice(-4)).toEqual([
+    // the hint line's and the aids' buttons come first; the windows' and the hand-over close the row
+    expect(names.slice(-3)).toEqual([
       t('camChrome.strip.problems'),
       t('camChrome.strip.parts'),
-      t('camChrome.strip.props'),
       t('cam.generate'),
     ]);
     expect(screen.getByTestId('cam-hand-over')).toBe(stripButton(t('cam.generate')));
+  });
+
+  it('has no door to the properties window: that is the top bar\'s "…", and nothing in the strip says Eigenschaften', () => {
+    renderCam(null);
+    expect(screen.queryByTestId('cam-props-toggle')).toBeNull();
+    expect(within(strip()).queryByRole('button', { name: t('camChrome.windows.props') })).toBeNull();
+    expect(strip().querySelector('.cam-strip-door, .cam-strip-door-word')).toBeNull();
+    const more = screen.getByTestId('cam-top-props');
+    expect(strip().contains(more)).toBe(false);
+    expect(more.getAttribute('aria-label')).toBe(t('camChrome.bar.more'));
+  });
+
+  it('keeps the word of each of the four word buttons in the page as its name – the narrow strip shows the symbol alone', () => {
+    renderCam(null);
+    // Fangen, Anzeigen, Probleme, Teile: a symbol (aria-hidden) and the word, which a container query of the strip clips
+    // where the strip is narrow (camchrome.css) – so the name is the same at every width; the title says it on hover too
+    for (const [word, button] of [
+      [t('cam.arrange.snap'), screen.getByTestId('cam-snap')],
+      [t('camChrome.tools.display'), screen.getByTestId('cam-display-button')],
+      [t('camChrome.strip.problems'), screen.getByTestId('cam-problems-toggle')],
+      [t('camChrome.strip.parts'), screen.getByTestId('cam-parts-toggle')],
+    ] as const) {
+      const w = button.querySelector('.cam-strip-word');
+      expect(w?.textContent, word).toBe(word);
+      expect(button.querySelector('svg.icon'), word).not.toBeNull();
+      expect(button.querySelector('svg.icon')?.getAttribute('aria-hidden'), word).toBe('true');
+      expect(within(strip()).getByRole('button', { name: new RegExp(`^${word}`) }), word).toBe(button);
+    }
+    // the hand-over keeps its words at every width
+    expect(screen.getByTestId('cam-hand-over').querySelector('.cam-strip-word')).toBeNull();
   });
 
   it('opens a window with a tap, says so as aria-expanded, closes it with the next tap and changes windows with another', () => {
@@ -70,14 +99,14 @@ describe('the strip', () => {
     expect(isOpen('cam-parts-drawer')).toBe(true);
     expect(parts.getAttribute('aria-expanded')).toBe('true');
     expect(parts.hasAttribute('data-open')).toBe(true);
-    // one window at a time
-    fireEvent.click(stripButton(t('camChrome.strip.props')));
+    // one window at a time – the properties open by the top bar's "…"
+    fireEvent.click(screen.getByTestId('cam-top-props'));
     expect(useUi.getState().camDrawer).toBe('props');
     expect(isOpen('cam-parts-drawer')).toBe(false);
     expect(isOpen('cam-props-window')).toBe(true);
     expect(parts.getAttribute('aria-expanded')).toBe('false');
     // the next tap on the same button closes it
-    fireEvent.click(stripButton(t('camChrome.strip.props')));
+    fireEvent.click(screen.getByTestId('cam-top-props'));
     expect(useUi.getState().camDrawer).toBe(null);
     expect(isOpen('cam-props-window')).toBe(false);
   });

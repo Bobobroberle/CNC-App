@@ -260,7 +260,15 @@ export const COMMANDS: readonly Command[] = [
   // (an oval is an ellipse before it is a slot: the slot has the word too, and comes after on a tie)
   draw('shapeEllipse', 'cam.shapes.ellipse', 'shape-ellipse', 'ellipse'),
   draw('shapeSlot', 'cam.shapes.slot', 'shape-slot', 'slot'),
-  // "Weitere Grundformen": the tiles are folded away in the add card; the search unfolds them
+  // "Weitere Formen": the four more shapes are in a flyout of the column; the search opens it. The button of the flyout is
+  // an entry of its own, for whoever looks for "more shapes" without a name
+  entry({
+    id: 'camMoreShapes',
+    title: 'camChrome.tools.more',
+    place: 'cam',
+    anchor: 'cam-more',
+    icon: 'rect',
+  }),
   draw('shapeStar', 'cam.shapes.star', 'shape-star', 'star'),
   draw('shapeGear', 'cam.shapes.gear', 'shape-gear', 'gear'),
   draw('shapeSpiral', 'cam.shapes.spiral', 'shape-spiral', 'spiral'),
@@ -277,18 +285,26 @@ export const COMMANDS: readonly Command[] = [
   draw('importFile', 'cam.importFile', 'shape-file', 'file'),
   draw('projectOpen', 'cam.project.open', 'project-open'),
   draw('projectSave', 'cam.project.save', 'project-save'),
-  // How deep a part is cut: the field is in the bar of the selection, pinned at the top of the panel – it is there while a
-  // part is selected; with nothing selected the chain goes on to the depth every part is cut to that has none of its own
-  // (beside the cutter of the drawing, together with the engraving depth), and with nothing drawn at all to the card of the
-  // list, which always is. Before the card of the list: the operator's word "Bearbeitungstiefe" is in the words of both,
-  // and the field itself is the better hit.
+  // Where things live in the drawing workspace (Layout M): the top bar (kind, depth, size, undo), the column of the tools
+  // and the hint line (`cam-draw`, `cam-frame`), the strip (Fangen, Anzeigen, Probleme, Teile, G-Code erzeugen), and three
+  // windows over the picture: the parts (`cam-how`), the properties – tabs "Teil" and "Zeichnung" – (`cam-props`) and the
+  // problems (`cam-done`). A window and its tab are opened for the search like a fold is unfolded (`registerFold`:
+  // a layout reveal – never a click, never the focus). A chain ends in an anchor that is on the page whatever is selected:
+  // the window itself where the element is only there for a selection or only while a window is open.
+  //
+  // How deep a part is cut: the field is in the bar of the selection – it is there while a part is selected; with nothing
+  // selected the chain goes on to the depth every part is cut to that has none of its own (the drawing tab of the
+  // properties window, beside the cutter of the drawing, together with the engraving depth), and – never needed, the drawing
+  // tab is always in the page – to the properties window. Before it: the operator's word "Bearbeitungstiefe" is in the words
+  // of both, and the field itself is the better hit.
   entry({
     id: 'camDepth',
     title: 'cam.depthTitle',
     place: 'cam',
-    anchor: ['cam-depth', 'cam-default-depth', 'cam-how'],
+    anchor: ['cam-depth', 'cam-default-depth', 'cam-props'],
   }),
-  // The kind of cut of the selected part (outside, inside, pocket, drill, engrave, not cut): the select of the same bar
+  // The kind of cut of the selected part (outside, inside, pocket, drill, engrave, not cut): the select of the same bar;
+  // with nothing selected the list of the parts, where one is picked
   entry({
     id: 'camKind',
     title: 'cam.bar.kindTitle',
@@ -297,49 +313,73 @@ export const COMMANDS: readonly Command[] = [
   }),
   draw('camDefaultDepth', 'cam.depth', 'cam-default-depth'),
   draw('camHow', 'cam.steps.how', 'cam-how'),
-  // The tabs of a part: the panel is open on demand (the button "Stege einstellen" of the first row that has tabs
-  // opens it); where no part has tabs the card of the list is the place
-  entry({ id: 'tabs', title: 'cam.tabs', place: 'cam', anchor: ['cam-tabs-open', 'cam-how'] }),
+  // The three windows by their names (the strip's "Teile" and "Probleme", the top bar's "…" for the properties): the
+  // window itself, opened for the search – the operator then works in it
+  entry({
+    id: 'camParts',
+    title: 'camChrome.windows.parts',
+    place: 'cam',
+    anchor: 'cam-how',
+    icon: 'select',
+  }),
+  entry({
+    id: 'camProps',
+    title: 'camChrome.windows.props',
+    place: 'cam',
+    anchor: 'cam-props',
+    icon: 'machine',
+  }),
+  entry({
+    id: 'camProblems',
+    title: 'camChrome.windows.problems',
+    place: 'cam',
+    anchor: 'cam-done',
+    icon: 'stop',
+  }),
+  // The tabs of a part: the panel is open on demand (the button "Stege einstellen" in the part's tab of the properties
+  // window opens it, for a part selected alone); where no part is selected the window itself is the place
+  entry({ id: 'tabs', title: 'cam.tabs', place: 'cam', anchor: ['cam-tabs-open', 'cam-props'] }),
   entry({
     id: 'tabsPlace',
     title: 'cam.tabPlace',
     place: 'cam',
-    anchor: ['cam-tabs', 'cam-tabs-open', 'cam-how'],
+    anchor: ['cam-tabs', 'cam-tabs-open', 'cam-props'],
   }),
   entry({
     id: 'tabsSpread',
     title: 'cam.tabSpread',
     place: 'cam',
-    anchor: ['cam-tabs', 'cam-tabs-open', 'cam-how'],
+    anchor: ['cam-tabs', 'cam-tabs-open', 'cam-props'],
   }),
   // Tabs kept off the corners: a box in the panel of a part's tabs (open on demand) and, always there, the drawing's
-  // default under "Erweitert"
+  // default under "Erweitert" in the drawing tab
   entry({
     id: 'tabsAvoid',
     title: 'cam.tabAvoid',
     place: 'cam',
-    anchor: ['cam-tabs-avoid', 'cam-avoid-default', 'cam-how'],
+    anchor: ['cam-tabs-avoid', 'cam-avoid-default', 'cam-props'],
   }),
   draw('camTool', 'cam.tool', 'cam-tool', 'tool'),
-  // The cutter of a single part: the field is in every row of the list (with a part on the table); with nothing drawn
-  // the chain ends in the card of the list, which always is
+  // The cutter of a single part: the field is in the part's tab of the properties window (with a part selected alone);
+  // with none selected the chain ends in the window
   entry({
     id: 'camPartTool',
     title: 'cam.partToolTitle',
     place: 'cam',
-    anchor: ['cam-part-tool', 'cam-how'],
+    anchor: ['cam-part-tool', 'cam-props'],
     icon: 'tool',
   }),
   draw('camAdvanced', 'cam.advanced', 'cam-advanced'),
-  // Shorter rapid travel: a box of "Erweitert", which is part of the card that is always there
+  // Shorter rapid travel: a box of "Erweitert" in the drawing tab, which is always in the page
   entry({
     id: 'camRoute',
     title: 'cam.routeShort',
     place: 'cam',
-    anchor: ['cam-route', 'cam-how'],
+    anchor: ['cam-route', 'cam-props'],
   }),
   draw('bothSides', 'flip.both', 'cam-sides'),
-  draw('camDone', 'cam.steps.done', 'cam-done'),
+  // "G-Code erzeugen": the button at the right end of the strip (it was a card "Ansehen und übergeben" before)
+  draw('camDone', 'cam.generate', 'cam-hand-over'),
   draw('camUndo', 'cam.undo', 'cam-undo', 'undo'),
   // The arranging tools show with a part on the table (the buttons of the selection with a selection, the align panel
   // with two things or more); where one is not there yet the next of its chain is, down to the card that always is
@@ -421,13 +461,13 @@ export const COMMANDS: readonly Command[] = [
     anchor: ['cam-group', 'cam-frame', 'cam-draw'],
     icon: 'ungroup',
   }),
-  // Colour groups: the card below the list (folded, there wherever a part is: the chain ends in the card of the list)
-  // and the choice of the colour in the card of the selection (with a selection; else the card that always is)
+  // Colour groups: the card "Farbgruppen" in the drawing tab of the properties window (folded, there wherever a part is:
+  // the chain ends in the window) and the choice of the colour in the part's tab (with a selection; else the column)
   entry({
     id: 'camColors',
     title: 'cam.colors.title',
     place: 'cam',
-    anchor: ['cam-colors', 'cam-how'],
+    anchor: ['cam-colors', 'cam-props'],
     icon: 'group',
   }),
   entry({
@@ -606,6 +646,8 @@ export const COMMANDS: readonly Command[] = [
   settings('piUpdate', 'update.title', 'connection', 'pi-update'),
   settings('appearance', 'appearance.title', 'machine', 'appearance'),
   settings('oneFinger', 'oneFinger.title', 'machine', 'one-finger'),
+  // The words beside the symbols of the drawing workspace (this device's choice; the same switch is in the strip's "Anzeigen")
+  settings('camLabels', 'camChrome.tools.labels', 'machine', 'cam-labels'),
   settings('features', 'features.title', 'machine', 'features'),
   settings('licences', 'licences.title', 'machine', 'licences'),
   settings('profile', 'machine.profile', 'machine', 'profile'),

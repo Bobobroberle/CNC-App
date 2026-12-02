@@ -280,8 +280,7 @@ function RadiiFold({ item, sketch }: { item: CamItem; sketch: Sketch & { type: '
  * So the button's place on the screen is read before the tap and, once the card has changed, the panel is moved by the
  * difference – the rule of the rows of the list (`ItemRow`): what the finger is on stays where it is, measured with the
  * scroll anchoring off, as Safari has none. The panel moves under a finger that is on it only here and in the list, and only
- * to keep that finger's place; nothing that is not under a finger scrolls it for the sake of a selection but a gesture on the
- * table (`lib/camReveal.ts`).
+ * to keep that finger's place; nothing else scrolls it for the sake of a selection.
  */
 function useKeepPlace(): (button: HTMLElement) => void {
   const was = useRef<{ el: HTMLElement; top: number } | null>(null);
@@ -378,8 +377,8 @@ export function CamArrange() {
   const key = one ? `i${one.id}` : `g${String(selected)}`;
 
   return (
-    <div className="cam-selection" data-testid="cam-arrange" data-reveal="card">
-      <div className="flex gap-3 justify-between" data-reveal="title">
+    <div className="cam-selection" data-testid="cam-arrange">
+      <div className="flex gap-3 justify-between">
         <p className="tabular-nums" data-testid="cam-selected">
           <strong>{what}</strong>{' '}
           {sketch || lone?.sketch ? null : (
@@ -400,7 +399,7 @@ export function CamArrange() {
       </div>
       {/* A text: the words, the face and the height come first – what it needs every time, above the switches */}
       {one && sketch?.type === 'text' ? <TextBlock key={key} item={one} sketch={sketch} /> : null}
-      <div className="grid gap-2 grid-cols-3 items-end" data-reveal="fields">
+      <div className="grid gap-2 grid-cols-3 items-end">
         {one && sketch && shownSketch
           ? measures(shownSketch).map((m) => (
               <NumberField

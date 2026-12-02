@@ -1,5 +1,5 @@
 import type { Matrix } from '@lowrider/cam';
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo } from 'react';
 import { t } from '../../i18n';
 import { rowSummary } from '../../lib/camBar';
 import { colorOf, effective } from '../../lib/camGroups';
@@ -90,41 +90,16 @@ export const ItemRow = memo(function ItemRow({ item, n }: { item: CamItem; n: nu
   const cam = useCam.getState();
   // What the row says of how the part is cut (the bar edits it)
   const summary = rowSummary(item, colors, settings);
-  // The box is tapped where it is, again and again. What grows or shrinks around it with the selection or with the eye
-  // must not take the row from under the finger: after the change it goes back to where it was on the screen. Measured,
-  // not guessed – no browser keeps it (Safari has no scroll anchoring). (The window the list lies in no longer changes
-  // with the selection – the properties are in a window of their own –, so this has little to do; it goes with the rest
-  // of the panel's hold in S3.5.)
-  const head = useRef<HTMLDivElement>(null);
-  const was = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const top = was.current;
-    was.current = null;
-    const el = head.current;
-    const scroller = el?.closest<HTMLElement>('.panel-body');
-    if (top === null || !el || !scroller) return;
-    const by = el.getBoundingClientRect().top - top;
-    // Assigned, not `scrollTo({ behavior: 'instant' })`: an older Safari knows only 'auto' and 'smooth' there and
-    // throws – and nothing in the app's styles makes a scroll smooth, so the assignment is at once
-    if (Math.abs(by) > 0.5) scroller.scrollTop += by;
-  }, [selected, alone, hidden, item.kind, item.toolId]);
-  const hold = () => {
-    was.current = head.current?.getBoundingClientRect().top ?? null;
-    // A tap that changes nothing here must not leave the mark for the next change
-    requestAnimationFrame(() => (was.current = null));
-  };
-  const pick = () => {
-    hold();
-    cam.toggleSelect(item.group);
-  };
+  // (No hold of the row's place here: the list is in a window of its own, and nothing above it – no card, no panel – changes
+  // with a tick, a name, an eye or the summary: measured on a private build with the scroll anchoring off, row 3 of 5 stays
+  // within 0.1 px through every one of them. What once moved the row by 2 px – the top bar growing when parts were
+  // selected – is fixed in `cambar.css`.)
+  const pick = () => cam.toggleSelect(item.group);
   // The name and the words under it are the same tap: select this part, or let go of it where it is the one selected
-  const choose = () => {
-    hold();
-    cam.select(alone ? null : item.group);
-  };
+  const choose = () => cam.select(alone ? null : item.group);
   return (
     <li className={`cam-row${selected ? ' selected' : ''}${hidden ? ' hidden-part' : ''}`}>
-      <div className="cam-head" ref={head}>
+      <div className="cam-head">
         {/* Takes the part's group into the selection or out of it – the way to add to a selection by touch: a tap on the
             table selects alone and a frame replaces it (Shift/Ctrl add, on a computer) */}
         <Label className="cam-pick" data-testid="cam-pick">
@@ -153,10 +128,7 @@ export const ItemRow = memo(function ItemRow({ item, n }: { item: CamItem; n: nu
           title={t(hidden ? 'cam.hide.showOf' : 'cam.hide.hideOf', { n })}
           data-find="cam-hide"
           data-testid="cam-eye"
-          onClick={() => {
-            hold();
-            cam.setHidden(item.id, !hidden);
-          }}
+          onClick={() => cam.setHidden(item.id, !hidden)}
         >
           <Icon name={hidden ? 'eyeOff' : 'eye'} size={22} />
         </Button>

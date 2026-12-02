@@ -522,18 +522,6 @@ interface CamStore {
   closeTabs(): void;
   select(selected: Selection): void;
   /**
-   * How often a gesture on the table asked the panel to bring the card of the selection into view (`lib/camReveal.ts`).
-   * A counter, never reset: the panel reads it when it shows (so a card that comes later never reveals for an
-   * old request) and scrolls only for a change. Only the table asks – see `requestReveal`.
-   */
-  revealTick: number;
-  /**
-   * A gesture on the table ended and left another, non-empty selection: the panel may bring its card into view if
-   * that is needed and no finger is on the panel (`revealDecision`). Called by `TableView` alone, once per gesture, never
-   * by anything inside the panel, by a key, by undo or by a bulk selection – a test reads the sources for it.
-   */
-  requestReveal(): void;
-  /**
    * Everything selected (the registration holes of a two-sided part with it) – except the parts that are
    * hidden, which it leaves out (`everything`).
    */
@@ -1442,7 +1430,6 @@ export const useCam = create<CamStore>((set, get) => {
     flipNotes: [],
     toolNotes: [],
     selected: null,
-    revealTick: 0,
     hand: false,
     measure: false,
     measured: NOTHING_MEASURED,
@@ -2055,7 +2042,6 @@ export const useCam = create<CamStore>((set, get) => {
             : selected,
       });
     },
-    requestReveal: () => set((s) => ({ revealTick: s.revealTick + 1 })),
     selectRect(rect, add) {
       const { project, selected } = get();
       if (!project) return;

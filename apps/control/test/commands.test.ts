@@ -26,6 +26,7 @@ import { provideViewControl } from '../src/lib/viewControl';
 import { useCam } from '../src/store/cam';
 import { keyActs, runCommand, useFind } from '../src/store/find';
 import { useJob } from '../src/store/job';
+import { useSeries } from '../src/store/series';
 import { useMachine } from '../src/store/machine';
 import { useStageTools } from '../src/store/tools';
 import { AREAS, PLACES, STEPS, useUi, VIEWS } from '../src/store/ui';
@@ -390,12 +391,13 @@ describe('what the search may do', () => {
 
   it('leaves nothing silent in the drawing workspace: every entry leaves it or is its own', () => {
     // What the drawing workspace itself shows: its own entries, the row of the tabs and the status
-    // bar, and the three things of the picture that stay (Einpassen, Großbild, the key sheet).
+    // bar, and the two things of the picture that stay (Einpassen, the key sheet). "Großbild" does not: the drawing
+    // workspace has no panel beside the picture to put away – only the series flow has – so its entry leads to Einrichten.
     const stays = (c: (typeof COMMANDS)[number]) =>
       c.place === 'cam' ||
       c.on === 'nav' ||
       c.on === 'top' ||
-      (c.kind === 'view' && ['fit', 'wide', 'shortcuts'].includes(c.action ?? ''));
+      (c.kind === 'view' && ['fit', 'shortcuts'].includes(c.action ?? ''));
     const silent: string[] = [];
     for (const c of COMMANDS) {
       useUi.setState({ place: 'start', jogOpen: false, panelHidden: false });
@@ -410,6 +412,30 @@ describe('what the search may do', () => {
     useUi.setState({ panelHidden: false });
     useCam.getState().close();
     expect(silent).toEqual([]);
+  });
+
+  it('takes "Großbild" out of the drawing workspace to where the button is – and keeps it in the series flow, which has a panel', () => {
+    // no panel beside the picture: setting the flag would change nothing now and hide the panel of the next place
+    runCommand('shapeRect');
+    expect(useUi.getState().place).toBe('cam');
+    runCommand('wide');
+    expect(useUi.getState().place).toBe('setup');
+    expect(useUi.getState().panelHidden).toBe(true);
+    useUi.setState({ panelHidden: false });
+    // the series flow brings a panel and the button with it: there it is the button's own toggle, in place
+    useSeries.setState({ open: true });
+    try {
+      useUi.setState({ place: 'cam' });
+      runCommand('wide');
+      expect(useUi.getState().place).toBe('cam');
+      expect(useUi.getState().panelHidden).toBe(true);
+      runCommand('wide');
+      expect(useUi.getState().panelHidden).toBe(false);
+    } finally {
+      useSeries.setState({ open: false });
+      useUi.setState({ panelHidden: false });
+      useCam.getState().close();
+    }
   });
 
   it('takes the stage views from the drawing workspace to a place that has them', () => {
@@ -747,9 +773,13 @@ describe('finding a function with another word', () => {
     expect(first('frästiefe')).toBe('camDepth');
     expect(first('gravurtiefe')).toBe('camDepth');
     expect(first('standard-gravurtiefe')).toBe('camDefaultDepth');
-    // …and lands where the field is: the bar of the selection (while a part is selected), else the drawing's own depth,
-    // else – with nothing drawn – the card of the list
-    expect(commandById('camDepth')!.anchor).toEqual(['cam-depth', 'cam-default-depth', 'cam-how']);
+    // …and lands where the field is: the bar of the selection (while a part is selected), else the drawing's own depth in
+    // the drawing tab of the properties window, else the window itself
+    expect(commandById('camDepth')!.anchor).toEqual([
+      'cam-depth',
+      'cam-default-depth',
+      'cam-props',
+    ]);
     // the kind of cut is the select beside it
     expect(commandById('camKind')!.anchor).toEqual(['cam-kind', 'cam-how']);
     expect(titleOf(commandById('camKind')!)).toBe('Bearbeitung (Art des Schnitts)');
@@ -757,6 +787,83 @@ describe('finding a function with another word', () => {
     expect(commandById('camDefaultDepth')!.anchor).toEqual(['cam-default-depth']);
     expect(titleOf(commandById('camDepth')!)).toBe('Frästiefe');
     expect(titleOf(commandById('camDefaultDepth')!)).toBe('Standard-Frästiefe (mm)');
+  });
+
+  it('finds the windows of the drawing workspace, the hand-over, the flyout of the shapes and the labels switch by their names', () => {
+    // each window by its name – the strip's "Teile" and "Probleme", the top bar's "…" for the properties – and by the words
+    // an operator would use for it, in both languages; the entries lead to the window itself (opened for the search)
+    for (const [id, anchor, title] of [
+      ['camParts', 'cam-how', 'Teile'],
+      ['camProps', 'cam-props', 'Eigenschaften'],
+      ['camProblems', 'cam-done', 'Probleme'],
+    ] as const) {
+      const c = commandById(id)!;
+      expect([c.kind, c.place, c.anchor], id).toEqual(['go', 'cam', [anchor]]);
+      expect(titleOf(c), id).toBe(title);
+      expect(first(title.toLowerCase()), id).toBe(id);
+    }
+    expect(first('teileliste')).toBe('camParts');
+    expect(first('parts list')).toBe('camParts');
+    expect(first('parameter')).toBe('camProps');
+    expect(first('properties')).toBe('camProps');
+    // (the word is the message centre's as well: it comes first there, the problems window right after it)
+    expect(top('warnungen', 3)).toContain('camProblems');
+    expect(first('hinweise zur fertigung')).toBe('camProblems');
+    // "G-Code erzeugen" is the button at the right end of the strip – not the window of the problems (`cam-done`)
+    expect(commandById('camDone')!.anchor).toEqual(['cam-hand-over']);
+    expect(titleOf(commandById('camDone')!)).toBe('G-Code erzeugen');
+    expect(first('gcode erzeugen')).toBe('camDone');
+    // the flyout of the further shapes is reached by its button; the shapes in it keep their entries
+    expect(commandById('camMoreShapes')!.anchor).toEqual(['cam-more']);
+    expect(titleOf(commandById('camMoreShapes')!)).toBe('Weitere Formen');
+    expect(first('weitere formen')).toBe('camMoreShapes');
+    for (const id of ['shapeEllipse', 'shapeStar', 'shapeGear', 'shapeSpiral']) {
+      expect(commandById(id)!.anchor[0], id).toMatch(/^shape-/);
+    }
+    expect(first('zahnrad')).toBe('shapeGear');
+    // the switch for the words beside the symbols: a setting of this device in Einstellungen → Maschine, on its own card
+    const labels = commandById('camLabels')!;
+    expect([labels.kind, labels.place, labels.view, labels.anchor]).toEqual([
+      'go',
+      'settings',
+      'machine',
+      ['cam-labels'],
+    ]);
+    expect(titleOf(labels)).toBe('Beschriftungen zeigen');
+    expect(first('beschriftungen zeigen')).toBe('camLabels');
+    expect(first('show labels')).toBe('camLabels');
+    expect(literal.has('cam-labels')).toBe(true);
+    // no card borrows the anchor of its neighbour any more
+    expect(read(join(COMPONENTS, 'CamLabelsCard.tsx'))).not.toMatch(/data-find="appearance"/);
+  });
+
+  it('ends the chains of what lives in the properties window in the window itself, never in the list of the parts', () => {
+    for (const id of [
+      'camDepth',
+      'tabs',
+      'tabsPlace',
+      'tabsSpread',
+      'tabsAvoid',
+      'camPartTool',
+      'camColors',
+      'camRoute',
+    ]) {
+      expect(commandById(id)!.anchor.at(-1), id).toBe('cam-props');
+      expect(commandById(id)!.anchor, id).not.toContain('cam-how');
+    }
+    // the kind of a part is picked in the bar; with none selected the list of the parts is where one is picked
+    expect(commandById('camKind')!.anchor).toEqual(['cam-kind', 'cam-how']);
+    // the eye and "Alle einblenden" live in the rows of the parts window, which exist only while it is open: the chain
+    // ends in the window, which the search then opens
+    expect(commandById('camHide')!.anchor).toEqual(['cam-hide', 'cam-how']);
+    expect(commandById('camShowAll')!.anchor).toEqual(['cam-show-all', 'cam-hide', 'cam-how']);
+    // the three windows and the tool column carry the anchors the chains end in
+    const text = (file: string) => read(join(COMPONENTS, 'cam', file));
+    expect(text('PropsWindow.tsx')).toMatch(/find="cam-props"/);
+    expect(text('PartsDrawer.tsx')).toMatch(/find="cam-how"/);
+    expect(text('ProblemsWindow.tsx')).toMatch(/find="cam-done"/);
+    expect(text('CamTools.tsx')).toMatch(/data-find="cam-draw"|find="cam-draw"/);
+    expect(text('CamStrip.tsx')).toMatch(/data-find="cam-hand-over"/);
   });
 
   it('takes a typing mistake', () => {

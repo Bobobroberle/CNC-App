@@ -164,6 +164,7 @@ export function CamTools() {
             name={t('camChrome.tools.more')}
             aria-expanded={open}
             aria-haspopup="true"
+            data-find="cam-more"
             data-testid="cam-more"
             onClick={toggle}
           >

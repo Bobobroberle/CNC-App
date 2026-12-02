@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { rectangle } from '@lowrider/cam';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CamCard } from '../src/components/CamCard';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeItem } from '../src/components/camParts';
 import { t } from '../src/i18n';
 import { COMMANDS } from '../src/lib/commands';
@@ -12,19 +11,29 @@ import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
+import {
+  closeWindows,
+  inWindow,
+  renderCam,
+  resetChrome,
+  showDrawer,
+  stubObservers,
+} from './camHarness';
 
-// jsdom has no observers; the segmented controls want them
-class Quiet {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', Quiet);
+/**
+ * The arranging tools of the drawing, in the layout of the chrome: the BOXES of the list are in the window "Teile"
+ * (`renderCam('parts')`); the selection's own card – its header, "Alles auswählen", "Auswahl umkehren", grouping, the align
+ * panel – is the tab "Teil" of the window "Eigenschaften" (`renderCam('props')`). One window is open at a time, so a test that
+ * reads both switches (`showDrawer`) and looks the elements up again. Every lookup of a window goes through `inWindow`, which
+ * refuses a window that is closed – the id and label queries see into one (`hidden` is only read by the role queries).
+ * (This file keeps its own scene: three plates of its own sizes, the cutter it was written with.)
+ */
 
 const cam = () => useCam.getState();
 const items = () => cam().project!.items;
-const picks = () => screen.getAllByRole('checkbox', { name: /zur Auswahl/ });
-const button = (name: string) => screen.getByRole('button', { name });
+const picks = () => inWindow('parts').getAllByRole('checkbox', { name: /zur Auswahl/ });
+/** A button of the selection's card (the tab "Teil" of the properties) */
+const button = (name: string) => inWindow('props').getByRole('button', { name });
 const lefts = () => items().map((i) => itemsBounds([i])!.minX);
 
 describe('the arranging tools of the drawing', () => {
@@ -36,6 +45,9 @@ describe('the arranging tools of the drawing', () => {
     useJob.getState().unload();
     useFlip.getState().cancel();
     openCam();
+    stubObservers();
+    closeWindows();
+    resetChrome();
     cam().add([rectangle(0, 0, 10, 10)]);
     cam().add([rectangle(30, 20, 20, 10)]);
     cam().add([rectangle(100, 5, 30, 40)]);
@@ -45,7 +57,7 @@ describe('the arranging tools of the drawing', () => {
   afterEach(cleanup);
 
   it('puts a box before every part of the list that takes it into the selection or out of it', () => {
-    render(<CamCard />);
+    renderCam('parts');
     expect(picks()).toHaveLength(3);
     expect(picks().map((p) => p.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
     fireEvent.click(picks()[1]!);
@@ -54,7 +66,7 @@ describe('the arranging tools of the drawing', () => {
     expect(cam().selected).toEqual([b, c]);
     expect(picks().map((p) => p.getAttribute('aria-checked'))).toEqual(['false', 'true', 'true']);
     // the name of the row still picks that part alone
-    fireEvent.click(screen.getByRole('button', { name: /^1\. / }));
+    fireEvent.click(inWindow('parts').getByRole('button', { name: /^1\. / }));
     expect(cam().selected).toBe(a);
     fireEvent.click(picks()[0]!);
     expect(cam().selected).toBeNull();
@@ -63,10 +75,10 @@ describe('the arranging tools of the drawing', () => {
   });
 
   it("has no chips, no sentence about the frame and no switches of dragging any more – they are the column's, the hint line's and the strip's now", () => {
-    render(<CamCard />);
+    renderCam('props');
     act(() => cam().select(a));
     // what the card of the selection carried before Layout M: the chip "Messen", the sentence, the fold "Fangen und Abstände"
-    const card = screen.getByTestId('cam-arrange');
+    const card = inWindow('props').getByTestId('cam-arrange');
     expect(card.querySelector('[data-testid="cam-modes"]')).toBeNull();
     expect(card.querySelector('[data-testid="cam-frame-hint"]')).toBeNull();
     expect(card.querySelector('[data-testid="cam-aids"]')).toBeNull();
@@ -76,31 +88,32 @@ describe('the arranging tools of the drawing', () => {
     expect(
       screen.getByTestId('cam-add').querySelector('[data-testid="cam-measure"]'),
     ).not.toBeNull();
-    expect(screen.getByTestId('cam-frame-hint')).not.toBeNull();
-    expect(screen.getByTestId('cam-snap')).not.toBeNull();
-    expect(screen.getByTestId('cam-gaps')).not.toBeNull();
+    const strip = within(screen.getByTestId('cam-strip'));
+    expect(strip.getByTestId('cam-frame-hint')).not.toBeNull();
+    expect(strip.getByTestId('cam-snap')).not.toBeNull();
+    expect(strip.getByTestId('cam-gaps')).not.toBeNull();
     // nothing of it is a mode of the screen that was switched by looking at the card
     expect(cam().measure).toBe(false);
   });
 
   it('selects everything and inverts, from the state with a selection', () => {
-    render(<CamCard />);
+    renderCam('props');
     act(() => cam().select(b));
     fireEvent.click(button(t('cam.arrange.invert')));
     expect(cam().selected).toEqual([a, c]);
     fireEvent.click(button(t('cam.arrange.all')));
     expect(cam().selected).toBe('all');
-    expect(screen.getByTestId('cam-selected').textContent).toContain(
+    expect(inWindow('props').getByTestId('cam-selected').textContent).toContain(
       t('cam.arrange.parts', { n: 3 }),
     );
   });
 
   it('offers to align with two things selected, and to distribute with three', () => {
-    render(<CamCard />);
+    renderCam('props');
     act(() => cam().select(a));
-    expect(screen.queryByTestId('cam-align')).toBeNull();
+    expect(inWindow('props').queryByTestId('cam-align')).toBeNull();
     act(() => cam().select([a, c]));
-    const panel = screen.getByTestId('cam-align');
+    const panel = inWindow('props').getByTestId('cam-align');
     for (const edge of ['left', 'centre', 'right', 'top', 'middle', 'bottom']) {
       expect(
         within(panel).getByRole('button', { name: t(`cam.align.${edge}Label` as never) }),
@@ -119,7 +132,7 @@ describe('the arranging tools of the drawing', () => {
   });
 
   it('aligns and distributes with the buttons – each one step', () => {
-    render(<CamCard />);
+    renderCam('props');
     act(() => cam().select([a, b, c]));
     const was = cam().past.length;
     fireEvent.click(button(t('cam.align.leftLabel')));
@@ -142,11 +155,11 @@ describe('the arranging tools of the drawing', () => {
   });
 
   it('groups and ungroups with their buttons, each only where it can act', () => {
-    render(<CamCard />);
+    renderCam('props');
     // one plain part has nothing to group with and nothing to take apart: no pair of buttons that cannot act
     act(() => cam().select(a));
-    expect(screen.queryByRole('button', { name: t('cam.group.group') })).toBeNull();
-    expect(screen.queryByRole('button', { name: t('cam.group.ungroup') })).toBeNull();
+    expect(inWindow('props').queryByRole('button', { name: t('cam.group.group') })).toBeNull();
+    expect(inWindow('props').queryByRole('button', { name: t('cam.group.ungroup') })).toBeNull();
     act(() => cam().select([a, b]));
     expect(button(t('cam.group.group')).hasAttribute('disabled')).toBe(false);
     // two single things: nothing to take apart yet
@@ -160,7 +173,7 @@ describe('the arranging tools of the drawing', () => {
       ).size,
     ).toBe(1);
     // one group now: one unit – no alignment, but it can be taken apart (and not grouped again: said why)
-    expect(screen.queryByTestId('cam-align')).toBeNull();
+    expect(inWindow('props').queryByTestId('cam-align')).toBeNull();
     expect(button(t('cam.group.group')).hasAttribute('disabled')).toBe(true);
     expect(button(t('cam.group.group')).getAttribute('data-reason')).toBe(t('cam.group.needTwo'));
     expect(button(t('cam.group.ungroup')).hasAttribute('disabled')).toBe(false);
@@ -174,12 +187,12 @@ describe('the arranging tools of the drawing', () => {
     ).toBe(2);
     expect(Array.isArray(cam().selected)).toBe(true);
     // a registration hole is only moved: nothing of this for it
-    expect(screen.getByTestId('cam-align')).not.toBeNull();
+    expect(inWindow('props').getByTestId('cam-align')).not.toBeNull();
   });
 
   it('counts the same things in the header as the buttons do: the units, and the contours where a group has several', () => {
-    render(<CamCard />);
-    const header = () => screen.getByTestId('cam-selected').textContent ?? '';
+    renderCam('props');
+    const header = () => inWindow('props').getByTestId('cam-selected').textContent ?? '';
     // three single parts: three units
     act(() => cam().select('all'));
     expect(header()).toContain(t('cam.arrange.parts', { n: 3 }));
@@ -189,143 +202,20 @@ describe('the arranging tools of the drawing', () => {
     fireEvent.click(button(t('cam.group.group')));
     act(() => cam().select('all'));
     expect(header()).toContain(t('cam.arrange.partsOf', { n: 2, m: 3 }));
-    expect(screen.getByTestId('cam-align').textContent).toContain(t('cam.align.hint', { n: 2 }));
+    expect(inWindow('props').getByTestId('cam-align').textContent).toContain(
+      t('cam.align.hint', { n: 2 }),
+    );
     // the group alone: one thing made of two contours – never "2 Teile" next to a Gruppieren that needs two
     act(() => cam().select(items()[0]!.group));
     expect(header()).toContain(t('cam.arrange.groupOf', { m: 2 }));
     expect(header()).not.toContain(t('cam.arrange.parts', { n: 2 }));
   });
 
-  it('keeps the box that was ticked where it is on the screen while the cards above it grow', () => {
-    // jsdom has no layout: the row's place on the screen is whatever the selection above it makes of it
-    const rect = (top: number) =>
-      ({
-        top,
-        bottom: top + 48,
-        left: 0,
-        right: 48,
-        width: 48,
-        height: 48,
-        x: 0,
-        y: top,
-      }) as DOMRect;
-    let shift = 0;
-    const box = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('cam-head') ? rect(300 + shift) : rect(0);
-      });
-    // the panel's scroll position: read and assigned, as the row asks to be held
-    let scrollTop = 100;
-    const body = document.createElement('div');
-    body.className = 'panel-body';
-    Object.defineProperty(body, 'scrollTop', {
-      get: () => scrollTop,
-      set: (v: number) => {
-        scrollTop = v;
-        moved.push(v);
-      },
-    });
-    const moved: number[] = [];
-    document.body.append(body);
-    try {
-      render(<CamCard />, { container: body.appendChild(document.createElement('div')) });
-      // The finger is on the box where it is now; the selection changes the cards above it as it is handled
-      const tap = (n: number, grows: number) => {
-        shift = 0;
-        const off = useCam.subscribe(() => {
-          shift = grows;
-        });
-        fireEvent.click(picks()[n]!);
-        off();
-      };
-      tap(0, 500);
-      // the first tick swaps the small card for the whole one: the row is 500 px lower after it – the panel follows
-      expect(moved).toEqual([600]);
-      tap(1, -200);
-      expect(moved).toEqual([600, 400]);
-      // no change of place: nothing is scrolled
-      tap(2, 0);
-      expect(moved).toEqual([600, 400]);
-    } finally {
-      box.mockRestore();
-      body.remove();
-    }
-  });
-
-  it('holds the row for every tap of it that changes the selection – its name, "Stege einstellen", the tabs box', () => {
-    // jsdom has no layout: the row's place on the screen is whatever the selection above it makes of it
-    const rect = (top: number) =>
-      ({
-        top,
-        bottom: top + 48,
-        left: 0,
-        right: 48,
-        width: 48,
-        height: 48,
-        x: 0,
-        y: top,
-      }) as DOMRect;
-    let shift = 0;
-    const box = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        return this.classList.contains('cam-head') ? rect(300 + shift) : rect(0);
-      });
-    let scrollTop = 1000;
-    const moved: number[] = [];
-    const body = document.createElement('div');
-    body.className = 'panel-body';
-    Object.defineProperty(body, 'scrollTop', {
-      get: () => scrollTop,
-      set: (v: number) => {
-        scrollTop = v;
-        moved.push(v);
-      },
-    });
-    document.body.append(body);
-    try {
-      render(<CamCard />, { container: body.appendChild(document.createElement('div')) });
-      // the cards above grow by `grows` as the selection changes: the row must be taken back by as much
-      const tap = (click: () => void, grows: number) => {
-        shift = 0;
-        const off = useCam.subscribe(() => {
-          shift = grows;
-        });
-        click();
-        off();
-      };
-      // its name from nothing selected: the card of the selection appears
-      tap(() => fireEvent.click(screen.getByRole('button', { name: /^2\. / })), 400);
-      expect(moved).toEqual([1400]);
-      // "Stege einstellen" of the row of a part that is one of a set: the set becomes this part alone, the align panel goes
-      act(() => cam().select([a, b]));
-      moved.length = 0;
-      tap(() => fireEvent.click(screen.getAllByTestId('cam-tabs-open')[0]!), -150);
-      expect(cam().selected).toBe(a);
-      expect(cam().tabsOpen).toBe(items()[0]!.id);
-      expect(moved).toEqual([1250]);
-      // the tabs box of a row that is not selected: ticked off and on, it selects the part and opens its panel
-      act(() => cam().select(null));
-      moved.length = 0;
-      const tabsBox = within(
-        screen.getAllByRole('listitem').filter((li) => li.classList.contains('cam-row'))[2]!,
-      ).getByRole('checkbox', { name: t('cam.tabs') });
-      tap(() => fireEvent.click(tabsBox), 0);
-      tap(() => fireEvent.click(tabsBox), 300);
-      expect(cam().selected).toBe(c);
-      expect(moved).toEqual([1550]);
-    } finally {
-      box.mockRestore();
-      body.remove();
-    }
-  });
-
   it('remembers whether the align panel was folded: it does not open again with every new selection', () => {
     useUi.getState().setDepth('camAlign', 'more');
-    render(<CamCard />);
+    renderCam('props');
     act(() => cam().select([a, b]));
-    const panel = () => screen.getByTestId('cam-align');
+    const panel = () => inWindow('props').getByTestId('cam-align');
     const open = () => within(panel()).getByRole('button', { name: t('cam.align.leftLabel') });
     expect(open()).not.toBeNull();
     // fold it with its heading
@@ -333,7 +223,7 @@ describe('the arranging tools of the drawing', () => {
     expect(useUi.getState().depth.camAlign).toBe('simple');
     // the selection goes down to one part and comes back with two others: still folded
     act(() => cam().select(c));
-    expect(screen.queryByTestId('cam-align')).toBeNull();
+    expect(inWindow('props').queryByTestId('cam-align')).toBeNull();
     act(() => cam().select([a, c]));
     expect(within(panel()).queryByRole('button', { name: t('cam.align.leftLabel') })).toBeNull();
     // and open again when it is asked for
@@ -365,7 +255,7 @@ describe('the arranging tools of the drawing', () => {
     // the strip and the column, the switch itself
     cam().close();
     openCam();
-    const view = render(<CamCard />);
+    const view = renderCam('props');
     for (const [id, anchors] of chains(ids)) {
       expect(first(id, anchors), id).toBe(
         id === 'camSnap' || id === 'camGaps' || id === 'camMeasure' ? anchors[0] : 'cam-frame',
@@ -377,7 +267,7 @@ describe('the arranging tools of the drawing', () => {
     cam().add([rectangle(0, 0, 10, 10)]);
     cam().add([rectangle(30, 20, 20, 10)]);
     cam().select(null);
-    render(<CamCard />);
+    renderCam('props');
     expect(first('camSelectAll', COMMANDS.find((c) => c.id === 'camSelectAll')!.anchor)).toBe(
       'cam-select-all',
     );
@@ -413,13 +303,15 @@ describe('the arranging tools of the drawing', () => {
 
   it('names a selection with registration holes by its parts, and says nothing of the holes as parts', () => {
     cam().setTwoSided({});
-    render(<CamCard />);
-    const header = () => screen.getByTestId('cam-selected').textContent ?? '';
+    renderCam('props');
+    const header = () => inWindow('props').getByTestId('cam-selected').textContent ?? '';
     // everything of a two-sided drawing: three parts and two holes – three, as the buttons count them
     act(() => cam().select('all'));
     expect(header()).toContain(t('cam.arrange.parts', { n: 3 }));
     expect(header()).not.toContain(t('cam.arrange.parts', { n: 5 }));
-    expect(screen.getByTestId('cam-align').textContent).toContain(t('cam.align.hint', { n: 3 }));
+    expect(inWindow('props').getByTestId('cam-align').textContent).toContain(
+      t('cam.align.hint', { n: 3 }),
+    );
     // one part with its holes ("everything" of a two-sided plate): the part, not "1 Teile"
     const [b1, c1] = [b, c];
     act(() => cam().select([b1, c1]));

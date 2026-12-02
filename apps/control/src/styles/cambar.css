@@ -38,6 +38,12 @@
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
+  /* One target high in EVERY state. The fields and the selects of the bar are a target plus the two borders of their shell
+     (46 px), and with parts selected they made the row – and with it the top row and the picture below – 2 px taller than
+     the message of the empty states: the picture moved under the finger with every change between "nothing selected"
+     and "a part" (measured: the top row 52 → 54 px, the picture's top 188.2 → 190.2). The shells overflow the row by a
+     pixel each side, inside the padding of the top row. */
+  height: var(--target);
 }
 
 .cam-topbar-row > [data-slot='button'],

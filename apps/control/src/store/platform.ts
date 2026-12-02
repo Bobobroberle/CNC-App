@@ -1,5 +1,4 @@
 import { watchHolds } from '../lib/holds';
-import { watchPointers } from '../lib/pointers';
 import { isStandalone, watchViewport } from '../lib/platform';
 
 /** The focused text field, if any */
@@ -25,8 +24,6 @@ export function startPlatform(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const root = document.documentElement;
   watchHolds(window, document);
-  // which pointers are down and where: the panel scrolls by itself only when none is on it (`lib/camReveal.ts`)
-  watchPointers(window);
   watchViewport(window, root, (open) => {
     if (open) revealField();
   });

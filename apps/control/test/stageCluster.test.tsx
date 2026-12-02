@@ -7,6 +7,7 @@ import { t } from '../src/i18n';
 import { provideViewControl } from '../src/lib/viewControl';
 import { useCam } from '../src/store/cam';
 import { useJob } from '../src/store/job';
+import { useSeries } from '../src/store/series';
 import { shellParts, useUi } from '../src/store/ui';
 
 // The pictures are not what is looked at here: the stage's head and what lies over the table's picture are.
@@ -53,7 +54,7 @@ describe('the stage and the buttons of the table view', () => {
     useUi.setState({ place: 'start', follow: false });
   });
 
-  it('has the cluster in the drawing workspace and no second "Einpassen" – and no head of the stage there', () => {
+  it('has the cluster in the drawing workspace and no second "Einpassen" – no head of the stage and no "Großbild" there', () => {
     render(<CamStage />);
     const group = screen.getByRole('group', { name: t('stage.view.group') });
     // one button of that name in the whole page – the cluster's, with the anchor of the search on it
@@ -61,10 +62,36 @@ describe('the stage and the buttons of the table view', () => {
     expect(group.contains(fits()[0]!)).toBe(true);
     expect(fits()[0]!.getAttribute('data-find')).toBe('fit');
     expect(document.querySelectorAll('[data-find="fit"]')).toHaveLength(1);
-    // the stage's head is not there: what stays of it is the wide view, in the top row of the chrome
+    // the stage's head is not there, and nothing of it is left in the top row: "Großbild" puts a panel away, and the
+    // drawing workspace has none beside its picture (the windows lie over it) – only the series flow does
     expect(head()).toBeNull();
-    const top = screen.getByTestId('cam-top');
-    expect(within(top).getByRole('button', { name: t('stage.wide') })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: t('stage.wide') })).toBeNull();
+    expect(screen.queryByTestId('stage-wide')).toBeNull();
+    expect(document.querySelectorAll('[data-find="wide"]')).toHaveLength(0);
+  });
+
+  it('has "Großbild" in the top row while the series flow has its panel – the one place of the drawing workspace that has one', () => {
+    useSeries.setState({ open: true });
+    try {
+      render(<CamStage />);
+      const top = screen.getByTestId('cam-top');
+      const wide = within(top).getByRole('button', { name: t('stage.wide') });
+      expect(wide.getAttribute('data-find')).toBe('wide');
+      expect(document.querySelectorAll('[data-find="wide"]')).toHaveLength(1);
+      // and still exactly one "Einpassen", the cluster's
+      expect(fits()).toHaveLength(1);
+      expect(head()).toBeNull();
+      // it puts that panel away and brings it back
+      expect(useUi.getState().panelHidden).toBe(false);
+      fireEvent.click(wide);
+      expect(useUi.getState().panelHidden).toBe(true);
+      expect(wide.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(wide);
+      expect(useUi.getState().panelHidden).toBe(false);
+    } finally {
+      useSeries.setState({ open: false });
+      useUi.setState({ panelHidden: false });
+    }
   });
 
   it('lays the cluster over the picture, after the table view, never in the top row', () => {

@@ -2542,12 +2542,8 @@ export const de = {
     back: 'Zurück zum Job',
     advanced: 'Erweitert',
     steps: {
-      draw: '1 · Zeichnen',
       how: '2 · Wie wird gefräst?',
-      done: '3 · Ansehen und übergeben',
     },
-    addHint:
-      'Antippen – die Form liegt sofort auf dem Tisch-Bild. Dort mit dem Finger oder der Maus verschieben, an den Griffen größer ziehen und drehen.',
     otherJob:
       'Auf dem Tisch liegt gerade „{file}“, nicht diese Zeichnung. Das Programm bleibt, wie es ist – erst der Knopf legt die Zeichnung dorthin. Ein ausgerichtetes Programm danach neu ausrichten.',
     otherJobRunning:
@@ -2619,7 +2615,6 @@ export const de = {
       'svg-units':
         'Die Datei nennt keine Größe in mm – gelesen mit 96 Punkten pro Zoll. Bitte ein Maß nachprüfen.',
     },
-    addShape: 'Hinzufügen',
     shapes: {
       rect: 'Rechteck',
       circle: 'Kreis',
@@ -2630,7 +2625,6 @@ export const de = {
       gear: 'Zahnrad',
       spiral: 'Spirale',
     },
-    moreShapes: 'Weitere Grundformen',
     fields: {
       w: 'Breite (mm)',
       h: 'Höhe (mm)',
@@ -2723,16 +2717,12 @@ export const de = {
       frameKeys: 'Umschalt/Strg fügt hinzu.',
       frameHintView: 'Ein Finger auf leerer Fläche schiebt die Ansicht (Einstellungen → Maschine).',
       frameKeysView: 'Umschalt/Strg + Ziehen zeichnet einen Rahmen.',
-      aids: 'Fangen und Abstände',
       snap: 'Fangen',
       snapHint:
         'Beim Ziehen rastet ein Teil an Kanten und Mitten anderer Teile und am Rohteil ein.',
       snapAlt: 'Am Rechner schaltet die Alt-Taste (Option) das Einrasten für einen Zug aus.',
       gaps: 'Abstände zeigen',
       measure: 'Messen',
-      measureShort: 'Messen',
-      measureHint:
-        'Auf den Tisch tippen setzt Punkt A, der nächste Tipp Punkt B, ein dritter beginnt von vorn. Die Punkte rasten an Ecken, Kantenmitten und Kreismitten ein (Alt-Taste: frei) und lassen sich verschieben. Dabei wird nichts ausgewählt und nichts verändert.',
       parts: '{n} Teile',
       partsOf: '{n} Teile, {m} Konturen',
       groupOf: 'Gruppe aus {m} Konturen',
@@ -2833,7 +2823,6 @@ export const de = {
       pointB: 'B',
       live: '{d} mm',
       liveDetail: 'ΔX {dx} · ΔY {dy} · {a}°',
-      title: 'Messung',
       onlyA: 'Punkt A steht. Auf den Tisch tippen setzt Punkt B.',
       distance: 'Abstand',
       dx: 'ΔX',
@@ -2897,7 +2886,7 @@ export const de = {
       nothingToUngroup: 'Die Auswahl enthält keine Gruppe aus mehreren Teilen.',
     },
     pick: 'Kontur {n} zur Auswahl',
-    empty: 'Noch nichts gezeichnet – oben eine Form, einen Text oder eine Datei antippen.',
+    empty: 'Noch nichts gezeichnet – links eine Form, einen Text oder eine Datei antippen.',
     rectLabel: 'Rechteck {w} × {h} mm',
     slotLabel: 'Langloch {l} × {w} mm',
     gridLabel: 'Lochraster {nx} × {ny}, Ø {d} mm',
@@ -2951,7 +2940,7 @@ export const de = {
         none: 'nicht gefräst',
         mixed: 'nur lesbar',
       },
-      empty: 'Noch nichts gezeichnet – oben eine Form antippen.',
+      empty: 'Noch nichts gezeichnet – links eine Form antippen.',
       none: 'Nichts ausgewählt – ein Teil antippen.',
       defaults: 'Standard der Zeichnung: Frästiefe {depth} mm · Gravurtiefe {engrave} mm · {tool}',
       holes:
@@ -3170,7 +3159,6 @@ export const de = {
       problemsOne: '1 Problem',
       problemsMany: '{n} Probleme',
       parts: 'Teile',
-      props: 'Eigenschaften',
     },
     windows: {
       parts: 'Teile',
@@ -4440,6 +4428,16 @@ export const de = {
         'erweitert, zustellung, eintauchen, rampe, drehzahl, aufmaß, schlichten, gleichlauf, gegenlauf, bahnabstand, sichere höhe, stegbreite, steghöhe, advanced, stepdown, stepover, plunge, climb, rpm',
       bothSides:
         'wenden, zweiseitig, rückseite, umdrehen, flip, beidseitig, beide seiten, doppelseitig, passstifte, passlöcher, zweite seite, two sided, vorderseite',
+      camParts:
+        'teile, teileliste, liste der teile, konturen, kontur liste, objekte, elemente, was ist gezeichnet, alle teile ansehen, teile auswählen, reihenfolge der teile, parts, parts list, list of parts, items, objects, contours',
+      camProps:
+        'eigenschaften, eigenschaft, parameter, einstellungen teil, teileigenschaften, werte des teils, optionen, fenster, drei punkte, mehr, details, größe und werkzeug, properties, inspector, attributes, settings of a part, window',
+      camProblems:
+        'probleme, problem, warnungen, warnung, fehler, hinweise zur fertigung, wird nicht gefräst, nicht gefräst, gefräst aber anders, was stimmt nicht, problems, warnings, errors, issues, not cut',
+      camMoreShapes:
+        'weitere formen, weitere grundformen, mehr formen, andere formen, formenmenü, formen auswählen, noch mehr formen, formenauswahl, more shapes, further shapes, other shapes, shape menu, flyout',
+      camLabels:
+        'beschriftungen zeigen, beschriftungen, beschriftung der symbole, symbole mit wort, worte neben symbolen, namen der knöpfe, knopfnamen, text an den symbolen, symbolspalte breiter, labels, show labels, button names, names beside icons',
       camDone:
         'gcode erzeugen, g-code erstellen, generieren, übergeben, fertig, exportieren, speichern als nc, herunterladen, generate, export, postprozessor, werkzeugweg berechnen',
       camUndo:
