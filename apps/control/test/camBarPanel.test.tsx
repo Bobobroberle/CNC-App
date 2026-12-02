@@ -6,7 +6,7 @@ import { START } from '../src/lib/camStart';
 import { useUi } from '../src/store/ui';
 import { useWorkshop } from '../src/store/workshop';
 import { cleanupCam, renderCam, resetCam } from './camHarness';
-import { cam, items, program } from './camToolsFixtures';
+import { cam, items, program, scene } from './camToolsFixtures';
 import { NO_ROW_CONTROLS, rowControls } from './rowControls';
 
 const bar = () => screen.getByTestId('cam-bar');
@@ -277,6 +277,35 @@ describe('the bar for the parts that are selected', () => {
     fireEvent.click(reset());
     expect(items()[2]!.depth).toBeUndefined();
     expect(depth().disabled).toBe(true);
+  });
+
+  it('names the way out in words where the engraving and the cuts are ONE group (an imported file with an open line): the tag and the reason say "Gruppierung aufheben" – no new control', () => {
+    act(() => {
+      // (a drawing of its own: the file is the only thing in it)
+      scene();
+      cam().add([rectangle(0, 0, 40, 30), circle(10, 10, 3)]);
+      cam().setItem(items()[1]!.id, { kind: 'on' });
+    });
+    renderCam();
+    act(() => cam().select(items()[0]!.group));
+    expect(new Set(items().map((i) => i.group)).size).toBe(1);
+    expect(depth().disabled).toBe(true);
+    // the short tag beside the field (it is not "nur lesbar" alone – that word gives no way out)
+    expect(bar().querySelector('.cam-bar-tag')!.textContent).toBe('Gruppe aufheben');
+    // the reason of the closed field, shown on a tap, names the window, the tab and the button
+    const reason = depth().closest('[data-reason]')!.getAttribute('data-reason')!;
+    expect(reason).toContain('Gruppierung aufheben');
+    expect(reason).toContain('Eigenschaften');
+    expect(reason).toContain('Teil');
+    // …and the bar holds no button for it: the way is in the properties window
+    expect(within(bar()).queryByRole('button', { name: /Gruppierung/ })).toBeNull();
+    // ungrouped, the same parts are single contours: the plain "nur lesbar" and the plain reason
+    act(() => cam().ungroup());
+    act(() => cam().select([items()[0]!.group, items()[1]!.group]));
+    expect(bar().querySelector('.cam-bar-tag')!.textContent).toBe('nur lesbar');
+    expect(depth().closest('[data-reason]')!.getAttribute('data-reason')).not.toContain(
+      'Gruppierung aufheben',
+    );
   });
 
   it('counts what it edits in the words of its caption, for a part, several parts, a file’s contours and a group', () => {

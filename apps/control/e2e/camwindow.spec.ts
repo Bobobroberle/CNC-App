@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { camDom, closeDrawers, drawShape, openApp, openCam, openProperties } from './helpers';
+import {
+  camDom,
+  closeDrawers,
+  drawShape,
+  openApp,
+  openCam,
+  openProperties,
+  TARGET_MIN,
+} from './helpers';
 
 /**
  * The two guarantees of the properties window that Layout M moved and no spec kept (the review of Stage 3.2 measured both by
@@ -174,5 +182,78 @@ test('a button of the properties window stays under the finger when the fields a
   const grew = moves.slice(0, 2).map((m) => m.grew);
   expect(Math.max(...grew), JSON.stringify(moves)).toBeGreaterThan(20);
   expect(Math.min(...grew), JSON.stringify(moves)).toBeLessThan(-20);
+  await closeDrawers(page);
+});
+
+/**
+ * "Beschriftungen zeigen" (`useUi.labels`) puts the word beside the symbol. The grids of the properties window used to become
+ * chips of their own widths that wrapped – "Spiegeln ↕" alone on a row, 89 to 206 px wide – and the turn buttons said their icon AND
+ * an arrow glyph ("↺ 90°"). Now every grid is a fixed one of two equal columns (symbol left, word right, a long word cut with an
+ * ellipsis – the button's title has the whole name), 44 px high and 8 px from the next, and no word carries an arrow glyph.
+ */
+test('with the labels on, the symbol grids of the properties window are fixed grids of equal cells – no orphan, no arrow glyph beside a symbol', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('lowrider-control.camLabels', 'true'));
+  await openApp(page);
+  await openCam(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
+  await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '20', 'Höhe (mm)': '20' });
+  const win = await openProperties(page, 'part');
+  await win.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
+  const grids = await win.locator('.symbol-grid').evaluateAll((els) =>
+    els
+      .filter((el) => !el.closest('[hidden]'))
+      .map((el) => ({
+        name: el.getAttribute('aria-label'),
+        buttons: [...el.children].map((b) => {
+          const r = b.getBoundingClientRect();
+          const word = b.querySelector('.prop-word') as HTMLElement | null;
+          return {
+            x: r.x,
+            y: r.y,
+            w: r.width,
+            h: r.height,
+            word: word?.textContent ?? null,
+            clipped: word ? word.scrollWidth > word.clientWidth : false,
+            title: b.getAttribute('title'),
+            icon: b.querySelector('svg') !== null,
+          };
+        }),
+      })),
+  );
+  // the four grids: edit (6), turn and mirror (4), align (6), distribute (4)
+  expect(grids.map((g) => [g.name, g.buttons.length])).toEqual([
+    ['Teil bearbeiten', 6],
+    ['Drehen und spiegeln', 4],
+    ['Ausrichten', 6],
+    ['Verteilen', 4],
+  ]);
+  for (const g of grids) {
+    const where = `${g.name}: ${JSON.stringify(g.buttons.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.w)]))}`;
+    const widths = g.buttons.map((b) => b.w);
+    expect(Math.max(...widths) - Math.min(...widths), `${where}: equal cells`).toBeLessThan(0.5);
+    // two columns, rows of two – an even number of buttons, so no orphan row
+    const columns = [...new Set(g.buttons.map((b) => Math.round(b.x)))];
+    expect(columns, `${where}: two columns`).toHaveLength(2);
+    const rows = [...new Set(g.buttons.map((b) => Math.round(b.y)))];
+    expect(rows.length, `${where}: rows of two`).toBe(g.buttons.length / 2);
+    for (const b of g.buttons) {
+      expect(b.h, `${where}: a target high`).toBeGreaterThanOrEqual(TARGET_MIN);
+      expect(b.icon, `${where}: the symbol is there beside the word`).toBe(true);
+      expect(b.word, where).not.toBeNull();
+      // no second notation beside the symbol
+      expect(b.word, `${where}: no arrow glyph`).not.toMatch(/[↔↕↺↻]/);
+      // a word that does not fit is cut, and the whole name is in the title
+      if (b.clipped)
+        expect(b.title ?? '', `${where}: ${b.word} cut, whole in the title`).not.toBe('');
+    }
+    // 8 px between cells, across and down
+    const [a, b2] = g.buttons;
+    expect(b2!.x - (a!.x + a!.w), `${where}: 8 px across`).toBeGreaterThanOrEqual(7.5);
+    const down = g.buttons.find((b) => Math.round(b.y) !== Math.round(a!.y));
+    if (down) expect(down.y - (a!.y + a!.h), `${where}: 8 px down`).toBeGreaterThanOrEqual(7.5);
+  }
   await closeDrawers(page);
 });

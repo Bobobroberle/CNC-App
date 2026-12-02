@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { circle, rectangle } from '@lowrider/cam';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CamHint } from '../src/components/cam/CamHint';
@@ -217,5 +218,48 @@ describe('the hint line, with something to say', () => {
     const show = screen.getByTestId('cam-show-drawing');
     expect(show.hasAttribute('disabled')).toBe(true);
     expect(show.getAttribute('data-reason')).toBe(t('cam.tools.noProgram'));
+  });
+});
+
+describe('the hint line, with something in the way', () => {
+  it('says how many parts are not cut and where to look – in the singular for one – and falls back when it is fixed', () => {
+    cam().addSketch({ type: 'rect', w: 40, h: 30, r: 0 });
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    // a 2 × 2 hole is too small for the 6 mm cutter: the program leaves it out, and the strip's badge says "1"
+    act(() => {
+      cam().addSketch({ type: 'rect', w: 2, h: 2, r: 0 });
+      cam().setItem(cam().project!.items[1]!.id, { kind: 'inside' });
+    });
+    expect(cam().problems).toEqual([{ row: 1, code: 'tool-too-large' }]);
+    expect(line().getAttribute('data-kind')).toBe('attention');
+    expect(line().textContent).toBe(t('camChrome.hint.notCutOne'));
+    // …in front of the standing sentence, behind the function used last
+    act(() => useCamHint.getState().note('camChrome.hint.added', { name: 'Rechteck' }));
+    expect(line().getAttribute('data-kind')).toBe('used');
+    // the function used last gone, the sentence about what is wrong is there again – until it is fixed
+    act(() => useCamHint.getState().clear());
+    expect(line().getAttribute('data-kind')).toBe('attention');
+    act(() => cam().setItem(cam().project!.items[1]!.id, { kind: 'outside' }));
+    expect(cam().problems).toEqual([]);
+    expect(line().getAttribute('data-kind')).toBe('frame');
+  });
+
+  it('says the way out of a group of engraving and cutting while it is selected – ungroup it in the properties window', () => {
+    // one group (a file's contours), one of them engraved: the bar's depth is read-only
+    act(() => {
+      cam().add([rectangle(0, 0, 40, 30), circle(10, 10, 3)]);
+      cam().setItem(cam().project!.items[1]!.id, { kind: 'on' });
+      cam().select(null);
+    });
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    act(() => cam().select(cam().project!.items[0]!.group));
+    expect(line().getAttribute('data-kind')).toBe('attention');
+    expect(line().textContent).toBe(t('camChrome.hint.groupMixed'));
+    expect(line().textContent).toContain('Gruppierung aufheben');
+    // ungrouped: the sentence is gone with the lock
+    act(() => cam().ungroup());
+    expect(line().getAttribute('data-kind')).not.toBe('attention');
   });
 });

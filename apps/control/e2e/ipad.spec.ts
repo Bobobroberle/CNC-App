@@ -3145,10 +3145,7 @@ test('a closed button or field says why on a finger: a hint, whole in the window
   await expect(undo).toBeDisabled();
   await expect(reasonHint(page)).toHaveCount(0);
   await touchOn(undo);
-  await expectReadableHint(
-    page,
-    'Dafür fehlt noch eine Voraussetzung – sie steht in dieser Karte.',
-  );
+  await expectReadableHint(page, 'Es gibt noch nichts rückgängig zu machen.');
   // a part with no depth of its own: the reset of the bar is closed, and says where the number comes from
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });

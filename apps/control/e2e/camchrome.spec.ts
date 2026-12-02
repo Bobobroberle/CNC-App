@@ -889,6 +889,92 @@ test('a long press by finger names the button and adds nothing; a tap adds; a se
   await expect(dom.bar).toHaveAttribute('data-count', '1');
 });
 
+test('a long press names the top bar’s "…", the view’s "Einpassen", a strip button and a window’s close button – and triggers nothing (mouse)', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'ipad', 'a mouse');
+  const dom = await chrome(page);
+  const status = await box(page.locator('.statusbar'));
+  const name = page.getByTestId('name-hint');
+  /** Holds the mouse on a control for 700 ms: the name shows beside it, whole and below the status bar; the lift does nothing */
+  async function held(control: Locator, text: string | RegExp) {
+    const b = await box(control);
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    await expect(name, 'not before the time').toHaveCount(0);
+    await page.waitForTimeout(400);
+    await expect(name).toHaveText(text);
+    const n = await box(name);
+    expect(n.y, 'below the status bar').toBeGreaterThanOrEqual(status.y + status.height - 0.5);
+    expect(n.x).toBeGreaterThanOrEqual(0);
+    expect(right(n)).toBeLessThanOrEqual(page.viewportSize()!.width + 0.5);
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+  }
+  // "…": the window did not open
+  await held(page.getByTestId('cam-top-props'), 'Eigenschaften öffnen');
+  await expect(dom.propsDrawer).toBeHidden();
+  // "Einpassen": the view did not move (zoomed in first, so that a fit would change the scale – it does after a plain click)
+  await page.getByTestId('view-zoom-in').click();
+  const zoomed = (await restingTable(page)).scale;
+  await held(page.getByTestId('view-fit'), 'Einpassen');
+  expect((await restingTable(page)).scale, 'a long press fitted nothing').toBeCloseTo(zoomed, 3);
+  // a strip button: no window opened
+  await held(page.getByTestId('cam-parts-toggle'), 'Teile');
+  await expect(dom.partsDrawer).toBeHidden();
+  // the bar's copy: nothing was copied
+  const bar = await box(dom.bar);
+  expect(bar.height).toBeGreaterThan(0);
+  await held(page.getByTestId('cam-bar-delete'), 'Auswahl löschen');
+  await expect(dom.bar).toHaveAttribute('data-count', '1');
+  // a window's close button: the window stays open; a click closes it
+  await openParts(page);
+  await held(page.getByTestId('cam-parts-drawer-close'), 'Teile schließen');
+  await expect(dom.partsDrawer).toBeVisible();
+  await page.getByTestId('cam-parts-drawer-close').click();
+  await expect(dom.partsDrawer).toBeHidden();
+  // and a plain click still does what the button does
+  await page.getByTestId('cam-top-props').click();
+  await expect(dom.propsDrawer).toBeVisible();
+  await page.getByTestId('cam-top-props').click();
+  await page.getByTestId('view-fit').click();
+  await expect
+    .poll(async () => Math.abs((await restingTable(page)).scale - zoomed) > 0.01)
+    .toBe(true);
+});
+
+test('a long press by finger names a button of the top bar and one of the strip and does nothing; a tap still opens the window', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'tablet', 'real touches through the protocol: the touch project');
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const dom = await chrome(page);
+  const cdp = await page.context().newCDPSession(page);
+  const at = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  const name = page.getByTestId('name-hint');
+  for (const [id, text, window] of [
+    ['cam-top-props', 'Eigenschaften öffnen', dom.propsDrawer],
+    ['cam-parts-toggle', 'Teile', dom.partsDrawer],
+  ] as const) {
+    const b = await box(page.getByTestId(id));
+    await touch(cdp, 'touchStart', [{ ...at(b), id: 1 }]);
+    await page.waitForTimeout(700);
+    await expect(name).toHaveText(text);
+    await touch(cdp, 'touchEnd', []);
+    await page.waitForTimeout(250);
+    await expect(window, `${id}: the long press opened nothing`).toBeHidden();
+    await expect(name).toHaveCount(0, { timeout: 4000 });
+    // a plain tap opens it, and a tap again closes it
+    await touch(cdp, 'touchStart', [{ ...at(b), id: 2 }]);
+    await touch(cdp, 'touchEnd', []);
+    await expect(window).toBeVisible();
+    await touch(cdp, 'touchStart', [{ ...at(b), id: 3 }]);
+    await touch(cdp, 'touchEnd', []);
+    await expect(window).toBeHidden();
+  }
+});
+
 /* ---------- the windows ---------- */
 
 test('one window at a time: the strip’s buttons and the bar’s "…" open and close them, say so as their state – and the strip has no door to the properties', async ({

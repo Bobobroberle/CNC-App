@@ -2,7 +2,7 @@ import type { Matrix } from '@lowrider/cam';
 import { memo } from 'react';
 import { t } from '../../i18n';
 import { rowSummary } from '../../lib/camBar';
-import { colorOf, effective } from '../../lib/camGroups';
+import { colorOf } from '../../lib/camGroups';
 import { isSelected } from '../../lib/camItems';
 import { wishedPlace } from '../../lib/camOrder';
 import { useCam, type CamItem } from '../../store/cam';

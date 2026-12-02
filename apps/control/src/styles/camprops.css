@@ -257,10 +257,6 @@
 .prop-buttons > [data-slot='button'] {
   flex: 1 1 auto;
 }
-/* A button that is a row of its own, as wide as the value column and the name together */
-.prop-wide {
-  width: 100%;
-}
 
 /* The fold of a colour's "Mehr Optionen" (the `Depth` component has no body class of its own) */
 .cam-color-card [data-slot='collapsible-panel'] > div {

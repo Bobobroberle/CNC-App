@@ -368,17 +368,14 @@ test('a closed button says why on a tap, wherever it stands: the reset of the ba
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   const cam = camRoot(page);
-  // nothing drawn: "Rückgängig" is closed with the general reason and is no wrapped button – the browser's hit test skips a
+  // nothing drawn: "Rückgängig" is closed with a reason of its own (the CAM has no card for the general one) and is no wrapped button – the browser's hit test skips a
   // disabled button (`pointer-events: none`), so the layer has to find it by its box
   const undo = cam.getByRole('button', { name: 'Rückgängig' });
   await expect(undo).toBeDisabled();
   await page.mouse.move(2, 2);
   await expect(reasonHint(page)).toHaveCount(0);
   await undo.click({ force: true });
-  await expectReadableHint(
-    page,
-    'Dafür fehlt noch eine Voraussetzung – sie steht in dieser Karte.',
-  );
+  await expectReadableHint(page, 'Es gibt noch nichts rückgängig zu machen.');
   // a part with no depth of its own: the reset is closed and says where the number comes from
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await closeDrawers(page);

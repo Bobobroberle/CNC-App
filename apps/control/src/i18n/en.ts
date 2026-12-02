@@ -2767,15 +2767,15 @@ export const en: DictionaryShape = {
         'Select at least three parts or groups to distribute them – a group counts as one.',
       spread: {
         h: {
-          gaps: 'Gaps horizontal',
+          gaps: 'Gaps in X',
           gapsLabel: 'Distribute horizontally: equal gaps',
-          centres: 'Centres horizontal',
+          centres: 'Centres in X',
           centresLabel: 'Distribute horizontally: equal centres',
         },
         v: {
-          gaps: 'Gaps vertical',
+          gaps: 'Gaps in Y',
           gapsLabel: 'Distribute vertically: equal gaps',
-          centres: 'Centres vertical',
+          centres: 'Centres in Y',
           centresLabel: 'Distribute vertically: equal centres',
         },
       },
@@ -3009,7 +3009,8 @@ export const en: DictionaryShape = {
     partToolTitle: 'Tool of a part',
     tools: {
       likeDrawing: 'As the drawing ({tool})',
-      noProgram: 'No program can be made like this – see the notes under “Look and hand over”.',
+      noProgram:
+        'No program can be made like this – see the notes under “Problems” (strip under the picture).',
       gone: 'Not in the list: {id}',
       kindOnly: 'engraving and drilling only',
       several: '{count} tools in one program: {list}.',

@@ -1,6 +1,6 @@
 import { tidySketch, type Radii, type Sketch } from '@lowrider/cam';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { t, type MessageKey } from '../i18n';
+import { t } from '../i18n';
 import { EDGES, unitsOf, type Axis, type Edge, type Spread } from '../lib/camArrange';
 import { frameAngle, frameSize, selectionFrame } from '../lib/camEdit';
 import { isSelected, itemsBounds, partsOf, type CamItem } from '../lib/camItems';

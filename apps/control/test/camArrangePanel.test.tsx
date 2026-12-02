@@ -11,14 +11,7 @@ import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
-import {
-  closeWindows,
-  inWindow,
-  renderCam,
-  resetChrome,
-  showDrawer,
-  stubObservers,
-} from './camHarness';
+import { closeWindows, inWindow, renderCam, resetChrome, stubObservers } from './camHarness';
 import { openAlignNotes } from './alignNotes';
 
 /**

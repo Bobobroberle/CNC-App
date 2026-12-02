@@ -292,7 +292,7 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
             {tagOf(depth)}
           </span>
         </span>
-        {/* the one letter that stands for the word where the bar is narrow (the word is the field's name, whole) */}
+        {/* the short word ("Tiefe") that stands for the long one where the bar is narrow – a word, never one letter (the field's name is whole) */}
         <span className="cam-bar-dshort" aria-hidden="true" title={caption}>
           {t('camChrome.bar.depthShort')}
         </span>

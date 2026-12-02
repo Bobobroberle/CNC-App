@@ -2813,15 +2813,15 @@ export const de = {
         'Zum Verteilen mindestens drei Teile oder Gruppen auswählen – eine Gruppe zählt als eines.',
       spread: {
         h: {
-          gaps: 'Abstände waagerecht',
+          gaps: 'Abstände in X',
           gapsLabel: 'Waagerecht verteilen: gleiche Abstände',
-          centres: 'Mitten waagerecht',
+          centres: 'Mitten in X',
           centresLabel: 'Waagerecht verteilen: gleiche Mitten',
         },
         v: {
-          gaps: 'Abstände senkrecht',
+          gaps: 'Abstände in Y',
           gapsLabel: 'Senkrecht verteilen: gleiche Abstände',
-          centres: 'Mitten senkrecht',
+          centres: 'Mitten in Y',
           centresLabel: 'Senkrecht verteilen: gleiche Mitten',
         },
       },
@@ -3062,7 +3062,7 @@ export const de = {
     tools: {
       likeDrawing: 'Wie die Zeichnung ({tool})',
       noProgram:
-        'So lässt sich kein Programm machen – siehe die Hinweise unter „Ansehen und übergeben“.',
+        'So lässt sich kein Programm machen – siehe die Hinweise unter „Probleme“ (Leiste unter dem Bild).',
       gone: 'Fehlt in der Liste: {id}',
       kindOnly: 'nur Gravur und Bohren',
       several: '{count} Werkzeuge in einem Programm: {list}.',
