@@ -18,7 +18,7 @@
 > mit ihren Wegen zum Namen, 44 px nur im CAM. Lehnt er eine davon ab, ist sie hier und dort zuerst zu ändern.
 >
 > **Stufe 3.3 des CAM-Umbaus (eine Karte „Auswahl“ für jede Auswahl aus mehreren Teilen, das Raster als eine starre Gruppe, eine Zeile je Gruppe in der Teile-Liste, die Reihenfolge der Schnitte als Block) ist gebaut:** §4, §5, §7, §8 und §11 sagen, was sich dadurch ändert.
-> **Stufe 3.3: GATE-PENDING** (`pnpm check` und der ganze e2e-Lauf auf dem endgültigen Baum stehen aus; die Zahlen trägt der Lauf nach). **Die starre Gruppe für ein Raster hat der Betreiber am 2.12.2026 entschieden** („Ja, Raster starre Gruppe. Leg los“); alles andere an dieser Stufe sind
+> **Stufe 3.3:** `pnpm check` grün (Unit-Suite von `control` 238 Dateien / 3337 Tests); der ganze e2e-Lauf auf dem endgültigen Baum 971 Fälle, 963 bestanden, 0 fehlgeschlagen, 8 durch ihre Projektbedingung übersprungen, 1,2 h (tablet 459 / 0 / 2, desktop 455 / 0 / 6, `ipad` 49 / 0 / 0) – Einzelheiten und Grenzen: `CLAUDE.md`, „Commands“. **Die starre Gruppe für ein Raster hat der Betreiber am 2.12.2026 entschieden** („Ja, Raster starre Gruppe. Leg los“); alles andere an dieser Stufe sind
 > **Annahmen des Baus, nicht von ihm bestätigt** (`docs/cam-umbau-entscheidungen.md`, „Stufe 3.3 – gebaut“) – lehnt er eine ab, ist sie hier und dort zuerst zu ändern.
 
 ---
