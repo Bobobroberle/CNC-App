@@ -714,18 +714,25 @@ test('the zero by fingertip: tap, place it under the loupe with the finger, hold
   await touch.tap(left.x, left.y);
   expect((await shift()).x).toBeCloseTo(tapped.x + 3.9, 1);
 
-  // A tap on the button sets nothing; holding it does, and the tool goes on to the edge.
-  const button = await centre(panel.getByRole('button', { name: /Nullpunkt X\/Y setzen/ }));
+  // The tool only places the target (Stage 4): no hold in its panel – a finger's tap on the hand-over leads to the
+  // card, which is the one writer; a tap on ITS button sets nothing, holding it does, and the tool goes on to the edge.
+  await expect(panel.locator('button.hold')).toHaveCount(0);
   const tile = page.getByTestId('position-tile');
   const before = await tile.textContent();
+  const handOver = await centre(panel.getByTestId('zero-to-flow'));
+  await touch.tap(handOver.x, handOver.y);
+  const flow = page.getByTestId('zero-flow');
+  await expect(flow.getByTestId('zero-preview')).toHaveAttribute('data-reference', 'target');
+  const button = await centre(page.getByRole('button', { name: /^Nullpunkt aufs Ziel setzen/ }));
   await touch.tap(button.x, button.y);
   await page.waitForTimeout(300);
-  await expect(page.getByTestId('zero-done')).toHaveCount(0);
+  await expect(page.getByTestId('zero-set-done')).toHaveCount(0);
   expect(await tile.textContent()).toBe(before);
   await touch.start({ id: 1, x: button.x, y: button.y });
-  await expect(page.getByTestId('zero-done')).toContainText('Nullpunkt gesetzt');
+  await expect(page.getByTestId('zero-set-done')).toContainText('Nullpunkt X/Y gesetzt');
   await touch.end();
   await expect.poll(() => tile.textContent()).not.toBe(before);
+  await stageMode(page, 'Tisch').click();
   await expect(panel.getByRole('button', { name: /Kante/ })).toHaveAttribute(
     'aria-pressed',
     'true',

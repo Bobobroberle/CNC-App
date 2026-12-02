@@ -329,7 +329,7 @@ export function buildReport(input: ReportInput): string {
           : 'keiner',
     ),
   );
-  if (machine.wpos) out.push(pair('Position (Werkstück)', place(machine.wpos)));
+  if (machine.wpos) out.push(pair('Position (Nullpunkt)', place(machine.wpos)));
   if (machine.wco) out.push(pair('Nullpunkt-Versatz', place(machine.wco)));
   out.push(
     pair('Vorschub / Spindel', `${machine.feed ?? '–'} mm/min / ${machine.spindle ?? '–'} U/min`),

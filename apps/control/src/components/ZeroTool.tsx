@@ -7,7 +7,7 @@ import { formatNumber, formatSigned } from '../lib/format';
 import { useJob } from '../store/job';
 import { useMachine } from '../store/machine';
 import { useStageTools, type StagePoint, type ZeroStep } from '../store/tools';
-import { HoldButton } from './HoldButton';
+import { useUi } from '../store/ui';
 import { Loupe, NudgePad } from './Loupe';
 import { ClearButton } from './toolParts';
 import { Alert } from '../ui/alert';
@@ -36,19 +36,49 @@ export function alignJobTo(angle: number): boolean {
   return true;
 }
 
-/** What the tool just did, said once in its panel */
-type Done = { kind: 'zero' } | { kind: 'aligned' | 'kept'; angle: number } | null;
+/** What the tool just did, said once in its panel (turning the job is the tool's; setting the zero is the card's) */
+type Done = { kind: 'aligned' | 'kept'; angle: number } | null;
 
 function DoneLine({ done }: { done: Done }) {
   if (!done) return null;
   return (
     <Alert variant="success" data-testid="zero-done">
-      {done.kind === 'zero'
-        ? t('stageTools.zeroDone')
-        : t(done.kind === 'aligned' ? 'camera.aligned' : 'camera.angleKept', {
-            angle: formatNumber(done.angle, 2),
-          })}
+      {t(done.kind === 'aligned' ? 'camera.aligned' : 'camera.angleKept', {
+        angle: formatNumber(done.angle, 2),
+      })}
     </Alert>
+  );
+}
+
+/**
+ * The tool places the target; it does not write it. The ONE place that writes the zero is the card
+ * "Nullpunkt setzen" (Einrichten → Nullpunkt, `SetZeroCard`), where the target is offered as "Ziel im Bild".
+ * Where that card is on the screen the line says so; anywhere else a button leads there – it navigates and
+ * writes nothing, and the target stays where it is (the tools' store is global).
+ */
+function HandOver() {
+  const inCard = useUi(
+    (s) => s.place === 'setup' && s.views.setup === 'zero' && !s.jogOpen && !s.panelHidden,
+  );
+  if (inCard) {
+    return (
+      <p className="text-muted-foreground text-sm" data-testid="zero-in-card">
+        {t('stageTools.zeroInCard')}
+      </p>
+    );
+  }
+  return (
+    <Button
+      variant="outline"
+      data-testid="zero-to-flow"
+      onClick={() => {
+        // The target is what the operator came with: the card offers it first (a choice, no write)
+        useStageTools.getState().setZeroReference('target');
+        useUi.getState().go('setup', 'zero');
+      }}
+    >
+      {t('stageTools.zeroToFlow')}
+    </Button>
   );
 }
 
@@ -62,45 +92,26 @@ function SnapLine({ point }: { point: StagePoint }) {
   );
 }
 
-/** Step 1: the work zero on a tapped corner, placed finely under the loupe. */
-function CornerStep({
-  points,
-  onDone,
-}: {
-  points: readonly StagePoint[];
-  onDone: (done: Done) => void;
-}) {
-  const idle = useMachine((s) => s.connection === 'connected' && s.status?.state === 'Idle');
+/** Step 1: the zero's target on a tapped corner, placed finely under the loupe – written by the card. */
+function CornerStep({ points }: { points: readonly StagePoint[] }) {
   const wcoX = useMachine((s) => s.status?.wco[0] ?? 0);
   const wcoY = useMachine((s) => s.status?.wco[1] ?? 0);
   const point = points[points.length - 1];
   if (!point)
     return <p className="text-muted-foreground text-sm tool-hint">{t('stageTools.hints.zero')}</p>;
   const move = (to: Point) => useStageTools.getState().movePoint(points.length - 1, to);
-  const set = () =>
-    void useMachine
-      .getState()
-      .setZeroAt({ x: point.x, y: point.y })
-      .then((ok) => {
-        if (!ok) return;
-        // On to the edge: a board rarely lies square to the machine.
-        useStageTools.getState().setZeroStep('edge');
-        onDone({ kind: 'zero' });
-      });
   return (
     <>
       <div className="tool-fine">
         <Loupe point={point} onMove={move} />
         <div className="tool-side">
           <NudgePad point={point} onMove={move} corner={<ClearButton />} />
-          <HoldButton variant="accent" disabled={!idle} onConfirm={set}>
-            {t('stageTools.setZero')}
-          </HoldButton>
+          <HandOver />
         </div>
       </div>
       <div className="tool-facts">
         <SnapLine point={point} />
-        {/* What setting the zero changes: how far it moves, from where to where. */}
+        {/* What setting the zero on this point would change: how far it moves, from where to where. */}
         <p className="tabular-nums" data-testid="zero-shift">
           {t('stageTools.zeroShift', {
             dx: formatSigned(point.x - wcoX, 1, true),
@@ -178,9 +189,9 @@ function EdgeStep({
 }
 
 /**
- * The work zero by fingertip, in the order it is done at the machine: tap
- * the corner of the workpiece, place it under the loupe, hold to set – then,
- * if the board lies askew, two taps along an edge turn the job to it.
+ * The zero by fingertip, in the order it is done at the machine: tap the corner of the workpiece, place
+ * it under the loupe, set it in the card "Nullpunkt setzen" (a hold, the one writer) – then, if the board
+ * lies askew, two taps along an edge turn the job to it.
  */
 export function ZeroPanel({ points }: { points: readonly StagePoint[] }) {
   const step = useStageTools((s) => s.zeroStep);
@@ -214,7 +225,7 @@ export function ZeroPanel({ points }: { points: readonly StagePoint[] }) {
       {points.length === 0 && done ? (
         <DoneLine done={done} />
       ) : step === 'corner' ? (
-        <CornerStep points={points} onDone={setDone} />
+        <CornerStep points={points} />
       ) : (
         <EdgeStep points={points} onDone={setDone} />
       )}

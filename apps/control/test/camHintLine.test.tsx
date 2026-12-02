@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CamHint } from '../src/components/cam/CamHint';
 import { t } from '../src/i18n';
+import { applyLanguage } from '../src/i18n/language';
 import { IMPORT_NOTICE_MS, USED_MS } from '../src/lib/camHint';
 import { useCam } from '../src/store/cam';
 import { useCamHint } from '../src/store/camHint';
@@ -342,5 +343,150 @@ describe('the hint line, with something in the way', () => {
     // ungrouped: the sentence is gone with the lock
     act(() => cam().ungroup());
     expect(line().getAttribute('data-kind')).not.toBe('attention');
+  });
+});
+
+describe('the hint line, where the parts lie from the zero – "Bezugspunkt der Zeichnung" (Stage 4)', () => {
+  /** Two plates added one by one: group 1 at X 10…50 · Y 5…35, group 2 at X 60…90 · Y 20…30 (the rectangles' own numbers: the placement is the identity) */
+  const plates = () => {
+    act(() => {
+      cam().add([rectangle(10, 5, 40, 30)]);
+      cam().add([rectangle(60, 20, 30, 10)]);
+      cam().select(null);
+    });
+    return cam().project!.items;
+  };
+  const aids = (origin: boolean) =>
+    act(() => useUi.setState({ aids: { snap: true, gaps: true, origin } }));
+  beforeEach(() => aids(false));
+  afterEach(() => aids(false));
+
+  it('says nothing about it while the switch is off – the default: the standing sentence stays what it was', () => {
+    plates();
+    render(<CamHint />);
+    expect(useUi.getState().aids.origin).toBe(false);
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    expect(line().textContent).not.toContain('Nullpunkt');
+  });
+
+  it('says where all parts lie where nothing is selected – and where the selection lies once parts are selected', () => {
+    const [a, b] = plates();
+    aids(true);
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    expect(line().textContent).toBe('Alle Teile ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
+    expect(line().textContent).toBe(
+      t('camChrome.hint.originAll', { x0: '10', x1: '90', y0: '5', y1: '35' }),
+    );
+    // the whole sentence is the tooltip; the line is not read out
+    expect(line().getAttribute('title')).toBe(line().textContent);
+    expect(line().getAttribute('aria-live')).toBe('off');
+    act(() => cam().select(b!.group));
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X 60 … 90 · Y 20 … 30 mm');
+    act(() => cam().select(a!.group));
+    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X 10 … 50 · Y 5 … 35 mm');
+    act(() => cam().select([a!.group, b!.group]));
+    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
+    act(() => cam().select(null));
+    expect(line().textContent).toBe('Alle Teile ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
+  });
+
+  it('follows the switch – on and off again – and the drawing: a part moved left of the zero reads with a real minus – and none of it is a step of the drawing', () => {
+    const [, b] = plates();
+    render(<CamHint />);
+    const steps = cam().past.length;
+    aids(true);
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    // plate 2 moved 70 mm to the left: X −10…20 · Y unchanged
+    act(() => {
+      cam().select(b!.group);
+      cam().arrangeBy(new Map([[b!.group, { dx: -70, dy: 0 }]]));
+    });
+    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X −10 … 20 · Y 20 … 30 mm');
+    expect(line().textContent).toContain('−10');
+    aids(false);
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    // only the move is a step
+    expect(cam().past.length).toBe(steps + 1);
+  });
+
+  it('is behind the function used last – the switch says "an", and the readout follows when that has faded', () => {
+    vi.useFakeTimers();
+    plates();
+    aids(true);
+    render(<CamHint />);
+    act(() => useCamHint.getState().note('camChrome.hint.originOn'));
+    expect(line().getAttribute('data-kind')).toBe('used');
+    expect(line().textContent).toBe(t('camChrome.hint.originOn'));
+    act(() => void vi.advanceTimersByTime(USED_MS + 10));
+    expect(line().getAttribute('data-kind')).toBe('origin');
+  });
+
+  it("is behind the table's sentence, a measurement, the hand and what stands in the way – a switch that is on can say nothing for a while", () => {
+    plates();
+    aids(true);
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    act(() => cam().setMeasure(true));
+    expect(line().getAttribute('data-kind')).toBe('measure');
+    act(() => cam().setMeasure(false));
+    act(() => cam().setHand(true));
+    expect(line().getAttribute('data-kind')).toBe('mode');
+    act(() => cam().setHand(false));
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    // a program of another job lies on the table: its sentence and its button first
+    act(
+      () => void useJob.getState().load('anderes.nc', 'G21 G90\nG0 X1 Y1\nG1 Z-1 F300\nG1 X20\n'),
+    );
+    expect(line().getAttribute('data-kind')).toBe('table');
+    act(() => cam().remake({ take: true }));
+    expect(line().getAttribute('data-kind')).toBe('origin');
+  });
+
+  it("takes the place of the sentence of a selected group while it is on – and the group's sentence is back when it is off", () => {
+    act(() => {
+      cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+      cam().select(cam().project!.items[0]!.group);
+    });
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('group');
+    aids(true);
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    expect(line().textContent).toMatch(/^Auswahl ab Nullpunkt: X 0 … /);
+    aids(false);
+    expect(line().getAttribute('data-kind')).toBe('group');
+  });
+
+  it('has nothing to say with nothing drawn and where every part is hidden – the sentence it always said', () => {
+    aids(true);
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('empty');
+    const [a, b] = plates();
+    expect(line().getAttribute('data-kind')).toBe('origin');
+    act(() => {
+      cam().setHidden(a!.id, true);
+      cam().setHidden(b!.id, true);
+    });
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    // one shown again: the box of that one
+    act(() => cam().setHidden(b!.id, false));
+    expect(line().textContent).toBe('Alle Teile ab Nullpunkt: X 60 … 90 · Y 20 … 30 mm');
+  });
+
+  it('is told in English with the words of the language: "Selection from zero" and "All parts from zero"', () => {
+    plates();
+    aids(true);
+    // (the whole screen starts anew when the language changes: the line is rendered after the switch)
+    applyLanguage('en');
+    try {
+      render(<CamHint />);
+      expect(line().textContent).toBe('All parts from zero: X 10 … 90 · Y 5 … 35 mm');
+      act(() => cam().select(cam().project!.items[1]!.group));
+      expect(line().textContent).toBe('Selection from zero: X 60 … 90 · Y 20 … 30 mm');
+    } finally {
+      cleanup();
+      applyLanguage('de');
+    }
   });
 });

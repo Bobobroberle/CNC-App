@@ -177,6 +177,47 @@ describe.each([
   });
 });
 
+describe.each([
+  ['dark', dark],
+  ['light', light],
+])('the letters of the zero mark on the table, %s theme', (_name, theme) => {
+  const AXES = ['x', 'y', 'z'] as const;
+  const on = (fg: string, bg: string) => contrast(theme[fg]!, theme[bg]!);
+
+  it('are plain colours the canvas can read – and exactly the colours of the axes in the DRO and on the jog keys', () => {
+    for (const axis of AXES) {
+      expect(theme[`--stage-axis-${axis}`], axis).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(theme[`--stage-axis-${axis}`], axis).toBe(theme[`--axis-${axis}`]);
+    }
+    expect(new Set(AXES.map((axis) => theme[`--stage-axis-${axis}`])).size).toBe(3);
+  });
+
+  it('read as letters on their rim at 4.5:1 on the ground of the table and on a card', () => {
+    // (the letter X, Y or Z is the carrier, the colour agrees: a state never by colour alone – so 4.5:1 for a line, not 7:1 for words)
+    for (const axis of AXES) {
+      expect(
+        on(`--stage-axis-${axis}`, '--stage-bg'),
+        `${axis} on the stage`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(on(`--stage-axis-${axis}`, '--card'), `${axis} on a card`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('leave the one red of the stage to the X: no other token of the stage equals the colour of a fault', () => {
+    const red = Object.keys(theme).filter(
+      (name) => name.startsWith('--stage-') && theme[name] === theme['--destructive'],
+    );
+    expect(red.filter((name) => name !== '--stage-axis-x')).toEqual([]);
+  });
+
+  it('give the label’s words the text colour, 7:1 on the ground – the grey of the arrows is for lines', () => {
+    // the words of "Nullpunkt G54" are `c.tool` (= --stage-text) on a rim of the ground; the arrows and the machine zero's ring are
+    // `c.axis` (= --stage-muted), a line at 4.5:1
+    expect(on('--stage-text', '--stage-bg')).toBeGreaterThanOrEqual(7);
+    expect(on('--stage-muted', '--stage-bg')).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('the pill that carries a colour in the list', () => {
   const rooms = readFileSync(join(__dirname, '../src/styles/rooms.css'), 'utf8');
   const rule = (selector: string) =>

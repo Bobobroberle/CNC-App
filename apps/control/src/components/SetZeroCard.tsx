@@ -1,13 +1,13 @@
 import { CheckIcon, CrosshairIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '../i18n';
-import { formatCoordinate, formatNumber, parseNumber } from '../lib/format';
+import { formatCoordinate, formatNumber, formatSigned, parseNumber } from '../lib/format';
 import { crosshairPoint, useCamera } from '../store/camera';
 import { useJob } from '../store/job';
 import { useMachine } from '../store/machine';
 import { cameraCalibrated } from '../store/photomap';
 import { useRecent } from '../store/recent';
-import { useStageTools } from '../store/tools';
+import { useStageTools, type ZeroReference } from '../store/tools';
 import { useUi } from '../store/ui';
 import { safeMachineZ, useWorkshop } from '../store/workshop';
 import { Alert } from '../ui/alert';
@@ -23,16 +23,18 @@ import { HoldButton } from './HoldButton';
 import { Dock, Result } from '../ui/dock';
 
 const FINE_STEPS = [0.01, 0.1, 1] as const;
-type Reference = 'camera' | 'tool';
+type Reference = ZeroReference;
 
 /** A number as it is typed again */
 const typed = (n: number) => String(Number(n.toFixed(2))).replace('.', ',');
 
 /**
- * The one way to the work zero (DESIGN.md §5 ③): tap the place on the picture
- * – that only shows the target –, drive there with a hold, correct finely,
- * then set the zero where the crosshair (or the cutter) stands. A tap never
- * moves the machine; every move here is a hold or a single fine step.
+ * The one way to the zero (DESIGN.md §5 ③) and the ONLY place that writes it: tap the place on the
+ * picture – that only shows the target –, drive there with a hold, correct finely, then set the zero
+ * where the crosshair (or the cutter) stands. Or, without driving, put it onto the target itself
+ * (`target`: the picture chooses and refines the point, this card writes it – the zero tool of the
+ * picture has no hold of its own). A tap never moves the machine; every move here is a hold or a
+ * single fine step, and exactly ONE docked hold writes, whatever the reference.
  */
 export function SetZeroCard() {
   const idle = useMachine((s) => s.connection === 'connected' && s.status?.state === 'Idle');
@@ -57,22 +59,39 @@ export function SetZeroCard() {
   const setLift = useUi((s) => s.setLiftBeforeMove);
   const { jog, moveTo, setZeroAt } = useMachine.getState();
 
-  const [chosen, setChosen] = useState<Reference | null>(null);
-  const reference: Reference = withCamera ? (chosen ?? 'camera') : 'tool';
+  // The reference the operator chose last (it outlives the card: the hand-over of the picture sets it too)
+  const chosen = useStageTools((s) => s.zeroReference);
+  const setChosen = useStageTools((s) => s.setZeroReference);
+  const base: Reference = withCamera ? 'camera' : 'tool';
+  // `target` is only ever the reference while there IS a target: the point goes with the drive, "Ziel löschen"
+  // and the step to the edge, and the card then falls back to its own default
+  const reference: Reference =
+    chosen === 'target' ? (point ? 'target' : base) : chosen === 'tool' ? 'tool' : base;
+  const references: Reference[] = [
+    ...(withCamera ? (['camera'] as const) : []),
+    'tool',
+    ...(point ? (['target'] as const) : []),
+  ];
   const [step, setStep] = useState<number>(0.1);
   const [stepText, setStepText] = useState('');
   const [clear, setClear] = useState(false);
-  const [done, setDone] = useState(false);
+  /** What the last write said: `edge` where the zero tool has gone on to the edge step with it */
+  const [done, setDone] = useState<null | 'zero' | 'edge'>(null);
   const [draft, setDraft] = useState<{ x?: string; y?: string }>({});
 
   const offsets = wco?.split(',').map(Number) ?? null;
   const zeroSet = offsets !== null && offsets.some((v) => v !== 0);
+  // Where the zero goes: the tapped target, the crosshair or the cutter as they stand
   const at =
-    reference === 'camera'
-      ? crosshairPoint()
-      : mx !== undefined && my !== undefined
-        ? { x: mx, y: my }
-        : null;
+    reference === 'target'
+      ? point
+      : reference === 'camera'
+        ? crosshairPoint()
+        : mx !== undefined && my !== undefined
+          ? { x: mx, y: my }
+          : null;
+  const wcoX = offsets?.[0] ?? 0;
+  const wcoY = offsets?.[1] ?? 0;
   // §6.4: a move below the safe height is confirmed, never just done.
   const low =
     homed && mz !== undefined && mz < safeMachineZ(settings, zMax) - 0.5 && !(lift && homed);
@@ -82,7 +101,7 @@ export function SetZeroCard() {
   });
 
   const pick = () => {
-    setDone(false);
+    setDone(null);
     const job = useJob.getState();
     if (job.view === '3d') job.setView(withCamera ? 'camera' : 'table');
     useStageTools.getState().select('zero');
@@ -108,20 +127,27 @@ export function SetZeroCard() {
   };
   const set = () => {
     if (!at) return;
+    // The zero tool, with its corner point on the picture, goes on to the edge once the zero is set: a
+    // board rarely lies square to the machine (the tool did this itself before the card became the writer)
+    const toEdge = active && point !== null;
     void setZeroAt({ x: at.x, y: at.y }).then((ok) => {
-      setDone(ok);
-      if (ok) useRecent.getState().rememberZero();
+      setDone(ok ? (toEdge ? 'edge' : 'zero') : null);
+      if (!ok) return;
+      useRecent.getState().rememberZero();
+      if (toEdge) useStageTools.getState().setZeroStep('edge');
     });
   };
   const driveReason = !connected
     ? t('ready.offline')
     : !idle
       ? t('ready.busy')
-      : !point
-        ? t('zeroFlow.needTarget')
-        : low && !clear
-          ? t('zeroFlow.needClear')
-          : null;
+      : reference === 'target'
+        ? t('zeroFlow.driveSkipped')
+        : !point
+          ? t('zeroFlow.needTarget')
+          : low && !clear
+            ? t('zeroFlow.needClear')
+            : null;
   const setReason = !connected ? t('ready.offline') : !idle ? t('ready.busy') : null;
 
   return (
@@ -177,9 +203,9 @@ export function SetZeroCard() {
         </li>
         <li>
           <h3>{t('zeroFlow.step2')}</h3>
-          {withCamera ? (
+          {references.length > 1 ? (
             <SegmentedControl role="group" aria-label={t('zeroFlow.reference')}>
-              {(['camera', 'tool'] as const).map((r) => (
+              {references.map((r) => (
                 <SegmentedControlItem
                   key={r}
                   pressed={reference === r}
@@ -190,23 +216,31 @@ export function SetZeroCard() {
               ))}
             </SegmentedControl>
           ) : null}
-          <Label className="min-h-target gap-3 font-normal">
-            <Checkbox
-              checked={lift && homed}
-              disabled={!homed}
-              onCheckedChange={(checked) => setLift(checked)}
-            />
-            <span>{homed ? t('goto.lift') : t('goto.liftNeedsHoming')}</span>
-          </Label>
-          {low ? (
-            <Alert variant="warning" data-testid="zero-low">
-              <p>{t('zeroFlow.low')}</p>
+          {reference === 'target' ? (
+            <p className="text-muted-foreground text-sm" data-testid="zero-drive-skipped">
+              {t('zeroFlow.driveSkipped')}
+            </p>
+          ) : (
+            <>
               <Label className="min-h-target gap-3 font-normal">
-                <Checkbox checked={clear} onCheckedChange={(checked) => setClear(checked)} />
-                <span>{t('zeroFlow.lowConfirm')}</span>
+                <Checkbox
+                  checked={lift && homed}
+                  disabled={!homed}
+                  onCheckedChange={(checked) => setLift(checked)}
+                />
+                <span>{homed ? t('goto.lift') : t('goto.liftNeedsHoming')}</span>
               </Label>
-            </Alert>
-          ) : null}
+              {low ? (
+                <Alert variant="warning" data-testid="zero-low">
+                  <p>{t('zeroFlow.low')}</p>
+                  <Label className="min-h-target gap-3 font-normal">
+                    <Checkbox checked={clear} onCheckedChange={(checked) => setClear(checked)} />
+                    <span>{t('zeroFlow.lowConfirm')}</span>
+                  </Label>
+                </Alert>
+              ) : null}
+            </>
+          )}
           <Reason reason={driveReason} className="block w-full">
             <HoldButton variant="accent" disabled={driveReason !== null} onConfirm={drive}>
               {t(`zeroFlow.drive.${reference}`)}
@@ -215,64 +249,98 @@ export function SetZeroCard() {
         </li>
         <li>
           <h3 data-find="crosshair">{t('zeroFlow.step3')}</h3>
-          <div className="flex flex-wrap items-end gap-2">
-            <SegmentedControl role="group" aria-label={t('drive.step')}>
-              {FINE_STEPS.map((s) => (
-                <SegmentedControlItem
-                  key={s}
-                  pressed={step === s && stepText === ''}
-                  onClick={() => {
-                    setStep(s);
-                    setStepText('');
-                  }}
-                >
-                  {formatNumber(s, s < 0.1 ? 2 : s < 1 ? 1 : 0)} mm
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-            <Field className="w-28">
-              <FieldLabel>{t('zeroFlow.ownStep')}</FieldLabel>
-              <Input
-                type="text"
-                inputMode="decimal"
-                value={stepText}
-                onChange={(e) => {
-                  setStepText(e.target.value);
-                  const mm = parseNumber(e.target.value);
-                  // A fine step stays fine: what is typed is taken between 0.01 and 10 mm.
-                  if (Number.isFinite(mm) && mm >= 0.01 && mm <= 10) setStep(mm);
-                }}
-              />
-            </Field>
-          </div>
-          <div className="finepad">
-            {(
-              [
-                ['fp-yp', 'Y', 1, 'Y+'],
-                ['fp-xm', 'X', -1, 'X−'],
-                ['fp-xp', 'X', 1, 'X+'],
-                ['fp-ym', 'Y', -1, 'Y−'],
-              ] as const
-            ).map(([cls, axis, dir, label]) => (
-              <Button
-                reason="machine"
-                key={label}
-                variant="outline"
-                className={cls}
-                disabled={!idle}
-                onClick={() => jog(axis, dir * step)}
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {at ? (
-            <p className="tabular-nums text-muted-foreground text-sm" data-testid="zero-at">
-              {t(`zeroFlow.at.${reference}`, {
-                x: formatCoordinate(work(at).x, 2),
-                y: formatCoordinate(work(at).y, 2),
-              })}
+          {reference === 'target' ? (
+            // The target is refined in the picture (loupe, nudge pad of the zero tool) or by the numbers of step 1:
+            // the jog pad would move the machine, and nothing moves on this way
+            <p className="text-muted-foreground text-sm" data-testid="zero-fine-target">
+              {t('zeroFlow.fineTarget')}
             </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-end gap-2">
+                <SegmentedControl role="group" aria-label={t('drive.step')}>
+                  {FINE_STEPS.map((s) => (
+                    <SegmentedControlItem
+                      key={s}
+                      pressed={step === s && stepText === ''}
+                      onClick={() => {
+                        setStep(s);
+                        setStepText('');
+                      }}
+                    >
+                      {formatNumber(s, s < 0.1 ? 2 : s < 1 ? 1 : 0)} mm
+                    </SegmentedControlItem>
+                  ))}
+                </SegmentedControl>
+                <Field className="w-28">
+                  <FieldLabel>{t('zeroFlow.ownStep')}</FieldLabel>
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    value={stepText}
+                    onChange={(e) => {
+                      setStepText(e.target.value);
+                      const mm = parseNumber(e.target.value);
+                      // A fine step stays fine: what is typed is taken between 0.01 and 10 mm.
+                      if (Number.isFinite(mm) && mm >= 0.01 && mm <= 10) setStep(mm);
+                    }}
+                  />
+                </Field>
+              </div>
+              <div className="finepad">
+                {(
+                  [
+                    ['fp-yp', 'Y', 1, 'Y+'],
+                    ['fp-xm', 'X', -1, 'X−'],
+                    ['fp-xp', 'X', 1, 'X+'],
+                    ['fp-ym', 'Y', -1, 'Y−'],
+                  ] as const
+                ).map(([cls, axis, dir, label]) => (
+                  <Button
+                    reason="machine"
+                    key={label}
+                    variant="outline"
+                    className={cls}
+                    disabled={!idle}
+                    onClick={() => jog(axis, dir * step)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+          {/* What the ONE hold below will write, before it is held: where, and how far the zero moves */}
+          {at ? (
+            <div
+              className="flex flex-col gap-1"
+              data-testid="zero-preview"
+              data-reference={reference}
+            >
+              <p className="tabular-nums text-muted-foreground text-sm" data-testid="zero-at">
+                {t(`zeroFlow.at.${reference}`, {
+                  x: formatCoordinate(work(at).x, 2),
+                  y: formatCoordinate(work(at).y, 2),
+                })}
+              </p>
+              <p className="tabular-nums" data-testid="zero-preview-shift">
+                {t('stageTools.zeroShift', {
+                  dx: formatSigned(at.x - wcoX, 1, true),
+                  dy: formatSigned(at.y - wcoY, 1, true),
+                })}
+              </p>
+              <p
+                className="text-muted-foreground text-sm tabular-nums"
+                data-testid="zero-preview-fromto"
+              >
+                {t('stageTools.zeroFromTo', {
+                  x0: formatSigned(wcoX),
+                  y0: formatSigned(wcoY),
+                  x1: formatSigned(at.x),
+                  y1: formatSigned(at.y),
+                })}
+              </p>
+            </div>
           ) : null}
         </li>
         <li>
@@ -280,7 +348,9 @@ export function SetZeroCard() {
           {done ? (
             <Result>
               <Alert variant="success" data-testid="zero-set-done">
-                {t('zeroFlow.done')}
+                {done === 'edge'
+                  ? `${t('zeroFlow.done')} ${t('zeroFlow.doneEdge')}`
+                  : t('zeroFlow.done')}
               </Alert>
             </Result>
           ) : null}
@@ -289,7 +359,13 @@ export function SetZeroCard() {
       {/* The main action of the card, docked: the zero is set from wherever the card is in view. */}
       <Dock>
         <Reason reason={setReason} className="block w-full">
-          <HoldButton variant="accent" disabled={setReason !== null || !at} onConfirm={set}>
+          {/* The key: a hold that is under way never comes true with another meaning when the reference changes */}
+          <HoldButton
+            key={reference}
+            variant="accent"
+            disabled={setReason !== null || !at}
+            onConfirm={set}
+          >
             {t(`zeroFlow.set.${reference}`)}
           </HoldButton>
         </Reason>

@@ -196,6 +196,9 @@ describe('the grid and the scale of a view taken out beyond what a float counts'
     tool: 'TOOL',
     live: 'LIVE',
     text: 'TEXT',
+    axisX: 'AXISX',
+    axisY: 'AXISY',
+    axisZ: 'AXISZ',
     groups: { a: 'A', b: 'B', c: 'C', d: 'D' },
   };
   /**

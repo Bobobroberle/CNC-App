@@ -44,6 +44,10 @@ export function FlipCard() {
   const fit = useFlip((s) => s.fit);
   const seeking = useFlip((s) => s.seeking);
   const trouble = useFlip((s) => s.trouble);
+  // Where the front's zero lay when it was cut, and where it lies now: the pins' confirmation writes it back
+  const frontZero = useFlip((s) => s.cut?.zero ?? null);
+  const wcoX = useMachine((s) => s.status?.wco[0] ?? 0);
+  const wcoY = useMachine((s) => s.status?.wco[1] ?? 0);
   const flip = useFlip.getState();
   const loaded = useJob((s) => s.original?.fileName ?? s.fileName);
   const connected = useMachine((s) => s.connection === 'connected');
@@ -153,18 +157,44 @@ export function FlipCard() {
             <li>{t('flip.turn.clamp')}</li>
           </ol>
           <p className="text-muted-foreground text-sm">{t('flip.turn.z')}</p>
-          <Button
-            reason={running ? t('cam.jobRuns') : 'machine'}
-            disabled={!idle || running}
-            onClick={() => {
-              void flip.turned().then((ok) => {
-                // With the part on its pins the back is ready for the usual steps.
-                if (ok && !camera) useUi.getState().setView('job', 'prepare');
-              });
-            }}
-          >
-            {t(camera ? 'flip.turn.done' : 'flip.turn.donePins')}
-          </Button>
+          {camera ? (
+            // With the camera nothing is written here: the zero is found anew in the next step
+            <Button
+              reason={running ? t('cam.jobRuns') : 'machine'}
+              disabled={!idle || running}
+              onClick={() => void flip.turned()}
+            >
+              {t('flip.turn.done')}
+            </Button>
+          ) : (
+            // On the pins the zero must be the front's: where it has moved, confirming writes it back – a hold
+            <>
+              <HoldButton
+                disabled={!idle || running}
+                reason={running ? t('cam.jobRuns') : undefined}
+                onConfirm={() =>
+                  flip.turned().then((ok) => {
+                    // With the part on its pins the back is ready for the usual steps.
+                    if (ok) useUi.getState().setView('job', 'prepare');
+                    return ok;
+                  })
+                }
+              >
+                {t('flip.turn.donePins')}
+              </HoldButton>
+              {frontZero && Math.hypot(wcoX - frontZero.x, wcoY - frontZero.y) > 0.005 ? (
+                <p
+                  className="text-muted-foreground text-sm tabular-nums"
+                  data-testid="flip-zero-back"
+                >
+                  {t('flip.turn.zeroBack', {
+                    x: formatCoordinate(frontZero.x, 2),
+                    y: formatCoordinate(frontZero.y, 2),
+                  })}
+                </p>
+              ) : null}
+            </>
+          )}
           {!connected ? (
             <p className="text-muted-foreground text-sm">{t('flip.needsMachine')}</p>
           ) : null}

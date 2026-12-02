@@ -181,7 +181,7 @@ test('a jig taught before is recognised wherever it lies: one hold measures it, 
   // The zero set somewhere else by hand: the job no longer lies on the jig – blocked,
   // with the way back right there.
   await goTo(page, 'Einrichten', 'Nullpunkte');
-  await page.getByRole('button', { name: 'XY = 0', exact: true }).click();
+  await hold(page, /^XY = 0/);
   await jobView(page, 'Prüfen');
   await expect(ready.locator('[data-check="jig"] .check-text')).toHaveText(
     'Der Nullpunkt wurde nach dem Einmessen der Vorrichtung „Untersetzer-Rahmen“ verschoben – neu einmessen',
@@ -351,7 +351,7 @@ test('teaching a jig: set up once, markers measured, named – then moved, recog
   await expect(page.getByTestId('machine-state')).toContainText('Bereit');
   await page.waitForTimeout(500);
   await goTo(page, 'Einrichten', 'Nullpunkte');
-  await page.getByRole('button', { name: 'XY = 0', exact: true }).click();
+  await hold(page, /^XY = 0/);
 
   // Teaching: three short steps. Everything is set up, both markers are in the list.
   await goTo(page, 'Job');

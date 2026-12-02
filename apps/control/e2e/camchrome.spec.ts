@@ -12,6 +12,8 @@ import {
   openProperties,
   restingTable,
   SAFETY_MIN,
+  selectAllParts,
+  selectNoParts,
   setField,
   stripButton,
   TARGET_MIN,
@@ -32,6 +34,9 @@ import {
  *   - the strip shows words where it has the room and symbols alone where it has not, with the same names and the hint line kept;
  *   - the top bar drops what it has no room for, tier by tier, and never overlaps, overflows or changes its height;
  *   - the column: seven buttons, a tap adds a shape selected, the flyout of the further shapes, the labels switch, a long press;
+ *   - the menu "Anzeigen" and its third switch "Bezugspunkt der Zeichnung" (Stage 4): three rows a target high, 8 px apart, in reach, the
+ *     menu under the picture's top; switched on, the hint line says where the parts lie from the zero (`data-kind="origin"`) in the
+ *     box the table itself reports, in the same line, with nothing around it moved;
  *   - the quick search lands in the window that holds what it was asked for – and clicks and focuses nothing.
  * Void with Layout M (not ported anywhere): the panel and its sheet – rests, handle, the 800 × 600 and 640 × 600 cases (decision 11:
  * no such screen), the card that came into view after a tap on the table, the pinned head and `--cam-pinned`
@@ -839,6 +844,113 @@ test('the labels switch widens the column to its words, clear of the legend and 
   await page.getByTestId('step-cam').click();
   await expect(camDom(page).tools).toHaveAttribute('data-labels', '');
   expect((await box(camDom(page).tools)).width).toBeGreaterThan(before.width + 60);
+});
+
+test('the menu "Anzeigen" has a third row, "Bezugspunkt der Zeichnung": a full target 8 px from the next and in reach, off at first – and on, the hint line says where the parts lie from the zero, in the line it always was', async ({
+  page,
+}) => {
+  // (Stage 4, decision 5: the drawing's numbers are work coordinates, so this never connects – no machine is asked)
+  const dom = await chrome(page);
+  const table = page.getByTestId('table-view');
+  const display = page.getByTestId('cam-display-button');
+  const menu = page.getByTestId('cam-display');
+  const origin = page.getByTestId('cam-origin');
+  const stored = () => page.evaluate(() => localStorage.getItem('lowrider-control.dragAids'));
+  const before = {
+    hint: await box(dom.hint),
+    strip: await box(dom.strip),
+    picture: await box(dom.canvas),
+  };
+
+  // the menu: three switches, each a target high, 8 px apart, the third (the new one) the last – and the menu, which grew by one row
+  // upward over the picture, stays under the picture's top and every row is reached by a touch at its middle
+  await display.click();
+  await expect(menu).toBeVisible();
+  const rows = menu.locator('label');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(2)).toContainText('Bezugspunkt der Zeichnung');
+  const boxes = await Promise.all((await rows.all()).map(box));
+  for (const [i, b] of boxes.entries()) {
+    expect(b.height, `row ${i}`).toBeGreaterThanOrEqual(TARGET_MIN);
+    if (i > 0)
+      expect(b.y - bottom(boxes[i - 1]!), `row ${i} from the row above`).toBeGreaterThanOrEqual(
+        7.5,
+      );
+    expect(await reached(rows.nth(i)), `row ${i} is reached`).toBe(true);
+  }
+  const open = await box(menu);
+  const pic = await box(dom.canvas);
+  expect(open.y, 'the menu lies under the picture’s top').toBeGreaterThanOrEqual(pic.y - 0.5);
+  expect(right(open)).toBeLessThanOrEqual(right(pic) + 0.5);
+  // the aid is off at first, and the line says no such thing
+  await expect(origin).not.toBeChecked();
+  await expect(dom.hint).not.toHaveAttribute('data-kind', 'origin');
+
+  // switched on: remembered with the other two (this device's choice) …
+  await origin.click();
+  await expect(origin).toBeChecked();
+  expect(JSON.parse((await stored())!)).toEqual({ snap: true, gaps: true, origin: true });
+  await display.click();
+  await expect(menu).toBeHidden();
+
+  // … and the line says where the SELECTED part (the circle) lies from the zero – once the function used last has faded – with the
+  // numbers of the box the table itself reports (the line says hundredths, the table's attribute tenths)
+  await expect(dom.hint).toHaveAttribute('data-kind', 'origin', { timeout: 8000 });
+  const said = async () => {
+    const m = /X (−?[\d.,]+) … (−?[\d,.]+) · Y (−?[\d,.]+) … (−?[\d,.]+) mm/.exec(
+      (await dom.hint.textContent()) ?? '',
+    );
+    return m ? m.slice(1).map((s) => Number(s.replace('−', '-').replace(',', '.'))) : null;
+  };
+  /** The table's own box of what is selected, [x0, y0, x1, y1] */
+  const selected = async () =>
+    ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
+  const agree = async (what: string, wanted: number[]) => {
+    await expect.poll(said, what).not.toBeNull();
+    const [x0, x1, y0, y1] = (await said())!;
+    const [bx0, by0, bx1, by1] = wanted as [number, number, number, number];
+    for (const [got, want] of [
+      [x0!, bx0],
+      [x1!, bx1],
+      [y0!, by0],
+      [y1!, by1],
+    ] as const)
+      expect(Math.abs(got - want), `${what}: ${got} against ${want}`).toBeLessThanOrEqual(0.06);
+  };
+  await expect(dom.hint).toContainText('Auswahl ab Nullpunkt: X ');
+  const circle = await selected();
+  await agree('the circle', circle);
+
+  // everything selected: the box of both parts, still "Auswahl" (the table's own box has to have grown first)
+  await selectAllParts(page);
+  await expect.poll(async () => (await selected()).join()).not.toBe(circle.join());
+  const both = await selected();
+  await agree('both parts', both);
+  await expect(dom.hint).toContainText('Auswahl ab Nullpunkt');
+  // nothing selected: the same box, and the line says it is all of them
+  await selectNoParts(page);
+  await closeDrawers(page);
+  await expect(dom.hint).toContainText('Alle Teile ab Nullpunkt: X ');
+  await agree('all parts', both);
+
+  // the line is the line it always was: the same box, a target high, and nothing around it moved
+  const after = {
+    hint: await box(dom.hint),
+    strip: await box(dom.strip),
+    picture: await box(dom.canvas),
+  };
+  for (const key of ['hint', 'strip', 'picture'] as const)
+    for (const side of ['x', 'y', 'width', 'height'] as const)
+      expect(after[key][side], `${key}.${side} with the readout`).toBeCloseTo(before[key][side], 0);
+  expect(after.hint.height).toBeGreaterThanOrEqual(TARGET_MIN);
+
+  // off again: the readout goes, the standing sentence comes back (or the note of what was just done)
+  await display.click();
+  await origin.click();
+  await expect(origin).not.toBeChecked();
+  expect(JSON.parse((await stored())!)).toEqual({ snap: true, gaps: true, origin: false });
+  await display.click();
+  await expect(dom.hint).not.toHaveAttribute('data-kind', 'origin');
 });
 
 test('a long press on a button of the column names it and triggers nothing; a plain tap still adds (mouse)', async ({

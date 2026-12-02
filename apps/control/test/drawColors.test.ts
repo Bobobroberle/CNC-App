@@ -23,6 +23,9 @@ const colors: Colors = {
   tool: 'TOOL',
   live: 'SELECT',
   text: 'TEXT',
+  axisX: 'AXISX',
+  axisY: 'AXISY',
+  axisZ: 'AXISZ',
   groups: { a: 'GA', b: 'GB', c: 'GC', d: 'GD' },
 };
 
@@ -263,5 +266,25 @@ describe('the colours of the groups are read from the tokens of the theme', () =
     // the colours that mean something are still the ones they were
     expect(read.live).toBe('value-of--stage-select');
     expect(read.tool).toBe('value-of--stage-text');
+  });
+
+  it('asks for the letters of the zero mark – --stage-axis-x, -y and -z – and keeps the arrows’ grey as it was', () => {
+    const asked: string[] = [];
+    (globalThis as { getComputedStyle?: unknown }).getComputedStyle = () => ({
+      getPropertyValue: (name: string) => {
+        asked.push(name);
+        return ` value-of${name} `;
+      },
+    });
+    const read = readColors({} as Element);
+    expect(read.axisX).toBe('value-of--stage-axis-x');
+    expect(read.axisY).toBe('value-of--stage-axis-y');
+    expect(read.axisZ).toBe('value-of--stage-axis-z');
+    expect(asked).toEqual(
+      expect.arrayContaining(['--stage-axis-x', '--stage-axis-y', '--stage-axis-z']),
+    );
+    // the arrows (`axis`) and the scale's numbers (`text`) are the muted grey, the label's words the text colour
+    expect(read.axis).toBe('value-of--stage-muted');
+    expect(read.text).toBe('value-of--stage-muted');
   });
 });

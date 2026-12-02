@@ -31,6 +31,7 @@ const quiet: HintState = {
   table,
   attention: { groupLocked: false, notCut: 0, blocked: 0 },
   group: 0,
+  origin: null,
 };
 const hint = (over: Partial<HintState>) => hintOf({ ...quiet, ...over });
 const A = { x: 0, y: 0 };
@@ -308,6 +309,74 @@ describe('a group is selected – exactly one group of several parts: it moves a
     expect(
       hint({ ...grouped, used: { key: 'camChrome.hint.added', at: NOW - USED_MS - 1 } }).kind,
     ).toBe('group');
+  });
+});
+
+describe('where the parts lie from the zero – the switch "Bezugspunkt der Zeichnung" (Stage 4): its own kind, behind what stands in the way, in front of the group', () => {
+  // the selected parts' box 12…62 × 5…35 (hand-picked): what the component hands over while the switch is on
+  const reading = { subject: 'selection' as const, x0: 12, x1: 62, y0: 5, y1: 35 };
+  const on: Partial<HintState> = { origin: reading };
+
+  it('says where the selection lies, with the numbers as the sentence takes them, and where all parts lie where nothing is selected', () => {
+    expect(hint(on)).toEqual({
+      kind: 'origin',
+      say: {
+        key: 'camChrome.hint.originSelection',
+        params: { x0: '12', x1: '62', y0: '5', y1: '35' },
+      },
+    });
+    expect(hint({ origin: { ...reading, subject: 'all' } })).toMatchObject({
+      kind: 'origin',
+      say: { key: 'camChrome.hint.originAll' },
+    });
+  });
+
+  it('is its own kind – neither "attention" nor "group" – and says nothing while the switch is off (the default state)', () => {
+    expect(hint(on).kind).not.toBe('attention');
+    expect(hint(on).kind).not.toBe('group');
+    expect(hint({}).kind).toBe('frame');
+    expect(hint({ origin: null, group: 4 }).kind).toBe('group');
+  });
+
+  it('is skipped with nothing drawn and where every part is hidden: the line says what it always said', () => {
+    expect(hint({ ...on, drawn: false })).toEqual({
+      kind: 'empty',
+      say: { key: 'camChrome.hint.empty' },
+    });
+    expect(hint({ ...on, table: { ...table, visibleParts: false } })).toEqual({
+      kind: 'frame',
+      view: false,
+    });
+  });
+
+  it('is behind everything that stands in front of the standing sentence: the measurement, a file note, the table, the function used, a mode, what stands in the way', () => {
+    expect(hint({ ...on, measuring: { on: true, a: null, b: null } }).kind).toBe('measure');
+    expect(hint({ ...on, measuring: { on: true, a: A, b: B } }).kind).toBe('measured');
+    expect(hint({ ...on, importNote: { key: 'cam.fileEmpty', at: NOW } }).kind).toBe('import');
+    expect(hint({ ...on, table: { ...table, fileName: 'teil.nc', owns: false } }).kind).toBe(
+      'table',
+    );
+    expect(hint({ ...on, used: { key: 'camChrome.hint.originOn', at: NOW } }).kind).toBe('used');
+    expect(hint({ ...on, hand: true }).kind).toBe('mode');
+    expect(hint({ ...on, placing: true }).kind).toBe('mode');
+    const stuck = (over: Partial<HintState['attention']>): Partial<HintState> => ({
+      ...on,
+      attention: { ...quiet.attention, ...over },
+    });
+    expect(hint(stuck({ groupLocked: true })).kind).toBe('attention');
+    expect(hint(stuck({ notCut: 1 })).kind).toBe('attention');
+    expect(hint(stuck({ blocked: 2 })).kind).toBe('attention');
+    // the function used fades – the readout is there then, as the standing sentence is
+    expect(
+      hint({ ...on, used: { key: 'camChrome.hint.originOn', at: NOW - USED_MS - 1 } }).kind,
+    ).toBe('origin');
+  });
+
+  it("is in front of the group's sentence and of the standing sentence: while it is on, a selected group says where it lies, not how to ungroup it", () => {
+    expect(hint({ ...on, group: 5 }).kind).toBe('origin');
+    expect(hint({ ...on, group: 0, oneFinger: 'view' }).kind).toBe('origin');
+    // off again: the group's sentence is back
+    expect(hint({ origin: null, group: 5 }).kind).toBe('group');
   });
 });
 

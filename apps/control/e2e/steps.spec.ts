@@ -506,7 +506,11 @@ test('③ a tap only shows the target; the probing tiles measure, then take over
   await expect(result.getByTestId('probe-outcome')).toContainText('Verworfen');
   expect(await g10()).toBe(zeros);
   await hold(page, /Tastzyklus starten/);
-  await result.getByRole('button', { name: 'Nullpunkt übernehmen' }).click();
+  // Taking the measured zero over writes it, so it is a hold – a tap on it writes nothing (Stage 4)
+  await result.getByRole('button', { name: /^Nullpunkt übernehmen/ }).click();
+  await page.waitForTimeout(300);
+  expect(await g10()).toBe(zeros);
+  await hold(page, /^Nullpunkt übernehmen/);
   await expect(result.getByTestId('probe-outcome')).toContainText('Nullpunkt übernommen');
   expect(await g10()).toBe(zeros + 1);
 });

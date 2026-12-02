@@ -136,10 +136,15 @@ const validSheet = (value: unknown): Record<string, SheetLevel> | null => {
  * What helps a finger that drags a part of the drawing: its box snaps to the lines of the other parts and of
  * the stock (`snap`) and the room to the neighbours shows (`gaps`). Both are on until the operator switches
  * one off – this device's choice, remembered, no step of the drawing.
+ *
+ * `origin` is the third switch of the strip's "Anzeigen" menu, "Bezugspunkt der Zeichnung" (Stage 4, decision 5): the hint
+ * line says where the selection – else all parts – lies from the zero. A display only, **off until the operator switches it
+ * on** (so an old stored `{snap, gaps}` reads it as off); it reads no machine store.
  */
 export interface DragAids {
   snap: boolean;
   gaps: boolean;
+  origin: boolean;
 }
 const AIDS_KEY = 'lowrider-control.dragAids';
 
@@ -170,8 +175,9 @@ const LABELS_KEY = 'lowrider-control.camLabels';
 const validLabels = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
 const validAids = (value: unknown): DragAids | null => {
   if (typeof value !== 'object' || value === null) return null;
-  const { snap, gaps } = value as Record<string, unknown>;
-  return { snap: snap !== false, gaps: gaps !== false };
+  const { snap, gaps, origin } = value as Record<string, unknown>;
+  // snap and gaps are on unless stored as off; the origin readout is off unless stored as on
+  return { snap: snap !== false, gaps: gaps !== false, origin: origin === true };
 };
 
 /** What the stage shows in a step when the operator has not chosen otherwise (DESIGN.md §5) */
@@ -302,7 +308,7 @@ export const useUi = create<UiStore>((set) => ({
       return { depth: next };
     });
   },
-  aids: loadJson(browserStorage, AIDS_KEY, validAids, { snap: true, gaps: true }),
+  aids: loadJson(browserStorage, AIDS_KEY, validAids, { snap: true, gaps: true, origin: false }),
   setAids(patch) {
     set((s) => {
       const next = { ...s.aids, ...patch };

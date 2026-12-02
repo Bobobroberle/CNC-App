@@ -525,6 +525,16 @@ export const COMMANDS: readonly Command[] = [
     anchor: ['cam-gaps', 'cam-frame', 'cam-draw'],
     icon: 'spreadH',
   }),
+  // "Bezugspunkt der Zeichnung" (Stage 4, decision 5): the row of the strip's "Anzeigen" menu that makes the hint line say where
+  // the parts lie from the zero. Its title is the tool's own name – never the word "Nullpunkt", which is `toolZero`'s (the search
+  // for it, and for "g54", is pinned in `test/commands.test.ts`)
+  entry({
+    id: 'camOrigin',
+    title: 'camChrome.tools.origin',
+    place: 'cam',
+    anchor: ['cam-origin', 'cam-frame', 'cam-draw'],
+    icon: 'zero',
+  }),
   entry({
     id: 'camMeasure',
     title: 'cam.arrange.measure',

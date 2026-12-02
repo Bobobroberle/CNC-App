@@ -9,12 +9,12 @@ export const en: DictionaryShape = {
   },
   tiles: {
     positionMachine: 'Position (machine)',
-    toggleFrame: 'Position: switch between work and machine',
+    toggleFrame: 'Position: switch between zero and machine',
     job: 'Job',
     estimate: 'estimated',
     load: 'load',
     label: 'Live values',
-    position: 'Position (work)',
+    position: 'Position (zero)',
   },
   dash: {
     program: 'Program',
@@ -57,6 +57,14 @@ export const en: DictionaryShape = {
       noTable: 'The table is not on screen right now.',
       handSeries: 'In the series flow one finger moves the view anyway.',
     },
+    // The zero mark on the table (`lib/zeroMark.ts`): the system's name (`{wcs}`) is said only where a status exists
+    zero: {
+      label: 'Zero',
+      labelWcs: 'Zero {wcs}',
+      labelSame: 'Zero {wcs} = machine zero',
+      labelSameNoWcs: 'Zero = machine zero',
+      machine: 'Machine zero',
+    },
   },
   stageTools: {
     label: 'Tapping the table or the camera picture',
@@ -77,11 +85,12 @@ export const en: DictionaryShape = {
       corner: 'Corner',
       edge: 'Edge',
     },
-    setZero: 'Set zero X/Y',
+    // The tool only places the target; the one writer is the card "Set the zero" (Setup → Zero)
+    zeroInCard: 'Set it in the card "Set the zero".',
+    zeroToFlow: 'To the flow "Set the zero"',
     zeroShift: 'Zero moves by X {dx} · Y {dy} mm',
     zeroFromTo: 'Machine: X {x0} → {x1} · Y {y0} → {y1}',
     edgeAngle: 'The edge is {angle}° askew',
-    zeroDone: 'Zero set. Board lying askew? Then tap two points along a straight edge now.',
     loupe: 'Loupe – dragging inside moves the mark finely',
     nudge: {
       label: 'Move the mark finely',
@@ -386,7 +395,7 @@ export const en: DictionaryShape = {
     start: 'Start anyway',
     zero: {
       title: 'No zero set',
-      text: 'The zero is at the machine origin. The job would cut there, not on the workpiece.',
+      text: 'The zero is at the machine zero. The job would cut there, not on the workpiece.',
     },
     lowZ: {
       title: 'Z is below the safe height',
@@ -679,7 +688,7 @@ export const en: DictionaryShape = {
   zeroFlow: {
     title: 'Set the zero',
     unknown: 'Without a connection the zero is not known.',
-    notSet: 'No zero set yet (it is at the machine origin).',
+    notSet: 'No zero set yet (it is at the machine zero).',
     now: 'Zero {wcs}: X {x} · Y {y} · Z {z} (machine)',
     step1: '1 · Tap the target on the picture',
     pick: 'Tap the target',
@@ -688,26 +697,39 @@ export const en: DictionaryShape = {
     pickIdle: 'A tap only shows the target. The machine moves with "Drive there".',
     target: { x: 'Target X (mm)', y: 'Target Y (mm)' },
     step2: '2 · Drive there',
-    reference: 'What goes over the target',
-    references: { camera: 'Crosshair', tool: 'Cutter' },
-    drive: { camera: 'Drive the camera there', tool: 'Drive the cutter there' },
+    reference: 'The zero goes to',
+    references: { camera: 'Crosshair', tool: 'Cutter', target: 'Target in the picture' },
+    drive: {
+      camera: 'Drive the camera there',
+      tool: 'Drive the cutter there',
+      target: 'No driving needed',
+    },
+    // The sentence under step 2 and the reason of the closed drive hold when the zero goes onto the target
+    driveSkipped: 'Without driving: the zero goes onto the target in the picture.',
     needTarget: 'Tap a target on the picture first (step 1).',
     low: 'Z is below the safe height and "lift first" is off: the cutter travels sideways at this height.',
     lowConfirm: 'I have looked: the way is clear.',
     needClear:
       'Z is below the safe height: confirm that the way is clear first – or switch "lift first" on.',
     step3: '3 · Correct finely',
+    // Step 3 with the zero on the target: the target is refined in the picture (loupe, nudge pad) or by the numbers above
+    fineTarget:
+      'Place the target finely: drag in the loupe on the picture, move it with the arrows beside it, or type the numbers above.',
     ownStep: 'Own step (mm)',
     at: {
       camera: 'The crosshair is at X {x} · Y {y}',
       tool: 'The cutter is at X {x} · Y {y}',
+      target: 'The target is at X {x} · Y {y}',
     },
     step4: '4 · Set the zero',
     set: {
       camera: 'Set the zero here (crosshair)',
       tool: 'Set the zero here (cutter)',
+      target: 'Set zero on the target',
     },
     done: 'Zero X/Y set. For the height: probe Z (under "Probing").',
+    // After a write on a target of the zero tool: the tool has gone on to the edge step
+    doneEdge: 'Board lying askew? Then tap two points along a straight edge on the picture now.',
     history: 'Zeros of this job',
     historyEmpty:
       'None yet: at the start the app notes the zero the job was cut with (the last 5).',
@@ -885,8 +907,9 @@ export const en: DictionaryShape = {
     homed: 'Homing complete ({axes}) – soft limits active.',
     notHomed: 'Not homed – position unknown, limits inactive.',
     limitsOff: 'Soft limits are switched off in the machine profile.',
-    zero: 'Zero (workpiece)',
-    zeroHint: 'Sets the current position as zero of the active coordinate system.',
+    zero: 'Zero',
+    zeroHint:
+      'Hold: the current position becomes the zero of the active coordinate system – only the axes named on the button.',
     zeroSet: '{axes}: zero set.',
     homeAxis: 'Home {axis}',
     travelPlaceholder: 'Travel missing in the profile – limits are placeholders.',
@@ -2420,7 +2443,7 @@ export const en: DictionaryShape = {
     controller: '{count} place(s) FluidNC runs differently – the app holds there',
     outside: 'Leaves the travel ({count}×)',
     inside: 'Inside the travel',
-    zeroMissing: 'Zero is at the machine origin – not set yet?',
+    zeroMissing: 'Zero is at the machine zero – not set yet?',
     zeroSet: 'Zero set',
     collisions: '{count} collision(s) with stock, fixtures or gantry:',
     clampCut: '{name} lies in the toolpath – move it or shift the job',
@@ -3265,6 +3288,8 @@ export const en: DictionaryShape = {
       labelsHint:
         'Puts its word beside the symbol buttons of the tool column and the properties window. The column gets wider and the picture narrower. The other symbol buttons of the drawing (top bar, strip under the picture, view buttons, windows) keep their symbol. Even without this choice a long press (half a second) on a symbol button of the drawing shows its name – and triggers nothing. Only the eye and the ✕ in the rows of the parts list, the unfold button and the eye of a group row, and “Wide view” in the series flow do not have it.',
       labelsSaved: 'Applies to this device and is remembered.',
+      // the third switch of "Show" (Stage 4, decision 5): the hint line says where the parts lie from the zero
+      origin: 'Drawing reference point',
     },
     hint: {
       empty: 'Tap a shape on the left. It lies on the table at once.',
@@ -3279,6 +3304,10 @@ export const en: DictionaryShape = {
       gapsOff: 'Gaps off: no dimensions are shown while dragging.',
       labelsOn: 'Labels on: the symbol buttons show their word.',
       labelsOff: 'Labels off: the symbol buttons show only their symbol.',
+      originOn: 'Drawing reference point on: this line says where the parts lie from the zero.',
+      originOff: 'Drawing reference point off: the position of the parts is not shown.',
+      originSelection: 'Selection from zero: X {x0} … {x1} · Y {y0} … {y1} mm',
+      originAll: 'All parts from zero: X {x0} … {x1} · Y {y0} … {y1} mm',
       other: 'The table holds “{file}”, not this drawing.',
       behind: 'The drawing is ahead of the program on the table.',
       importNote: '1 note about the file – details under Problems.',
@@ -3397,6 +3426,9 @@ export const en: DictionaryShape = {
       z: 'The Z zero stays as long as cutter and spoilboard are the same.',
       done: 'Part is turned and clamped',
       donePins: 'Part sits on the pins and is clamped',
+      // The hold writes the zero of the front back where it has moved since (stated, not hidden behind the button)
+      zeroBack:
+        'The zero has moved: holding puts it back to that of the front (machine X {x} · Y {y}).',
     },
     needsMachine: 'The machine must be connected and ready for this.',
     locate: {
@@ -4469,6 +4501,8 @@ export const en: DictionaryShape = {
         'snap, snapping, magnet, guides, smart guides, align while dragging, align to edge, align to middle, align to stock, alt key, option key, without snapping, fangen, einrasten, hilfslinie',
       camGaps:
         'show gaps, gap, gaps, spacing, distance to neighbour, dimensions while dragging, equal gaps, equal spacing, smart spacing, dimension, abstände zeigen, abstand, lücke',
+      camOrigin:
+        'drawing reference point, reference point, drawing datum, where are the parts, where is the part, position of the parts, location of the parts, part coordinates, parts position, bezugspunkt der zeichnung, bezugspunkt',
       camMeasure:
         'measure, measure in the drawing, ruler, tape measure, distance, two points, length, angle, delta x, delta y, messen, lineal, maß nehmen, abstand messen',
       camHide:

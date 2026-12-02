@@ -1,4 +1,5 @@
 import type { MessageKey } from '../i18n';
+import { originSaid, type OriginReading } from './camOrigin';
 
 /**
  * What the hint line under the picture of the drawing workspace says (Layout M, `components/cam/CamHint.tsx`): ONE line
@@ -20,11 +21,21 @@ import type { MessageKey } from '../i18n';
  *    with an open line beside closed contours) the way out – "Gruppierung aufheben" in the properties window, which the bar
  *    has no control for –; while a part is not cut, or no program can be made, the number of them and where to look. A
  *    fault must not wait for the operator to open a window: the strip's "Probleme" shows a number only.
- * 8. **A group is selected** (`group`): the selection is exactly ONE group of two or more parts – a raster, a file's contours, parts
+ * 8. **Where the parts lie from the zero** (`origin`, Stage 4: the switch "Bezugspunkt der Zeichnung" of the strip's "Anzeigen"
+ *    menu, `useUi.aids.origin`, off until the operator switches it on): "Auswahl ab Nullpunkt: X 12 … 62 · Y 5 … 35 mm" – the
+ *    selected parts in sight, else all of them (`lib/camOrigin.ts`; the drawing's own numbers, the machine is not asked). Its own
+ *    kind, neither `attention` nor `group`. Below the table's sentence and `attention` it can neither delay "Zeichnung auf den Tisch
+ *    legen" nor hide a fault – the two written rules above –; above `group` and the standing sentence because the operator switched
+ *    it on himself and a standing sentence would hide it for exactly the case it is for (a raster, a selection). **The price: it
+ *    shows only while nothing in front of it applies** (another program on the table, a part that is not cut, a hand or tabs by
+ *    hand, a measurement – a switch that is on can say nothing for as long as one of those stands), and while it shows, **it is
+ *    the `group` sentence's and the frame sentence's place that it takes** (the way to one contour of a group, "Gruppierung
+ *    aufheben", is said again as soon as the switch is off). Skipped with nothing drawn and where every part is hidden.
+ * 9. **A group is selected** (`group`): the selection is exactly ONE group of two or more parts – a raster, a file's contours, parts
  *    grouped by hand. Tapping one hole took the whole raster, and a drag moves all of it; nothing else says so, nor how to get
  *    to one contour ("Gruppierung aufheben"). Its own kind, not `attention`: that one is "what stands in the way", which specs
  *    and the strip's "Probleme" tell apart – a group is neither a fault nor in the way.
- * 9. **The standing sentence**: what a tap and a drag on the table do – with nothing drawn, what the tools in the column
+ * 10. **The standing sentence**: what a tap and a drag on the table do – with nothing drawn, what the tools in the column
  *    do; with parts, the frame (its words follow the device setting `useUi.oneFinger`: it never claims that a drag draws
  *    a frame where the setting moves the view). Never a drag-to-draw: the shape tools put the shape on the table at once.
  *
@@ -70,6 +81,11 @@ export interface HintState {
    * selected, one part, several groups) – see `group` of the order above
    */
   group: number;
+  /**
+   * Where the parts lie from the zero (`lib/camOrigin.ts`): null while the switch is off or there is nothing in sight to say it of –
+   * see `origin` of the order above
+   */
+  origin: OriginReading | null;
 }
 
 /** What the line says while something stands in the way */
@@ -164,6 +180,7 @@ export type Hint =
   | { kind: 'used'; say: Said }
   | { kind: 'mode'; say: Said }
   | { kind: 'attention'; say: Said }
+  | { kind: 'origin'; say: Said }
   | { kind: 'group'; say: Said }
   | { kind: 'frame'; view: boolean }
   | { kind: 'empty'; say: Said };
@@ -197,6 +214,11 @@ export function hintOf(s: HintState): Hint {
     };
   }
   if (attention.blocked > 0) return { kind: 'attention', say: { key: 'camChrome.hint.noProgram' } };
+  // the switch is on, and there is a part in sight to say where it lies (the reading is null for none; the two flags are the
+  // line's own rule: nothing drawn and nothing in sight fall through to the sentences below)
+  if (s.origin && s.drawn && s.table.visibleParts) {
+    return { kind: 'origin', say: originSaid(s.origin) };
+  }
   if (s.group >= 2) {
     return { kind: 'group', say: { key: 'camChrome.hint.group', params: { n: s.group } } };
   }

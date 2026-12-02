@@ -5,6 +5,7 @@ import { hintOf, importSaid, nextChange, type HintState, type Said } from '../..
 import { selectedParts } from '../../lib/camBarFields';
 import { partsOf } from '../../lib/camItems';
 import { oneGroup } from '../../lib/camOptions';
+import { originKey, originOfKey } from '../../lib/camOrigin';
 import { splitProblems } from '../../lib/camProblems';
 import { measurement } from '../../lib/camMeasure';
 import { TOOL_NOTE_EFFECT } from '../../lib/camTools';
@@ -26,7 +27,9 @@ const say = (s: Said) => t(s.key, s.params);
  * only swaps its words. What it says, and which of the things wins, is `hintOf` (`lib/camHint.ts`, pure and tested): the
  * measurement while measuring, the notes of the last file, the sentence about the program on the table with the button
  * that puts the drawing there, the function used last, what a drag means in a mode, what stands in the way (a selection a
- * depth cannot be typed for, a part that is not cut), that a group is selected – one group of several contours, which moves as
+ * depth cannot be typed for, a part that is not cut), where the parts lie from the zero while the switch "Bezugspunkt der Zeichnung"
+ * of the strip's menu is on (`data-kind="origin"`: its own kind, neither `attention` nor `group`; `lib/camOrigin.ts`), that a group is
+ * selected – one group of several contours, which moves as
  * one, and the way to one contour of it (`data-kind="group"`: its own kind, never `attention`) – and otherwise what a tap and a drag
  * on the table do (the way to a frame, in the words of the device setting `useUi.oneFinger`, or – with nothing drawn –
  * what the tools in the column do).
@@ -77,6 +80,11 @@ export function CamHint() {
     const parts = selectedParts(s.project.items, s.selected);
     return parts.length >= 2 && oneGroup(parts) ? parts.length : 0;
   });
+  // where the parts lie from the zero (`useUi.aids.origin`, "Bezugspunkt der Zeichnung"): ONE string, so the line renders again only
+  // when its words would change; the box is worked out only while the switch is on (`lib/camOrigin.ts` – the drawing's own numbers,
+  // no machine store)
+  const originOn = useUi((s) => s.aids.origin);
+  const origin = useCam((s) => (originOn ? originKey(s.project?.items, s.selected) : ''));
   const said =
     noticeAt > 0 ? importSaid({ empty, skipped: skipped ?? {}, notes: noteCount }) : null;
   const state = (now: number): HintState => ({
@@ -91,6 +99,7 @@ export function CamHint() {
     table: { fileName, owns, visibleParts, ahead, running, noProgram },
     attention: { groupLocked, notCut, blocked: problemCount - notCut },
     group,
+    origin: originOfKey(origin),
   });
   const hint = hintOf(state(Date.now()));
   // a message that fades swaps the words when its time is up – one timer for the next one
@@ -223,7 +232,7 @@ export function CamHint() {
       break;
     }
     default:
-      // import, used, mode, attention, group, empty: one sentence
+      // import, used, mode, attention, origin, group, empty: one sentence
       title = say(hint.say);
       body = <span className="cam-hint-text">{title}</span>;
   }

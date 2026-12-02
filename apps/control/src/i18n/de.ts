@@ -10,12 +10,12 @@ export const de = {
   },
   tiles: {
     positionMachine: 'Position (Maschine)',
-    toggleFrame: 'Position: zwischen Werkstück und Maschine umschalten',
+    toggleFrame: 'Position: zwischen Nullpunkt und Maschine umschalten',
     job: 'Job',
     estimate: 'geschätzt',
     load: 'Last',
     label: 'Live-Werte',
-    position: 'Position (Werkstück)',
+    position: 'Position (Nullpunkt)',
   },
   dash: {
     program: 'Programm',
@@ -60,6 +60,16 @@ export const de = {
       noTable: 'Der Tisch ist gerade nicht zu sehen.',
       handSeries: 'Im Serienablauf schiebt ein Finger die Ansicht ohnehin.',
     },
+    // The zero mark on the table (`lib/zeroMark.ts`, decision 5): the words stand ON the picture, so they are short. The system's
+    // name (`{wcs}`) is said only where a status exists – the last one the app read may be stale after a disconnect
+    zero: {
+      label: 'Nullpunkt',
+      labelWcs: 'Nullpunkt {wcs}',
+      // The offset is all zero: the work zero lies in the machine zero – one point, one label
+      labelSame: 'Nullpunkt {wcs} = Maschinen-Nullpunkt',
+      labelSameNoWcs: 'Nullpunkt = Maschinen-Nullpunkt',
+      machine: 'Maschinen-Nullpunkt',
+    },
   },
   stageTools: {
     label: 'Antippen auf Tisch oder Kamerabild',
@@ -80,12 +90,12 @@ export const de = {
       corner: 'Ecke',
       edge: 'Kante',
     },
-    setZero: 'Nullpunkt X/Y setzen',
+    // The tool only places the target; the one writer is the card "Nullpunkt setzen" (Einrichten → Nullpunkt)
+    zeroInCard: 'Setzen in der Karte „Nullpunkt setzen“.',
+    zeroToFlow: 'Zum Ablauf Nullpunkt setzen',
     zeroShift: 'Nullpunkt wandert um X {dx} · Y {dy} mm',
     zeroFromTo: 'Maschine: X {x0} → {x1} · Y {y0} → {y1}',
     edgeAngle: 'Kante liegt {angle}° schräg',
-    zeroDone:
-      'Nullpunkt gesetzt. Liegt das Brett schräg? Dann jetzt zwei Punkte entlang einer geraden Kante antippen.',
     loupe: 'Lupe – darin ziehen verschiebt die Marke fein',
     nudge: {
       label: 'Marke fein verschieben',
@@ -393,7 +403,7 @@ export const de = {
     start: 'Trotzdem starten',
     zero: {
       title: 'Kein Nullpunkt gesetzt',
-      text: 'Der Nullpunkt liegt im Maschinennullpunkt. Der Job würde dort fräsen, nicht auf dem Werkstück.',
+      text: 'Der Nullpunkt liegt im Maschinen-Nullpunkt. Der Job würde dort fräsen, nicht auf dem Werkstück.',
     },
     lowZ: {
       title: 'Z steht unter der Sicherheitshöhe',
@@ -690,7 +700,7 @@ export const de = {
   zeroFlow: {
     title: 'Nullpunkt setzen',
     unknown: 'Ohne Verbindung ist der Nullpunkt nicht bekannt.',
-    notSet: 'Noch kein Nullpunkt gesetzt (er liegt im Maschinennullpunkt).',
+    notSet: 'Noch kein Nullpunkt gesetzt (er liegt im Maschinen-Nullpunkt).',
     now: 'Nullpunkt {wcs}: X {x} · Y {y} · Z {z} (Maschine)',
     step1: '1 · Ziel im Bild antippen',
     pick: 'Ziel antippen',
@@ -699,26 +709,40 @@ export const de = {
     pickIdle: 'Antippen zeigt nur das Ziel. Gefahren wird erst mit „Hinfahren“.',
     target: { x: 'Ziel X (mm)', y: 'Ziel Y (mm)' },
     step2: '2 · Hinfahren',
-    reference: 'Was über das Ziel fährt',
-    references: { camera: 'Fadenkreuz', tool: 'Fräser' },
-    drive: { camera: 'Kamera hinfahren', tool: 'Fräser hinfahren' },
+    reference: 'Nullpunkt kommt auf',
+    references: { camera: 'Fadenkreuz', tool: 'Fräser', target: 'Ziel im Bild' },
+    drive: {
+      camera: 'Kamera hinfahren',
+      tool: 'Fräser hinfahren',
+      target: 'Hinfahren entfällt',
+    },
+    // The sentence under step 2 and the reason of the closed drive hold when the zero goes onto the target
+    driveSkipped: 'Ohne Hinfahren: der Nullpunkt kommt auf das Ziel im Bild.',
     needTarget: 'Erst im Bild ein Ziel antippen (Schritt 1).',
     low: 'Z steht unter der Sicherheitshöhe, und „vorher anheben“ ist aus: Der Fräser fährt auf dieser Höhe seitlich.',
     lowConfirm: 'Ich habe nachgesehen: Der Weg ist frei.',
     needClear:
       'Z steht unter der Sicherheitshöhe: erst bestätigen, dass der Weg frei ist – oder „vorher anheben“ einschalten.',
     step3: '3 · Fein korrigieren',
+    // Step 3 with the zero on the target: the target is refined in the picture (loupe, nudge pad) or by the numbers above
+    fineTarget:
+      'Das Ziel fein setzen: im Bild in der Lupe ziehen, mit den Pfeilen daneben verschieben oder oben die Zahlen tippen.',
     ownStep: 'Eigener Schritt (mm)',
     at: {
       camera: 'Fadenkreuz steht auf X {x} · Y {y}',
       tool: 'Fräser steht auf X {x} · Y {y}',
+      target: 'Ziel liegt auf X {x} · Y {y}',
     },
     step4: '4 · Nullpunkt setzen',
     set: {
       camera: 'Nullpunkt hier setzen (Fadenkreuz)',
       tool: 'Nullpunkt hier setzen (Fräser)',
+      target: 'Nullpunkt aufs Ziel setzen',
     },
     done: 'Nullpunkt X/Y gesetzt. Für die Höhe: Z antasten (Bereich „Antasten“).',
+    // After a write on a target of the zero tool: the tool has gone on to the edge step
+    doneEdge:
+      'Liegt das Brett schräg? Dann jetzt zwei Punkte entlang einer geraden Kante antippen.',
     history: 'Nullpunkte dieses Jobs',
     historyEmpty:
       'Noch keiner: Beim Start merkt sich die App, mit welchem Nullpunkt der Job gefräst wurde (die letzten 5).',
@@ -899,8 +923,9 @@ export const de = {
     homed: 'Referenzfahrt abgeschlossen ({axes}) – Software-Endschalter aktiv.',
     notHomed: 'Nicht referenziert – Position unbekannt, Endschalter inaktiv.',
     limitsOff: 'Software-Endschalter sind im Maschinenprofil ausgeschaltet.',
-    zero: 'Nullpunkt (Werkstück)',
-    zeroHint: 'Setzt die aktuelle Position als Nullpunkt des aktiven Koordinatensystems.',
+    zero: 'Nullpunkt',
+    zeroHint:
+      'Halten: Die aktuelle Position wird zum Nullpunkt des aktiven Koordinatensystems – nur die Achsen, die auf dem Knopf stehen.',
     zeroSet: '{axes}: Nullpunkt gesetzt.',
     homeAxis: 'Ref. {axis}',
     travelPlaceholder: 'Verfahrweg im Profil fehlt – Grenzen sind Platzhalter.',
@@ -2456,7 +2481,7 @@ export const de = {
     controller: '{count} Stelle(n), die FluidNC anders ausführt – die App hält dort an',
     outside: 'Verlässt den Verfahrweg ({count}×)',
     inside: 'Liegt im Verfahrweg',
-    zeroMissing: 'Nullpunkt liegt im Maschinennullpunkt – noch nicht gesetzt?',
+    zeroMissing: 'Nullpunkt liegt im Maschinen-Nullpunkt – noch nicht gesetzt?',
     zeroSet: 'Nullpunkt gesetzt',
     collisions: '{count} Kollision(en) mit Rohteil, Spannmitteln oder Portal:',
     clampCut: '{name} liegt in der Fräsbahn – versetzen oder Job verschieben',
@@ -3327,6 +3352,8 @@ export const de = {
       labelsHint:
         'Setzt den Symbolknöpfen der Werkzeugspalte und des Eigenschaftenfensters ihr Wort daneben. Die Spalte wird dadurch breiter und das Bild schmaler. Die übrigen Symbolknöpfe der Zeichnung (obere Leiste, Leiste unter dem Bild, Ansichtsknöpfe, Fenster) behalten ihr Symbol. Auch ohne diese Wahl zeigt ein langes Drücken (eine halbe Sekunde) auf einen Symbolknopf der Zeichnung seinen Namen – ohne etwas auszulösen. Nur das Auge und das ✕ in den Zeilen der Teile-Liste, der Aufklappknopf und das Auge einer Gruppenzeile und „Großbild“ im Serienablauf haben das nicht.',
       labelsSaved: 'Gilt für dieses Gerät und bleibt gespeichert.',
+      // the third switch of "Anzeigen" (Stage 4, decision 5): the hint line says where the parts lie from the zero
+      origin: 'Bezugspunkt der Zeichnung',
     },
     hint: {
       empty: 'Links eine Form antippen. Sie liegt sofort auf dem Tisch.',
@@ -3342,6 +3369,12 @@ export const de = {
       gapsOff: 'Abstände aus: Beim Ziehen werden keine Maße gezeigt.',
       labelsOn: 'Beschriftungen an: Die Symbolknöpfe zeigen ihr Wort.',
       labelsOff: 'Beschriftungen aus: Die Symbolknöpfe zeigen nur ihr Symbol.',
+      originOn: 'Bezugspunkt der Zeichnung an: Hier steht, wo die Teile ab dem Nullpunkt liegen.',
+      originOff: 'Bezugspunkt der Zeichnung aus: Die Lage der Teile wird nicht angezeigt.',
+      // where the parts lie from the zero – the selected parts, else all of them (the drawn size, a hundredth of a millimetre;
+      // the numbers come with their sign; the line is two lines of 14 px, what is cut is the end, "mm" – whole in the tooltip)
+      originSelection: 'Auswahl ab Nullpunkt: X {x0} … {x1} · Y {y0} … {y1} mm',
+      originAll: 'Alle Teile ab Nullpunkt: X {x0} … {x1} · Y {y0} … {y1} mm',
       other: 'Auf dem Tisch liegt „{file}“, nicht diese Zeichnung.',
       behind: 'Die Zeichnung ist weiter als das Programm auf dem Tisch.',
       importNote: '1 Hinweis zur Datei – Einzelheiten unter Probleme.',
@@ -3463,9 +3496,12 @@ export const de = {
         'Zwei Passstifte Ø {d} mm in die Löcher im Tisch stecken und das Teil mit seinen Passlöchern daraufsetzen: Jedes Loch kommt wieder auf seinen Stift.',
       clamp:
         'Wieder festspannen. Die markierten Spannmittel bleiben auf dem Tisch stehen und werden unter „Prüfen“ gegen die Rückseite geprüft – umgesetzte mit dem Werkzeug „Spannmittel“ nachziehen.',
-      z: 'Z-Null bleibt, solange Fräser und Unterlage dieselben sind.',
+      z: 'Z-Nullpunkt bleibt, solange Fräser und Unterlage dieselben sind.',
       done: 'Teil ist gewendet und fest',
       donePins: 'Teil sitzt auf den Stiften und ist fest',
+      // The hold writes the Nullpunkt of the front back where it has moved since (stated, not hidden behind the button)
+      zeroBack:
+        'Der Nullpunkt hat sich verschoben: Mit dem Halten kommt er zurück auf den der Vorderseite (Maschine X {x} · Y {y}).',
     },
     needsMachine: 'Dafür muss die Maschine verbunden und bereit sein.',
     locate: {
@@ -3672,7 +3708,7 @@ export const de = {
       pushFence: 'Teil etwa {mm} mm am Anschlag entlang schieben und fest andrücken.',
       clamp:
         'Wieder festspannen. Markierte Spannmittel, die jetzt woanders stehen, mit dem Werkzeug „Spannmittel“ nachziehen – unter „Prüfen“ werden sie gegen den nächsten Abschnitt geprüft.',
-      z: 'Z-Null bleibt, solange das Teil auf derselben Unterlage liegt.',
+      z: 'Z-Nullpunkt bleibt, solange das Teil auf derselben Unterlage liegt.',
       done: 'Teil ist weitergeschoben und fest',
       again: 'Passmarken neu einmessen',
     },
@@ -4444,7 +4480,7 @@ export const de = {
       appearance:
         'darstellung, farbschema, hell, dunkel, theme, dark mode, light mode, aussehen, design, kontrast',
       toolZero:
-        'null, nullen, zero, ursprung, origin, werkstück null, werkstücknullpunkt, nullpunkt setzen, antippen, ecke, kante, xy null, g54, anfangspunkt, bezugspunkt',
+        'null, nullen, zero, ursprung, origin, werkstück null, werkstücknullpunkt, nullpunkt setzen, antippen, ecke, kante, xy null, g54, anfangspunkt',
       toolClamp:
         'zwinge, zwingen, klemme, klemmen, schraubzwinge, clamp, niederhalter, spanner, spannpratze, schraube, befestigung, hindernis, sperrzone',
       toolGoto:
@@ -4567,6 +4603,10 @@ export const de = {
         'fangen, einrasten, einrasten an kanten, rasten, magnet, hilfslinie, hilfslinien, ausrichten beim schieben, an kante ausrichten, an mitte ausrichten, am rohteil ausrichten, snap, snapping, smart guides, alt taste, option taste, ohne einrasten, magnetisch',
       camGaps:
         'abstände zeigen, abstand, abstände, abstand zum nachbarn, lücke, spalt, maß, maße beim schieben, gleiche abstände, gleichen abstand, bemaßung, distanz, gap, spacing, smart spacing, dimension',
+      // "Bezugspunkt der Zeichnung" (Stage 4): no "g54" and no bare "nullpunkt" among the phrases – those are the zero's own
+      // (`toolZero`, `setupZero`, `wcs`), and the pinned searches for them must keep landing there (`test/commands.test.ts`)
+      camOrigin:
+        'bezugspunkt der zeichnung, bezugspunkt, wo liegen die teile, wo liegt das teil, lage der teile, lage der zeichnung, position der teile, koordinaten der teile, teilepositionen, bemaßung der lage',
       camMeasure:
         'messen, messen in der zeichnung, abstand messen, maß nehmen, lineal, maßband, zwei punkte, länge messen, winkel messen, entfernung, delta x, delta y, ruler, measure, distance, angle, tape measure',
       camHide:

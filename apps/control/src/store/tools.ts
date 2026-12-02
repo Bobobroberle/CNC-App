@@ -14,6 +14,13 @@ export interface StagePoint extends Point {
 export type ZeroStep = 'corner' | 'edge';
 
 /**
+ * Where the card "Nullpunkt setzen" puts the zero: on the crosshair or the cutter, wherever it stands after the
+ * drive, or on the target tapped in the picture (no drive). The picture chooses and refines the target; the card is
+ * the one place that writes.
+ */
+export type ZeroReference = 'camera' | 'tool' | 'target';
+
+/**
  * The tap tool of the stage and the points tapped for it. Points are machine
  * XY: the table view gets them from its view transform, the camera view from
  * the picture's calibration, so a tool works the same in both. The tools
@@ -28,6 +35,8 @@ interface StageToolStore {
   tappedLow: boolean;
   /** Step of the zero tool */
   zeroStep: ZeroStep;
+  /** The reference the operator chose in the card of the zero; null = the card's own default */
+  zeroReference: ZeroReference | null;
   /** What the next tap of the clamp tool puts down */
   clampKind: ClampKind;
   /** The clamp zone that is selected (index in `setup.fixtures`), or null */
@@ -39,6 +48,7 @@ interface StageToolStore {
   movePoint(index: number, to: Point): void;
   clear(): void;
   setZeroStep(step: ZeroStep): void;
+  setZeroReference(reference: ZeroReference | null): void;
   setClampKind(kind: ClampKind): void;
   selectZone(zone: number | null, tappedLow?: boolean): void;
 }
@@ -48,6 +58,7 @@ export const useStageTools = create<StageToolStore>((set) => ({
   points: [],
   tappedLow: false,
   zeroStep: 'corner',
+  zeroReference: null,
   clampKind: 'clamp',
   zone: null,
   select: (active) => set({ active, points: [], zone: null, zeroStep: 'corner' }),
@@ -58,6 +69,7 @@ export const useStageTools = create<StageToolStore>((set) => ({
     })),
   clear: () => set({ points: [] }),
   setZeroStep: (zeroStep) => set({ zeroStep, points: [] }),
+  setZeroReference: (zeroReference) => set({ zeroReference }),
   setClampKind: (clampKind) => set({ clampKind }),
   selectZone: (zone, tappedLow) => set((s) => ({ zone, tappedLow: tappedLow ?? s.tappedLow })),
 }));

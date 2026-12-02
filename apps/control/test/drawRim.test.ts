@@ -34,6 +34,9 @@ const dark: Colors = {
   tool: '#e8eaed',
   live: '#9',
   text: '#10',
+  axisX: 'AXISX',
+  axisY: 'AXISY',
+  axisZ: 'AXISZ',
   groups,
 };
 const light: Colors = { ...dark, bg: '#ffffff', tool: '#14171c' };

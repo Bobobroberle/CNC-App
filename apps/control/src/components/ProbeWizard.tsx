@@ -144,9 +144,12 @@ export function ProbeWizard({ kind }: { kind: ProbeKind }) {
       state: 'measured',
     });
   };
+  /** Takes the measured zero over – the one write of the cycle, and so a hold, never a tap (DESIGN.md §6.4) */
   const apply = async () => {
-    if (!result) return;
-    if (await setZeroAt(result.zero)) setResult({ ...result, state: 'applied' });
+    if (!result) return false;
+    const ok = await setZeroAt(result.zero);
+    if (ok) setResult({ ...result, state: 'applied' });
+    return ok;
   };
 
   const saveSetter = () => {
@@ -392,22 +395,20 @@ export function ProbeWizard({ kind }: { kind: ProbeKind }) {
                   ))}
                 </dl>
                 {result.state === 'measured' ? (
-                  <div className="flex w-full gap-3">
+                  // Discarding writes nothing and stays a tap; taking over writes the zero and is held, 24 px away
+                  <div className="flex w-full items-stretch gap-6">
                     <Button
                       variant="outline"
-                      className="flex-1"
+                      className="min-w-0 flex-1"
                       onClick={() => setResult({ ...result, state: 'discarded' })}
                     >
                       {t('probeWizard.discard')}
                     </Button>
-                    <Button
-                      reason="machine"
-                      className="flex-1"
-                      disabled={!idle}
-                      onClick={() => void apply()}
-                    >
-                      {t('probeWizard.apply')}
-                    </Button>
+                    <div className="min-w-0 flex-1">
+                      <HoldButton disabled={!idle} onConfirm={apply}>
+                        {t('probeWizard.apply')}
+                      </HoldButton>
+                    </div>
                   </div>
                 ) : (
                   <p data-testid="probe-outcome">

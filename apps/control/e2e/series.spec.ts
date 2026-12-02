@@ -338,7 +338,7 @@ test('a series with a name on every blank: scanned anew, measured with the camer
   // program is written anew for them.
   const before = await fileName(page).textContent();
   await goTo(page, 'Einrichten', 'Nullpunkte');
-  await page.getByRole('button', { name: 'XY = 0', exact: true }).click();
+  await hold(page, /^XY = 0/);
   await goTo(page, 'Service & Diagnose', 'Diagnose');
   await expect(page.getByTestId('log')).toContainText(
     'Nullpunkt neu gesetzt: Serie neu berechnet, sie liegt weiter auf den Rohlingen.',

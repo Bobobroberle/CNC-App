@@ -2,6 +2,20 @@ import type { Segment, Vec4 } from '@lowrider/gcode-core';
 import { frameCorners, frameHandles, type Frame } from '../lib/camEdit';
 import { COLOR_IDS, type ColorId } from '../lib/camGroups';
 import type { SnapGuide } from '../lib/camSnap';
+import {
+  CHIP_ARROW,
+  CHIP_PAD,
+  RING_R,
+  ZERO_ARROW,
+  ZERO_BASELINE,
+  ZERO_FONT,
+  ZERO_FONT_REGULAR,
+  ZERO_HEAD,
+  ZERO_LINE_W,
+  ZERO_PAD,
+  ZERO_RIM_W,
+  type ZeroPlan,
+} from '../lib/zeroMark';
 import type { LayerCache } from './layer';
 import { DEPTH_BUCKETS, traceSegment, type Extent, type JobPaths } from './paths';
 
@@ -30,6 +44,10 @@ export interface Colors {
   tool: string;
   live: string;
   text: string;
+  /** The letters of the axes at the zero mark – the colours of the DRO and the jog keys, as plain colours */
+  axisX: string;
+  axisY: string;
+  axisZ: string;
   /** The colour groups A–D of the drawing (plain colours: a canvas cannot read `color-mix`) */
   groups: Readonly<Record<ColorId, string>>;
 }
@@ -50,6 +68,9 @@ export function readColors(element: Element): Colors {
     tool: v('--stage-text'),
     live: v('--stage-select'),
     text: v('--stage-muted'),
+    axisX: v('--stage-axis-x'),
+    axisY: v('--stage-axis-y'),
+    axisZ: v('--stage-axis-z'),
     groups: Object.fromEntries(COLOR_IDS.map((id) => [id, v(`--stage-group-${id}`)])) as Record<
       ColorId,
       string
@@ -159,6 +180,11 @@ export interface Scene {
   drawingStatic?: DrawingStatic | null;
   /** A part longer than the table, around the section that is the job; top view only */
   sections?: SectionsMark | null;
+  /**
+   * The zero mark (`lib/zeroMark.ts`: where its label lies, the machine zero): made by the table view from the stores and the
+   * picture. Null – or none – is the work origin's plain cross, as the rotary view and every picture without labels have it.
+   */
+  zero?: ZeroPlan | null;
 }
 
 /**
@@ -495,8 +521,22 @@ function rimText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
   ctx.fillText(text, x, y);
 }
 
-/** Coordinates on the major grid lines and the work origin. */
-function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors) {
+/**
+ * Coordinates on the major grid lines and the zero mark at the work origin.
+ *
+ * The table is drawn in work coordinates, so the work zero is world (0, 0). With a `zero` plan it is the zero mark of Stage 4
+ * (the operator's decision 5; its default (30) says how it looks):
+ * two grey arrows (`c.axis`, 2 px on a 4 px rim of the table's ground, `ZERO_ARROW` long, a filled head) along +X (right) and
+ * +Y (up) – the second is Z in the view from the side – with the letter of each axis at its tip in the colour of that axis
+ * (`c.axisX|Y|Z`, 14 px, weight 600, on a rim: the LETTER is the carrier, the colour agrees), the label beside them
+ * ("Nullpunkt G54", placed by `placeZeroMark`: clear of the scale's numbers, the legend and the other label), and, where the
+ * machine is homed and the zero moved, the machine's own zero as a ring with its label. A zero out of the picture has no
+ * label here: its chip is painted last (`drawZeroChip`). Without a plan – the rotary view, a caller that gives none – it is
+ * the unlabelled cross of old (arms of 14 px). Painted FIRST, under the drawing: the selection's line and its handles lie over
+ * it (a part with its corner at the zero hides the middle of the cross). No `measureText` here – the plan holds the places –
+ * and no Path2D for the arrows: they are drawn on the context's own path, nothing is made per frame.
+ */
+function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors, zero?: ZeroPlan | null) {
   const step = gridStep(vp.scale);
   const [u0, v1] = screenToWorld(vp, 0, 0);
   const [u1, v0] = screenToWorld(vp, vp.width, vp.height);
@@ -516,6 +556,10 @@ function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors) {
     const [, y] = worldToScreen(vp, 0, v);
     rimText(ctx, label(v), 4, y - 3, c);
   }
+  if (zero) {
+    drawZeroMark(ctx, vp, c, zero);
+    return;
+  }
   // Work origin
   const [ox, oy] = worldToScreen(vp, 0, 0);
   const cross = new Path2D();
@@ -531,6 +575,132 @@ function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors) {
   ctx.lineWidth = 1.5;
   ctx.stroke(cross);
   ctx.lineCap = 'butt';
+}
+
+/** How far out of the picture the work zero may lie and still show a piece of an arrow or a letter */
+const ZERO_REACH = 80;
+
+/** One arrow on the context's own path: from (x, y) one `ZERO_ARROW` along the unit step (dx, dy), the head a triangle */
+function zeroArrow(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number) {
+  const tx = x + dx * ZERO_ARROW;
+  const ty = y + dy * ZERO_ARROW;
+  const bx = tx - dx * ZERO_HEAD;
+  const by = ty - dy * ZERO_HEAD;
+  const nx = (-dy * ZERO_HEAD) / 2;
+  const ny = (dx * ZERO_HEAD) / 2;
+  ctx.moveTo(x, y);
+  ctx.lineTo(bx, by);
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(bx + nx, by + ny);
+  ctx.lineTo(bx - nx, by - ny);
+  ctx.lineTo(tx, ty);
+}
+
+/** The zero mark's pieces – arrows and letters, the label, the machine's ring – in the picture's pixels (`drawScale`) */
+function drawZeroMark(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors, z: ZeroPlan) {
+  const { x, y } = z;
+  // (a zero far out of the picture shows nothing of its arrows: nothing to paint, nothing for the canvas to clip)
+  if (
+    x > -ZERO_REACH &&
+    x < vp.width + ZERO_REACH &&
+    y > -ZERO_REACH &&
+    y < vp.height + ZERO_REACH
+  ) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    zeroArrow(ctx, x, y, 1, 0);
+    zeroArrow(ctx, x, y, 0, -1);
+    ctx.strokeStyle = c.bg;
+    ctx.lineWidth = ZERO_RIM_W;
+    ctx.stroke();
+    ctx.strokeStyle = c.axis;
+    ctx.lineWidth = ZERO_LINE_W;
+    ctx.stroke();
+    ctx.fillStyle = c.axis;
+    ctx.fill();
+    ctx.lineCap = 'butt';
+    // The letters at the tips: the X to the right of its arrow, the second axis' above its – never moved
+    ctx.font = ZERO_FONT;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = c.axisX;
+    rimText(ctx, 'X', x + ZERO_ARROW + 5, y + 5, c);
+    ctx.fillStyle = z.axes === 'xy' ? c.axisY : c.axisZ;
+    ctx.textAlign = 'center';
+    rimText(ctx, z.axes === 'xy' ? 'Y' : 'Z', x, y - ZERO_ARROW - 6, c);
+    ctx.textAlign = 'left';
+  }
+  if (z.onScreen) {
+    ctx.font = ZERO_FONT;
+    ctx.fillStyle = c.tool;
+    rimText(ctx, z.label, z.box.left + ZERO_PAD, z.box.top + ZERO_BASELINE, c);
+  }
+  const m = z.machine;
+  if (m) {
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, RING_R, 0, Math.PI * 2);
+    ctx.strokeStyle = c.bg;
+    ctx.lineWidth = ZERO_RIM_W;
+    ctx.stroke();
+    ctx.strokeStyle = c.axis;
+    ctx.lineWidth = ZERO_LINE_W;
+    ctx.stroke();
+    ctx.font = ZERO_FONT_REGULAR;
+    ctx.fillStyle = c.axis;
+    rimText(ctx, m.label, m.box.left + ZERO_PAD, m.box.top + ZERO_BASELINE, c);
+  }
+}
+
+/**
+ * The chip of a zero that is out of the picture: the label with an arrow towards it, on the wash of a `tag`, pinned inside the
+ * picture's edge nearest the zero (`placeZeroMark` says where). Painted LAST – over the job and the drawing, which the mark
+ * itself lies under – because it is the only sign of the zero there is; nothing for a zero that is in the picture.
+ */
+export function drawZeroChip(
+  ctx: CanvasRenderingContext2D,
+  vp: Viewport,
+  zero: ZeroPlan | null | undefined,
+  c: Colors,
+): void {
+  if (!zero || zero.onScreen || !zero.chip) return;
+  const { box, chip } = zero;
+  ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+  const h = box.bottom - box.top;
+  ctx.globalAlpha = 0.88;
+  ctx.fillStyle = c.bg;
+  ctx.fillRect(box.left, box.top, box.right - box.left, h);
+  ctx.globalAlpha = 1;
+  // The arrow is a path, not a glyph: the arrows ↖ ↗ ↘ ↙ are no part of the bundled faces and a fallback face has any width
+  const length = Math.hypot(chip.dx, chip.dy) || 1;
+  const ux = chip.dx / length;
+  const uy = chip.dy / length;
+  const cx = box.left + CHIP_PAD + 7;
+  const cy = box.top + h / 2;
+  const tx = cx + ux * 6;
+  const ty = cy + uy * 6;
+  const bx = tx - ux * 5;
+  const by = ty - uy * 5;
+  ctx.beginPath();
+  ctx.moveTo(cx - ux * 6, cy - uy * 6);
+  ctx.lineTo(bx, by);
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(bx - uy * 3, by + ux * 3);
+  ctx.lineTo(bx + uy * 3, by - ux * 3);
+  ctx.lineTo(tx, ty);
+  ctx.strokeStyle = c.tool;
+  ctx.fillStyle = c.tool;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.fill();
+  ctx.lineCap = 'butt';
+  ctx.font = ZERO_FONT;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(zero.label, box.left + CHIP_PAD + CHIP_ARROW, cy + 0.5);
+  ctx.textBaseline = 'alphabetic';
 }
 
 function depthColor(c: Colors, bucket: number): { color: string; alpha: number } {
@@ -617,13 +787,14 @@ export function drawTable(
     | 'drawingGuides'
     | 'sections'
     | 'photos'
+    | 'zero'
   >,
   c: Colors,
   labels = true,
   layers?: TableLayers,
 ): void {
   ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
-  if (labels) drawScale(ctx, vp, c);
+  if (labels) drawScale(ctx, vp, c, scene.zero);
   setWorld(ctx, vp);
   // A photo of the board lies under the drawing and the lines are light: they get a rim of the table's ground so they read over
   // any wood (`RIM`). Without a photo the ground is all there is under them, a rim would only wipe the grid beside the line

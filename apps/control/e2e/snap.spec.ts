@@ -261,7 +261,8 @@ test('"Fangen" and "Abstände zeigen" are switches of the strip – on, remember
   await snap.click();
   await expect(snap).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => localStorage.getItem('lowrider-control.dragAids'))).toBe(
-    JSON.stringify({ snap: false, gaps: true }),
+    // (the third switch of the menu, "Bezugspunkt der Zeichnung", is stored with the other two: off until it is switched on)
+    JSON.stringify({ snap: false, gaps: true, origin: false }),
   );
   await tapSelect(page, { x: 10, y: 0 }, A);
   const drag = await carry(page, { x: 10, y: 0 });
@@ -281,7 +282,7 @@ test('"Fangen" and "Abstände zeigen" are switches of the strip – on, remember
   await spaces.click();
   await expect(spaces).not.toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('lowrider-control.dragAids'))).toBe(
-    JSON.stringify({ snap: true, gaps: false }),
+    JSON.stringify({ snap: true, gaps: false, origin: false }),
   );
   await closeMenu();
   await tapSelect(page, { x: 10, y: 0 }, A);

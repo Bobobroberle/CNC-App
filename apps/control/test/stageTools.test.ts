@@ -14,6 +14,7 @@ const reset = () => {
     points: [],
     tappedLow: false,
     zeroStep: 'corner',
+    zeroReference: null,
     clampKind: 'clamp',
     zone: null,
   });
@@ -60,6 +61,23 @@ describe('stage tools', () => {
     // Choosing the tool again starts at the corner.
     useStageTools.getState().select('zero');
     expect(useStageTools.getState().zeroStep).toBe('corner');
+  });
+
+  it('the card of the zero keeps the reference it was given: nothing chosen is null, and tapping, clearing or a step do not take it away', () => {
+    expect(useStageTools.getState().zeroReference).toBeNull();
+    useStageTools.getState().setZeroReference('target');
+    expect(useStageTools.getState().zeroReference).toBe('target');
+    // the hand-over of the picture sets it and then moves to the card: the target is tapped, cleared and re-taken meanwhile
+    useStageTools.getState().select('zero');
+    tapStage({ x: 5, y: 5 });
+    useStageTools.getState().clear();
+    useStageTools.getState().setZeroStep('edge');
+    useStageTools.getState().setZeroStep('corner');
+    expect(useStageTools.getState().zeroReference).toBe('target');
+    useStageTools.getState().setZeroReference('tool');
+    expect(useStageTools.getState().zeroReference).toBe('tool');
+    useStageTools.getState().setZeroReference(null);
+    expect(useStageTools.getState().zeroReference).toBeNull();
   });
 
   it('measuring chains: a third tap measures on from the last point', () => {

@@ -346,7 +346,8 @@ test('both sides on pins, over the front edge, the front turned to the board fir
   expect(Math.hypot(holes[1]!.x - 140, holes[1]!.y - 158)).toBeLessThan(0.5);
   expect(holes[0]!.z).toBeCloseTo(-80 - 18, 3);
 
-  await turn.getByRole('button', { name: 'Teil sitzt auf den Stiften und ist fest' }).click();
+  // The pins' confirmation writes the front's zero back where it has moved: a hold, never a tap (Stage 4)
+  await hold(page, /^Teil sitzt auf den Stiften und ist fest/);
   // The simulated board sits on its pins, turned over exactly about the line across the
   // holes' middle: its long edge still lies 1.5° askew, the board now back up.
   const lying = await board(page);

@@ -27,6 +27,9 @@ const colors: Colors = {
   tool: 'TOOL',
   live: 'SELECT',
   text: 'TEXT',
+  axisX: 'AXISX',
+  axisY: 'AXISY',
+  axisZ: 'AXISZ',
   groups: { a: 'GA', b: 'GB', c: 'GC', d: 'GD' },
 };
 

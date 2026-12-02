@@ -195,6 +195,12 @@
   --stage-group-b: #4d7c0f;
   --stage-group-c: #0e7490;
   --stage-group-d: #be185d;
+  /* The axes' letters at the zero mark on the table: the very colours of the DRO and the jog keys (`--axis-*`, "Achsfarben
+     überall gleich", DESIGN.md §7), written out as plain hex because a canvas cannot read `var()`. The LETTER is the
+     carrier (X, Y, Z), the colour agrees – the one red on the stage canvas is the X (`test/theme.test.ts` holds both). */
+  --stage-axis-x: #b91c1c;
+  --stage-axis-y: #15803d;
+  --stage-axis-z: #1d4ed8;
 
   /* A layer floating over the camera picture */
   --material: color-mix(in srgb, var(--card) 88%, transparent);
@@ -262,6 +268,9 @@
   --stage-group-b: #a3e635;
   --stage-group-c: #22d3ee;
   --stage-group-d: #f472b6;
+  --stage-axis-x: #ef4444;
+  --stage-axis-y: #22c55e;
+  --stage-axis-z: #3b82f6;
 }
 
 /* Sunlit workshop or "Kontrast erhöhen": firmer edges, brighter secondary text */

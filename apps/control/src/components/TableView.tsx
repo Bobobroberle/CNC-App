@@ -21,6 +21,7 @@ import { placeNear, tabNear } from '../lib/camTabs';
 import { provideTableBox } from '../lib/tableBox';
 import { provideViewControl } from '../lib/viewControl';
 import { inView, type Clear } from '../lib/viewFit';
+import { planZero, zeroFactsOf, ZeroMarkPlanner, type ZeroFacts } from '../lib/zeroMark';
 import { formatNumber, formatSigned } from '../lib/format';
 import {
   LEGEND_ROOM,
@@ -52,6 +53,7 @@ import {
   drawOverlay,
   drawPhotos,
   drawTable,
+  drawZeroChip,
   fitViewport,
   gridStep,
   readColors,
@@ -216,6 +218,12 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
   );
   // By its numbers: the simulator brings a new array with every report
   const wco = useMachine(useShallow((s) => s.status?.wco));
+  // What the zero mark says (`lib/zeroMark.ts`) – primitives, so a change of system, a homing or a first report paints the
+  // picture and a report that moves nothing renders nothing. The system's name only while a status exists: the app keeps the
+  // last `$G` it read after a disconnect, and that may be stale
+  const connected = useMachine((s) => s.status != null);
+  const wcs = useMachine((s) => (s.status ? (s.parserState?.wcs ?? null) : null));
+  const homed = useMachine((s) => s.homed);
   const top = view === 'top';
   const surface = surfaceZ(analysis, rotaryDiameter);
 
@@ -263,6 +271,18 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     const v = view === 'top' ? { r: y, o: oy } : { r: z, o: oz };
     return { minU: x.min - ox, maxU: x.max - ox, minV: v.r.min - v.o, maxV: v.r.max - v.o };
   }, [wco, view, profile]);
+
+  // The zero mark: what it says is decided by `zeroFactsOf` (`lib/zeroMark.ts`, pure and table-tested): the label by what is
+  // known, the machine's own zero where the machine is homed and the work zero has been moved off it, none for the rotary view
+  const zeroFacts = useMemo<ZeroFacts | null>(
+    () => zeroFactsOf({ view, connected, wcs, homed, wco }),
+    [view, connected, wcs, homed, wco],
+  );
+  const zeroRef = useRef<ZeroFacts | null>(null);
+  zeroRef.current = zeroFacts;
+  const zeroPlanner = useRef(new ZeroMarkPlanner());
+  // …and what the page's data attribute says now: written when the plan or the facts are new, not with every frame
+  const zeroTold = useRef<{ plan: unknown; facts: unknown }>({ plan: undefined, facts: undefined });
 
   // What of the drawing is the same while a selection moves: kept between the renders below (`render/shapes.ts`)
   const staticShapes = useRef(new StaticShapes());
@@ -691,6 +711,8 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
 
   const gridLabel = useRef<HTMLLIElement>(null);
   const legendBox = useRef<HTMLUListElement>(null);
+  // `legendClear` below, for the painter (the frame reads the legend's box before it writes the grid's line)
+  const legendClearRef = useRef<() => Clear | null>(() => null);
   const shownStep = useRef(0);
   // What the legend names: the drawing's lines where the drawing shows (`lib/legend.ts`). `result` is asked of the lines that are
   // ON the picture (`resultPlan.results()`: only a contour with a stretch has one), so the word "Fertige Kontur" is there exactly
@@ -766,6 +788,12 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
     colors.current ??= readColors(canvas);
     const c = colors.current;
 
+    // The zero mark's places: made once per frame, painted by `drawTable` (under the drawing) and – for a zero out of the picture –
+    // its chip last. The legend's box is read BEFORE this frame writes the grid's line (that would make the layout dirty)
+    const zeroFacts = zeroRef.current;
+    scene.zero = zeroFacts
+      ? planZero(zeroPlanner.current, ctx, vp, zeroFacts, legendClearRef.current())
+      : null;
     drawBackground(ctx, vp, c);
     if (scene.photos) drawPhotos(ctx, vp, scene.photos);
     const moving = performance.now() - lastMove.current < SETTLE_MS;
@@ -800,10 +828,28 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       },
     );
     drawOverlay(ctx, vp, scene, c);
+    drawZeroChip(ctx, vp, scene.zero, c);
     // For the tests: what the view shows, written only when it changes.
     const shown = `${vp.scale.toFixed(4)},${vp.originX.toFixed(1)},${vp.originY.toFixed(1)}`;
     if (containerRef.current && containerRef.current.dataset.view !== shown) {
       containerRef.current.dataset.view = shown;
+    }
+    // …and what the zero mark said in this frame (`data-zero-mark`, JSON): absent where the picture has the plain cross
+    const told = zeroTold.current;
+    const plan = scene.zero ?? null;
+    if (containerRef.current && (told.plan !== plan || told.facts !== zeroFacts)) {
+      told.plan = plan;
+      told.facts = zeroFacts;
+      if (plan && zeroFacts) {
+        containerRef.current.dataset.zeroMark = JSON.stringify({
+          label: plan.label,
+          wcs: zeroFacts.wcs,
+          machine: plan.machine !== null,
+          place: plan.place,
+          onScreen: plan.onScreen,
+          axes: plan.axes,
+        });
+      } else delete containerRef.current.dataset.zeroMark;
     }
     // The grid size stands in the legend; written only when it changes – or where its line is empty (a legend that was
     // mounted anew, `StageLegend`).
@@ -949,6 +995,7 @@ export function TableView({ follow, onPan }: { follow: boolean; onPan: () => voi
       bottom: box.offsetTop + box.offsetHeight,
     };
   };
+  legendClearRef.current = legendClear;
   // "Einpassen" fits the copies of a raster that is being typed too – only when it is asked for: typing never moves the view
   const fitted = () =>
     fitViewport(

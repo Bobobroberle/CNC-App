@@ -866,6 +866,51 @@ describe('finding a function with another word', () => {
     expect(text('CamStrip.tsx')).toMatch(/data-find="cam-hand-over"/);
   });
 
+  it('finds "Bezugspunkt der Zeichnung" by its name and its own words – and leaves the zero, "g54" and the old keyword to what they were (Stage 4)', () => {
+    const origin = commandById('camOrigin')!;
+    // the label on screen is the tool's name – the key of the menu's row, no second wording – and it lives in the drawing workspace
+    expect([origin.kind, origin.place, origin.title]).toEqual([
+      'go',
+      'cam',
+      'camChrome.tools.origin',
+    ]);
+    expect(titleOf(origin)).toBe('Bezugspunkt der Zeichnung');
+    expect(placeOf(origin)).toBe('Zeichnen/CAM');
+    // the row lies in the closed menu of the strip, which the search opens: its own anchor, then the two cards that always are
+    expect(origin.anchor).toEqual(['cam-origin', 'cam-frame', 'cam-draw']);
+    expect(literal.has('cam-origin')).toBe(true);
+    expect(read(join(COMPONENTS, 'cam', 'CamStripAids.tsx'))).toMatch(/data-find="cam-origin"/);
+    // the name and the words that mean the tool find it first
+    for (const word of [
+      'bezugspunkt',
+      'bezugspunkt der zeichnung',
+      'bezugspunkt zeichnung',
+      'wo liegen die teile',
+      'lage der teile',
+      'drawing reference point',
+      'where are the parts',
+    ]) {
+      expect(first(word), word).toBe('camOrigin');
+    }
+    // its words carry neither "g54" nor the zero's own words – those are `toolZero`'s, `setupZero`'s and `wcs`'s – and the
+    // title is not the zero's word either: the pinned searches for the zero keep their first hit
+    for (const list of [de.find.words.camOrigin, en.find.words.camOrigin]) {
+      expect(list).not.toMatch(/g54|nullpunkt|\bzero\b|werkstück|\bnull\b/i);
+    }
+    expect(titleOf(origin)).not.toMatch(/nullpunkt|zero/i);
+    expect(first('nulpunkt')).toBe('toolZero');
+    expect(first('zero')).toBe('toolZero');
+    expect(top('g54')).toContain('wcs');
+    expect(top('g54')).not.toContain('camOrigin');
+    // "Bezugspunkt" is the tool's name now, not a word of the zero tool (Stage 5 needs it for a part's reference point)
+    expect(de.find.words.toolZero).not.toMatch(/bezugspunkt/i);
+    expect(findCommands('nullpunkt').map((c) => c.id)).not.toContain('camOrigin');
+    // the English words of the zero that the tool shares ("reference point") list it as well, behind the zero tool
+    const reference = findCommands('reference point').map((c) => c.id);
+    expect(reference).toContain('camOrigin');
+    expect(reference.indexOf('toolZero')).toBeLessThan(reference.indexOf('camOrigin'));
+  });
+
   it('takes a typing mistake', () => {
     expect(first('nulpunkt')).toBe('toolZero');
     expect(first('refrenzfahrt')).toBe('homing');

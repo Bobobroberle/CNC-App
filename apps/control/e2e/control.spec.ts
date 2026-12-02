@@ -596,7 +596,10 @@ test('sets zero, touches off Z and runs macros', async ({ page }) => {
     .toEqual(expect.arrayContaining(['G53 G0 Z0', 'G53 G0 X10 Y10']));
 
   await goTo(page, 'Einrichten', 'Nullpunkte');
-  await page.getByRole('button', { name: 'XY = 0' }).click();
+  // Every write of the zero is a hold (Stage 4): a tap on "XY = 0" sends nothing, the hold does
+  await page.getByRole('button', { name: /^XY = 0/ }).click();
+  expect((await sent(page)).some((l) => l.startsWith('G10 L20'))).toBe(false);
+  await hold(page, /^XY = 0/);
   await expect.poll(() => sent(page)).toContain('G10 L20 P0 X0 Y0');
 
   await page.getByRole('button', { name: 'Antasten' }).click();
@@ -806,8 +809,10 @@ test('probes an outside corner and sets X, Y and Z', async ({ page }) => {
   const result = page.getByTestId('probe-result');
   await expect(result.getByTestId('probe-deviation')).toContainText('+99,000 mm gegenüber bisher');
   expect((await sent(page)).some((l) => l.startsWith('G10 L2'))).toBe(false);
-  // … and the operator takes it over.
-  await result.getByRole('button', { name: 'Nullpunkt übernehmen' }).click();
+  // … and the operator takes it over: a hold, never a tap (a tap writes nothing)
+  await result.getByRole('button', { name: /^Nullpunkt übernehmen/ }).click();
+  expect((await sent(page)).some((l) => l.startsWith('G10 L2'))).toBe(false);
+  await hold(page, /^Nullpunkt übernehmen/);
   await expect(result).toContainText('Nullpunkt übernommen');
   // T1 is the 8 mm cutter, no plate (conductive workpiece): edges at X 95 + 4, Y 195 + 4, Z −40
   await expect.poll(() => sent(page)).toContain('G10 L2 P0 X99 Y199 Z-40');
@@ -1228,13 +1233,21 @@ test('sets the zero by tapping the camera picture or the table', async ({ page }
   const panel = page.getByTestId('tool-panel');
   // The centre of the picture is the spindle (no offset calibrated yet).
   await overlay.click();
-  // Old and new offset stand there before anything is set; setting needs a hold.
+  // Old and new offset stand there before anything is set; the picture only places the target (Stage 4:
+  // the card "Nullpunkt setzen" is the one writer, the tool's panel has no hold of its own).
   await expect(panel).toContainText(/Maschine: X 0,0 → (99,9|100,[01]) · Y 0,0 → (199,9|200,[01])/);
   await expect(panel.getByTestId('loupe')).toBeVisible();
-  await panel.getByRole('button', { name: /Nullpunkt X\/Y setzen/ }).click();
+  await expect(panel.locator('button.hold')).toHaveCount(0);
   await page.waitForTimeout(200);
   expect((await sent(page)).some((l) => l.startsWith('G10 L2 P0'))).toBe(false);
-  await hold(page, /Nullpunkt X\/Y setzen/);
+  // Here the card is not on the screen: a button leads there, with "Ziel im Bild" chosen – it writes nothing
+  await panel.getByTestId('zero-to-flow').click();
+  const flow = page.getByTestId('zero-flow');
+  await expect(flow).toBeVisible();
+  await expect(flow.getByTestId('zero-preview')).toHaveAttribute('data-reference', 'target');
+  expect((await sent(page)).some((l) => l.startsWith('G10 L2 P0'))).toBe(false);
+  // The ONE hold of the card writes the target
+  await hold(page, /^Nullpunkt aufs Ziel setzen/);
   await expect
     .poll(async () => (await sent(page)).some((l) => l.startsWith('G10 L2 P0')))
     .toBe(true);
@@ -1246,11 +1259,15 @@ test('sets the zero by tapping the camera picture or the table', async ({ page }
     ),
   ).toBe(true);
 
-  // Zero at the crosshair – the one way of ③: exactly the spindle plus the (zero) offset.
+  // Zero at the crosshair – the other way of the same card: exactly the spindle plus the (zero) offset.
   await goTo(page, 'Einrichten', 'Nullpunkte');
-  const flow = page.getByTestId('zero-flow');
+  const writes = async () => (await sent(page)).filter((l) => l.startsWith('G10 L2 P0')).length;
+  const afterTarget = await writes();
   await hold(page, /Nullpunkt hier setzen \(Fadenkreuz\)/);
-  await expect.poll(() => sent(page)).toContain('G10 L2 P0 X100 Y200');
+  await expect.poll(writes).toBe(afterTarget + 1);
+  expect((await sent(page)).filter((l) => l.startsWith('G10 L2 P0')).pop()).toBe(
+    'G10 L2 P0 X100 Y200',
+  );
   await flow.getByRole('button', { name: '0,01 mm' }).click();
   await flow.getByRole('button', { name: 'X+' }).click();
   await expect.poll(() => sent(page)).toContain('$J=G91 G21 X0.01 F3000');
@@ -1258,8 +1275,7 @@ test('sets the zero by tapping the camera picture or the table', async ({ page }
   // The same tool on the table: still chosen, a tap there gives a point just the same.
   await stageMode(page, 'Tisch').click();
   await expect(stageTool(page, 'Nullpunkt')).toHaveAttribute('aria-pressed', 'true');
-  const zeros = async () => (await sent(page)).filter((l) => l.startsWith('G10 L2 P0')).length;
-  const before = await zeros();
+  const before = await writes();
   // After the zero the tool has moved on to the edge; back to the corner for another one.
   await expect(panel.getByRole('button', { name: /Kante/ })).toHaveAttribute(
     'aria-pressed',
@@ -1268,8 +1284,12 @@ test('sets the zero by tapping the camera picture or the table', async ({ page }
   await panel.getByRole('button', { name: /Ecke/ }).click();
   const canvas = (await page.getByTestId('stage-canvas').boundingBox())!;
   await page.mouse.click(canvas.x + canvas.width * 0.4, canvas.y + canvas.height * 0.2);
-  await hold(page, /Nullpunkt X\/Y setzen/);
-  await expect.poll(zeros).toBe(before + 1);
+  // The card is on the screen now: the panel says where to set it, and its own hold writes the target
+  await expect(panel.getByTestId('zero-in-card')).toBeVisible();
+  await expect(panel.locator('button.hold')).toHaveCount(0);
+  await flow.getByRole('button', { name: 'Ziel im Bild' }).click();
+  await hold(page, /^Nullpunkt aufs Ziel setzen/);
+  await expect.poll(writes).toBe(before + 1);
 });
 
 test('drives to a tapped point on the camera picture and on the table', async ({ page }) => {
@@ -1579,10 +1599,7 @@ test('probes a wooden corner through an XYZ corner plate', async ({ page }) => {
   await wizard.getByLabel('Plattendicke oben (mm)').fill('5');
   await wizard.getByLabel('Wandstärke seitlich (mm)').fill('4');
   await hold(page, /Tastzyklus starten/);
-  await page
-    .getByTestId('probe-result')
-    .getByRole('button', { name: 'Nullpunkt übernehmen' })
-    .click();
+  await hold(page, /^Nullpunkt übernehmen/);
   // Tool Ø 8 (T1): edge = contact + 4 (radius) + 4 (wall); top 5 mm → Z −45
   await expect.poll(() => sent(page)).toContain('G10 L2 P0 X99 Y199 Z-45');
 });
@@ -3463,8 +3480,17 @@ test('marks a clamp by a tap: warns while it lies in the toolpath, stays put whe
   const dx = numberIn(/X ([+−\d,]+)/.exec(shift)![1]!.replace('+', ''));
   const dy = numberIn(/Y ([+−\d,]+)/.exec(shift)![1]!.replace('+', ''));
   expect(Math.abs(dx - 30)).toBeLessThan(1.5);
-  await hold(page, /Nullpunkt X\/Y setzen/);
-  await expect(page.getByTestId('zero-done')).toContainText('Nullpunkt gesetzt');
+  // The tool only places the target (no hold in its panel). The numbers of the clamps led to Einrichten, so the
+  // card is on the screen: the panel says where to set it, and the card's hold writes the target ("Ziel im Bild")
+  await expect(panel.locator('button.hold')).toHaveCount(0);
+  await expect(panel.getByTestId('zero-in-card')).toBeVisible();
+  await page
+    .getByTestId('zero-flow')
+    .getByRole('group', { name: 'Nullpunkt kommt auf' })
+    .getByRole('button', { name: 'Ziel im Bild' })
+    .click();
+  await hold(page, /^Nullpunkt aufs Ziel setzen/);
+  await expect(page.getByTestId('zero-set-done')).toContainText('Nullpunkt X/Y gesetzt');
   const after = await fixtureEntries(page);
   for (const i of [0, 1]) {
     expect(xOf(after[i]!) - xOf(before[i]!)).toBeCloseTo(-dx, 0);
@@ -3548,16 +3574,25 @@ test('sets the zero on a tapped corner under the loupe, then aligns the job to a
   const tile = page.getByTestId('position-tile');
   const position = await tile.textContent();
   await expect(panel).toContainText(/Maschine: X [\d,]+ → [\d,]+ · Y [\d,]+ → [\d,]+/);
-  await hold(page, /Nullpunkt X\/Y setzen/);
-  await expect(page.getByTestId('zero-done')).toContainText('Nullpunkt gesetzt');
+  // The tool has no hold (Stage 4: the picture places the target, the card writes it): the button leads to the card
+  await expect(panel.locator('button.hold')).toHaveCount(0);
+  await panel.getByTestId('zero-to-flow').click();
+  const flow = page.getByTestId('zero-flow');
+  await expect(flow.getByTestId('zero-preview')).toHaveAttribute('data-reference', 'target');
+  // (the simulator is the machine here: nothing has been written while the zero stood where it was)
+  expect(await tile.textContent()).toBe(position);
+  await hold(page, /^Nullpunkt aufs Ziel setzen/);
+  await expect(page.getByTestId('zero-set-done')).toContainText('Nullpunkt X/Y gesetzt');
   await expect.poll(() => tile.textContent()).not.toBe(position);
 
   // It has moved on by itself: two taps along the lower edge of the board.
+  await stageMode(page, 'Tisch').click();
+  await restingTable(page);
   await expect(panel.getByRole('button', { name: /Kante/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.getByTestId('zero-done')).toContainText(
+  await expect(page.getByTestId('zero-set-done')).toContainText(
     'zwei Punkte entlang einer geraden Kante',
   );
   // The lower edge of the board, seen from the new zero (the old one was hole 1).
@@ -3652,8 +3687,15 @@ test('on the camera picture the zero snaps to the corner of the board, the edge 
   await expect(page.getByTestId('zero-snap')).toHaveCount(0);
   await page.mouse.click(near.x, near.y);
   await expect(page.getByTestId('zero-snap')).toHaveText('Eingerastet: Ecke im Kamerabild');
-  await hold(page, /Nullpunkt X\/Y setzen/);
-  await expect(page.getByTestId('zero-done')).toContainText('Nullpunkt gesetzt');
+  // The snapped corner is the target; the card writes it (the tool's panel has no hold)
+  await expect(panel.locator('button.hold')).toHaveCount(0);
+  await panel.getByTestId('zero-to-flow').click();
+  await hold(page, /^Nullpunkt aufs Ziel setzen/);
+  await expect(page.getByTestId('zero-set-done')).toContainText('Nullpunkt X/Y gesetzt');
+  // The tool has gone on to the edge step; the picture is the camera's again for the two taps
+  await stageMode(page, 'Kamera').click();
+  await expect(page.getByTestId('camera-overlay')).toBeVisible();
+  await expect(stageTool(page, 'Nullpunkt')).toHaveAttribute('aria-pressed', 'true');
 
   // The edge: two taps a little off the lower edge of the board, one on the wood, one on the table.
   const along = (bx: number, by: number) => {

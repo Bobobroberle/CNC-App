@@ -653,6 +653,12 @@ test('the search walks the table with nothing drawn: each entry lands where it i
     // the switches and tools of the strip and the column are there with nothing drawn
     { query: 'einrasten', title: 'Fangen', anchor: 'cam-snap' },
     { query: 'Abstände zeigen', title: 'Abstände zeigen', anchor: 'cam-gaps' },
+    // the third switch of that menu (Stage 4): its own words, never the zero's ("Nullpunkt" and "Bezugspunkt" are in Einrichten's entries)
+    {
+      query: 'Bezugspunkt der Zeichnung',
+      title: 'Bezugspunkt der Zeichnung',
+      anchor: 'cam-origin',
+    },
     { query: 'messen in der zeichnung', title: 'Messen', anchor: 'cam-measure' },
     { query: 'G-Code erzeugen', title: 'G-Code erzeugen', anchor: 'cam-hand-over' },
     { query: 'ellipse', title: 'Ellipse', anchor: 'shape-ellipse' },
