@@ -12,6 +12,7 @@ import {
   openProperties,
   restingTable,
   SAFETY_MIN,
+  setField,
   stripButton,
   TARGET_MIN,
   tool,
@@ -418,6 +419,52 @@ test('the strip shows words where it has the room and symbols alone where it has
         expect(b.x - right(buttons[i - 1]!), `${where}button ${i}`).toBeGreaterThanOrEqual(7.5);
     }
   }
+});
+
+test('a part that will not be cut is said where the eye is: the strip’s buttons do not move when the count comes, the hint line names it, and the hand-over says it once more where the operator lands', async ({
+  page,
+}) => {
+  const dom = await chrome(page, 'none');
+  // a plate that is cut, and a second part that will not be
+  await tool(page, 'Rechteck').click();
+  await tool(page, 'Rechteck').click();
+  await restingTable(page);
+  const ids = [
+    'cam-snap',
+    'cam-display-button',
+    'cam-problems-toggle',
+    'cam-parts-toggle',
+    'cam-hand-over',
+  ];
+  const xs = () => Promise.all(ids.map(async (id) => (await box(page.getByTestId(id))).x));
+  const widths = () => Promise.all(ids.map(async (id) => (await box(page.getByTestId(id))).width));
+  const before = { xs: await xs(), widths: await widths() };
+  await expect(page.getByTestId('cam-problems-toggle')).toHaveAttribute(
+    'aria-description',
+    'Keine Probleme',
+  );
+  // a 2 × 2 hole is too small for the cutter: the program leaves it out
+  await dom.bar.getByLabel('Bearbeitung Kontur 2', { exact: true }).selectOption('inside');
+  await setField(page, 'Breite Kontur 2 (mm)', '2');
+  await setField(page, 'Höhe Kontur 2 (mm)', '2');
+  await expect(page.getByTestId('cam-problems-toggle')).toHaveAttribute(
+    'aria-description',
+    '1 Problem',
+  );
+  const after = { xs: await xs(), widths: await widths() };
+  for (const [i, id] of ids.entries()) {
+    expect(after.xs[i]!, `${id} does not move when the count comes`).toBeCloseTo(before.xs[i]!, 0);
+    expect(after.widths[i]!, `${id} keeps its width`).toBeCloseTo(before.widths[i]!, 0);
+  }
+  // the hint line says it – once the function used last has faded – and does not say the standing sentence
+  await expect(dom.hint).toHaveAttribute('data-kind', 'attention', { timeout: 8000 });
+  await expect(dom.hint).toContainText('1 Teil wird nicht gefräst – Probleme öffnen');
+  // the hand-over stays one tap and stays open; the operator lands on the Job and is told there as well
+  const handOver = page.getByTestId('cam-hand-over');
+  await expect(handOver).toBeEnabled();
+  await handOver.click();
+  await expect(camCard(page)).toHaveCount(0);
+  await expect(page.getByTestId('toasts')).toContainText('1 Teil wird nicht gefräst');
 });
 
 /** A touch at the middle of the control reaches it (nothing lies over it) */

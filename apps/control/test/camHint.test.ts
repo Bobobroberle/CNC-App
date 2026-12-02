@@ -234,12 +234,11 @@ describe('what the hint line says, in order', () => {
     });
 
     it('puts the group before the parts that are not cut, and the parts before the blocks', () => {
-      expect(hint(open({ groupLocked: true, notCut: 2, blocked: 1 })).say).toEqual({
-        key: 'camChrome.hint.groupMixed',
+      expect(hint(open({ groupLocked: true, notCut: 2, blocked: 1 }))).toMatchObject({
+        say: { key: 'camChrome.hint.groupMixed' },
       });
-      expect(hint(open({ notCut: 2, blocked: 1 })).say).toEqual({
-        key: 'camChrome.hint.notCutMany',
-        params: { n: 2 },
+      expect(hint(open({ notCut: 2, blocked: 1 }))).toMatchObject({
+        say: { key: 'camChrome.hint.notCutMany', params: { n: 2 } },
       });
     });
 

@@ -362,6 +362,58 @@ test('a part that is not cut has no depth: the field is closed, with the reason 
   await expect(rows(cam).nth(2)).toContainText('Linie gravieren · 1 mm tief');
 });
 
+test('an imported file with an open line beside closed contours: the bar and the hint line say the way out – "Gruppierung aufheben" – and it works', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  const cam = camRoot(page);
+  await page.getByTestId('cam-file').setInputFiles({
+    name: 'halter.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(
+      `<?xml version="1.0"?>
+       <svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="60mm" viewBox="0 0 240 120">
+         <path d="M0 0 H240 V120 H0 Z"/>
+         <circle cx="40" cy="60" r="8"/>
+         <path d="M20 100 C60 80 100 120 140 100"/>
+       </svg>`,
+    ),
+  });
+  await expect(cam).toContainText('Zeichnung: halter');
+  const dom = camDom(page);
+  // the whole import is one group; an engraving beside cuts: the depth cannot be typed – the tag names the way out in words
+  await expect(dom.bar).toHaveAttribute('data-state', 'parts');
+  const depthBox = dom.bar.locator('[data-testid="cam-bar-depth"]');
+  await expect(depthBox).toHaveAttribute('data-mode', 'mixed');
+  const tag = dom.bar.locator('.cam-bar-tag');
+  await expect(tag).toHaveText('Gruppe aufheben');
+  expect(
+    await tag.evaluate((el) => el.scrollWidth <= el.clientWidth + 0.5),
+    'the tag is whole',
+  ).toBe(true);
+  // the closed field says it on a tap, with the window, the tab and the button
+  await page.mouse.move(2, 2);
+  await depthBox.locator('[data-reason]').click({ force: true });
+  await expectReadableHint(page, /Gruppierung aufheben.*Eigenschaften.*Teil/);
+  await page.mouse.click(2, 2);
+  // the hint line says it too, once the notes of the file have faded (it never waits for a window to be opened)
+  await expect(dom.hint).toHaveAttribute('data-kind', 'attention', { timeout: 14_000 });
+  await expect(dom.hint).toContainText('Gruppierung aufheben');
+  // the way out works – the properties window's button – and takes the sentence away
+  await openProperties(page, 'part');
+  await page.getByRole('button', { name: 'Gruppierung aufheben' }).click();
+  await closeDrawers(page);
+  await expect(dom.hint).not.toHaveAttribute('data-kind', 'attention');
+  await expect(dom.bar.locator('.cam-bar-tag')).toHaveText('nur lesbar');
+  // one contour alone is editable again
+  await selectPart(cam, 1);
+  await expect(dom.bar.locator('[data-testid="cam-bar-depth"]')).toHaveAttribute(
+    'data-mode',
+    'edit',
+  );
+});
+
 test('a closed button says why on a tap, wherever it stands: the reset of the bar, undo with nothing drawn', async ({
   page,
 }) => {

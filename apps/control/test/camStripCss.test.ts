@@ -56,6 +56,14 @@ describe('the tier of the strip', () => {
     );
   });
 
+  it('keeps the room of the problems’ count whether a count shows or not: the slot is as wide as the mark of one digit', () => {
+    // (a button of the strip must not move by the width of a mark under a finger when a problem comes – `e2e/camchrome.spec.ts`)
+    expect(css).toMatch(/\.cam-strip-count-slot \{[^}]*min-width:\s*1\.875rem/);
+    expect(css).toMatch(/\.cam-strip-count-slot \{[^}]*margin-left:\s*0\.25rem/);
+    // …and the mark itself has no margin of its own on top of it
+    expect(css).not.toMatch(/\.cam-strip-count \{[^}]*margin-left/);
+  });
+
   it('keeps every control: the words are clipped, never display: none, and the symbols appear in their place', () => {
     const body = tier![2]!;
     expect(body).toMatch(/\.cam-strip-word \{[^}]*position: absolute;[^}]*clip-path: inset\(50%\)/);

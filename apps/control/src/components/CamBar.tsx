@@ -37,7 +37,8 @@ import { NativeSelect } from '../ui/native-select';
  */
 function tagOf(depth: BarDepth): string {
   if (depth.mode === 'none') return t('cam.bar.tag.none');
-  if (depth.mode === 'mixed') return t(depth.grouped ? 'cam.bar.tag.mixedGroup' : 'cam.bar.tag.mixed');
+  if (depth.mode === 'mixed')
+    return t(depth.grouped ? 'cam.bar.tag.mixedGroup' : 'cam.bar.tag.mixed');
   const info = depth.info;
   // (no common source: the same number of its own for all of them – only what they would fall back to differs – or none)
   if (info === null) return t(depth.value !== undefined ? 'cam.bar.tag.own' : 'cam.bar.tag.varies');

@@ -260,6 +260,20 @@ describe('the bar for several parts', () => {
       expect(depthLockedByGroup(items(), cam().selected)).toBe(true);
     });
 
+    it('does not send to "Gruppierung aufheben" where the group holds only cuts and the engraving is a part of its own – ungrouping would change nothing there', () => {
+      // a file's group of two cuts, selected together with a text of its own (engraved)
+      cam().add([rectangle(200, 0, 40, 30), circle(210, 10, 3)]);
+      const file = items()
+        .filter((i) => i.id !== plate && i.id !== hole && i.id !== text)
+        .map((i) => i.group);
+      expect(new Set(file).size).toBe(1);
+      cam().select([file[0]!, group(text)]);
+      const d = parts().depth;
+      expect(d).toMatchObject({ mode: 'mixed', grouped: false });
+      expect('reason' in d && d.reason).not.toContain('Gruppierung aufheben');
+      expect(depthLockedByGroup(items(), cam().selected)).toBe(false);
+    });
+
     it('says only that the parts are to be selected one by one where they are no group – nothing to ungroup', () => {
       cam().select([group(plate), group(text)]);
       const d = parts().depth;

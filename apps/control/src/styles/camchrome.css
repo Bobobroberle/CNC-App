@@ -237,11 +237,13 @@ button.cam-summary:focus-visible {
  * of the problems stays visible (a digit beside the symbol). "G-Code erzeugen" keeps its words.
  *
  * The threshold is the width of the strip's content, in rem (a rem is 16 px): the words need 119 + 132 + 105 + 68 (Fangen,
- * Anzeigen, Probleme, Teile) + 169 (G-Code erzeugen) = 593 px, the five gaps 40, a count of two digits on Probleme 42 –
- * 675 px – and the hint line should keep about 140 px: 815 px; the threshold is 832, so the hint has 157 px there with a
- * count and 199 without (measured, headless Chromium, Inter, 14 px; `test/camStripCss.test.ts` holds the numbers). Below
- * it the symbols need 4 × 44 + 169 + 40 = 385 px (419 with a count) and leave the hint 447 px at the threshold,
- * 221 px at a window of 700 px and 121 px at 600.
+ * Anzeigen, Probleme, Teile) + 169 (G-Code erzeugen) = 593 px, the five gaps 40, the room of the count on Probleme –
+ * the slot of one digit, 34 px, is kept whether a count shows or not (`.cam-strip-count-slot`: a button of the strip does
+ * not move when a problem comes), a second digit takes 4 px more – 42 px in all –, which makes 675 px – and the hint line
+ * should keep about 140 px: 815 px; the threshold is 832, so the hint has 157 px there with a count of two digits and 165
+ * with one or none (measured, headless Chromium, Inter, 14 px; `test/camStripCss.test.ts` holds the numbers). Below it
+ * the symbols need 4 × 44 + 169 + 40 = 385 px, 34 more for the slot of Probleme (419), and leave the hint 413 px at
+ * the threshold, 187 px at a window of 700 px and 87 px at 600 – the hint is two lines high, so that is room for words.
  */
 .cam-strip {
   container: camstrip / inline-size;

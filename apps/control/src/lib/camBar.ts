@@ -40,10 +40,22 @@ export function mixesEngraving(kinds: readonly OperationKind[]): boolean {
 }
 
 /**
- * Whether the selection is a group the bar cannot give one depth: parts that share a group (an imported file) with an
- * engraving beside cuts – `barState` says `mixed` with `grouped` for exactly this. The way out is the properties window's
- * "Gruppierung aufheben"; the hint line says so while it stands. Lean (no texts, one pass over the items), because the
- * hint line asks it at every change of the store.
+ * Whether ONE group of these parts holds an engraving beside cuts (an imported file with an open line beside closed
+ * contours): then ungrouping it is the way to a depth for one contour. Per group, not "some parts share a group": a group of
+ * cuts selected together with an engraving of its own is mixed all the same, but ungrouping would change nothing there – the
+ * way out is to select them apart, which the plain reason says.
+ */
+function groupMixesEngraving(parts: readonly CamItem[]): boolean {
+  const kinds = new Map<number, OperationKind[]>();
+  for (const i of parts) kinds.set(i.group, [...(kinds.get(i.group) ?? []), i.kind]);
+  return [...kinds.values()].some((k) => k.length > 1 && mixesEngraving(k));
+}
+
+/**
+ * Whether the selection holds a group the bar cannot give one depth: one group with an engraving beside cuts – `barState`
+ * says `mixed` with `grouped` for exactly this. The way out is the properties window's "Gruppierung aufheben"; the hint
+ * line says so while it stands. Lean (no texts, one pass over the items), because the hint line asks it at every change of
+ * the store.
  */
 export function depthLockedByGroup(
   items: readonly CamItem[] | undefined,
@@ -51,9 +63,7 @@ export function depthLockedByGroup(
 ): boolean {
   if (selected === null || !items) return false;
   const parts = partsOf(items.filter((i) => isSelected(i, selected)));
-  if (parts.length < 2) return false;
-  const groups = new Set(parts.map((i) => i.group));
-  return groups.size < parts.length && mixesEngraving(parts.map((i) => i.kind));
+  return parts.length > 1 && groupMixesEngraving(parts);
 }
 
 /** The word for the depth of a set that is not one kind: cuts and drills together, or an engraving beside cuts */
@@ -236,8 +246,8 @@ export function barState(
     ids: parts.map((i) => i.id),
     numbers,
     kind: kinds.size === 1 ? parts[0]!.kind : 'mixed',
-    // (parts that share a group are one unit for the bar: the way to the single contour is to ungroup)
-    depth: depthOf(parts, colors, settings, parts.length > 1, groups.size < parts.length),
+    // (a group that holds the engraving beside its cuts is one unit for the bar: the way to the single contour is to ungroup)
+    depth: depthOf(parts, colors, settings, parts.length > 1, groupMixesEngraving(parts)),
     ...who,
   };
 }

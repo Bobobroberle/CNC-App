@@ -97,17 +97,15 @@ for (const size of [
     const win = await openProperties(page, 'part');
     await win.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
     const pad = page.locator('[data-slot="numpad"]');
-    // a single field, the angle; the second field of the place's pair (the right-hand column); the room between nested parts,
-    // the lowest field of the window
-    for (const label of ['Winkel (°)', 'Y unten (mm)', 'Abstand der Teile (mm)']) {
+    const check = async (label: string, what = label) => {
       const field = win.getByLabel(label, { exact: true }).first();
-      await expect(field, label).toHaveCount(1);
+      await expect(field, what).toHaveCount(1);
       // the field at the foot of what the window shows – where the pad would lie over it
       await parkLow(win, field);
       const before = await boxOf(field);
       await field.tap();
       const at = await afterTap(page, win, field);
-      const where = `${label}: field ${JSON.stringify(at.fieldBox)}, pad ${JSON.stringify(at.padBox)}, window ${JSON.stringify(at.area)}`;
+      const where = `${what}: field ${JSON.stringify(at.fieldBox)}, pad ${JSON.stringify(at.padBox)}, window ${JSON.stringify(at.area)}`;
       // whole inside what the window shows …
       expect(at.fieldBox.y, where).toBeGreaterThanOrEqual(at.area.y - 0.5);
       expect(at.fieldBox.y + at.fieldBox.height, where).toBeLessThanOrEqual(
@@ -119,12 +117,24 @@ for (const size of [
       // (the pad is a thing of the app: the field kept the focus and the system keyboard stays down)
       await expect(field).toBeFocused();
       info.annotations.push({
-        type: `${size.width}x${size.height} ${label}`,
+        type: `${size.width}x${size.height} ${what}`,
         description: `field y ${Math.round(before.y)} → ${Math.round(at.fieldBox.y)}, pad top ${Math.round(at.padBox.y)}`,
       });
       await pad.locator('[data-slot="numpad-done"]').tap();
       await expect(pad).toHaveCount(0);
-    }
+    };
+    // a single field, the angle; the second field of the place's pair (the right-hand column); the room between nested parts,
+    // the lowest field of the window
+    for (const label of ['Winkel (°)', 'Y unten (mm)', 'Abstand der Teile (mm)'])
+      await check(label);
+    // A field at the very foot of its window cannot be lifted above the pad by scrolling alone – the window ends where its content
+    // does (the nest gap with 175 px below it was covered by the pad before the window was given the room it lacks). Nothing is
+    // below the field here: what follows it in the window is taken away (a style of the test, the app's own layout is untouched).
+    await page.addStyleTag({
+      content:
+        '[data-testid="cam-align"] ~ *, .prop-row:has(input[aria-label="Abstand der Teile (mm)"]) ~ * { display: none !important; }',
+    });
+    await check('Abstand der Teile (mm)', 'Abstand der Teile (mm) at the very foot of the window');
     await closeDrawers(page);
   });
 }
