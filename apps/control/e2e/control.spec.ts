@@ -16,6 +16,7 @@ import {
   field,
   followMoves,
   goTo,
+  groupRows,
   hold,
   inReach,
   installFakeFluidNC,
@@ -26,11 +27,13 @@ import {
   openApp,
   openCam,
   openDemo,
+  openContoursSingly,
   openJog,
   openParts,
   openProperties,
   partDepth,
   partKind,
+  partRow,
   rested,
   restingTable,
   SAFETY_MIN,
@@ -43,6 +46,7 @@ import {
   tableSpot,
   tableWork,
   tool,
+  unfoldGroups,
 } from './helpers';
 
 const realJob = fileURLToPath(
@@ -2604,10 +2608,11 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
     ),
   });
   await expect(cam).toContainText('Zeichnung: schild');
-  // (the file's contours are ONE group: the bar edits them all at once – each part says how it is cut in its own row)
-  await expect(
-    (await openParts(page)).getByRole('listitem').nth(1).getByTestId('cam-summary'),
-  ).toContainText('Bohren ·');
+  // (the file's contours are ONE group: the bar edits them all at once, the parts window lists ONE row for it – each part says how it is cut
+  // in its own row inside it, unfolded for the look)
+  await openParts(page);
+  await expect(groupRows(page)).toHaveCount(1);
+  await expect((await partRow(page, 2)).getByTestId('cam-summary')).toContainText('Bohren ·');
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
   await expect(page.getByTestId('job-dashboard')).toContainText('schild.nc');
 });
@@ -2696,22 +2701,25 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
   await expect(camDom(page).hint).toContainText('Einzelheiten unter Probleme');
   await stripButton(page, 'Probleme').click();
   await expect(cam.getByTestId('cam-notes')).toContainText('1× Text nicht übernommen');
+  // The contours of a file are ONE group, and the parts window lists ONE row for it – folded, its kinds of cut told apart ("verschieden") –
+  // with the four contours inside it
   const list = await openParts(page);
-  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(groupRows(page)).toHaveAttribute('data-count', '4');
+  await expect(groupRows(page)).toContainText('Gruppe aus 4 Konturen · 1–4');
+  await expect(groupRows(page).getByTestId('cam-group-summary')).toHaveText('verschieden');
+  await unfoldGroups(page);
+  await expect(list.getByRole('listitem')).toHaveCount(5);
   await expect(list).toContainText('Kontur 120 × 60 mm');
   await expect(list).toContainText('Kontur 40 × 20 mm');
   await expect(list).toContainText('Kreis Ø 8 mm');
   // Outline outside, slot inside, the hole drilled with the 8 mm cutter, the open curve engraved.
   // (read from the rows: the contours of a file are one group, the bar edits all of them at once)
-  const summary = (n: number) =>
-    list
-      .getByRole('listitem')
-      .nth(n - 1)
-      .getByTestId('cam-summary');
-  await expect(summary(1)).toContainText('Außen ·');
-  await expect(summary(2)).toContainText('Innen ·');
-  await expect(summary(3)).toContainText('Bohren ·');
-  await expect(summary(4)).toContainText('Linie gravieren ·');
+  const summary = async (n: number) => (await partRow(page, n)).getByTestId('cam-summary');
+  await expect(await summary(1)).toContainText('Außen ·');
+  await expect(await summary(2)).toContainText('Innen ·');
+  await expect(await summary(3)).toContainText('Bohren ·');
+  await expect(await summary(4)).toContainText('Linie gravieren ·');
   // …and the bar says so: one group of four contours, one kind that is none of them ("verschieden")
   await expect(cam.getByTestId('cam-bar')).toHaveAttribute('data-count', '4');
   await expect(cam.getByLabel('Bearbeitung der Auswahl', { exact: true })).toHaveValue('mixed');
@@ -2719,9 +2727,15 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
   expect(await selectedBox(page)).toEqual([0, 0, 120, 60]);
 
   // Only the slot has corners the cutter cannot reach; freed, the cutter runs into them.
-  // (the options of a part – corners, side, tabs, cutter – are in the properties window, for the one group that is selected)
+  // (the options of the file's four contours – corners, side, tabs, cutter – are the card "Auswahl" of the properties window, one card for
+  // the one group that is selected; each contour's own block is in its fold "Konturen einzeln", which is closed: no block is mounted)
   const part = await openProperties(page, 'part');
+  await expect(part.getByTestId('cam-selection-options')).toHaveAttribute('data-count', '4');
+  await expect(part.getByLabel('Ecken Kontur 2')).toHaveCount(0);
+  await openContoursSingly(page);
+  // (only the slot has corners the cutter cannot reach – and so a field for them)
   await expect(part.getByLabel('Ecken Kontur 1')).toHaveCount(0);
+  await expect(part.getByLabel('Ecken Kontur 2')).toHaveCount(1);
   const before = await drawnProgram(page);
   await openProperties(page, 'part');
   await (await field(page, 'Ecken Kontur 2')).selectOption('dogbone');
@@ -2823,10 +2837,20 @@ test('arranges the drawing by numbers: move, turn, mirror, copies in rows and co
   await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-preview', /"count":6/);
   await expect(await rows()).toHaveCount(2);
   await (await arrange()).getByRole('button', { name: 'Anwenden' }).click();
-  await expect(await rows()).toHaveCount(7);
-  // Nothing is selected after a raster, and the ghosts are gone: the second part again for the angle.
+  // The raster is ONE group: the parts window lists the first plate and ONE row for the six pieces of the raster
+  await expect(await rows()).toHaveCount(2);
+  await expect(groupRows(page)).toHaveCount(1);
+  await expect(groupRows(page)).toHaveAttribute('data-count', '6');
+  // Nothing is selected after a raster, and the ghosts are gone.
   await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-preview', /.*/);
   await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-selected', /.*/);
+  // A tap on a piece takes the whole group: to turn ONE piece by an angle the group is taken apart first ("Gruppierung aufheben": every
+  // piece a group of its own again) – the second part again for the angle.
+  await groupRows(page).first().locator('.cam-name').click();
+  await (await arrange())
+    .getByRole('button', { name: 'Gruppierung aufheben', exact: true })
+    .click();
+  await expect(await rows()).toHaveCount(7);
   await (await openParts(page)).getByRole('button', { name: '2. Rechteck 40 × 20 mm' }).click();
   // By an angle: 45° makes the upright 20 × 40 as wide as it is high.
   await (await field(page, 'Winkel (°)')).fill('45');

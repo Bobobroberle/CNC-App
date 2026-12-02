@@ -4,6 +4,7 @@ import {
   camRoot,
   closeDrawers,
   drawThreePlates,
+  groupRows,
   onStage,
   openApp,
   openParts,
@@ -59,7 +60,8 @@ async function openDrawing(page: Page) {
 
 /** The box of the part in row `n`, taken by selecting it alone (the drawing is not changed by looking) */
 async function part(page: Page, n: number) {
-  await openParts(page);
+  // (a part of a group has its row inside the row of its group, unfolded for it; a tap on that name takes the whole group)
+  await openParts(page, { unfold: true });
   await camRoot(page)
     .getByRole('button', { name: new RegExp(`^${n}\\. `) })
     .click();
@@ -73,12 +75,12 @@ const tickBox = (cam: Locator, n: number) =>
   cam.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
 /** A tap on the box of row `n` of the parts window (the window is opened for it) */
 async function tick(page: Page, n: number) {
-  await openParts(page);
+  await openParts(page, { unfold: true });
   await tickBox(camRoot(page), n).click();
 }
 /** What the parts window's boxes say right now, for rows 1, 2, 3 */
 async function ticked(page: Page) {
-  await openParts(page);
+  await openParts(page, { unfold: true });
   const cam = camRoot(page);
   return [
     await tickBox(cam, 1).isChecked(),
@@ -235,6 +237,15 @@ test('inverts and selects everything, groups and takes apart – a group is one 
   await label(arrange, 'Gruppieren').click();
   await expect(arrange.getByTestId('cam-align')).toHaveCount(0);
   await expect(label(arrange, 'Gruppieren')).toBeDisabled();
+  // the parts window lists the group as ONE row, folded – its three parts are inside it, one tap away
+  const folded = await openParts(page);
+  await expect(groupRows(page)).toHaveCount(1);
+  await expect(folded.getByRole('listitem')).toHaveCount(1);
+  await expect(groupRows(page).first()).toContainText('Gruppe aus 3 Konturen · 1–3');
+  await expect(groupRows(page).first().getByTestId('cam-group-toggle')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
   // the group is what is selected; let go of it, and a tap on a part of it takes all of it
   await selectNoParts(page);
   await part(page, 1);
@@ -250,6 +261,10 @@ test('inverts and selects everything, groups and takes apart – a group is one 
 
   // Taking it apart: three things again, all selected – and aligned as three
   await label(await arrangeCard(page), 'Gruppierung aufheben').click();
+  // …three rows of their own in the parts window, no group row
+  const apart = await openParts(page);
+  await expect(groupRows(page)).toHaveCount(0);
+  await expect(apart.getByRole('listitem')).toHaveCount(3);
   arrange = await arrangeCard(page);
   await expect(arrange.getByTestId('cam-align')).toBeVisible();
   await expect.poll(() => said(page)).toContain('3 Teile');

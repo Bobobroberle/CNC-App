@@ -190,13 +190,54 @@ export async function drawnProgram(page: Page): Promise<string> {
  * part for the list to exist. The window opens by the strip's "Teile" and stays open until it is closed (`closeDrawers`):
  * a spec that taps the table afterwards closes it first – a window over the table takes the taps that land on it.
  */
-export async function openParts(page: Page): Promise<Locator> {
+export async function openParts(page: Page, opts: { unfold?: boolean } = {}): Promise<Locator> {
   const win = camDom(page).partsDrawer;
   if (!(await win.isVisible())) {
     await stripButton(page, 'Teile').click();
     await expect(win).toBeVisible();
   }
+  if (opts.unfold) await unfoldGroups(page);
   return win.getByTestId('cam-contours');
+}
+
+/**
+ * The rows of GROUPS of several parts in the parts window (Stage 3.3: a raster, an imported file's contours and what was grouped by
+ * hand are ONE row each, `GroupRow`, `data-testid="cam-group-row"`, folded until its chevron is tapped). A part alone in its
+ * group is an ordinary row and is none of these. The window must be open (`openParts`); the rows exist only while it is.
+ */
+export const groupRows = (page: Page): Locator =>
+  camDom(page).partsDrawer.getByTestId('cam-group-row');
+
+/**
+ * Unfolds every group row of the parts window, so each part of a group has the row it has on its own (`ItemRow`: its box, name, eye,
+ * summary – inside the group's row, `cam-group-parts`). Idempotent: nothing is done where no group row is folded. The window must be
+ * open. A tap on a part's name or box inside a group acts on the GROUP, as the group's own row does – the rows are for reading and
+ * for the controls that are a part's (its eye, its ×), never for picking one part of a group out of it ("Gruppierung aufheben").
+ */
+export async function unfoldGroups(page: Page): Promise<void> {
+  const folded = camDom(page).partsDrawer.locator(
+    '[data-testid="cam-group-toggle"][aria-expanded="false"]',
+  );
+  for (let guard = 0; guard < 1000 && (await folded.count()) > 0; guard++) {
+    await folded.first().click();
+  }
+  await expect(folded).toHaveCount(0);
+}
+
+/**
+ * The row of part `n` (1-based: its number in the list, the number of "Kontur n zur Auswahl" and of the name "n. …") in the parts
+ * window – opened for it –, found by the part's own box so that it does not matter where it lies: in the list itself, or inside the
+ * row of its group, which is unfolded for it. Count 1 once it is found. Never index the rows of the list by `listitem` – a group row
+ * is an `li` that holds `li`s.
+ */
+export async function partRow(page: Page, n: number): Promise<Locator> {
+  const list = await openParts(page);
+  const row = list.locator('li.cam-row:not(.cam-group-row)').filter({
+    has: page.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl`, exact: true }),
+  });
+  if ((await row.count()) === 0) await unfoldGroups(page);
+  await expect(row).toHaveCount(1);
+  return row;
 }
 
 /** The windows of the workspace over the picture: the parts, the properties, the problems */
@@ -254,12 +295,35 @@ export async function field(page: Page, label: string | RegExp): Promise<Locator
           found = anywhere;
           return true;
         }
+        // The controls of one contour of a group ("Ecken Kontur 2", "Werkzeug von Teil 3") are in the fold "Konturen einzeln" of the
+        // card "Auswahl" (Stage 3.3: one card for a group, the contours' own blocks mounted only while that fold is open): open it,
+        // as an operator would, and look again in the next round
+        if ((await dom.propsDrawer.getByTestId('cam-parts-singly').count()) > 0) {
+          await openContoursSingly(page);
+        }
         return false;
       },
       { message: `no field named ${String(label)} in the drawing workspace`, timeout: 15_000 },
     )
     .toBe(true);
   return found!;
+}
+
+/**
+ * The fold "Konturen einzeln" of the card "Auswahl" – there for ONE group of 2…24 contours that is selected (a raster, an imported
+ * file's contours): today's block of each contour, mounted only while the fold is open – opened, idempotent, and returned. The
+ * properties window is opened on its tab "Teil" for it. A spec that reaches a contour's own control ("Richtung Kontur 3", "Werkzeug von
+ * Teil 2", "Stege von Teil 1 einstellen") calls this first, or asks `field` – which opens it where the name is nowhere else; one
+ * that asserts that a contour's control is NOT there opens it first too: a closed fold has no block mounted, and "not there" would
+ * pass for nothing.
+ */
+export async function openContoursSingly(page: Page): Promise<Locator> {
+  const win = await openProperties(page, 'part');
+  const fold = win.getByTestId('cam-parts-singly');
+  const head = fold.getByRole('button', { name: 'Konturen einzeln', exact: true });
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  return fold;
 }
 
 /** Types `value` into the field `label` (see `field`) – replacing what stands there, as `fill` does. */
@@ -334,12 +398,8 @@ export async function reach(page: Page, control: Locator, container?: Locator) {
  * another part selected or with none.
  */
 export async function pickRow(page: Page, n: number): Promise<void> {
-  const list = await openParts(page);
-  await list
-    .getByRole('listitem')
-    .nth(n - 1)
-    .locator('.cam-name')
-    .click();
+  const row = await partRow(page, n);
+  await row.locator('.cam-name').click();
   await closeDrawers(page);
 }
 
@@ -348,7 +408,7 @@ export async function pickRow(page: Page, n: number): Promise<void> {
  * window to read it and puts it away. Not while a mouse button is down.
  */
 export async function tickedRows(page: Page, count = 3): Promise<number[]> {
-  const list = await openParts(page);
+  const list = await openParts(page, { unfold: true });
   const on: number[] = [];
   for (let n = 1; n <= count; n++) {
     const box = list.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
@@ -360,14 +420,14 @@ export async function tickedRows(page: Page, count = 3): Promise<number[]> {
 
 /** The box of a row of the parts window – to tick or untick by a tap (the window stays open: `closeDrawers` before the table) */
 export async function rowBox(page: Page, n: number): Promise<Locator> {
-  const list = await openParts(page);
-  return list.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
+  const row = await partRow(page, n);
+  return row.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
 }
 
 /** The eye of row `n` in the parts window, by its name ("Teil n ausblenden" / "Teil n einblenden"); the window is put away */
 export async function setEye(page: Page, n: number, hide: boolean): Promise<void> {
-  const list = await openParts(page);
-  await list
+  const row = await partRow(page, n);
+  await row
     .getByRole('button', { name: hide ? `Teil ${n} ausblenden` : `Teil ${n} einblenden` })
     .click();
   await closeDrawers(page);

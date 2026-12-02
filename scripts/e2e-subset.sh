@@ -14,7 +14,7 @@
 #
 # Specs: a name without the extension (`bar`, `camflow`) or a group –
 #   cam      the CAM family: bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools select snap measure
-#            frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim
+#            frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim selection
 #   panel    the specs that work in the panel or the windows of the drawing workspace (a subset of cam)
 #   gestures what a press on the table takes: select snap measure frame onefinger drawlayers viewcluster
 # With no spec at all every spec of the directory runs (hours – do not).
@@ -58,8 +58,8 @@ port="${E2E_PORT:-4871}"
 reporter="${E2E_REPORTER:-list}"
 
 declare -A GROUPS_OF=(
-  [cam]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools select snap measure frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim"
-  [panel]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools raster shapes fonts nest"
+  [cam]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools select snap measure frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim selection"
+  [panel]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools raster shapes fonts nest selection"
   [gestures]="select snap measure frame onefinger drawlayers viewcluster"
 )
 

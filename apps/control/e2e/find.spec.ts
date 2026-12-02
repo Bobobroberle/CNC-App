@@ -806,10 +806,25 @@ test('the search walks the table with a pocket and with two parts: the way in, t
   });
   await selectEverything(page);
   await walk(page, [
+    // two parts selected: the card "Auswahl" has the switch of the tabs and the cutter – the search lands on ITS rows (outlined, in view,
+    // nothing pressed, no focus taken: `walk` holds all of it)
+    { query: 'haltestege', title: 'Haltestege', anchor: 'cam-tabs-open', ...mine },
+    {
+      query: 'werkzeug eines teils',
+      title: 'Werkzeug eines Teils',
+      anchor: 'cam-part-tool',
+      ...mine,
+    },
     { query: 'gruppieren', title: 'Gruppieren', anchor: 'cam-group', ...mine },
     { query: 'linksbündig', title: 'Ausrichten und verteilen', anchor: 'cam-align', ...mine },
     { query: 'verschachteln', title: 'Verschachteln', anchor: 'cam-nest', ...mine },
   ]);
+  // (both anchors are the card's: the one "Haltestege" and the one "Werkzeug" of the two parts – no block of a single part is in the page)
+  const card = camDom(page).propsDrawer.getByTestId('cam-selection-options');
+  await expect(card.locator('[data-find~="cam-tabs-open"]')).toHaveCount(1);
+  await expect(card.locator('[data-find~="cam-part-tool"]')).toHaveCount(1);
+  await expect(camDom(page).propsDrawer.locator('[data-find~="cam-tabs-open"]')).toHaveCount(1);
+  await expect(camDom(page).propsDrawer.locator('[data-find~="cam-part-tool"]')).toHaveCount(1);
   // with the list open the eye of a part is the target itself – outlined, not pressed (the part stays shown)
   await openParts(page);
   const eyes = camDom(page).partsDrawer.getByTestId('cam-eye');

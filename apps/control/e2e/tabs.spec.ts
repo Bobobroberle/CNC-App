@@ -532,7 +532,8 @@ test('the panel of the tabs opens on demand only: nothing that selects changes t
   await expect(tickOf(cam, 1)).not.toBeChecked();
   const opened = await heights();
   for (const i of [0, 1, 2]) expect(Math.abs(opened[i]! - still[i]!)).toBeLessThan(0.5);
-  // Ticking another box lets go of "alone": the panel closes, and with a set of two parts there is no options block
+  // Ticking another box lets go of "alone": the panel closes, and with a set of two parts there is no panel and no "Stege einstellen"
+  // (the card "Auswahl" has the switch only – tabs by hand are one part's; `e2e/selection.spec.ts` holds the card)
   await cam.getByRole('checkbox', { name: 'Kontur 3 zur Auswahl' }).click();
   await unchanged('a second part taken in while a panel was open');
   await expect((await partTab(page)).getByTestId('cam-tabs-open')).toHaveCount(0);

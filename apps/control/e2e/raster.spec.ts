@@ -5,6 +5,7 @@ import {
   closeDrawers,
   drawShape,
   expectReadableHint,
+  groupRows,
   inReach,
   openApp,
   openCam,
@@ -26,6 +27,9 @@ import {
  * open. One window at a time (a case that needs the list looks at it and goes back to the window of the raster), and a window over the table takes a
  * wheel turn that lands on it, so `closeDrawers` comes before the wheel: the draft of the raster is a state of the store, the window can be away while
  * the table is zoomed.
+ *
+ * STAGE 3.3: the raster is ONE rigid group – after "Anwenden" the parts window lists ONE group row (`listedGroup`), nothing is selected, and the pieces are
+ * looked at one by one only after "Gruppierung aufheben" (a tap on a piece takes the whole group). The group's own cases are in `e2e/selection.spec.ts`.
  *
  * KEPT: the fixed place of "Anwenden" and "Abbrechen" (0 px over 11 states) – measured in the properties window, relative to the head of the fold.
  * Void and DELETED with Layout M (decision 11: no 800 × 600 screen, no sheet in the CAM): "on the machine screen (800 × 600): the fields and the button are
@@ -56,6 +60,19 @@ async function openDrawing(page: Page) {
 async function listed(page: Page, n: number) {
   await openParts(page);
   await expect(camRoot(page).getByTestId('cam-contours').getByRole('listitem')).toHaveCount(n);
+  await openProperties(page, 'part');
+}
+
+/**
+ * What the parts window lists once a raster is made (Stage 3.3: the raster is ONE rigid group): exactly ONE row, folded – the row of
+ * a group of `n` contours, not a row per piece (the pieces' rows are inside it, one tap on its chevron away).
+ */
+async function listedGroup(page: Page, n: number) {
+  const list = await openParts(page);
+  await expect(groupRows(page)).toHaveCount(1);
+  await expect(groupRows(page).first()).toHaveAttribute('data-count', String(n));
+  await expect(groupRows(page).first()).toContainText(`Gruppe aus ${n} Konturen`);
+  await expect(list.getByRole('listitem')).toHaveCount(1);
   await openProperties(page, 'part');
 }
 
@@ -163,8 +180,16 @@ test('shows the ghosts while the numbers are typed, in the places the pieces get
   // The pieces come where the ghosts were: the parts one by one, each at the shift of its ghost
   const offsets = (await preview(page))!.offsets as [number, number][];
   await arrange.getByRole('button', { name: 'Anwenden' }).click();
-  await listed(page, 8);
+  await listedGroup(page, 8);
   expect(await preview(page)).toBeNull();
+  // The raster is ONE group, and a tap on a piece takes the whole of it: to look at the pieces one by one it is taken apart first –
+  // "Gruppierung aufheben" gives every piece a group of its own again (all of them selected), which a tap on a name then takes alone
+  await openParts(page);
+  await groupRows(page).first().locator('.cam-name').click();
+  await (await openProperties(page, 'part'))
+    .getByRole('button', { name: 'Gruppierung aufheben', exact: true })
+    .click();
+  await listed(page, 8);
   for (let n = 2; n <= 8; n++) {
     await pickPart(page, n);
     const [x0, y0, x1, y1] = await rested(page, () => selectedBox(page));
@@ -186,7 +211,7 @@ test('is one step of undo, leaves nothing selected, and the ghosts are gone for 
   await arrange.getByLabel('Spalten').fill('3');
   await arrange.getByLabel('Reihen').fill('3');
   await arrange.getByRole('button', { name: 'Anwenden' }).click();
-  await listed(page, 9);
+  await listedGroup(page, 9);
   // nothing selected: no box on the table, no ghosts, no Raster panel in the card
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected', /.*/);
   await expect(table(page)).not.toHaveAttribute('data-drawing-preview', /.*/);
@@ -195,7 +220,7 @@ test('is one step of undo, leaves nothing selected, and the ghosts are gone for 
   await cam.getByRole('button', { name: 'Rückgängig' }).click();
   await listed(page, 1);
   await cam.getByRole('button', { name: 'Wiederholen' }).click();
-  await listed(page, 9);
+  await listedGroup(page, 9);
 });
 
 test('refuses more than 600 pieces with the numbers, shows no ghosts for it – the closed button says the same on a tap', async ({
@@ -682,5 +707,5 @@ test('the fields and the buttons are in reach in the properties window, and the 
   await expect(arrange.getByTestId('cam-raster-refused')).toHaveCount(0);
   await expect.poll(async () => (await preview(page))?.count).toBe(4);
   await arrange.getByTestId('cam-raster-apply').click();
-  await listed(page, 4);
+  await listedGroup(page, 4);
 });

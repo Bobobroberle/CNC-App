@@ -6,7 +6,7 @@ import {
   type CameraErrorCode,
 } from '../../companion/src/camera';
 import { fakeCamera } from '../../companion/test/cameraRig';
-import { camRoot, closeDrawers, openCam, openParts, setField, tool } from './cam';
+import { camRoot, closeDrawers, openCam, openParts, partRow, setField, tool } from './cam';
 
 // Helpers shared by the e2e specs: a scripted FluidNC, the way to the stage's controls.
 
@@ -514,14 +514,10 @@ type PartScope = Page | Locator;
 export async function selectPart(scope: PartScope, n: number): Promise<void> {
   const kind = scope.getByLabel(`Bearbeitung Kontur ${n}`, { exact: true });
   if ((await kind.count()) === 1) return;
-  // the list of the parts must be on the screen (where the layout keeps it in a drawer, this opens it)
-  await openParts('goto' in scope ? scope : scope.page());
-  await scope
-    .getByTestId('cam-contours')
-    .getByRole('listitem')
-    .nth(n - 1)
-    .locator('.cam-name')
-    .click();
+  // the row of part n, in the parts window (opened for it; a part inside a group row is found by its own box – the group is unfolded
+  // for it – and a tap on its name then takes the whole group, which is why this fails for a part of a group of several)
+  const row = await partRow('goto' in scope ? scope : scope.page(), n);
+  await row.locator('.cam-name').click();
   await expect(kind).toHaveCount(1);
 }
 

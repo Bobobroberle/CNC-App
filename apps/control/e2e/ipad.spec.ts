@@ -3422,7 +3422,23 @@ test('the raster by finger: every digit on the pad shows its ghosts at once, a r
   await expect.poll(preview).toMatchObject({ rows: 6, count: 180 });
   await apply.scrollIntoViewIfNeeded();
   await apply.tap();
-  await inParts(page, (list) => expect(list.getByRole('listitem')).toHaveCount(180));
+  // (the raster is ONE group: ONE folded row in the parts window, not 180 – a raster of 600 mounts one row until somebody asks)
+  await inParts(page, async (list) => {
+    await expect(list.getByRole('listitem')).toHaveCount(1);
+    await expect(list.getByTestId('cam-group-row')).toHaveAttribute('data-count', '180');
+  });
   await expect(table).not.toHaveAttribute('data-drawing-preview', /.*/);
   await expect(table).not.toHaveAttribute('data-drawing-selected', /.*/);
+  // the box of the group's row takes the whole raster into the selection by a touch (a full target: the list is the finger's way to add)
+  const list = await openParts(page);
+  const pick = list.getByTestId('cam-group-pick');
+  const target = (await pick.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  expect(target.width).toBeGreaterThanOrEqual(TARGET_MIN);
+  await pick.tap();
+  await expect(camDom(page).bar).toHaveAttribute('data-count', '180');
+  // …and its chevron unfolds the pieces by a touch: the group's row and its 180 parts
+  await list.getByTestId('cam-group-toggle').tap();
+  await expect(list.getByRole('listitem')).toHaveCount(181);
+  await closeDrawers(page);
 });
