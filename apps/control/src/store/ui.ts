@@ -153,6 +153,21 @@ export type OneFinger = 'frame' | 'view';
 const ONE_FINGER_KEY = 'lowrider-control.oneFinger';
 const validOneFinger = (value: unknown): OneFinger | null =>
   value === 'frame' || value === 'view' ? value : null;
+
+/**
+ * The windows of the drawing workspace (Layout M, Stage 3.2): at most ONE is open – the list of the parts, the
+ * properties (the selection's numbers and the drawing's settings) or the problems of the program. Closed on every
+ * arrival at a place, never remembered.
+ */
+export type CamDrawer = 'parts' | 'props' | 'problems' | null;
+/** The two tabs of the properties window: the selected part, or the drawing as a whole */
+export type PropsTab = 'part' | 'drawing';
+/**
+ * "Beschriftungen zeigen" – the names of the symbol buttons of the drawing workspace shown beside them. This device's
+ * choice, remembered, never synced (a key of its own, not a key of the settings document), off by default.
+ */
+const LABELS_KEY = 'lowrider-control.camLabels';
+const validLabels = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
 const validAids = (value: unknown): DragAids | null => {
   if (typeof value !== 'object' || value === null) return null;
   const { snap, gaps } = value as Record<string, unknown>;
@@ -192,6 +207,15 @@ interface UiStore {
   /** What one finger does on empty table in the drawing workspace – this device's choice, remembered, never synced */
   oneFinger: OneFinger;
   setOneFinger(how: OneFinger): void;
+  /** The window of the drawing workspace that is open (one at a time); closed whenever a place is entered */
+  camDrawer: CamDrawer;
+  setCamDrawer(drawer: CamDrawer): void;
+  /** The tab of the properties window */
+  propsTab: PropsTab;
+  setPropsTab(tab: PropsTab): void;
+  /** The names beside the symbol buttons of the drawing workspace – this device's choice, never synced, default off */
+  labels: boolean;
+  setLabels(on: boolean): void;
   /** The bottom sheet's rest per place (600–1023 px and upright), remembered */
   sheet: Record<string, SheetLevel>;
   setSheet(place: string, level: SheetLevel): void;
@@ -241,6 +265,7 @@ export const useUi = create<UiStore>((set) => ({
             : s.views,
       panelHidden: false,
       jogOpen: false,
+      camDrawer: null,
     }));
   },
   setView: (place, view) => set((s) => ({ views: { ...s.views, [place]: view } })),
@@ -280,6 +305,15 @@ export const useUi = create<UiStore>((set) => ({
   setOneFinger(how) {
     saveJson(browserStorage, ONE_FINGER_KEY, how);
     set({ oneFinger: how });
+  },
+  camDrawer: null,
+  setCamDrawer: (camDrawer) => set({ camDrawer }),
+  propsTab: 'part',
+  setPropsTab: (propsTab) => set({ propsTab }),
+  labels: loadJson(browserStorage, LABELS_KEY, validLabels, false),
+  setLabels(on) {
+    saveJson(browserStorage, LABELS_KEY, on);
+    set({ labels: on });
   },
   sheet: loadJson(browserStorage, SHEET_KEY, validSheet, {}),
   setSheet(place, level) {
