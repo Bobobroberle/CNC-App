@@ -6,12 +6,13 @@ import {
   type Relief,
   type Side,
 } from '@lowrider/cam';
-import { isSelected, partsOf, type CamItem, type Selection } from './camItems';
+import type { CamItem } from './camItems';
 
 /**
- * What a part's options block (`components/cam/PartOptions.tsx`) asks about a part – pure, so the block, the list's
- * rows and the tests all ask the same: which kinds of cut have tabs, which have corners the cutter cannot reach, which
- * have a way round to choose, and for which parts the options are shown at all.
+ * What a part's options block (`components/cam/PartOptions.tsx`) and the card of a selection (`SelectionOptions`) ask about a
+ * part – pure, so the block, the card and the tests all ask the same: which kinds of cut have tabs, which have corners the
+ * cutter cannot reach, which have a way round to choose, and for which parts the options are shown at all. Which parts the
+ * window shows them for is `selectedParts` (`lib/camBarFields.ts`): one part, its block; two or more, the card.
  */
 
 /** The ways a corner the cutter cannot reach is relieved: none, a dog bone, a T bone (the select's order) */
@@ -87,17 +88,3 @@ export const PER_PART_MAX = 24;
 /** Whether the parts are all of one group – a file's contours, a raster, "everything" of a drawing that is one thing */
 export const oneGroup = (parts: readonly CamItem[]): boolean =>
   parts.length > 0 && parts.every((i) => i.group === parts[0]!.group);
-
-/**
- * The parts that have a block of their own in the properties window – the contour-by-contour blocks of `PartOptions`: the
- * one part that is selected (alone, or the only part of "everything"), or every contour of the ONE group that is selected in
- * whatever way it is selected (a group, or "everything" of a drawing that is one group – a file's contours each have their own
- * side, tabs, direction and cutter; "Gruppierung aufheben" is not needed for them). Several groups – a frame over two parts,
- * a ticked pair – have none: what they have in common is the card "Auswahl" (`SelectionOptions`, `lib/camSelectionOptions.ts`),
- * and what differs between them is edited one part at a time. Registration holes are no part.
- */
-export function optionParts(items: readonly CamItem[], selected: Selection): CamItem[] {
-  if (selected === null) return [];
-  const parts = partsOf(items.filter((i) => isSelected(i, selected)));
-  return parts.length === 1 || oneGroup(parts) ? parts : [];
-}

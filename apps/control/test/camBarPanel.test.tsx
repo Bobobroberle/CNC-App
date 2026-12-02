@@ -456,6 +456,9 @@ describe('the cutter, in the bar', () => {
     fireEvent.change(tool(), { target: { value: 'f2' } });
     expect(items()[0]!.toolId).toBe('f2');
     expect(tool().value).toBe('f2');
+    // the first option is the way back and says what it gives – the drawing's cutter (T3), not the T5 the part has now
+    expect(tool().options[0]!.textContent).toBe('T3 Schaftfräser 6 mm · Zeichnung');
+    expect(tool().title).toBe('T3 Schaftfräser 6 mm · Zeichnung');
     fireEvent.change(tool(), { target: { value: '' } });
     expect('toolId' in items()[0]!).toBe(false);
     // an engraving can be cut with the V-bit: every tool is open for it
@@ -514,6 +517,11 @@ describe('the cutter, in the bar', () => {
     pick(1);
     expect(tool().value).toBe('');
     expect(tool().options[0]!.textContent).toBe('T5 Schaftfräser 2 mm · Farbe A');
+    // a cutter of the part's own does not change what the first option gives: the colour's, with the colour named
+    fireEvent.change(tool(), { target: { value: 't1' } });
+    expect(tool().value).toBe('t1');
+    expect(tool().options[0]!.textContent).toBe('T5 Schaftfräser 2 mm · Farbe A');
+    fireEvent.change(tool(), { target: { value: '' } });
     pick(1, 2);
     expect(tool().options[0]!.textContent).toBe('Zeichnung oder Farbe');
   });

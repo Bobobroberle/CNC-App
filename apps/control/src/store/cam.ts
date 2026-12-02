@@ -242,6 +242,16 @@ export interface Measured {
 }
 const NOTHING_MEASURED: Measured = { a: null, b: null };
 
+/**
+ * Folds the groups of the parts window again. What is unfolded there is kept by GROUP NUMBER (`useUi.groupsOpen`), and the
+ * numbers of one drawing mean nothing in another – every page starts counting at 1, so a file from another session holds the
+ * same raster number – a drawing that replaces the one before must not find one of its groups unfolded (a raster of 600
+ * parts then mounts its 600 rows unasked when the window opens). Nothing is set where nothing is unfolded.
+ */
+const foldGroups = () => {
+  if (useUi.getState().groupsOpen.size > 0) useUi.setState({ groupsOpen: new Set<number>() });
+};
+
 /** What helps a finger that drags a part: how near a line must come to snap (mm; 0 = off) and whether the gaps show */
 export interface DragAssist {
   snap?: number;
@@ -1494,6 +1504,7 @@ export const useCam = create<CamStore>((set, get) => {
         ahead: false,
         table: null,
       });
+      foldGroups();
     },
     saveProject() {
       const { project, settings } = get();
@@ -1569,6 +1580,8 @@ export const useCam = create<CamStore>((set, get) => {
         });
         return { error: 'invalid-project' as const };
       }
+      // (a file that was refused left the drawing as it was – and what is unfolded in its list; this one replaced it)
+      foldGroups();
       // The cutter has the id of the file's, but another diameter here: the toolpaths follow this one
       const library = useWorkshop.getState().tools.find((x) => x.id === toolId);
       const file = parsed.toolDiameter;
@@ -1728,6 +1741,7 @@ export const useCam = create<CamStore>((set, get) => {
         toolNotes: [],
         selected: null,
       });
+      foldGroups();
       offStage();
     },
     setItem(id, patch) {

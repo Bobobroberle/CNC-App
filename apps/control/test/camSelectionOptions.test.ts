@@ -2,6 +2,7 @@ import { circle, rectangle, type Matrix } from '@lowrider/cam';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   commonValue,
+  holdsGroupOfSeveral,
   likeDirection,
   selectionControls,
   selectionWords,
@@ -9,6 +10,7 @@ import {
   toolControl,
   toolParts,
 } from '../src/lib/camSelectionOptions';
+import { place } from '../src/lib/camItems';
 import { hasCorners, isSimilarity, oneGroup, PER_PART_MAX } from '../src/lib/camOptions';
 import { useWorkshop } from '../src/store/workshop';
 import { cam, items, resetTools, scene, SMALL, VBIT } from './camToolsFixtures';
@@ -202,27 +204,64 @@ describe('the cutter of a set', () => {
   });
 });
 
-describe('likeDirection: where "wie der Job" comes from', () => {
-  it('names the colour when all parts have the same one and it sets the direction', () => {
+describe('likeDirection: what the choice "wie der Job" gives the parts it is made for', () => {
+  // The scene's drawing climbs (`climb: true`); colour A is set to conventional (climb false) below.
+  const two = () => {
     cam().add([rectangle(0, 0, 40, 30)]);
     cam().add([rectangle(60, 0, 100, 30)]);
-    const [a, b] = items();
+    return items();
+  };
+  const like = (parts = items()) => likeDirection(parts, cam().project!.colors, cam().settings);
+
+  it('is the job’s where no colour sets the way round – and for no part', () => {
+    two();
+    expect(like()).toEqual({ kind: 'job' });
+    expect(likeDirection([], undefined, cam().settings)).toEqual({ kind: 'job' });
+  });
+
+  it('names the colour when all parts have the same one and it sets the direction', () => {
+    const [a, b] = two();
     cam().setColor('a', [a!.id, b!.id]);
     cam().setColorValue('a', { climb: false });
-    expect(likeDirection(items(), cam().project!.colors, cam().settings)).toEqual({
-      letter: 'a',
-      climb: false,
-    });
-    // one part of another colour, or none: the job's
+    expect(like()).toEqual({ kind: 'color', letter: 'a', climb: false });
+    // a colour that sets nothing for the direction is no source: the job's
+    cam().setColorValue('a', { climb: undefined });
+    expect(like([items()[0]!])).toEqual({ kind: 'job' });
+  });
+
+  it('says "each" where the parts follow different things – another colour with the same value, or the job beside a colour (invariants:R8)', () => {
+    const [a, b] = two();
+    cam().setColor('a', [a!.id, b!.id]);
+    cam().setColorValue('a', { climb: false });
+    // B also sets conventional, but "Wie Farbe A" would be false for the part of B
     cam().setColor('b', [b!.id]);
     cam().setColorValue('b', { climb: false });
-    expect(likeDirection(items(), cam().project!.colors, cam().settings)).toBeNull();
+    expect(like()).toEqual({ kind: 'each' });
+    // the part of A inherits conventional from its colour, the other the drawing's climb: no one name is true for both –
+    // "wie der Job" was shown (and was false for A)
     cam().setColor(null, [b!.id]);
-    expect(likeDirection(items(), cam().project!.colors, cam().settings)).toBeNull();
-    // a colour that sets nothing for the direction is no source
-    cam().setColorValue('a', { climb: undefined });
-    expect(likeDirection([items()[0]!], cam().project!.colors, cam().settings)).toBeNull();
-    expect(likeDirection([], undefined, cam().settings)).toBeNull();
+    expect(like()).toEqual({ kind: 'each' });
+    // alone, each is as it is: A's part conventional by its colour, the other the job's
+    expect(like([items()[0]!])).toEqual({ kind: 'color', letter: 'a', climb: false });
+    expect(like([items()[1]!])).toEqual({ kind: 'job' });
+  });
+
+  it('two colours that set no way round both follow the job: the same thing, so "wie der Job"', () => {
+    const [a, b] = two();
+    cam().setColor('a', [a!.id]);
+    cam().setColor('b', [b!.id]);
+    cam().setColorValue('a', { depth: 4 });
+    cam().setColorValue('b', { depth: 5 });
+    expect(like()).toEqual({ kind: 'job' });
+  });
+
+  it('reads the part without its own way round: a part that has one of its own does not hide where "wie der Job" leads', () => {
+    const [a, b] = two();
+    cam().setColor('a', [a!.id, b!.id]);
+    cam().setColorValue('a', { climb: false });
+    // A's part climbs of its own – taking that away (the choice "wie der Job") gives the colour's conventional, as for the other
+    cam().setItem(a!.id, { climb: true });
+    expect(like()).toEqual({ kind: 'color', letter: 'a', climb: false });
   });
 });
 
@@ -258,8 +297,54 @@ describe('the head, and how the contours are offered one by one', () => {
   });
 });
 
+describe('oneGroup: whether the parts are one thing – what decides between the fold and the sentence', () => {
+  it('is false for no part, true for one part or the contours of one group, false for parts of several groups', () => {
+    expect(oneGroup([])).toBe(false);
+    cam().add([rectangle(0, 0, 40, 30)]);
+    expect(oneGroup(items())).toBe(true);
+    cam().clear();
+    // the contours added together are one group of two
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    expect(oneGroup(items())).toBe(true);
+    expect(items()[0]!.group).toBe(items()[1]!.group);
+    // a third thing added on its own is a group of its own: the three are no longer one
+    cam().add([rectangle(200, 0, 240, 30)]);
+    expect(oneGroup(items())).toBe(false);
+    // …but the two of the first group still are
+    expect(oneGroup(items().slice(0, 2))).toBe(true);
+    expect(oneGroup(items().slice(1, 3))).toBe(false);
+  });
+});
+
+describe('holdsGroupOfSeveral: the one case "Gruppierung aufheben" can act – the card’s sentence and that button agree', () => {
+  it('is true only where a selected group holds more than one part', () => {
+    expect(holdsGroupOfSeveral([])).toBe(false);
+    cam().add([rectangle(0, 0, 40, 30)]);
+    cam().add([rectangle(60, 0, 100, 30)]);
+    // two single parts: nothing to take apart
+    expect(holdsGroupOfSeveral(items())).toBe(false);
+    cam().clear();
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    expect(holdsGroupOfSeveral(items())).toBe(true);
+    // a group of two beside a single plate: yes (the group)
+    cam().add([rectangle(200, 0, 240, 30)]);
+    expect(holdsGroupOfSeveral(items())).toBe(true);
+    // the plate and one contour of the group: each group is one of the parts handed in – nothing in them to take apart
+    expect(holdsGroupOfSeveral([items()[0]!, items()[2]!])).toBe(false);
+  });
+
+  it('follows the button: after "Gruppierung aufheben" no selected group holds several parts', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30), rectangle(120, 0, 160, 30)]);
+    cam().select('all');
+    expect(holdsGroupOfSeveral(items())).toBe(true);
+    cam().ungroup();
+    expect(new Set(items().map((i) => i.group)).size).toBe(3);
+    expect(holdsGroupOfSeveral(items())).toBe(false);
+  });
+});
+
 describe('hasCorners keeps its answer per contour – and gives the one it always gave', () => {
-  it('is the same for a part that was moved, turned, mirrored or scaled evenly, and for one stretched', () => {
+  it('is the same for a part that was moved, turned, mirrored or scaled evenly (the stretched one: the next case)', () => {
     cam().add([lShape(0)]);
     expect(hasCorners(items()[0]!)).toBe(true);
     cam().select(items()[0]!.group);
@@ -279,6 +364,47 @@ describe('hasCorners keeps its answer per contour – and gives the one it alway
     cam().select(items()[0]!.group);
     cam().moveTo(10, 10);
     expect(hasCorners(items()[0]!)).toBe(false);
+  });
+
+  it('a stretched placement is its own question: items sharing ONE source answer by their own contours – in either order (tests:F4)', () => {
+    // NOT reachable through the app today – every writer of a placement composes similarities, so a source and its stretched
+    // copy never meet – but the cache is keyed by `source` only where the placement is a similarity, and this pins that guard
+    // for a future non-uniform scale or a foreign file. A regular 13-gon: its corners turn 360 / 13 = 27.7° each, under the
+    // 30° of `MIN_TURN` – a curve, no corner. Stretched 5 × along x, the corner at (5, 0) has its neighbours at
+    // (4.426, ± 0.465): an interior angle of 2 · atan(0.465 / 0.574) = 78°, a turn of 102° – a corner.
+    const gon = {
+      closed: true,
+      points: Array.from({ length: 13 }, (_, k) => ({
+        x: Math.cos((2 * Math.PI * k) / 13),
+        y: Math.sin((2 * Math.PI * k) / 13),
+      })),
+    };
+    const IDENTITY: Matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    const STRETCH: Matrix = { a: 5, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    expect(isSimilarity(IDENTITY)).toBe(true);
+    expect(isSimilarity(STRETCH)).toBe(false);
+    cam().add([gon]);
+    const base = items()[0]!;
+    const made = (source: typeof base.source, placement: Matrix, kind: 'pocket' | 'inside') => ({
+      ...base,
+      kind,
+      source,
+      placement,
+      contours: place(source, placement),
+    });
+    for (const kind of ['pocket', 'inside'] as const) {
+      // each order on a fresh source (a source asked once keeps its answer for good: one order could pass by luck)
+      const first = [gon];
+      expect([
+        hasCorners(made(first, IDENTITY, kind)),
+        hasCorners(made(first, STRETCH, kind)),
+      ]).toEqual([false, true]);
+      const second = [gon];
+      expect([
+        hasCorners(made(second, STRETCH, kind)),
+        hasCorners(made(second, IDENTITY, kind)),
+      ]).toEqual([true, false]);
+    }
   });
 
   it('isSimilarity: a turn, a mirror, an even scale and a shift are; a stretch along one axis and a shear are not', () => {

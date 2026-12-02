@@ -4,9 +4,10 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sameGroupRow } from '../src/components/cam/GroupRow';
 import { t } from '../src/i18n';
-import { groupRows } from '../src/lib/camGroupRows';
+import { groupRows, numberSpan } from '../src/lib/camGroupRows';
 import { partsOf } from '../src/lib/camItems';
 import { START } from '../src/lib/camStart';
+import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
 import { cleanupCam, inWindow, renderCam, resetCam, windowOf } from './camHarness';
 import { cam, items, scene } from './camToolsFixtures';
@@ -28,7 +29,8 @@ const groupRowsOf = () => within(list()).queryAllByTestId('cam-group-row');
 /** The rows of the list itself – a group's own parts, unfolded, are no rows of the list */
 const topRows = () =>
   [...list().children].filter((li) => li.classList.contains('cam-row')) as HTMLElement[];
-const words = (m: number, a: number, b: number) => ({ m, a, b });
+/** The words of the names of a group row: how many contours, standing at `span` (`numberSpan`) of the list */
+const words = (m: number, span: string) => ({ m, span });
 const group = () => items()[0]!.group;
 const hiddenCount = () => items().filter((i) => i.hidden === true).length;
 
@@ -48,13 +50,15 @@ describe('the raster is one row', () => {
     const row = groupRowsOf()[0]!;
     expect(row.getAttribute('data-count')).toBe('6');
     expect(
-      within(row).getByRole('button', { name: new RegExp(t('cam.group.rowName', words(6, 1, 6))) }),
+      within(row).getByRole('button', {
+        name: new RegExp(t('cam.group.rowName', words(6, '1–6'))),
+      }),
     ).not.toBeNull();
     expect(within(row).queryByTestId('cam-group-parts')).toBeNull();
     expect(within(list()).queryAllByTestId('cam-pick')).toHaveLength(0);
     const toggle = within(row).getByTestId('cam-group-toggle');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.getAttribute('aria-label')).toBe(t('cam.group.unfold', words(6, 1, 6)));
+    expect(toggle.getAttribute('aria-label')).toBe(t('cam.group.unfold', words(6, '1–6')));
     // as every row it says how it is cut, in the words of its parts
     expect(within(row).getByTestId('cam-group-summary').textContent).toBe(
       t('cam.row.summary', { kind: t('cam.kinds.outside'), mm: '6' }),
@@ -69,11 +73,11 @@ describe('the raster is one row', () => {
       .getAllByRole('button')
       .map((b) => b.getAttribute('aria-label') ?? b.textContent);
     // the name's text, the disclosure, the eye, the summary, the cross (the box is a checkbox)
-    expect(names).toContain(t('cam.group.unfold', words(6, 1, 6)));
-    expect(names).toContain(t('cam.group.hideOf', words(6, 1, 6)));
-    expect(names).toContain(t('cam.group.removeOf', words(6, 1, 6)));
+    expect(names).toContain(t('cam.group.unfold', words(6, '1–6')));
+    expect(names).toContain(t('cam.group.hideOf', words(6, '1–6')));
+    expect(names).toContain(t('cam.group.removeOf', words(6, '1–6')));
     expect(
-      within(row).getByRole('checkbox', { name: t('cam.group.pick', words(6, 1, 6)) }),
+      within(row).getByRole('checkbox', { name: t('cam.group.pick', words(6, '1–6')) }),
     ).not.toBeNull();
     // no name twice in the window
     const all = within(windowOf('parts'))
@@ -90,7 +94,7 @@ describe('the raster is one row', () => {
     const toggle = () => within(groupRowsOf()[0]!).getByTestId('cam-group-toggle');
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().getAttribute('aria-label')).toBe(t('cam.group.fold', words(6, 1, 6)));
+    expect(toggle().getAttribute('aria-label')).toBe(t('cam.group.fold', words(6, '1–6')));
     const parts = within(groupRowsOf()[0]!).getByTestId('cam-group-parts');
     expect(within(parts).getAllByTestId('cam-pick')).toHaveLength(6);
     for (let n = 1; n <= 6; n++) {
@@ -131,11 +135,12 @@ describe('a group of one part and a group of several, side by side', () => {
     renderCam('parts');
     const rows = topRows();
     expect(rows).toHaveLength(2);
-    // the group first (it stands where its first part does), then the circle – the same row it always was: ItemRow
+    // the group first (it stands where its first part does), then the circle – the same row it always was: ItemRow.
+    // The group's parts are 1 and 3 with the circle between them: the name says "1, 3", never the range "1–3" that would claim the 2
     expect(rows[0]!.getAttribute('data-testid')).toBe('cam-group-row');
     expect(
       within(rows[0]!).getByRole('button', {
-        name: new RegExp(t('cam.group.rowName', words(2, 1, 3))),
+        name: new RegExp(t('cam.group.rowName', words(2, '1, 3'))),
       }),
     ).not.toBeNull();
     expect(rows[1]!.getAttribute('data-testid')).toBeNull();
@@ -166,7 +171,7 @@ describe('selecting a group', () => {
     renderCam('parts');
     const box = () =>
       within(groupRowsOf()[0]!).getByRole('checkbox', {
-        name: t('cam.group.pick', words(6, 1, 6)),
+        name: t('cam.group.pick', words(6, '1–6')),
       });
     expect(groupRowsOf()[0]!.classList.contains('selected')).toBe(false);
     fireEvent.click(box());
@@ -234,7 +239,7 @@ describe('the eye of a group', () => {
     raster();
     renderCam('parts');
     const steps = cam().past.length;
-    expect(eye().getAttribute('aria-label')).toBe(t('cam.group.hideOf', words(6, 1, 6)));
+    expect(eye().getAttribute('aria-label')).toBe(t('cam.group.hideOf', words(6, '1–6')));
     fireEvent.click(eye());
     expect(hiddenCount()).toBe(6);
     expect(cam().past.length).toBe(steps + 1);
@@ -242,7 +247,7 @@ describe('the eye of a group', () => {
     expect(within(groupRowsOf()[0]!).getByTestId('cam-group-state').textContent).toBe(
       t('cam.hide.state'),
     );
-    expect(eye().getAttribute('aria-label')).toBe(t('cam.group.showOf', words(6, 1, 6)));
+    expect(eye().getAttribute('aria-label')).toBe(t('cam.group.showOf', words(6, '1–6')));
     // one undo brings every part back, one redo hides them all
     act(() => cam().undo());
     expect(hiddenCount()).toBe(0);
@@ -267,7 +272,7 @@ describe('the eye of a group', () => {
       t('cam.group.statePart'),
     );
     // any part in sight: the eye hides (all), and does not show the one that is hidden
-    expect(eye().getAttribute('aria-label')).toBe(t('cam.group.hideOf', words(6, 1, 6)));
+    expect(eye().getAttribute('aria-label')).toBe(t('cam.group.hideOf', words(6, '1–6')));
     fireEvent.click(eye());
     expect(hiddenCount()).toBe(6);
     fireEvent.click(eye());
@@ -305,7 +310,7 @@ describe('the cross of a group', () => {
     const steps = cam().past.length;
     fireEvent.click(
       within(groupRowsOf()[0]!).getByRole('button', {
-        name: t('cam.group.removeOf', words(6, 1, 6)),
+        name: t('cam.group.removeOf', words(6, '1–6')),
       }),
     );
     expect(items()).toHaveLength(1);
@@ -421,5 +426,138 @@ describe('the memo of a group row', () => {
     expect(
       sameGroupRow(row, { ...row, items: row.items.slice(1), numbers: row.numbers.slice(1) }),
     ).toBe(false);
+  });
+});
+
+describe('the name and the state of a row – the head is the same in every state', () => {
+  /** The head of the group's row: the box, the chevron, the name, the colour pill where there is one, the eye */
+  const head = () => groupRowsOf()[0]!.querySelector('.cam-head')!;
+
+  it('says the numbers first and the count after – what tells one group from another is not what gets cut off', () => {
+    cam().add([rectangle(0, 0, 40, 20)]);
+    cam().select(group());
+    expect(cam().array(2, 2, 10)).toBe(true);
+    cam().select(items()[0]!.group);
+    cam().add([circle(300, 10, 5)]);
+    cam().select(items()[items().length - 1]!.group);
+    expect(cam().array(3, 1, 10)).toBe(true);
+    renderCam('parts');
+    const names = [...list().querySelectorAll('.cam-group-row > .cam-head > .cam-name')].map(
+      (n) => n.textContent,
+    );
+    // the first raster: parts 1 to 4; the second: 5 to 7 – the leading words differ, whatever is cut off at the end
+    expect(names).toEqual([
+      t('cam.group.rowName', words(4, '1–4')),
+      t('cam.group.rowName', words(3, '5–7')),
+    ]);
+    expect(names[0]!.startsWith('1–4 · ')).toBe(true);
+    expect(names[1]!.startsWith('5–7 · ')).toBe(true);
+  });
+
+  it('keeps the state word out of the head – in the line under it, in front of the words – in each of the three states', () => {
+    raster();
+    renderCam('parts');
+    const children = () =>
+      [...head().children].map((c) => c.getAttribute('data-testid') ?? c.className);
+    const stateIn = () => [
+      head().querySelector('.cam-state'),
+      groupRowsOf()[0]!.querySelector('.cam-group-line > .cam-state'),
+    ];
+    // all in sight: no word anywhere
+    const plain = children();
+    expect(stateIn()).toEqual([null, null]);
+    // partly hidden: the word is in the line, the head is the head it was
+    act(() => cam().setHidden(items()[2]!.id, true));
+    expect(children()).toEqual(plain);
+    expect(stateIn()[0]).toBeNull();
+    expect(stateIn()[1]!.textContent).toBe(t('cam.group.statePart'));
+    // all hidden: the other word, the same head
+    act(() => cam().setGroupHidden(group(), true));
+    expect(children()).toEqual(plain);
+    expect(stateIn()[0]).toBeNull();
+    expect(stateIn()[1]!.textContent).toBe(t('cam.hide.state'));
+    // the word stands in front of the words, on one line (the summary is the next sibling)
+    const line = groupRowsOf()[0]!.querySelector('.cam-group-line')!;
+    expect([...line.children].map((c) => c.getAttribute('data-testid'))).toEqual([
+      'cam-group-state',
+      'cam-group-summary',
+    ]);
+    // the line is the head's sibling under it – not a second head – and the row's one cross follows it
+    expect(line.previousElementSibling).toBe(head());
+    expect(line.nextElementSibling!.getAttribute('data-testid')).toBe('cam-group-remove');
+  });
+
+  it('puts the colour pill into the head as a child of its own, beside the same controls', () => {
+    raster();
+    act(() => cam().select('all'));
+    act(() => cam().setColor('a'));
+    renderCam('parts');
+    const kids = [...head().children].map((c) => c.getAttribute('data-testid') ?? c.className);
+    expect(kids).toHaveLength(5);
+    expect(kids.some((k) => k.includes('cam-color-pill') || k === 'cam-color-pill')).toBe(true);
+  });
+});
+
+describe('what is unfolded belongs to the drawing it was unfolded in', () => {
+  const unfold = () => useUi.getState().toggleGroupOpen(group());
+
+  it('is folded by a file that replaces the drawing – the same group number in another file stays folded', () => {
+    raster();
+    unfold();
+    expect(useUi.getState().groupsOpen.has(group())).toBe(true);
+    // the file of this very drawing carries the same group number: the case of a project from another session
+    const text = cam().saveProject()!;
+    expect(cam().openProject(text)).not.toHaveProperty('error');
+    expect(useUi.getState().groupsOpen.size).toBe(0);
+    renderCam('parts');
+    const toggle = within(groupRowsOf()[0]!).getByTestId('cam-group-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(groupRowsOf()[0]!).queryByTestId('cam-group-parts')).toBeNull();
+  });
+
+  it('is kept by a file that is refused: the drawing is the one it was', () => {
+    raster();
+    unfold();
+    const was = useUi.getState().groupsOpen;
+    expect(cam().openProject('this is no project')).toEqual({ error: 'invalid-json' });
+    expect(useUi.getState().groupsOpen).toBe(was);
+    expect(was.has(group())).toBe(true);
+  });
+
+  it('is kept by a file that parses and then cannot be made into a program: nothing is half taken, the folds too', () => {
+    raster();
+    unfold();
+    const was = useUi.getState().groupsOpen;
+    const text = cam().saveProject()!;
+    const load = useJob.getState().load;
+    useJob.setState({
+      load: () => {
+        throw new Error('the drawing cannot be made');
+      },
+    });
+    try {
+      expect(cam().openProject(text)).toEqual({ error: 'invalid-project' });
+    } finally {
+      useJob.setState({ load });
+    }
+    expect(useUi.getState().groupsOpen).toBe(was);
+    expect(was.has(group())).toBe(true);
+  });
+
+  it('is folded by "Zeichnung leeren" and by closing the drawing – and nothing is set where nothing is unfolded', () => {
+    raster();
+    unfold();
+    cam().clear();
+    expect(useUi.getState().groupsOpen.size).toBe(0);
+    raster();
+    unfold();
+    cam().close();
+    expect(useUi.getState().groupsOpen.size).toBe(0);
+    // (the same set is kept where there is nothing to fold: no change for a subscriber)
+    const none = useUi.getState().groupsOpen;
+    cam().open();
+    cam().clear();
+    cam().close();
+    expect(useUi.getState().groupsOpen).toBe(none);
   });
 });

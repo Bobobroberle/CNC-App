@@ -20,7 +20,11 @@ import type { MessageKey } from '../i18n';
  *    with an open line beside closed contours) the way out – "Gruppierung aufheben" in the properties window, which the bar
  *    has no control for –; while a part is not cut, or no program can be made, the number of them and where to look. A
  *    fault must not wait for the operator to open a window: the strip's "Probleme" shows a number only.
- * 8. **The standing sentence**: what a tap and a drag on the table do – with nothing drawn, what the tools in the column
+ * 8. **A group is selected** (`group`): the selection is exactly ONE group of two or more parts – a raster, a file's contours, parts
+ *    grouped by hand. Tapping one hole took the whole raster, and a drag moves all of it; nothing else says so, nor how to get
+ *    to one contour ("Gruppierung aufheben"). Its own kind, not `attention`: that one is "what stands in the way", which specs
+ *    and the strip's "Probleme" tell apart – a group is neither a fault nor in the way.
+ * 9. **The standing sentence**: what a tap and a drag on the table do – with nothing drawn, what the tools in the column
  *    do; with parts, the frame (its words follow the device setting `useUi.oneFinger`: it never claims that a drag draws
  *    a frame where the setting moves the view). Never a drag-to-draw: the shape tools put the shape on the table at once.
  *
@@ -61,6 +65,11 @@ export interface HintState {
   table: TableFacts;
   /** What stands in the way (see `attention` of the order above) */
   attention: Attention;
+  /**
+   * How many parts the selected group has, where the selection is exactly ONE group of two or more parts; 0 otherwise (nothing
+   * selected, one part, several groups) – see `group` of the order above
+   */
+  group: number;
 }
 
 /** What the line says while something stands in the way */
@@ -155,6 +164,7 @@ export type Hint =
   | { kind: 'used'; say: Said }
   | { kind: 'mode'; say: Said }
   | { kind: 'attention'; say: Said }
+  | { kind: 'group'; say: Said }
   | { kind: 'frame'; view: boolean }
   | { kind: 'empty'; say: Said };
 
@@ -187,6 +197,9 @@ export function hintOf(s: HintState): Hint {
     };
   }
   if (attention.blocked > 0) return { kind: 'attention', say: { key: 'camChrome.hint.noProgram' } };
+  if (s.group >= 2) {
+    return { kind: 'group', say: { key: 'camChrome.hint.group', params: { n: s.group } } };
+  }
   if (s.drawn) return { kind: 'frame', view: s.oneFinger === 'view' };
   return { kind: 'empty', say: { key: 'camChrome.hint.empty' } };
 }

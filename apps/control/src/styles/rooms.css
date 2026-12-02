@@ -774,6 +774,29 @@
   border-color: var(--border);
 }
 
+/* The line under a group's head: the word of the eye's state (`.cam-state`, only where a part is hidden) and how the group is cut. The
+   state is here and not in the head so that the head – box, chevron, name, eye – is the same in every state and the name keeps its
+   room (at the 384 px window it was 55 px with "teils ausgeblendet", 86 with "ausgeblendet", 184 with nothing hidden). The word is
+   kept whole and in front; the summary gives way (one line, cut short, whole in its title). A slot of one target, so the row is as
+   tall with the word as without. */
+.cam-group-line {
+  min-width: 0;
+  min-height: var(--target);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cam-group-line > .cam-summary {
+  flex: 1 1 0%;
+}
+
+/* The word stands in front of the words of the summary in the same face and size: the weight sets it apart as the state (no mark
+   of generated text – a screen reader would read it) */
+.cam-group-line > .cam-state {
+  font-weight: 600;
+}
+
 /* The place the operator gave a part among the parts cut the same way: a small mark beside the name. The name is one
    line, cut short where the row is narrow (`.cam-name`, for every row), so the row is as tall with the mark as without
    it – a mark that came to many rows at once ("Früher" numbers the whole rank) must not move any of them. */

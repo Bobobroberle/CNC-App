@@ -221,6 +221,87 @@ describe('the hint line, with something to say', () => {
   });
 });
 
+describe('the hint line, with a group selected', () => {
+  /** Three rectangles added together: ONE group of three contours (as a file's contours or a raster are), then one plate on its own */
+  const group = () => {
+    act(() => {
+      cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30), rectangle(120, 0, 160, 30)]);
+      cam().add([rectangle(200, 0, 240, 30)]);
+      cam().select(null);
+    });
+    return cam().project!.items;
+  };
+
+  it('says that a group is selected, how many contours it has and the way to one – and goes with the selection', () => {
+    const [a, , , plate] = group();
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    act(() => cam().select(a!.group));
+    expect(line().getAttribute('data-kind')).toBe('group');
+    expect(line().textContent).toBe(t('camChrome.hint.group', { n: 3 }));
+    expect(line().textContent).toContain('3 Konturen');
+    expect(line().textContent).toContain('Gruppierung aufheben');
+    // the whole sentence stands in the tooltip, the line is as it was (not read out)
+    expect(line().getAttribute('title')).toBe(line().textContent);
+    expect(line().getAttribute('aria-live')).toBe('off');
+    // one part on its own, several groups, nothing: the standing sentence
+    act(() => cam().select(plate!.group));
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    act(() => cam().select([a!.group, plate!.group]));
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    act(() => cam().select(null));
+    expect(line().getAttribute('data-kind')).toBe('frame');
+  });
+
+  it('is there for "everything" of a drawing that is ONE group, too – and is gone once the group is taken apart', () => {
+    act(() => {
+      cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+      cam().select('all');
+    });
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('group');
+    expect(line().textContent).toBe(t('camChrome.hint.group', { n: 2 }));
+    act(() => cam().ungroup());
+    // (two groups of one part now, both selected)
+    expect(line().getAttribute('data-kind')).toBe('frame');
+  });
+
+  it('follows a raster: tapping one piece took all of them – the line says it was a group', () => {
+    act(() => {
+      cam().add([rectangle(0, 0, 10, 10)]);
+      cam().select(cam().project!.items[0]!.group);
+      cam().array(3, 1, 20, 'gap');
+    });
+    render(<CamHint />);
+    // (nothing is selected after the raster: the standing sentence)
+    expect(line().getAttribute('data-kind')).toBe('frame');
+    act(() => cam().select(cam().project!.items[1]!.group));
+    expect(line().getAttribute('data-kind')).toBe('group');
+    expect(line().textContent).toBe(t('camChrome.hint.group', { n: 3 }));
+  });
+
+  it('is behind what stands in the way: a group of engraving and cutting says the way out in the properties window', () => {
+    act(() => {
+      cam().add([rectangle(0, 0, 40, 30), circle(10, 10, 3)]);
+      cam().setItem(cam().project!.items[1]!.id, { kind: 'on' });
+      cam().select(cam().project!.items[0]!.group);
+    });
+    render(<CamHint />);
+    expect(line().getAttribute('data-kind')).toBe('attention');
+    expect(line().textContent).toBe(t('camChrome.hint.groupMixed'));
+  });
+
+  it('is behind the function used last, which fades back to it', () => {
+    const [a] = group();
+    render(<CamHint />);
+    act(() => cam().select(a!.group));
+    act(() => useCamHint.getState().note('camChrome.hint.added', { name: 'Rechteck' }));
+    expect(line().getAttribute('data-kind')).toBe('used');
+    act(() => useCamHint.getState().clear());
+    expect(line().getAttribute('data-kind')).toBe('group');
+  });
+});
+
 describe('the hint line, with something in the way', () => {
   it('says how many parts are not cut and where to look – in the singular for one – and falls back when it is fixed', () => {
     cam().addSketch({ type: 'rect', w: 40, h: 30, r: 0 });

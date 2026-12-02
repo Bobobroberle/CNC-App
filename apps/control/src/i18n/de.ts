@@ -2896,14 +2896,15 @@ export const de = {
       needTwo:
         'Zum Gruppieren mindestens zwei Teile oder Gruppen auswählen – eine Gruppe zählt als eines.',
       nothingToUngroup: 'Die Auswahl enthält keine Gruppe aus mehreren Teilen.',
-      // The row of a group of several parts in the parts window (`GroupRow`): {m} contours, standing at {a}–{b} of the list
-      rowName: 'Gruppe aus {m} Konturen · {a}–{b}',
-      pick: 'Gruppe aus {m} Konturen ({a}–{b}) zur Auswahl',
-      hideOf: 'Gruppe aus {m} Konturen ({a}–{b}) ausblenden',
-      showOf: 'Gruppe aus {m} Konturen ({a}–{b}) einblenden',
-      removeOf: 'Gruppe aus {m} Konturen ({a}–{b}) entfernen',
-      unfold: 'Konturen der Gruppe ({a}–{b}) zeigen',
-      fold: 'Konturen der Gruppe ({a}–{b}) verbergen',
+      // The row of a group of several parts in the parts window (`GroupRow`): {m} contours, standing at {span} of the list
+      // (`numberSpan`: "1–4", or "1, 3–4" where the parts do not lie side by side) – the name leads with it, as a part's row with its number
+      rowName: '{span} · Gruppe aus {m} Konturen',
+      pick: 'Gruppe aus {m} Konturen ({span}) zur Auswahl',
+      hideOf: 'Gruppe aus {m} Konturen ({span}) ausblenden',
+      showOf: 'Gruppe aus {m} Konturen ({span}) einblenden',
+      removeOf: 'Gruppe aus {m} Konturen ({span}) entfernen',
+      unfold: 'Konturen der Gruppe ({span}) zeigen',
+      fold: 'Konturen der Gruppe ({span}) verbergen',
       statePart: 'teils ausgeblendet',
       mixed: 'verschieden',
     },
@@ -3149,12 +3150,16 @@ export const de = {
       groupPlace: 'Schnitt {a}–{b} von {m} ({kind})',
       groupNone: 'Diese Gruppe wird nicht gefräst – sie hat keinen Platz in der Reihenfolge.',
       groupNote:
-        'Die Gruppe rückt als Block: Ihre Teile werden hintereinander gefräst, in der Reihenfolge, die sie jetzt haben – in jeder Art des Fräsens, in der sie Teile hat.',
+        'Die Gruppe rückt als Block: Alle ihre Teile werden hintereinander gefräst, in der Reihenfolge, die sie jetzt haben – in jeder Art des Fräsens, in der die Gruppe Teile hat.',
+      // Where the parts of the group in one kind of cut have different cutters: the library cuts a rank by cutter first
+      // (the cutter that is mounted first, then the next after the tool change), so the block cannot be closed up there
+      groupCutters:
+        'Bei {kind}: Die Teile der Gruppe haben verschiedene Werkzeuge. Was mit einem anderen Werkzeug gefräst wird, kommt erst nach dem Werkzeugwechsel – die Gruppe lässt sich dort nicht zusammenschieben.',
       groupEarlierLabel: 'Gruppe früher fräsen',
       groupLaterLabel: 'Gruppe später fräsen',
       groupAutoLabel: 'Gruppe automatisch einordnen',
       groupApart:
-        'Die Teile der Gruppe liegen nicht am Stück – beim nächsten Verschieben rückt sie als Block zusammen.',
+        'Die Teile der Gruppe liegen nicht am Stück – mit dem nächsten „Früher“ oder „Später“ rückt sie als Block zusammen.',
       groupFirst: 'Die Gruppe wird schon überall als Erste gefräst.',
       groupLast: 'Die Gruppe wird schon überall als Letzte gefräst.',
       groupNoNumber:
@@ -3258,11 +3263,18 @@ export const de = {
       selectionRelief: 'Ecken der Auswahl',
       selectionTool: 'Werkzeug für die Auswahl',
       selectionSome: 'gilt für {n} von {m} Teilen',
-      selectionTabsNote:
-        'Stege von Hand setzt man für ein Teil: ein Teil wählen oder unten „Konturen einzeln“ öffnen.',
+      // the same, short, after the row's word on the screen (a title is hover only)
+      selectionSomeShort: '{n} von {m}',
+      // "wie der Job" for parts that would follow different things (a colour on one, another colour on another)
+      selectionDirectionEach: 'Laufrichtung wie Job oder Farbe',
+      // where tabs are set by hand: one part's – the fold where there is one, else a part alone (a group of several has to be
+      // taken apart first: a part of a group cannot be selected by itself)
+      selectionTabsNote: 'Stege von Hand setzt man für ein Teil: unten „Konturen einzeln“ öffnen.',
       selectionTabsNoteApart:
-        'Stege von Hand setzt man für ein Teil: ein Teil wählen (bei einer Gruppe erst „Gruppierung aufheben“).',
+        'Stege von Hand setzt man für ein Teil: erst „Gruppierung aufheben“, dann ein Teil wählen.',
+      selectionTabsNoteSingle: 'Stege von Hand setzt man für ein Teil: ein Teil wählen.',
       selectionSingly: 'Konturen einzeln',
+      // only where a selected group holds several contours: that is the one case "Gruppierung aufheben" can act
       selectionApart: 'Für einzelne Konturen: Gruppierung aufheben.',
     },
     bar: {
@@ -3337,6 +3349,11 @@ export const de = {
       // while the selection is a group whose depth cannot be typed (an import with an open line beside closed contours)
       groupMixed:
         'Die Auswahl ist eine Gruppe aus Gravur und Fräsen: erst „Gruppierung aufheben“ (… → Eigenschaften → Teil), dann einzeln wählen.',
+      // while the selection is exactly one group of several contours (a raster, a file, parts grouped by hand): a tap took all of
+      // it and a drag moves all of it – and the way to one contour ("Gruppierung aufheben" is the symbol in the properties window)
+      // (short on purpose: the line is two lines of 14 px in a box of 185–260 px at 700–1024 wide, and what is cut is the end – the
+      // way out; the whole sentence is the tooltip. Moved, turned and scaled as one: "bewegt" says the one thing a tap and a drag show)
+      group: 'Gruppe aus {n} Konturen: zusammen bewegt. Einzeln: Gruppierung aufheben.',
       // while something is not cut or no program can be made: the Problems window says which
       notCutOne: '1 Teil wird nicht gefräst – Probleme öffnen.',
       notCutMany: '{n} Teile werden nicht gefräst – Probleme öffnen.',

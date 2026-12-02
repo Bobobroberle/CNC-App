@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 import { DIRECTIONS, RELIEFS, SIDES } from '../../lib/camOptions';
 import {
+  holdsGroupOfSeveral,
   likeDirection,
   selectionControls,
   selectionWords,
@@ -24,12 +25,15 @@ import { CheckRow, SelectRow } from './PropFields';
  * cutter: it shows the value the parts have in common, or "verschieden" where they differ (a closed choice of its own in a
  * select, the third state of the switch), and a choice is written to the parts the row applies to – and to no other: the way
  * round of an engraving is not touched, a relief goes only where there are corners, the tabs only to a cut through the material
- * (`lib/camSelectionOptions.ts`). A row that applies to fewer parts than are selected says so in its description ("gilt für n
- * von m Teilen"). One choice is one `setItems` – one step of undo, whatever the number of parts.
+ * (`lib/camSelectionOptions.ts`). A row that applies to fewer parts than are selected says so – in words on the screen, a quiet
+ * "2 von 3" after the row's word (the `mark` slot of the row: DESIGN.md §8 allows no information by hover alone, and a finger has
+ * no hover) – and in its description for assistive technology ("gilt für n von m Teilen"). One choice is one `setItems` – one
+ * step of undo, whatever the number of parts.
  *
  * There is no "Stege einstellen" here: tabs by hand are one part's, so a line under the switch says where they are set. What a
  * single contour has of its own stays reachable – one group of up to `PER_PART_MAX` contours has the fold "Konturen einzeln"
- * (`singly`, made by `PartOptions`: today's blocks, mounted only while it is open), anything else a sentence that says how.
+ * (`singly`, made by `PartOptions`: today's blocks, mounted only while it is open), a group of more contours – or a group among
+ * other parts – a sentence that says how ("Gruppierung aufheben"). Several separate parts have no such sentence: they are single.
  *
  * Every control has a name of its own ("Seite der Auswahl", "Werkzeug für die Auswahl" – not the bar's "Werkzeug der
  * Auswahl"), so each is found once in the workspace.
@@ -52,6 +56,7 @@ export function SelectionOptions({
   const { side, tabs, direction, relief } = controls;
   if (!side && !tabs && !direction && !relief && !tool) return null;
   const mode = singlyMode(parts);
+  const groupOfSeveral = holdsGroupOfSeveral(parts);
   const title = t('camChrome.props.selectionOptions', { what: selectionWords(parts) });
   const mixed = t('camChrome.props.selectionMixed');
   /** Where a row applies to fewer parts than are selected: the words, as the title and the description of the control */
@@ -59,6 +64,23 @@ export function SelectionOptions({
     c.ids.length < c.of
       ? t('camChrome.props.selectionSome', { n: c.ids.length, m: c.of })
       : undefined;
+  /**
+   * …and the same, short, on the screen – after the row's word, where the row's own height holds it (the label column is
+   * 8.5 rem and wraps to two lines): "2 von 3". `aria-hidden`: the control's description has the whole sentence.
+   */
+  const someMark = (c: { ids: readonly number[]; of: number }) =>
+    c.ids.length < c.of ? (
+      <>
+        {/* (the space is outside the nowrap span: the line may break before "2 von 3", never inside it) */}{' '}
+        <span
+          className="prop-sub whitespace-nowrap"
+          data-testid="cam-selection-some"
+          aria-hidden="true"
+        >
+          {t('camChrome.props.selectionSomeShort', { n: c.ids.length, m: c.of })}
+        </span>
+      </>
+    ) : undefined;
   // The parts the way round is chosen for, to say where "wie der Job" comes from – a colour's, where all of them have one
   const directed = direction ? new Set(direction.ids) : null;
   const like = direction
@@ -68,13 +90,19 @@ export function SelectionOptions({
         settings,
       )
     : null;
-  const directionName = (d: Direction) =>
-    d === 'job' && like
-      ? t('cam.colors.likeColor', {
-          letter: colorLetter(like.letter),
-          value: t(like.climb ? 'cam.directions.climb' : 'cam.directions.conventional'),
-        })
-      : t(`cam.directions.${d}`);
+  const directionName = (d: Direction) => {
+    if (d !== 'job' || !like) return t(`cam.directions.${d}`);
+    if (like.kind === 'color') {
+      return t('cam.colors.likeColor', {
+        letter: colorLetter(like.letter),
+        value: t(like.climb ? 'cam.directions.climb' : 'cam.directions.conventional'),
+      });
+    }
+    // (the parts follow different things – a colour on one, the job on another: no name is true for all of them)
+    return like.kind === 'each'
+      ? t('camChrome.props.selectionDirectionEach')
+      : t('cam.directions.job');
+  };
   const text = (x: { number: number; name: string; diameter: number }) =>
     `T${x.number} ${x.name}, Ø ${formatNumber(x.diameter, 1)}`;
   const likeTool = (() => {
@@ -101,6 +129,7 @@ export function SelectionOptions({
             aria-label={t('camChrome.props.selectionSide')}
             data-testid="cam-selection-side"
             title={some(side)}
+            mark={someMark(side)}
             aria-description={some(side)}
             value={side.value ?? 'mixed'}
             onChange={(e) => cam.setItems(side.ids, { side: e.target.value as Side })}
@@ -125,6 +154,7 @@ export function SelectionOptions({
             // (the quick search lands here for the tabs, as it lands on "Stege einstellen" for one part)
             find="cam-tabs-open"
             title={some(tabs)}
+            mark={someMark(tabs)}
             aria-description={some(tabs)}
             checked={tabs.value === true}
             indeterminate={tabs.mixed}
@@ -136,7 +166,9 @@ export function SelectionOptions({
             {t(
               mode === 'fold'
                 ? 'camChrome.props.selectionTabsNote'
-                : 'camChrome.props.selectionTabsNoteApart',
+                : groupOfSeveral
+                  ? 'camChrome.props.selectionTabsNoteApart'
+                  : 'camChrome.props.selectionTabsNoteSingle',
             )}
           </p>
         ) : null}
@@ -146,6 +178,7 @@ export function SelectionOptions({
             aria-label={t('camChrome.props.selectionDirection')}
             data-testid="cam-selection-direction"
             title={some(direction)}
+            mark={someMark(direction)}
             aria-description={some(direction)}
             value={direction.value ?? 'mixed'}
             onChange={(e) =>
@@ -172,6 +205,7 @@ export function SelectionOptions({
             aria-label={t('camChrome.props.selectionRelief')}
             data-testid="cam-selection-relief"
             title={some(relief)}
+            mark={someMark(relief)}
             aria-description={some(relief)}
             value={relief.value ?? 'mixed'}
             onChange={(e) =>
@@ -199,6 +233,7 @@ export function SelectionOptions({
             data-find="cam-part-tool"
             data-testid="cam-selection-tool"
             title={some(tool)}
+            mark={someMark(tool)}
             aria-description={some(tool)}
             value={tool.tool.value}
             onChange={(e) =>
@@ -228,11 +263,12 @@ export function SelectionOptions({
       </div>
       {mode === 'fold' ? (
         singly
-      ) : (
+      ) : groupOfSeveral ? (
+        // (only where "Gruppierung aufheben" can act: a selected group of several contours – separate parts are single already)
         <p className="prop-note" data-testid="cam-selection-apart">
           {t('camChrome.props.selectionApart')}
         </p>
-      )}
+      ) : null}
     </section>
   );
 }

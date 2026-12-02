@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { groupRows, hidingOf, sharedColor, sharedSummary } from '../src/lib/camGroupRows';
+import {
+  groupRows,
+  hidingOf,
+  numberSpan,
+  sharedColor,
+  sharedSummary,
+  SPAN_RUNS,
+} from '../src/lib/camGroupRows';
 import type { CamItem } from '../src/lib/camItems';
 
 /** Only what the pure helpers read of a part: its id, group, colour and eye */
@@ -110,5 +117,41 @@ describe('sharedSummary', () => {
     };
     sharedSummary([part(1, 1), part(2, 1), part(3, 1), part(4, 1)], counting, 'x');
     expect(asked).toBe(2);
+  });
+});
+
+describe('numberSpan – the numbers of a group as they are read', () => {
+  // by hand: a run of consecutive numbers is "a–b" (byte for byte what every name said before), a single number is itself,
+  // runs are joined by ", " – never a range that holds a number the group does not
+  const table: [number[], string][] = [
+    [[], ''],
+    [[5], '5'],
+    [[1, 2], '1–2'],
+    [[1, 2, 3, 4], '1–4'],
+    [[7, 8, 9, 10, 11, 12], '7–12'],
+    [[1, 3], '1, 3'],
+    [[1, 3, 4], '1, 3–4'],
+    [[1, 2, 5], '1–2, 5'],
+    [[2, 7, 8, 9], '2, 7–9'],
+    [[1, 2, 5, 6, 9], '1–2, 5–6, 9'],
+    // the raster of the second part of five, its copies appended: 2 and 6 to 9
+    [[2, 6, 7, 8, 9], '2, 6–9'],
+    // four runs are still said, one by one
+    [[1, 3, 5, 7], '1, 3, 5, 7'],
+    [[1, 3, 5, 7, 8], '1, 3, 5, 7–8'],
+  ];
+  it.each(table)('%j reads %j', (numbers, said) => {
+    expect(numberSpan(numbers)).toBe(said);
+  });
+
+  it('names no more than four runs: beyond that the first three and the last number – the first number stays the group’s own', () => {
+    expect(SPAN_RUNS).toBe(4);
+    // five runs: 1, 3, 5, 7, 9
+    expect(numberSpan([1, 3, 5, 7, 9])).toBe('1, 3, 5, … 9');
+    // a group of 300 parts at the odd places of a drawing of 600: the name is short whatever the group
+    const odd = Array.from({ length: 300 }, (_, i) => 2 * i + 1);
+    expect(numberSpan(odd)).toBe('1, 3, 5, … 599');
+    // two groups never read the same: the first number is the part's own place, and no part is in two groups
+    expect(numberSpan([2, 4, 6, 8, 10])).not.toBe(numberSpan([1, 3, 5, 7, 9]));
   });
 });

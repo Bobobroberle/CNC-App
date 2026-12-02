@@ -2,7 +2,13 @@ import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { t } from '../../i18n';
 import { rowSummary } from '../../lib/camBar';
-import { hidingOf, sharedColor, sharedSummary, type GroupRowData } from '../../lib/camGroupRows';
+import {
+  hidingOf,
+  numberSpan,
+  sharedColor,
+  sharedSummary,
+  type GroupRowData,
+} from '../../lib/camGroupRows';
 import { isSelected } from '../../lib/camItems';
 import { useCam } from '../../store/cam';
 import { useUi } from '../../store/ui';
@@ -32,13 +38,16 @@ export function sameGroupRow(a: GroupRowData, b: GroupRowData): boolean {
 /**
  * A group of two or more parts in the list of the parts window: ONE row – the raster, a file's contours, what was grouped by
  * hand – that is picked, hidden and removed as one thing, as the table moves it (a group is rigid). Its head has the box
- * that takes the whole group into the selection or out of it, the button that unfolds the parts inside, the name (how many
- * contours, and where they stand in the list), the colour where all parts have the same one, the word of the eye where any
- * part is hidden, the eye of the whole group; under it how the group is cut in words (the same words for every part, else
- * "verschieden") and the cross that removes the group. The parts stand below it as the rows they are
+ * that takes the whole group into the selection or out of it, the button that unfolds the parts inside, the name (where the
+ * parts stand in the list – what tells one group from another, so it comes first, as a part's number does – and how many
+ * contours), the colour where all parts have the same one and the eye of the whole group; under it – the line – the word of
+ * the eye's state where any part is hidden, how the group is cut in words (the same words for every part, else "verschieden")
+ * and the cross that removes the group. **The state word is in the line, not in the head**: in the head it took the room of the
+ * name (55 px of the name's box with "teils ausgeblendet", 86 with "ausgeblendet", at the 384 px window – "Grup…"); the head has
+ * the same controls and the same room in every state, the name at least 120 px wide. The parts stand below it as the rows they are
  * (`ItemRow`) only while it is unfolded – and only while the window is open (the list is mounted then): a raster of 600 mounts
  * one row until somebody asks. Every control is a target high and 8 px from the next, like the head of a part's row, and the row
- * is as tall as any – a hidden group is set apart (dashed, a word), never faded.
+ * is as tall as any – a hidden group is set apart (dashed, a word, the eye-off icon), never faded.
  */
 export const GroupRow = memo(function GroupRow({ group, items, numbers }: GroupRowData) {
   // A group is selected as a whole in every form a selection takes (a number, a list, everything)
@@ -57,7 +66,7 @@ export const GroupRow = memo(function GroupRow({ group, items, numbers }: GroupR
     () => sharedSummary(items, (i) => rowSummary(i, colors, settings), t('cam.group.mixed')),
     [items, colors, settings],
   );
-  const words = { m: items.length, a: numbers[0]!, b: numbers[numbers.length - 1]! };
+  const words = { m: items.length, span: numberSpan(numbers) };
   const name = t('cam.group.rowName', words);
   const eye = t(hidden ? 'cam.group.showOf' : 'cam.group.hideOf', words);
   const fold = t(open ? 'cam.group.fold' : 'cam.group.unfold', words);
@@ -103,11 +112,6 @@ export const GroupRow = memo(function GroupRow({ group, items, numbers }: GroupR
           {name}
         </button>
         {color !== undefined ? <ColorPill id={color} /> : null}
-        {hiding !== 'none' ? (
-          <span className="cam-state" data-testid="cam-group-state">
-            {t(hidden ? 'cam.hide.state' : 'cam.group.statePart')}
-          </span>
-        ) : null}
         {/* Hides every part where any is in sight, shows every part where none is: one step either way */}
         <Button
           variant="outline"
@@ -120,16 +124,24 @@ export const GroupRow = memo(function GroupRow({ group, items, numbers }: GroupR
           <Icon name={hidden ? 'eyeOff' : 'eye'} size={22} />
         </Button>
       </div>
-      {/* How the group is cut, in words – the way to select it as the name is; a slot of one height whatever it says */}
-      <button
-        type="button"
-        className="cam-summary"
-        data-testid="cam-group-summary"
-        title={summary}
-        onClick={choose}
-      >
-        {summary}
-      </button>
+      {/* The line under the head, a slot of one height whatever it says: the state of the eye in a word where any part is
+          hidden (never the dashed row alone) and how the group is cut, in words – the way to select it as the name is */}
+      <div className="cam-group-line">
+        {hiding !== 'none' ? (
+          <span className="cam-state" data-testid="cam-group-state">
+            {t(hidden ? 'cam.hide.state' : 'cam.group.statePart')}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="cam-summary"
+          data-testid="cam-group-summary"
+          title={summary}
+          onClick={choose}
+        >
+          {summary}
+        </button>
+      </div>
       <Button
         variant="outline"
         size="sm"

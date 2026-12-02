@@ -386,6 +386,82 @@ describe('the cutter of the selected parts', () => {
     expect(tool(colors)).toMatchObject({ value: '', like: { same: false } });
   });
 
+  describe('the first option names what the EMPTY choice gives – never the cutter the parts have chosen (eyes:F1)', () => {
+    // The drawing's own cutter is T3 (id t3, the scene), the small flat cutter is f2 (T5), T1 is t1. Every expectation below is
+    // read off that: taking a part's own `toolId` away leaves its colour's cutter, else the drawing's t3.
+    const two = () => {
+      plate();
+      cam().add([rectangle(60, 0, 20, 20)]);
+      cam().select('all');
+    };
+
+    it('every part names a cutter: the first option still says the drawing’s – picking it gives that cutter', () => {
+      two();
+      cam().setItems([items()[0]!.id, items()[1]!.id], { toolId: 'f2' });
+      const t = tool();
+      if (t.mode !== 'edit') throw new Error('closed');
+      expect(t.value).toBe('f2');
+      // (before the fix: toolId 'f2', "Wie die Zeichnung (T5 …)" – and a pick applied t3)
+      expect(t.like).toEqual({
+        same: true,
+        from: 'drawing',
+        letter: null,
+        toolId: 't3',
+        tool: useWorkshop.getState().tools.find((x) => x.id === 't3'),
+      });
+      // and it is what the empty choice really gives: the own cutter taken away, the program is cut with t3 again
+      cam().setItems(t.ids, { toolId: undefined });
+      expect(items().map((i) => i.toolId)).toEqual([undefined, undefined]);
+      expect(tool()).toMatchObject({ value: '', like: { same: true, toolId: 't3' } });
+    });
+
+    it('the colour sets a cutter and the parts name another: the first option says the colour’s – "Wie Farbe A"', () => {
+      two();
+      cam().setColor('a', [items()[0]!.id, items()[1]!.id]);
+      cam().setColorValue('a', { toolId: 'f2' });
+      cam().setItems([items()[0]!.id, items()[1]!.id], { toolId: 't1' });
+      expect(tool(cam().project!.colors)).toMatchObject({
+        value: 't1',
+        like: { same: true, from: 'color', letter: 'a', toolId: 'f2', tool: SMALL },
+      });
+    });
+
+    it('parts that differ only in their own cutter inherit the same thing: one name, not the vague "Zeichnung oder Farbe"', () => {
+      two();
+      cam().setItem(items()[0]!.id, { toolId: 'f2' });
+      cam().setItem(items()[1]!.id, { toolId: 't1' });
+      expect(tool()).toMatchObject({
+        value: 'mixed',
+        like: { same: true, from: 'drawing', toolId: 't3' },
+      });
+    });
+
+    it('parts that would inherit different things say so without a name – a colour on one, or two colours that each set one', () => {
+      two();
+      cam().setItems([items()[0]!.id, items()[1]!.id], { toolId: 't1' });
+      // A sets f2 for the first part only: it would inherit f2, the second the drawing's t3
+      cam().setColor('a', [items()[0]!.id]);
+      cam().setColorValue('a', { toolId: 'f2' });
+      expect(tool(cam().project!.colors)).toMatchObject({ value: 't1', like: { same: false } });
+      // both coloured, each colour with the same cutter: the same cutter, but "Wie Farbe A" would be false for the part of B
+      cam().setColor('b', [items()[1]!.id]);
+      cam().setColorValue('b', { toolId: 'f2' });
+      expect(tool(cam().project!.colors)).toMatchObject({ like: { same: false } });
+    });
+
+    it('two colours that set no cutter inherit the drawing’s alike: "like the drawing", with no letter', () => {
+      two();
+      cam().setColor('a', [items()[0]!.id]);
+      cam().setColor('b', [items()[1]!.id]);
+      // (a colour that sets a depth only: it has an entry, but no cutter)
+      cam().setColorValue('a', { depth: 4 });
+      cam().setColorValue('b', { depth: 5 });
+      expect(tool(cam().project!.colors)).toMatchObject({
+        like: { same: true, from: 'drawing', letter: null, toolId: 't3' },
+      });
+    });
+  });
+
   it('leaves registration holes out of the parts the bar edits', () => {
     plate();
     cam().setTwoSided({ thickness: 10 });

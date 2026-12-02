@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { circle, rectangle } from '@lowrider/cam';
+import { DEFAULT_TOOLS } from '@lowrider/workshop';
 import { act, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
@@ -9,6 +10,7 @@ import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
+import { useWorkshop } from '../src/store/workshop';
 import {
   closeWindows,
   inWindow,
@@ -17,6 +19,7 @@ import {
   showDrawer,
   stubObservers,
 } from './camHarness';
+import { SMALL } from './camToolsFixtures';
 
 /**
  * The panels of the toolpath options in the layout of the chrome: the way a pocket is entered, how a hole is drilled and the
@@ -64,7 +67,11 @@ describe('the panels of the toolpath options', () => {
     closeWindows();
     resetChrome();
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    // (a case that gave the workshop a cutter of its own must not leave it to the next)
+    useWorkshop.setState({ tools: DEFAULT_TOOLS.map((x) => ({ ...x })) });
+  });
 
   it('"Eintauchen" is there for the one pocket that is selected: three ways, a hint for each, the hole of the helix', () => {
     cam().add([rectangle(0, 0, 60, 40)]);
@@ -553,6 +560,41 @@ describe('the panels of the toolpath options', () => {
       t('cam.order.groupPlace', { a: 2, b: 3, m: 4, kind: t('cam.order.kinds.drill') }),
     ]);
     expect(props().queryByTestId('cam-order-group-apart')).toBeNull();
+  });
+
+  it('says what the cutters do to a group instead of promising a block – where its parts are cut with different cutters', () => {
+    holesWithGroup();
+    renderCam('props');
+    const fold = openOrder();
+    // one cutter for all: the promise of a block (and no word of cutters)
+    expect(within(fold).getByText(t('cam.order.groupNote'))).not.toBeNull();
+    expect(props().queryByTestId('cam-order-group-cutters')).toBeNull();
+    // the group's first hole is cut with the 2 mm cutter T5, the drawing's is the ball cutter T2 (mounted first: A, the group's
+    // other hole and B are its): the library cuts a kind cutter by cutter, so the T5 hole is cut last whatever the numbers
+    useWorkshop.setState({ tools: [...DEFAULT_TOOLS, { ...SMALL }] });
+    act(() => cam().setItem(items()[1]!.id, { toolId: 'f2' }));
+    // by hand: A 1, the group's other hole 2, B 3, then the T5 hole 4 – the group is cut at 2 to 4 with two parts
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 2, b: 4, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(props().getByTestId('cam-order-group-cutters').textContent).toBe(
+      t('cam.order.groupCutters', { kind: t('cam.order.kinds.drill') }),
+    );
+    // no promise: not "rückt als Block", and no "the next move closes it up" – though the places are apart
+    expect(within(fold).queryByText(t('cam.order.groupNote'))).toBeNull();
+    expect(props().queryByTestId('cam-order-group-apart')).toBeNull();
+    // a move is still possible (the block goes before A) and does not change that: the T5 hole stays last
+    expect(groupButton('earlier').disabled).toBe(false);
+    fireEvent.click(groupButton('earlier'));
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 1, b: 4, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(props().getByTestId('cam-order-group-cutters')).not.toBeNull();
+    expect(props().queryByTestId('cam-order-group-apart')).toBeNull();
+    // the same cutter again for the whole group: the promise is true again
+    act(() => cam().setItem(items()[1]!.id, { toolId: undefined }));
+    expect(props().queryByTestId('cam-order-group-cutters')).toBeNull();
+    expect(within(fold).getByText(t('cam.order.groupNote'))).not.toBeNull();
   });
 
   it('has no block for several groups – the way to take every number away is the card’s own', () => {

@@ -30,6 +30,7 @@ const quiet: HintState = {
   used: null,
   table,
   attention: { groupLocked: false, notCut: 0, blocked: 0 },
+  group: 0,
 };
 const hint = (over: Partial<HintState>) => hintOf({ ...quiet, ...over });
 const A = { x: 0, y: 0 };
@@ -259,6 +260,54 @@ describe('what the hint line says, in order', () => {
         hint({ ...stuck, used: { key: 'camChrome.hint.added', at: NOW - USED_MS - 1 } }).kind,
       ).toBe('attention');
     });
+  });
+});
+
+describe('a group is selected – exactly one group of several parts: it moves as one, and the way to one contour (eyes:F3)', () => {
+  it('says how many contours the group has and the way out – its own kind, never "attention"', () => {
+    expect(hint({ group: 12 })).toEqual({
+      kind: 'group',
+      say: { key: 'camChrome.hint.group', params: { n: 12 } },
+    });
+    // the smallest group is two parts
+    expect(hint({ group: 2 })).toMatchObject({ kind: 'group', say: { params: { n: 2 } } });
+  });
+
+  it('says nothing for no group: nothing selected, one part, several groups – the number is 0 or 1', () => {
+    expect(hint({ group: 0 }).kind).toBe('frame');
+    // (one part is a group of one: the component hands 0, and 1 – were it handed – is no group either)
+    expect(hint({ group: 1 }).kind).toBe('frame');
+    // the standing sentence is the other: its own words, the setting's
+    expect(hint({ group: 0, oneFinger: 'view' })).toEqual({ kind: 'frame', view: true });
+  });
+
+  it('is behind what stands in the way – the group of engraving and cutting, parts not cut, no program – and in front of the standing sentence', () => {
+    const stuck = (over: Partial<HintState['attention']>): Partial<HintState> => ({
+      group: 5,
+      attention: { ...quiet.attention, ...over },
+    });
+    expect(hint(stuck({ groupLocked: true })).kind).toBe('attention');
+    expect(hint(stuck({ notCut: 2 })).kind).toBe('attention');
+    expect(hint(stuck({ blocked: 1 })).kind).toBe('attention');
+    expect(hint(stuck({})).kind).toBe('group');
+    expect(hint({ group: 5, drawn: true }).kind).toBe('group');
+  });
+
+  it('is behind everything fresher, as the standing sentence is: the measurement, a file note, the table, the function used, a mode', () => {
+    const grouped: Partial<HintState> = { group: 3 };
+    expect(hint({ ...grouped, measuring: { on: true, a: null, b: null } }).kind).toBe('measure');
+    expect(hint({ ...grouped, measuring: { on: true, a: A, b: B } }).kind).toBe('measured');
+    expect(hint({ ...grouped, importNote: { key: 'cam.fileEmpty', at: NOW } }).kind).toBe('import');
+    expect(hint({ ...grouped, table: { ...table, fileName: 'teil.nc', owns: false } }).kind).toBe(
+      'table',
+    );
+    expect(hint({ ...grouped, used: { key: 'camChrome.hint.added', at: NOW } }).kind).toBe('used');
+    expect(hint({ ...grouped, hand: true }).kind).toBe('mode');
+    expect(hint({ ...grouped, placing: true }).kind).toBe('mode');
+    // the used function fades: the group's sentence is there again
+    expect(
+      hint({ ...grouped, used: { key: 'camChrome.hint.added', at: NOW - USED_MS - 1 } }).kind,
+    ).toBe('group');
   });
 });
 

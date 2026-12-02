@@ -1,6 +1,7 @@
 import { rectangle } from '@lowrider/cam';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { itemsBounds } from '../src/lib/camItems';
+import { snapTargets } from '../src/lib/camSnap';
 import { useCam } from '../src/store/cam';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
@@ -202,6 +203,102 @@ describe('dragging a part with snapping', () => {
     expect(drag.move(dx, 60, 0, { snap: 3, gaps: true })).toBeUndefined();
     expect(boxOf(hole.group)[0]).toBeCloseTo(1, 9);
     drag.end();
+  });
+});
+
+/**
+ * A raster is ONE rigid group since Stage 3.3 (decision of 2.12.2026: "Raster = starre Gruppe"), and a group is the unit that
+ * is arranged – so for the snap, its guides and the gap numbers it is ONE box, the union of its pieces (`snapTargets`: one box
+ * per group of the other parts). That is a consequence of the decision, pinned here (the review's tests:F3), not a defect:
+ * "Gruppierung aufheben" is the way to the single pieces, and then each piece is a target again.
+ *
+ * The scene, by hand: a plate 10 × 10 at the origin as a raster of 4 × 1 with a gap of 20 – pieces at x 0–10, 30–40, 60–70 and
+ * 90–100, y 0–10, the union 0–100 – and another plate Q, 10 × 10, that is the thing dragged.
+ */
+describe('a raster is one snap and gap target – and the single pieces again after "Gruppierung aufheben"', () => {
+  let raster = 0;
+  let q = 0;
+  /** `q` is the plate at (x, y), 10 × 10 */
+  function rasterScene(qx: number, qy: number) {
+    scene();
+    cam().clear();
+    cam().add([rectangle(0, 0, 10, 10)]);
+    cam().select(items()[0]!.group);
+    expect(cam().array(4, 1, 20, 'gap')).toBe(true);
+    cam().add([rectangle(qx, qy, 10, 10)]);
+    raster = items()[0]!.group;
+    q = items()[items().length - 1]!.group;
+    cam().select(null);
+  }
+  const xs = (boxes: readonly { minX: number; maxX: number }[]) =>
+    boxes.map((b) => [b.minX, b.maxX]).sort((m, n) => m[0]! - n[0]!);
+
+  it('has one target for the four pieces – their union – and four after the raster is taken apart', () => {
+    rasterScene(200, 50);
+    // one group of four pieces: the union box
+    expect(
+      new Set(
+        items()
+          .filter((i) => i.group !== q)
+          .map((i) => i.group),
+      ),
+    ).toEqual(new Set([raster]));
+    expect(boxOf(raster)).toEqual([0, 0, 100, 10]);
+    const joined = snapTargets(items(), q);
+    expect(joined).toHaveLength(1);
+    expect(xs(joined)).toEqual([[0, 100]]);
+    // taken apart: every piece is a group of its own and a target of its own
+    cam().select(raster);
+    cam().ungroup();
+    const apart = snapTargets(items(), q);
+    expect(apart).toHaveLength(4);
+    expect(xs(apart)).toEqual([
+      [0, 10],
+      [30, 40],
+      [60, 70],
+      [90, 100],
+    ]);
+  });
+
+  it('snaps to the lines of the union only – a left edge near the third piece finds nothing – and to that piece once they are single', () => {
+    rasterScene(200, 50);
+    cam().select(q);
+    // Q's left edge goes to 60.5: 0.5 from the third piece's left edge (60) – but the union has left 0, middle 50, right 100,
+    // and Q's own middle (65.5) and right edge (70.5) are far from its middle and right edge: out of the 3 mm reach
+    const drag = cam().drag()!;
+    const joined = drag.move(-139.5, 0, 0, { snap: 3 })!;
+    expect(boxOf(q)).toEqual([60.5, 50, 70.5, 60]);
+    expect(joined.guides).toEqual([]);
+    drag.end();
+    // Q now lies at 60.5; the raster taken apart, the same place is 0.5 from the third piece's left edge: it snaps to 60 – and so
+    // do the middle (65) and the right edge (70), the plate being as wide as a piece: three guides, one per line it has too
+    cam().select(raster);
+    cam().ungroup();
+    cam().select(q);
+    const again = cam().drag()!;
+    const apart = again.move(0, 0, 0, { snap: 3 })!;
+    expect(boxOf(q)).toEqual([60, 50, 70, 60]);
+    expect(apart.guides.map((g) => g.at).sort((m, n) => m - n)).toEqual([60, 65, 70]);
+    again.end();
+  });
+
+  it('gives no gap numbers to a part lying between the pieces of a raster – it overlaps the union – and 5 and 5 once they are single', () => {
+    // Q (10 wide) between the second and third piece: 40 to 45 on its left, 55 to 60 on its right
+    rasterScene(45, 0);
+    cam().select(q);
+    const drag = cam().drag()!;
+    expect(drag.move(0, 0, 0, { gaps: true })!.gaps).toEqual([]);
+    drag.end();
+    cam().select(raster);
+    cam().ungroup();
+    cam().select(q);
+    const again = cam().drag()!;
+    const gaps = again.move(0, 0, 0, { gaps: true })!.gaps;
+    expect(gaps.map((g) => [g.side, g.gap, g.equal])).toEqual([
+      ['left', 5, true],
+      ['right', 5, true],
+    ]);
+    again.end();
   });
 });
 

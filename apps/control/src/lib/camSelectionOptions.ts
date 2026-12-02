@@ -26,7 +26,8 @@ import {
  * (`useCam.setItems`). Pure: the parts, the tool list, the colour table and the settings go in.
  *
  * A control applies only to the parts it means something for – the way round of an engraving is not touched, a relief only
- * where there are corners, tabs only where a cut goes through the material – and says so ("gilt für n von m Teilen"); it
+ * where there are corners, tabs only where a cut goes through the material – and says so (a visible "n von m" after the row's word,
+ * and "gilt für n von m Teilen" as the control's title and description: DESIGN.md §8, no information by hover alone); it
  * shows the value they have in common, or is "verschieden" where they differ. The values compared are the ones the block of a
  * single part shows (the part's own, `climb` unset being "wie der Job"), never the value in force: the control writes what a
  * part owns.
@@ -128,25 +129,52 @@ export function toolControl(
   return tool.mode === 'edit' ? { ids: tool.ids, of: parts.length, tool } : null;
 }
 
+/** What the choice "wie der Job" of the way round gives the parts it is made for (see `likeDirection`) */
+export type DirectionLike =
+  /** none of them has a colour that sets the way round: the job's own */
+  | { kind: 'job' }
+  /** all of them inherit the same colour's: "Wie Farbe A (Gleichlauf)", as the select of a single part has it */
+  | { kind: 'color'; letter: ColorId; climb: boolean }
+  /** they would inherit different things (a colour on one part, another colour on another): said without a name */
+  | { kind: 'each' };
+
 /**
- * Where the parts' way round "wie der Job" comes from, when it comes from one colour for all of them: the choice then says
- * "Wie Farbe A (Gleichlauf)" as the select of a single part does. Null: it is the job's (or the colours differ).
+ * What the choice "wie der Job" of the way round gives these parts – the thing the select's first choice must say. It is what a
+ * part follows once its own way round is taken away: its colour's, else the job's – so it is read from the part WITHOUT its own
+ * `climb` (as `toolOf` reads the cutter; a part that has a way round of its own would otherwise hide where "wie der Job" leads).
+ * Where they would follow different things – different values, or the values of two different colours – the answer is `each`: a
+ * name that is true for one of them would be false for the other.
  */
 export function likeDirection(
   parts: readonly CamItem[],
   colors: ColorTable | undefined,
   settings: EffectiveSettings,
-): { letter: ColorId; climb: boolean } | null {
-  const seen = parts.map((i) => ({ color: colorOf(i), eff: effective(i, colors, settings) }));
+): DirectionLike {
+  const seen = parts.map((i) => ({
+    color: colorOf(i),
+    eff: effective({ ...i, climb: undefined }, colors, settings),
+  }));
   const first = seen[0];
-  if (!first || first.color === undefined || first.eff.from.climb !== 'color') return null;
-  return seen.every(
+  if (!first) return { kind: 'job' };
+  const same = seen.every(
     (s) =>
-      s.color === first.color && s.eff.from.climb === 'color' && s.eff.climb === first.eff.climb,
-  )
-    ? { letter: first.color, climb: first.eff.climb }
-    : null;
+      s.eff.climb === first.eff.climb &&
+      s.eff.from.climb === first.eff.from.climb &&
+      (first.eff.from.climb !== 'color' || s.color === first.color),
+  );
+  if (!same) return { kind: 'each' };
+  return first.eff.from.climb === 'color'
+    ? { kind: 'color', letter: first.color!, climb: first.eff.climb }
+    : { kind: 'job' };
 }
+
+/**
+ * Whether a selected group holds several parts – the one case "Gruppierung aufheben" can do something (one part, or several
+ * separate parts, are single already). The same predicate as the enabled state of that button in the window (`CamArrange`'s
+ * `apart`: a selected group of more than one contour), so the card's sentence and the button cannot disagree.
+ */
+export const holdsGroupOfSeveral = (parts: readonly CamItem[]): boolean =>
+  parts.length > new Set(parts.map((i) => i.group)).size;
 
 /**
  * The words that head the card, as the window's own head counts what is selected (`CamArrange`): a group is one – and says how
@@ -163,7 +191,8 @@ export function selectionWords(parts: readonly CamItem[]): string {
 /**
  * How the card offers the contours one by one. `fold`: one group of 2…`PER_PART_MAX` contours – the fold "Konturen einzeln"
  * holds one block each (their own tabs panel, their own way round …). `apart`: more contours than that, or several groups –
- * a sentence says the way (Gruppierung aufheben); a wall of blocks is no way. (One part has no card: its own block.)
+ * where a selected group holds several parts (`holdsGroupOfSeveral`) a sentence says the way (Gruppierung aufheben); several
+ * separate parts need none, they are single already. A wall of blocks is no way. (One part has no card: its own block.)
  */
 export function singlyMode(parts: readonly CamItem[]): 'fold' | 'apart' {
   return oneGroup(parts) && parts.length <= PER_PART_MAX ? 'fold' : 'apart';

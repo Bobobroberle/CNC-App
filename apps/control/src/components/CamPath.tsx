@@ -6,6 +6,8 @@ import {
   hasOrder,
   isCutKind,
   movedGroupSeqs,
+  rankKey,
+  splitRanks,
   type CutPlace,
   type GroupPlace,
 } from '../lib/camOrder';
@@ -20,7 +22,7 @@ import {
 import { partsOf, type CamItem } from '../lib/camItems';
 import { formatNumber } from '../lib/format';
 import { useCam } from '../store/cam';
-import { useItemDiameter } from '../store/camTools';
+import { useCamCutters, useItemDiameter } from '../store/camTools';
 import { useUi } from '../store/ui';
 import { mm } from './camParts';
 import { ChoiceRow, NumberRow } from './cam/PropFields';
@@ -256,10 +258,15 @@ export function OrderPanel({
   );
 }
 
+/** The kind of cut a line is about – with the side where the group is cut on both sides in that kind */
+function kindOf(line: GroupPlace, sideToo: boolean): string {
+  const kind = t(`cam.order.kinds.${line.kind}`);
+  return sideToo ? `${kind}, ${t(`cam.order.sides.${line.side}`)}` : kind;
+}
+
 /** "Schnitt 3–22 von 40 (Bohrungen)": where a group is cut in one rank – one place where it has one cut part there */
 function groupLine(line: GroupPlace, sideToo: boolean): string {
-  const kind = t(`cam.order.kinds.${line.kind}`);
-  const named = sideToo ? `${kind}, ${t(`cam.order.sides.${line.side}`)}` : kind;
+  const named = kindOf(line, sideToo);
   return line.first === line.last
     ? t('cam.order.place', { n: line.first, m: line.of, kind: named })
     : t('cam.order.groupPlace', { a: line.first, b: line.last, m: line.of, kind: named });
@@ -270,6 +277,10 @@ function groupLine(line: GroupPlace, sideToo: boolean): string {
  * has parts in – "Schnitt a–b von m (Bohrungen)", read from the places of the program that was made – and
  * "Früher" / "Später" / "Automatisch" for the whole block. Whether a button may act is asked of the same function
  * the store writes the numbers with (`movedGroupSeqs`), so a button is never open for a move that is not made.
+ * **Where the group's parts in one kind of cut are cut with more than one cutter** the library cuts that kind cutter by cutter
+ * (a part with another cutter comes after the tool change, whatever its number), so no move closes the block up there: the panel
+ * says so (`groupCutters`, naming those kinds) instead of promising a block (`groupNote`) and does not offer "the next move
+ * closes it up" (`groupApart`) for them – the lines of the places stay what the program really does.
  */
 function GroupBlock({ group }: { group: number }) {
   const items = useCam((s) => s.project?.items);
@@ -289,6 +300,15 @@ function GroupBlock({ group }: { group: number }) {
     [items, cutOrder, group],
   );
   const numbered = parts.some((i) => i.seq !== undefined);
+  // Where the parts of the group are cut with more than one cutter the library cuts them in the order of the cutters, whatever
+  // their numbers: the block cannot be closed up there, and the panel says so instead of promising it
+  const plan = useCamCutters();
+  const split = useMemo(
+    () => splitRanks(parts, cutOrder, (i) => plan.of.get(i.id)),
+    [parts, cutOrder, plan],
+  );
+  const splitLines = lines.filter((l) => split.has(rankKey(l)));
+  const sideToo = (line: GroupPlace) => lines.some((l) => l !== line && l.kind === line.kind);
   return (
     <>
       <div className="flex flex-col gap-2" data-testid="cam-order-group-places">
@@ -302,10 +322,7 @@ function GroupBlock({ group }: { group: number }) {
               data-side={line.side}
             >
               {/* (the side stands with the kind only where the group is cut on both sides in it) */}
-              {groupLine(
-                line,
-                lines.some((l) => l !== line && l.kind === line.kind),
-              )}
+              {groupLine(line, sideToo(line))}
             </p>
           ))
         ) : (
@@ -346,9 +363,19 @@ function GroupBlock({ group }: { group: number }) {
           {t('cam.order.auto')}
         </Button>
       </div>
-      <p className="prop-note">{t('cam.order.groupNote')}</p>
-      {/* (below the buttons, so none moves when it comes: the parts of the group are cut apart – a part was moved in between) */}
-      {lines.some((l) => l.last - l.first + 1 !== l.count) ? (
+      {splitLines.length === 0 ? (
+        <p className="prop-note">{t('cam.order.groupNote')}</p>
+      ) : (
+        // (what is true there instead of the promise of a block: the parts that another cutter cuts wait for the tool change)
+        <p className="prop-note" data-testid="cam-order-group-cutters">
+          {t('cam.order.groupCutters', {
+            kind: splitLines.map((l) => kindOf(l, sideToo(l))).join(', '),
+          })}
+        </p>
+      )}
+      {/* (below the buttons, so none moves when it comes: the parts of the group are cut apart – a part was moved in between.
+          Not where the cutters keep them apart: a move cannot close that up, the note above says why) */}
+      {lines.some((l) => !split.has(rankKey(l)) && l.last - l.first + 1 !== l.count) ? (
         <p className="prop-note" data-testid="cam-order-group-apart">
           {t('cam.order.groupApart')}
         </p>

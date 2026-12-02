@@ -12,8 +12,8 @@ import { cam, items } from './camToolsFixtures';
  * relief of corners the cutter cannot reach, a cutter of its own) – is a block of the tab "Teil" of the window
  * "Eigenschaften": the block of the ONE part that is selected; for two parts or more the card "Auswahl" (`camSelectionCard
  * .test.tsx`), whose fold "Konturen einzeln" holds the block of each contour of ONE group (opened here by `openPartsSingly`).
- * These cases hold the rule (`optionParts`, pure, is in `camOptions.test.ts`) as the window shows it, and what each control of
- * a contour's block writes. The panel of a part's tabs inside it is `camTabsPanel.test.tsx`; the lean row of the list in
+ * These cases hold the rule (one part: its block; two or more: the card; `selectedParts` is in `camBarFields.test.ts`, the
+ * questions a block asks in `camOptions.test.ts`) as the window shows it, and what each control of a contour's block writes. The panel of a part's tabs inside it is `camTabsPanel.test.tsx`; the lean row of the list in
  * `camChrome.test.tsx`.
  */
 
@@ -251,5 +251,40 @@ describe('what changes the block, and what does not', () => {
       inWindow('props').getByRole('combobox', { name: t('cam.partTool', { n: 2 }) }),
     ).not.toBeNull();
     cleanup();
+  });
+});
+
+describe('the first choices say what they give – the colour’s value, else the drawing’s – not what the part has chosen (the label of eyes:F1, in the single block)', () => {
+  const select = (name: string) =>
+    inWindow('props').getByRole<HTMLSelectElement>('combobox', { name });
+  const first = (el: HTMLSelectElement) => el.querySelector('option')!.textContent;
+
+  it('a part with a way round and a cutter of its own, in a colour that sets both: "Wie Farbe A" – and a part with no colour: the drawing’s', () => {
+    cam().add([rectangle(0, 0, 40, 30)]);
+    cam().add([rectangle(60, 0, 100, 30)]);
+    const [a, b] = items();
+    cam().setColor('a', [a!.id]);
+    // (the drawing climbs with the 6 mm cutter T3; colour A: conventional, the small flat cutter T5)
+    cam().setColorValue('a', { climb: false, toolId: 'f2' });
+    cam().setItem(a!.id, { climb: true, toolId: 't1' });
+    cam().setItem(b!.id, { climb: false, toolId: 't1' });
+    cam().select(a!.group);
+    renderCam('props');
+    // taking the part's own away gives the colour's: that is what the first choice says (it said "wie der Job" and the drawing's T3)
+    expect(first(select(t('cam.direction', { n: 1 })))).toBe(
+      t('cam.colors.likeColor', { letter: 'A', value: t('cam.directions.conventional') }),
+    );
+    expect(first(select(t('cam.partTool', { n: 1 })))).toBe(
+      t('cam.colors.likeColor', { letter: 'A', value: 'T5 Schaftfräser 2 mm, Ø 2,0' }),
+    );
+    // the part without a colour: the job's way round and the drawing's cutter, whatever it has chosen
+    act(() => cam().select(b!.group));
+    expect(first(select(t('cam.direction', { n: 2 })))).toBe(t('cam.directions.job'));
+    expect(first(select(t('cam.partTool', { n: 2 })))).toBe(
+      t('cam.tools.likeDrawing', { tool: 'T3 Schaftfräser 6 mm, Ø 6,0' }),
+    );
+    // …and picking those first choices does give exactly that
+    fireEvent.change(select(t('cam.partTool', { n: 2 })), { target: { value: '' } });
+    expect(items()[1]!.toolId).toBeUndefined();
   });
 });

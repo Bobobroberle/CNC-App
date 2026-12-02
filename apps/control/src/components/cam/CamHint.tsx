@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { depthLockedByGroup } from '../../lib/camBar';
 import { hintOf, importSaid, nextChange, type HintState, type Said } from '../../lib/camHint';
+import { selectedParts } from '../../lib/camBarFields';
 import { partsOf } from '../../lib/camItems';
+import { oneGroup } from '../../lib/camOptions';
 import { splitProblems } from '../../lib/camProblems';
 import { measurement } from '../../lib/camMeasure';
 import { TOOL_NOTE_EFFECT } from '../../lib/camTools';
@@ -24,7 +26,8 @@ const say = (s: Said) => t(s.key, s.params);
  * only swaps its words. What it says, and which of the things wins, is `hintOf` (`lib/camHint.ts`, pure and tested): the
  * measurement while measuring, the notes of the last file, the sentence about the program on the table with the button
  * that puts the drawing there, the function used last, what a drag means in a mode, what stands in the way (a selection a
- * depth cannot be typed for, a part that is not cut) – and otherwise what a tap and a drag
+ * depth cannot be typed for, a part that is not cut), that a group is selected – one group of several contours, which moves as
+ * one, and the way to one contour of it (`data-kind="group"`: its own kind, never `attention`) – and otherwise what a tap and a drag
  * on the table do (the way to a frame, in the words of the device setting `useUi.oneFinger`, or – with nothing drawn –
  * what the tools in the column do).
  *
@@ -67,6 +70,13 @@ export function CamHint() {
   const groupLocked = useCam((s) => depthLockedByGroup(s.project?.items, s.selected));
   const notCut = useCam((s) => splitProblems(s.problems, s.toolNotes, s.flipNotes).notCut.length);
   const problemCount = useCam((s) => splitProblems(s.problems, s.toolNotes, s.flipNotes).count);
+  // the selection is exactly ONE group of two or more parts (a raster, a file's contours): how many – else 0, a number, so the
+  // line renders again only when it changes
+  const group = useCam((s) => {
+    if (!s.project || s.selected === null) return 0;
+    const parts = selectedParts(s.project.items, s.selected);
+    return parts.length >= 2 && oneGroup(parts) ? parts.length : 0;
+  });
   const said =
     noticeAt > 0 ? importSaid({ empty, skipped: skipped ?? {}, notes: noteCount }) : null;
   const state = (now: number): HintState => ({
@@ -80,6 +90,7 @@ export function CamHint() {
     used,
     table: { fileName, owns, visibleParts, ahead, running, noProgram },
     attention: { groupLocked, notCut, blocked: problemCount - notCut },
+    group,
   });
   const hint = hintOf(state(Date.now()));
   // a message that fades swaps the words when its time is up – one timer for the next one
@@ -212,7 +223,7 @@ export function CamHint() {
       break;
     }
     default:
-      // import, used, mode, empty: one sentence
+      // import, used, mode, attention, group, empty: one sentence
       title = say(hint.say);
       body = <span className="cam-hint-text">{title}</span>;
   }

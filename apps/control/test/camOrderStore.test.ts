@@ -1,6 +1,9 @@
 import { circle, rectangle } from '@lowrider/cam';
+import { DEFAULT_TOOLS } from '@lowrider/workshop';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isLargeDrawing } from '../src/lib/camDefer';
+import { groupPlaces, splitRanks } from '../src/lib/camOrder';
+import { planCutters } from '../src/lib/camTools';
 import { setProgramScheduler, useCam, type ProgramScheduler } from '../src/store/cam';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
@@ -9,6 +12,7 @@ import { useRun } from '../src/store/run';
 import { useUi } from '../src/store/ui';
 import { useWorkshop } from '../src/store/workshop';
 import '../src/store/underway';
+import { SMALL } from './camToolsFixtures';
 
 /**
  * The order of the cuts for a GROUP of several parts (Stage 3.3, step 3): the group is one block. The blocks are
@@ -194,23 +198,70 @@ describe('the order of the cuts, a group as one block', () => {
     expect(items().map((i) => i.seq)).toEqual([1, 0, undefined, undefined]);
   });
 
-  it('leaves a part that is hidden or not cut out of it – and writes no number to it', () => {
+  it('numbers a part that is hidden behind the block it belongs to – it has no place now, and no step of it is read as one – and leaves a part that is not cut out', () => {
     const g = row();
     const hidden = items()[2]!;
     cam().setHidden(hidden.id, true);
     expect(holes()).toEqual([20, 60, 140, 180, 220]);
     expect(cam().moveGroupInOrder(g, -1)).toBe(true);
-    // the two holes in sight are the block: places 1 and 2; the hidden one has no number and no place
+    // the two holes in sight are the block: places 1 and 2; the hidden one is behind them in the numbers (0 1 2: G1 G3 G2, then
+    // A 3, B 4, C 5) but has no place in the program and counts for none
     expect(holes()).toEqual([60, 140, 20, 180, 220]);
-    expect(items().find((i) => i.id === hidden.id)!.seq).toBeUndefined();
+    expect(seqs()).toEqual([3, 0, 2, 1, 4, 5]);
+    expect(items().find((i) => i.id === hidden.id)!.seq).toBe(2);
     expect(cam().cutOrder[hidden.id]).toBeUndefined();
-    // shown again it follows the numbered ones, by route
+    expect(items().map((_, i) => place(i)?.n)).toEqual([3, 1, undefined, 2, 4, 5]);
+    // shown again it is cut right behind the others of its group – the block is still one
     cam().setHidden(hidden.id, false);
-    expect(items().find((i) => i.id === hidden.id)!.seq).toBeUndefined();
-    expect(holes()).toEqual([60, 140, 20, 180, 220, 100]);
+    expect(holes()).toEqual([60, 140, 100, 20, 180, 220]);
+    expect(items().map((_, i) => place(i)?.n)).toEqual([4, 1, 3, 2, 5, 6]);
     // a group none of whose parts is cut cannot move
     for (const i of items().filter((x) => x.group === g)) cam().setItem(i.id, { kind: 'none' });
     expect(cam().moveGroupInOrder(g, 1)).toBe(false);
+  });
+
+  it('keeps the block whole when a member is hidden and shown again – with and without a move before the hide (by hand: 6 holes A, G1 G2 G3, B, C)', () => {
+    const g = row();
+    const g2 = items()[2]!;
+    // hide, move later (no number anywhere before), show: G is the second unit of [A][G][B][C] -> [A][B][G]... by hand: later swaps G with B
+    cam().setHidden(g2.id, true);
+    expect(cam().moveGroupInOrder(g, 1)).toBe(true);
+    // units [A] [G1 G3 + G2] [B] [C] -> [A] [B] [G1 G3 G2] [C]: A 0, B 1, G1 2, G3 3, G2 4, C 5
+    expect(seqs()).toEqual([0, 2, 4, 3, 1, 5]);
+    cam().setHidden(g2.id, false);
+    expect(holes()).toEqual([20, 180, 60, 140, 100, 220]);
+    expect(items().map((_, i) => place(i)?.n)).toEqual([1, 3, 5, 4, 2, 6]);
+    // the same with a move before the hide: earlier (all in sight), then hide, then later
+    cam().undo();
+    cam().undo();
+    cam().undo();
+    expect(seqs()).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(cam().moveGroupInOrder(g, -1)).toBe(true);
+    expect(seqs()).toEqual([3, 0, 1, 2, 4, 5]);
+    cam().setHidden(g2.id, true);
+    expect(cam().moveGroupInOrder(g, 1)).toBe(true);
+    // in sight: G1 (0) G3 (2) A (3) B C; the block goes behind A: units [G1 G3 + G2] [A] [B] [C] -> [A] [G1 G3 G2] [B] [C]
+    expect(seqs()).toEqual([0, 1, 3, 2, 4, 5]);
+    cam().setHidden(g2.id, false);
+    expect(holes()).toEqual([20, 60, 140, 100, 180, 220]);
+    expect(items().map((_, i) => place(i)?.n)).toEqual([1, 2, 4, 3, 5, 6]);
+  });
+
+  it('numbers the hidden part of a group the operator is not moving, too – it is not torn out of its group when shown', () => {
+    // G (x 20, 60), H (x 100, 140), A (180): by route G1 G2 H1 H2 A; H2 hidden, G later twice, H2 shown
+    cam().add([circle(20, 20, 6), circle(60, 20, 6)]);
+    cam().add([circle(100, 20, 6), circle(140, 20, 6)]);
+    cam().add([circle(180, 20, 6)]);
+    for (const i of items()) cam().setItem(i.id, { kind: 'drill', tabs: false });
+    const [, , , h2] = items();
+    const g = items()[0]!.group;
+    cam().setHidden(h2!.id, true);
+    expect(cam().moveGroupInOrder(g, 1)).toBe(true);
+    expect(cam().moveGroupInOrder(g, 1)).toBe(true);
+    // units [G] [H1 + H2] [A] -> [H1 H2] [G] [A] -> [H1 H2] [A] [G]: H1 0, H2 1, A 2, G1 3, G2 4
+    expect(seqs()).toEqual([3, 4, 0, 1, 2]);
+    cam().setHidden(h2!.id, false);
+    expect(holes()).toEqual([100, 140, 180, 20, 60]);
   });
 
   it('gives a group back to the route: the numbers of its parts go, the others keep theirs – one step, none where there is nothing', () => {
@@ -274,6 +325,70 @@ describe('the order of the cuts, a group as one block', () => {
     // (`moveInOrder` is the move of one part; the block's next move closes the group up again – see above)
     expect(cam().moveInOrder(items()[0]!.id, 1)).toBe(true);
     expect(holes()).toEqual([60, 20, 100, 140, 180, 220]);
+  });
+});
+
+describe('a group whose parts are cut with different cutters', () => {
+  // the 2 mm flat cutter (T5, f2) beside the workshop's three: the holes are Ø 6, so the 8 mm cutter T1 would leave them uncut
+  beforeEach(() => useWorkshop.setState({ tools: [...DEFAULT_TOOLS, { ...SMALL }] }));
+  afterEach(() => useWorkshop.setState({ tools: DEFAULT_TOOLS.map((x) => ({ ...x })) }));
+  /** The cutters as the plan of the drawing makes them: which part is cut with which (as `generate` reads it) */
+  const plan = () =>
+    planCutters(
+      items(),
+      cam().settings,
+      useWorkshop.getState().tools,
+      useWorkshop.getState().settings.spindle,
+      cam().project!.colors,
+    );
+  const split = (g: number) =>
+    splitRanks(
+      items().filter((i) => i.group === g),
+      cam().cutOrder,
+      (i) => plan().of.get(i.id),
+    );
+  const lineOf = (g: number) =>
+    groupPlaces(
+      cam().cutOrder,
+      items().filter((i) => i.group === g),
+    )[0]!;
+
+  it('is cut in the order of the cutters whatever the numbers: no block move closes it up – and the plan says which rank that is', () => {
+    const g = row();
+    // one hole of the group (the middle one) has the 2 mm cutter T5; the drawing's is the ball cutter T2, mounted first (A is its)
+    cam().setItem(items()[2]!.id, { toolId: 'f2' });
+    expect(cam().toolNotes).toEqual([]);
+    // the program: the ball cutter's five holes, among them the group's other two – then T5, which drills the hole about x 100 by a helix
+    // (it starts at X102: the cutter is 2 mm, the hole 6)
+    expect(holes()).toEqual([20, 60, 140, 180, 220]);
+    expect(program().split('T5 M6')[1]).toContain('X102 Y20');
+    // by hand: A 1, G1 2, G3 3, B 4, C 5 with T2; then the hole with T5: 6
+    expect(items().map((_, i) => place(i)?.n)).toEqual([1, 2, 6, 3, 4, 5]);
+    // the group is cut at 2 to 6 with three cuts: apart, and the cutters are why
+    expect(lineOf(g)).toMatchObject({ first: 2, last: 6, count: 3 });
+    expect([...split(g)]).toEqual(['drill/front']);
+    // earlier: the numbers are written (3 0 2 1 4 5) and the T5 hole is still last: the block is still torn
+    expect(cam().moveGroupInOrder(g, -1)).toBe(true);
+    expect(seqs()).toEqual([3, 0, 2, 1, 4, 5]);
+    expect(items().map((_, i) => place(i)?.n)).toEqual([3, 1, 6, 2, 4, 5]);
+    expect(lineOf(g)).toMatchObject({ first: 1, last: 6, count: 3 });
+    expect([...split(g)]).toEqual(['drill/front']);
+  });
+
+  it('is no split where one cutter cuts all of it – also where the drawing has two cutters, or the cutter is a colour’s', () => {
+    const g = row();
+    expect(split(g).size).toBe(0);
+    // another cutter for a part that is not of the group: the group is one cutter's
+    cam().setItem(items()[0]!.id, { toolId: 'f2' });
+    expect(split(g).size).toBe(0);
+    // all of the group with T5: still one
+    for (const i of items().filter((x) => x.group === g)) cam().setItem(i.id, { toolId: 'f2' });
+    expect(split(g).size).toBe(0);
+    // a hidden part with another cutter is not cut: no cutter, no split
+    cam().setItem(items()[2]!.id, { toolId: 't3' });
+    expect([...split(g)]).toEqual(['drill/front']);
+    cam().setHidden(items()[2]!.id, true);
+    expect(split(g).size).toBe(0);
   });
 });
 

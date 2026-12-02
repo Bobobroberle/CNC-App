@@ -205,19 +205,30 @@ export function toolOf(
   const choosable = tools.filter((x) => x.probe !== true);
   const gone =
     value !== '' && value !== 'mixed' && !choosable.some((x) => x.id === value) ? value : null;
-  const effs = cut.map((i) => ({ eff: effective(i, colors, settings), color: colorOf(i) }));
+  // What the EMPTY choice gives – the thing `like` names – is what a part is cut with once its own cutter is taken away: its
+  // colour's, else the drawing's. So it is read from the part WITHOUT its own `toolId` (not from `effective(i)`, which is part >
+  // colour > drawing: once every part names a cutter that would name the parts' own one, "Wie die Zeichnung (T3 …)", and the
+  // first option would apply another cutter than the one it says – the review's finding eyes:F1). `value`, `gone` and
+  // `options` stay on what the parts own.
+  const effs = cut.map((i) => ({
+    eff: effective({ ...i, toolId: undefined }, colors, settings),
+    color: colorOf(i),
+  }));
   const first = effs[0]!;
+  // (the same cutter from the same place; where it is a colour's it is the same colour too – "Wie Farbe A" is false for a part of B
+  // – while two parts of other colours that both inherit the drawing's inherit the same thing)
   const alike = effs.every(
     (e) =>
       e.eff.toolId === first.eff.toolId &&
       e.eff.from.toolId === first.eff.from.toolId &&
-      e.color === first.color,
+      (first.eff.from.toolId !== 'color' || e.color === first.color),
   );
+  const fromColor = first.color !== undefined && first.eff.from.toolId === 'color';
   const like: ToolLike = alike
     ? {
         same: true,
-        from: first.color !== undefined && first.eff.from.toolId === 'color' ? 'color' : 'drawing',
-        letter: first.color ?? null,
+        from: fromColor ? 'color' : 'drawing',
+        letter: fromColor ? first.color! : null,
         toolId: first.eff.toolId,
         tool: tools.find((x) => x.id === first.eff.toolId),
       }

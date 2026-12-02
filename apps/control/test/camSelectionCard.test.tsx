@@ -76,8 +76,9 @@ describe('several parts selected: one card, not one block each', () => {
     expect(tool()).toBeTruthy();
     expect(within(card()).queryByTestId('cam-selection-relief')).toBeNull();
     expect(within(card()).queryByTestId('cam-selection-side')).toBeNull();
-    // none says "n of m": every row applies to all three
+    // none says "n of m": every row applies to all three – not in the title, not on the screen
     expect(direction().title).toBe('');
+    expect(within(card()).queryAllByTestId('cam-selection-some')).toHaveLength(0);
     // the fold is there, closed: its blocks are not made
     const fold = within(card()).getByTestId('cam-parts-singly');
     expect(
@@ -94,6 +95,10 @@ describe('several parts selected: one card, not one block each', () => {
     choose(tool(), SMALL.id);
     expect(items().map((i) => i.toolId)).toEqual([SMALL.id, SMALL.id, SMALL.id]);
     expect(tool().value).toBe(SMALL.id);
+    // the first option is the way back and says what it gives: the drawing's cutter (T3), not the T5 they all have now
+    expect(tool().options[0]!.textContent).toBe(
+      t('cam.tools.likeDrawing', { tool: 'T3 Schaftfräser 6 mm, Ø 6,0' }),
+    );
     act(() => cam().undo());
     expect(items().map((i) => i.toolId)).toEqual([undefined, undefined, undefined]);
     expect(tool().value).toBe('');
@@ -225,6 +230,115 @@ describe('several parts selected: one card, not one block each', () => {
     act(() => cam().setItem(items()[0]!.id, { toolId: SMALL.id }));
     expect(tool().value).toBe('mixed');
     expect(tool().options[tool().selectedIndex]!.textContent).toBe(mixedWord);
+  });
+});
+
+describe('a row that applies to some of the parts says so on the screen, not only in a title (DESIGN.md §8)', () => {
+  const row = (el: HTMLElement) => el.closest('.prop-row') as HTMLElement;
+  const some = (el: HTMLElement) => within(row(el)).queryByTestId('cam-selection-some');
+
+  it('puts "2 von 3" after the word of each row that skips a part – small, quiet, hidden from assistive technology (the description has it)', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30), rectangle(120, 0, 160, 30)]);
+    const [, , engraving] = items();
+    cam().setItem(engraving!.id, { kind: 'on' });
+    cam().select(items()[0]!.group);
+    renderCam('props');
+    // the plates have a way round and tabs, the engraving neither: two of three
+    const mark = some(direction())!;
+    expect(mark.textContent).toBe('2 von 3');
+    expect(mark.textContent).toBe(t('camChrome.props.selectionSomeShort', { n: 2, m: 3 }));
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(mark.classList.contains('prop-sub')).toBe(true);
+    // in the label column, after the word: "Richtung 2 von 3"
+    expect(row(direction()).querySelector('.prop-label')!.textContent).toBe('Richtung 2 von 3');
+    expect(some(tabsBox())!.textContent).toBe('2 von 3');
+    expect(row(tabsBox()).querySelector('.prop-label')!.textContent).toBe('Haltestege 2 von 3');
+    // the mark is no second name: the control's name is its own aria-label, and the full sentence its description
+    expect(direction().getAttribute('aria-label')).toBe(t('camChrome.props.selectionDirection'));
+    expect(direction().getAttribute('aria-description')).toBe(
+      t('camChrome.props.selectionSome', { n: 2, m: 3 }),
+    );
+    // the cutter applies to all three (an engraving is cut with one): no mark on its row
+    expect(some(tool())).toBeNull();
+    expect(row(tool()).querySelector('.prop-label')!.textContent).toBe('Werkzeug');
+    expect(within(card()).getAllByTestId('cam-selection-some')).toHaveLength(2);
+    // once the engraving is cut through, every row applies to all three: the marks are gone
+    act(() => cam().setItem(engraving!.id, { kind: 'outside' }));
+    expect(within(card()).queryAllByTestId('cam-selection-some')).toHaveLength(0);
+    expect(row(direction()).querySelector('.prop-label')!.textContent).toBe('Richtung');
+  });
+
+  it('is one unbreakable phrase: a line may break before "1 von 2", never inside it (`whitespace-nowrap`)', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    cam().setItem(items()[1]!.id, { kind: 'on' });
+    cam().select(items()[0]!.group);
+    renderCam('props');
+    const mark = some(direction())!;
+    expect(mark.classList.contains('whitespace-nowrap')).toBe(true);
+    expect(mark.textContent).toBe('1 von 2');
+    // (the space that separates it from the word is outside the span: the label's text reads "Richtung 1 von 2")
+    expect(mark.textContent!.startsWith(' ')).toBe(false);
+    expect(row(direction()).querySelector('.prop-label')!.textContent).toBe('Richtung 1 von 2');
+  });
+});
+
+describe('"wie der Job" says where it leads: the colour’s way round, the job’s, or neither where the parts differ (invariants:R8)', () => {
+  const first = () => direction().options[direction().value === 'mixed' ? 1 : 0]!.textContent;
+  const jobOption = () => [...direction().options].find((o) => o.value === 'job')!.textContent;
+
+  it('is "wie der Job" where no colour sets the way round', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    cam().select(items()[0]!.group);
+    renderCam('props');
+    expect(jobOption()).toBe(t('cam.directions.job'));
+  });
+
+  it('names the colour where all the parts follow the same one', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    cam().setColor(
+      'a',
+      items().map((i) => i.id),
+    );
+    cam().setColorValue('a', { climb: false });
+    cam().select(items()[0]!.group);
+    renderCam('props');
+    expect(jobOption()).toBe(
+      t('cam.colors.likeColor', { letter: 'A', value: t('cam.directions.conventional') }),
+    );
+  });
+
+  it('says neither where a colour sets it for one part and the job for the other – the old "wie der Job" was false for the first', () => {
+    cam().add([rectangle(0, 0, 40, 30)]);
+    cam().add([rectangle(60, 0, 100, 30)]);
+    cam().setColor('a', [items()[0]!.id]);
+    cam().setColorValue('a', { climb: false });
+    cam().select('all');
+    renderCam('props');
+    expect(jobOption()).toBe(t('camChrome.props.selectionDirectionEach'));
+    expect(jobOption()).toBe('Laufrichtung wie Job oder Farbe');
+    expect(first()).toBe(t('camChrome.props.selectionDirectionEach'));
+    // the own value is untouched by the wording: both follow, so the select reads "job" – and a pick writes what it always wrote
+    expect(direction().value).toBe('job');
+    choose(direction(), 'climb');
+    expect(items().map((i) => i.climb)).toEqual([true, true]);
+  });
+
+  it('does not let a way round of the part’s own hide where "wie der Job" leads', () => {
+    cam().add([rectangle(0, 0, 40, 30)]);
+    cam().add([rectangle(60, 0, 100, 30)]);
+    cam().setColor(
+      'a',
+      items().map((i) => i.id),
+    );
+    cam().setColorValue('a', { climb: false });
+    // one part climbs of its own: taking that away gives the colour's way round, for both
+    cam().setItem(items()[0]!.id, { climb: true });
+    cam().select('all');
+    renderCam('props');
+    expect(direction().value).toBe('mixed');
+    expect(jobOption()).toBe(
+      t('cam.colors.likeColor', { letter: 'A', value: t('cam.directions.conventional') }),
+    );
   });
 });
 
@@ -381,12 +495,57 @@ describe('the contours one by one', () => {
     expect(within(card()).queryByTestId('cam-selection-apart')).toBeNull();
   });
 
-  it('several groups: the card and the sentence – no fold, whatever the number', () => {
+  it('several separate parts: the card, no fold – and no sentence about "Gruppierung aufheben", which has nothing to act on (invariants:R1)', () => {
     cam().add([rectangle(0, 0, 40, 30)]);
     cam().add([rectangle(60, 0, 100, 30)]);
     cam().select('all');
     renderCam('props');
     expect(within(card()).queryByTestId('cam-parts-singly')).toBeNull();
-    expect(within(card()).getByTestId('cam-selection-apart')).toBeTruthy();
+    // two single parts are single already: the sentence would tell him to do what cannot be done
+    expect(within(card()).queryByTestId('cam-selection-apart')).toBeNull();
+    // …the button it names is closed for the very same reason: no selected group holds several parts
+    const ungroup = inWindow('props').getByRole('button', { name: t('cam.group.ungroup') });
+    expect(ungroup.hasAttribute('disabled')).toBe(true);
+    // the tabs by hand: "select one part" is the way – nothing to ungroup first
+    expect(within(card()).getByTestId('cam-selection-tabs-note').textContent).toBe(
+      t('camChrome.props.selectionTabsNoteSingle'),
+    );
+  });
+
+  it('a group of several among other parts: the sentence is there – and the button is open, the same predicate', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    cam().add([rectangle(120, 0, 160, 30)]);
+    cam().select('all');
+    renderCam('props');
+    expect(within(card()).queryByTestId('cam-parts-singly')).toBeNull();
+    expect(within(card()).getByTestId('cam-selection-apart').textContent).toBe(
+      t('camChrome.props.selectionApart'),
+    );
+    const ungroup = inWindow('props').getByRole('button', { name: t('cam.group.ungroup') });
+    expect(ungroup.hasAttribute('disabled')).toBe(false);
+    // the tabs by hand: the group has to be taken apart first, then a part chosen
+    expect(within(card()).getByTestId('cam-selection-tabs-note').textContent).toBe(
+      t('camChrome.props.selectionTabsNoteApart'),
+    );
+    // right after the operator has done it the sentence is gone with the group – and the button is closed again
+    fireEvent.click(ungroup);
+    expect(items().map((i) => i.group)).toHaveLength(3);
+    expect(new Set(items().map((i) => i.group)).size).toBe(3);
+    expect(within(card()).queryByTestId('cam-selection-apart')).toBeNull();
+    expect(
+      inWindow('props')
+        .getByRole('button', { name: t('cam.group.ungroup') })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('the fold says where the tabs by hand are set – and never "select one part", which a group does not let him', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    cam().select(items()[0]!.group);
+    renderCam('props');
+    const note = within(card()).getByTestId('cam-selection-tabs-note').textContent;
+    expect(note).toBe(t('camChrome.props.selectionTabsNote'));
+    expect(note).toContain('Konturen einzeln');
+    expect(note).not.toContain('ein Teil wählen');
   });
 });

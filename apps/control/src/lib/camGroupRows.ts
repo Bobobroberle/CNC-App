@@ -35,6 +35,31 @@ export function groupRows(parts: readonly CamItem[]): GroupRowData[] {
   return [...rows.values()];
 }
 
+/** How many runs of consecutive numbers `numberSpan` names one by one before it gives the rest up */
+export const SPAN_RUNS = 4;
+
+/**
+ * The numbers of a group's parts as a person reads them – what tells one group's row from another's, so it leads the
+ * row's name the way a part's number leads a part's row. `numbers` are strictly increasing (the places in the list). A run
+ * of consecutive numbers is "a–b" – a group of parts 1 to 4 is "1–4" – and a part alone "a"; runs are joined by ", ":
+ * parts 1, 3 and 4 are "1, 3–4", parts 1, 2 and 5 "1–2, 5". Said exactly, so a range never claims the part that stands
+ * between two others: a raster of a part in the middle of the drawing has its copies appended at the end ("2, 7–9").
+ * A group of many scattered parts would make a name of any length: beyond `SPAN_RUNS` runs the first three are named and
+ * the last number follows an ellipsis ("1, 3, 5, … 604") – the first number is still the group's own, so the names of two
+ * groups never read the same.
+ */
+export function numberSpan(numbers: readonly number[]): string {
+  const runs: string[] = [];
+  for (let i = 0; i < numbers.length; ) {
+    let j = i;
+    while (j + 1 < numbers.length && numbers[j + 1] === numbers[j]! + 1) j++;
+    runs.push(j === i ? `${numbers[i]}` : `${numbers[i]}–${numbers[j]}`);
+    i = j + 1;
+  }
+  if (runs.length <= SPAN_RUNS) return runs.join(', ');
+  return `${runs.slice(0, SPAN_RUNS - 1).join(', ')}, … ${numbers[numbers.length - 1]}`;
+}
+
 /** How much of a group the eye has hidden */
 export type Hiding = 'none' | 'some' | 'all';
 

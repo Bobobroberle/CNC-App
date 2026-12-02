@@ -1,13 +1,6 @@
 import { circle, rectangle } from '@lowrider/cam';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  hasCorners,
-  hasDirection,
-  hasOptions,
-  oneGroup,
-  optionParts,
-  through,
-} from '../src/lib/camOptions';
+import { hasCorners, hasDirection, hasOptions, through } from '../src/lib/camOptions';
 import { cam, items, resetTools, scene } from './camToolsFixtures';
 
 beforeEach(() => {
@@ -81,44 +74,5 @@ describe('the options a part has', () => {
     expect(hasOptions(items()[0]!, false, false)).toBe(false);
     expect(hasOptions(items()[0]!, true, false)).toBe(true);
     expect(hasOptions(items()[0]!, false, true)).toBe(true);
-  });
-});
-
-describe('optionParts: whose options the window shows', () => {
-  it('nothing for no selection, the part for one part, every contour for one group', () => {
-    cam().add([rectangle(0, 0, 40, 30)]);
-    cam().add([rectangle(60, 0, 100, 30), rectangle(120, 0, 160, 30)]);
-    const all = items();
-    expect(optionParts(all, null)).toEqual([]);
-    // the first thing added: group of its own; the two contours added together: a group of two
-    const first = all[0]!;
-    expect(optionParts(all, first.group).map((i) => i.id)).toEqual([first.id]);
-    const grouped = all[1]!;
-    expect(all[2]!.group).toBe(grouped.group);
-    expect(optionParts(all, grouped.group).map((i) => i.id)).toEqual([all[1]!.id, all[2]!.id]);
-  });
-
-  it('several groups, or everything over several parts, have no block; "everything" over one part has it', () => {
-    cam().add([rectangle(0, 0, 40, 30)]);
-    const one = items();
-    expect(optionParts(one, 'all').map((i) => i.id)).toEqual([one[0]!.id]);
-    cam().add([rectangle(60, 0, 100, 30)]);
-    const two = items();
-    expect(optionParts(two, 'all')).toEqual([]);
-    expect(optionParts(two, [two[0]!.group, two[1]!.group])).toEqual([]);
-  });
-
-  it('"everything" of a drawing that is ONE group of several contours has all of them – whatever way the group is selected; over two groups none', () => {
-    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
-    const one = items();
-    expect(optionParts(one, 'all').map((i) => i.id)).toEqual(one.map((i) => i.id));
-    expect(optionParts(one, one[0]!.group).map((i) => i.id)).toEqual(one.map((i) => i.id));
-    expect(oneGroup(one)).toBe(true);
-    cam().add([rectangle(200, 0, 240, 30)]);
-    const two = items();
-    expect(oneGroup(two)).toBe(false);
-    expect(optionParts(two, 'all')).toEqual([]);
-    // a registration hole is no part: it never makes a group of two
-    expect(optionParts(two, [two[0]!.group, two[2]!.group])).toEqual([]);
   });
 });

@@ -2849,14 +2849,15 @@ export const en: DictionaryShape = {
       ungroup: 'Ungroup',
       needTwo: 'Select at least two parts or groups to group them – a group counts as one.',
       nothingToUngroup: 'The selection holds no group of several parts.',
-      // The row of a group of several parts in the parts window (`GroupRow`): {m} contours, standing at {a}–{b} of the list
-      rowName: 'Group of {m} contours · {a}–{b}',
-      pick: 'Group of {m} contours ({a}–{b}) in the selection',
-      hideOf: 'Hide group of {m} contours ({a}–{b})',
-      showOf: 'Show group of {m} contours ({a}–{b})',
-      removeOf: 'Remove group of {m} contours ({a}–{b})',
-      unfold: 'Show the contours of the group ({a}–{b})',
-      fold: 'Hide the contours of the group ({a}–{b})',
+      // The row of a group of several parts in the parts window (`GroupRow`): {m} contours, standing at {span} of the list
+      // (`numberSpan`: "1–4", or "1, 3–4" where the parts do not lie side by side) – the name leads with it, as a part's row with its number
+      rowName: '{span} · Group of {m} contours',
+      pick: 'Group of {m} contours ({span}) in the selection',
+      hideOf: 'Hide group of {m} contours ({span})',
+      showOf: 'Show group of {m} contours ({span})',
+      removeOf: 'Remove group of {m} contours ({span})',
+      unfold: 'Show the contours of the group ({span})',
+      fold: 'Hide the contours of the group ({span})',
       statePart: 'partly hidden',
       mixed: 'differs',
     },
@@ -3097,12 +3098,16 @@ export const en: DictionaryShape = {
       groupPlace: 'Cut {a}–{b} of {m} ({kind})',
       groupNone: 'This group is not cut – it has no place in the order.',
       groupNote:
-        'The group moves as a block: its parts are cut one after the other, in the order they have now – in every kind of cut it has parts in.',
+        'The group moves as a block: all its parts are cut one after the other, in the order they have now – in every kind of cut it has parts in.',
+      // Where the parts of the group in one kind of cut have different cutters: the library cuts a rank by cutter first
+      // (the cutter that is mounted first, then the next after the tool change), so the block cannot be closed up there
+      groupCutters:
+        'For {kind}: the parts of the group have different cutters. What is cut with another cutter comes after the tool change – the group cannot be closed up there.',
       groupEarlierLabel: 'Cut the group earlier',
       groupLaterLabel: 'Cut the group later',
       groupAutoLabel: 'Put the group back to automatic',
       groupApart:
-        'The parts of the group are not cut one after the other – the next move closes the group up as a block.',
+        'The parts of the group are not cut one after the other – the next "Earlier" or "Later" closes the group up as a block.',
       groupFirst: 'The group is already cut first everywhere.',
       groupLast: 'The group is already cut last everywhere.',
       groupNoNumber: 'No part of the group has a place of its own – it follows the route.',
@@ -3201,10 +3206,12 @@ export const en: DictionaryShape = {
       selectionRelief: 'Corners of the selection',
       selectionTool: 'Tool for the selection',
       selectionSome: 'applies to {n} of {m} parts',
-      selectionTabsNote:
-        'Tabs are placed by hand for one part: select one part, or open "Contours singly" below.',
+      selectionSomeShort: '{n} of {m}',
+      selectionDirectionEach: 'Direction as job or colour',
+      selectionTabsNote: 'Tabs are placed by hand for one part: open "Contours singly" below.',
       selectionTabsNoteApart:
-        'Tabs are placed by hand for one part: select one part (for a group, ungroup it first).',
+        'Tabs are placed by hand for one part: first "Ungroup", then select one part.',
+      selectionTabsNoteSingle: 'Tabs are placed by hand for one part: select one part.',
       selectionSingly: 'Contours singly',
       selectionApart: 'For single contours: ungroup.',
     },
@@ -3278,6 +3285,7 @@ export const en: DictionaryShape = {
       importNotes: '{n} notes about the file – details under Problems.',
       groupMixed:
         'The selection is a group of engraving and cutting: first “Ungroup” (… → Properties → Part), then select one by one.',
+      group: 'Group of {n} contours: moved together. Single contour: ungroup.',
       notCutOne: '1 part is not cut – open Problems.',
       notCutMany: '{n} parts are not cut – open Problems.',
       noProgram: 'No program can be made yet – open Problems.',

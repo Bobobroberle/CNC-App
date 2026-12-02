@@ -40,7 +40,8 @@ import { SelectionOptions } from './SelectionOptions';
  * row of holes is no wall of blocks and the cutter is changed once. What a single contour has of its own stays reachable: for ONE
  * group of up to `PER_PART_MAX` contours the card has the fold "Konturen einzeln" below it with today's block of each contour –
  * mounted only while it is open, so a closed fold costs nothing (the properties window stays mounted while it is hidden, and a
- * raster is up to 600 parts); anything else – more contours, several groups – says "Gruppierung aufheben" is the way.
+ * raster is up to 600 parts); where a selected group holds more contours than that, or sits among other parts, a sentence says
+ * "Gruppierung aufheben" is the way – several separate parts need none: they are single already.
  */
 export function PartOptions() {
   const items = useCam((s) => s.project?.items);
@@ -106,9 +107,11 @@ function PartOptionsOf({ item, n, named }: { item: CamItem; n: number; named: bo
   const panel = alone && open && item.tabs && through(item.kind);
   const hidden = item.hidden === true;
   const settings = useCam((s) => s.settings);
-  // What its colour (`lib/camGroups.ts`) sets: the values the fields show where the part has none of its own
+  // What its colour (`lib/camGroups.ts`) sets: the values the choices "wie der Job" and "wie die Zeichnung" give – read from the
+  // part WITHOUT its own way round and cutter, because those choices take the own value away: with one of its own the label
+  // would name what the part has now, not what the choice gives
   const colors = useCam((s) => s.project?.colors);
-  const eff = effective(item, colors, settings);
+  const eff = effective({ ...item, climb: undefined, toolId: undefined }, colors, settings);
   const color = colorOf(item);
   const drawingTool = useWorkshop((s) => s.tools.find((x) => x.id === settings.toolId));
   // The cutter the part has when it names none: its colour's, else the drawing's

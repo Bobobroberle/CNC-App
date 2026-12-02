@@ -116,23 +116,36 @@ export function unitsOfRank(rank: readonly CamItem[]): CamItem[][] {
  * (0, 1, 2 …) so that the members of every unit lie side by side – a unit whose members lay apart is closed up
  * where it stands – and every member keeps its place among its own. Null where the block cannot move (the
  * first unit cannot go earlier, the last not later) or the group has no part in the rank.
+ *
+ * `hidden` are the parts of the same kind and side that the eye has hidden – no place in the program now: they are numbered
+ * too, each as the last of its own group's unit, right behind the members that are cut (in the list's order; a part whose group
+ * has no member cut here has no unit and keeps what it has). Left alone, a hidden part keeps an old number – or none, and a
+ * part without a number is cut after every numbered one – so shown again it would be cut between other parts or at the end
+ * of the rank, away from its group, and tear the block of a group the operator never touched. The numbers it gets here only
+ * leave gaps among the places the others read (`wishedPlace` counts the parts in sight). A part that is not cut for another
+ * reason (a cutter too large for it, an open contour) is no concern of the block and gets no number.
  */
 export function movedUnitSeqs(
   rank: readonly CamItem[],
   group: number,
   by: -1 | 1,
+  hidden: readonly CamItem[] = [],
 ): Map<number, number> | null {
   const units = unitsOfRank(rank);
   const from = units.findIndex((unit) => unit[0]!.group === group);
   const to = from + by;
   if (from < 0 || to < 0 || to >= units.length) return null;
+  if (hidden.length > 0) {
+    const unitOf = new Map(units.map((unit) => [unit[0]!.group, unit]));
+    for (const item of hidden) unitOf.get(item.group)?.push(item);
+  }
   [units[from], units[to]] = [units[to]!, units[from]!];
   // (a drawing of more parts than a file may number: the last ones share the last number)
   return new Map(units.flat().map((item, i) => [item.id, Math.min(i, MAX_SEQ)]));
 }
 
 /** The kind of cut and the side of the drawing: what a rank is (parts cut the same way, from the same side). */
-const rankKey = (item: CamItem) => `${item.kind}/${item.side}`;
+export const rankKey = (of: Pick<CamItem, 'kind' | 'side'>) => `${of.kind}/${of.side}`;
 
 /**
  * The ranks a group has parts in – each as `rankOf` lists it, with ALL the parts cut that way, not only the
@@ -168,10 +181,47 @@ export function movedGroupSeqs(
 ): Map<number, number> | null {
   const seqs = new Map<number, number>();
   for (const rank of ranksOfGroup(group, items, places)) {
-    const moved = movedUnitSeqs(rank, group, by);
+    const moved = movedUnitSeqs(rank, group, by, hiddenOf(rank, items));
     if (moved) for (const [id, n] of moved) seqs.set(id, n);
   }
   return seqs.size > 0 ? seqs : null;
+}
+
+/**
+ * The parts of a rank that the eye has hidden – same kind, same side, in the list's order: what a block move numbers behind
+ * the members of their groups that are cut (`movedUnitSeqs`).
+ */
+function hiddenOf(rank: readonly CamItem[], items: readonly CamItem[]): CamItem[] {
+  const first = rank[0]!;
+  return partsOf(items).filter(
+    (i) => i.hidden === true && i.kind === first.kind && i.side === first.side,
+  );
+}
+
+/**
+ * The ranks in which the parts of a group that are cut are cut with more than one cutter – as keys (`rankKey`). The
+ * library orders a rank by the cutter that is mounted first, then by the numbers: a part with another cutter comes after
+ * every part of the cutter before it whatever its number, so a block cannot be closed up there and the panel must not
+ * promise it. `cutterOf` is the cutter of a part that is cut (its place in `CutterPlan.cutters`, `plan.of`); one that
+ * is not cut has none. `parts` are the group's parts.
+ */
+export function splitRanks(
+  parts: readonly CamItem[],
+  places: Readonly<Record<number, CutPlace>>,
+  cutterOf: (item: CamItem) => number | undefined,
+): Set<string> {
+  const seen = new Map<string, number>();
+  const split = new Set<string>();
+  for (const item of parts) {
+    if (!isCutKind(item.kind) || places[item.id] === undefined) continue;
+    const cutter = cutterOf(item);
+    if (cutter === undefined) continue;
+    const key = rankKey(item);
+    const was = seen.get(key);
+    if (was === undefined) seen.set(key, cutter);
+    else if (was !== cutter) split.add(key);
+  }
+  return split;
 }
 
 /** Where the parts of a group are cut in one rank: from the `first` to the `last` of the `of` cuts of that kind and side. */
