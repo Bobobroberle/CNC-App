@@ -3,19 +3,42 @@ import {
   boardToWork,
   camRoot,
   drawShape,
+  field,
   goTo,
   hold,
   jobView,
+  openCam,
   openDemo,
+  openParts,
+  openProblems,
+  openProperties,
   partDepth,
   partKind,
+  selectPart,
   startJob,
+  stripButton,
 } from './helpers';
 
 // Machining a part from both sides, on the simulated machine of the demo: the
 // drawing with its two sides, the front program, turning the board over,
 // finding it again (camera or pins) and the back program – checked against
 // what the simulated cutter really left in the board.
+//
+// LAYOUT M (Stage 3.2) – only the CAM cases of this file changed: the switch "Von beiden Seiten fräsen", the choice of how to turn the part, the
+// holes and the thickness (`cam-sides`, `flip-method`, `flip-holes`) are on the tab "Zeichnung" of the PROPERTIES window; the side of a part
+// ("Seite Kontur n") is an option of the part that is selected, in the tab "Teil"; the notes of the two sides (`cam-flip-notes`) are in the PROBLEMS
+// window; the hand-over is the strip's "G-Code erzeugen". Everything from the Job room on is unchanged.
+
+/** The select that says on which side part `n` is cut: the part is selected first, its options are in the properties window */
+async function sideOf(page: Page, n: number) {
+  await selectPart(camRoot(page), n);
+  return (await openProperties(page, 'part')).getByLabel(`Seite Kontur ${n}`, { exact: true });
+}
+
+/** The notes about the two sides, in the problems window (opened for it); count 0 where there are none */
+async function flipNotes(page: Page) {
+  return (await openProblems(page)).getByTestId('cam-flip-notes');
+}
 
 /** A cut in the simulator's board, in the board's own coordinates (seen from its front). */
 interface BoardCut {
@@ -63,9 +86,11 @@ async function drawTwoSided(page: Page) {
   await goTo(page, 'Einstellungen', 'Verbindung');
   await page.getByTestId('simulator-card').getByRole('button', { name: '50×' }).click();
   await goTo(page, 'Job');
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
-  await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  const cam = await openCam(page);
+  // (the drawing is empty when the workspace is opened; where it is not, the parts window has the way to empty it)
+  await openParts(page);
+  const clear = cam.getByRole('button', { name: 'Zeichnung leeren' });
+  if ((await clear.count()) > 0) await clear.click();
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '120',
     'Höhe (mm)': '60',
@@ -90,9 +115,11 @@ test('both sides with the camera: front, turn the part, find its holes, back', a
   test.setTimeout(180_000);
   const cam = await drawTwoSided(page);
 
-  // One switch; before it there is nothing about sides anywhere.
-  await expect(cam.getByLabel('Seite Kontur 1')).toHaveCount(0);
-  await cam.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
+  // One switch; before it there is nothing about sides anywhere (the options of the part that is selected, in the properties window).
+  await expect((await openProperties(page, 'part')).getByLabel(/^Seite Kontur/)).toHaveCount(0);
+  await (await openProperties(page, 'drawing'))
+    .getByRole('checkbox', { name: 'Von beiden Seiten fräsen' })
+    .check();
   const sides = page.getByTestId('cam-sides');
   // How to turn the part: two pictures to choose from, the page of a book first.
   await expect(sides.getByRole('button', { name: /Wie eine Buchseite/ })).toHaveAttribute(
@@ -116,34 +143,35 @@ test('both sides with the camera: front, turn the part, find its holes, back', a
   await expect(page.getByTestId('flip-holes')).toHaveText('Passlöcher: Ø 8 mm, 156 mm auseinander');
 
   // Nothing is on the back yet, and the app says what that means.
-  const notes = page.getByTestId('cam-flip-notes');
-  await expect(notes).toContainText('Noch nichts auf der Rückseite');
-  await cam.getByLabel('Seite Kontur 1').selectOption('back');
-  await cam.getByLabel('Seite Kontur 3').selectOption('back');
+  await expect(await flipNotes(page)).toContainText('Noch nichts auf der Rückseite');
+  await (await sideOf(page, 1)).selectOption('back');
+  await (await sideOf(page, 3)).selectOption('back');
   // The simulator's board is 12 mm thick, and the drawing knows; any other thickness is typed in.
-  await expect(notes).toHaveCount(0);
-  await expect(cam.getByLabel('Materialdicke (mm)')).toHaveAttribute('placeholder', '12');
+  await expect(await flipNotes(page)).toHaveCount(0);
+  await expect(await field(page, 'Materialdicke (mm)')).toHaveAttribute('placeholder', '12');
   await expect(page.getByTestId('cam-sides')).toContainText('Leer gelassen gelten die 12 mm');
-  await cam.getByLabel('Materialdicke (mm)').fill('12');
-  await expect(notes).toHaveCount(0);
+  await (await field(page, 'Materialdicke (mm)')).fill('12');
+  await expect(await flipNotes(page)).toHaveCount(0);
 
   // Front and back that cut through together where they overlap are named, with their rows:
   // the plate as a 6 mm pocket from the back under a 7 mm pocket in the front.
   await (await partKind(cam, 1)).selectOption('pocket');
-  await cam.getByLabel('Seite Kontur 2').selectOption('front');
+  await (await sideOf(page, 2)).selectOption('front');
   await (await partDepth(cam, 2)).fill('7');
-  await expect(notes).toContainText(
+  await expect(await flipNotes(page)).toContainText(
     'Kontur 2 (Vorderseite) und Kontur 1 (Rückseite) überlappen und sind zusammen 1 mm tiefer',
   );
   await (await partDepth(cam, 2)).fill('3');
-  await expect(notes).toHaveCount(0);
+  await expect(await flipNotes(page)).toHaveCount(0);
   // The outline goes through from the back instead, held by tabs.
   await (await partKind(cam, 1)).selectOption('outside');
   await (await partDepth(cam, 1)).fill('12,5');
-  await expect(cam.getByRole('checkbox', { name: 'Haltestege' }).first()).toBeChecked();
-  await expect(notes).toHaveCount(0);
+  await expect(
+    (await openProperties(page, 'part')).getByRole('checkbox', { name: 'Haltestege' }).first(),
+  ).toBeChecked();
+  await expect(await flipNotes(page)).toHaveCount(0);
 
-  await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
+  await stripButton(page, 'G-Code erzeugen').click();
   // The Job room has the front program and the flow to the other side on top.
   await expect(page.getByTestId('job-name')).toContainText('demo-schild_vorderseite.nc');
   const flow = page.getByTestId('flip-card');
@@ -257,12 +285,15 @@ test('both sides on pins, over the front edge, the front turned to the board fir
 }) => {
   test.setTimeout(180_000);
   const cam = await drawTwoSided(page);
-  await cam.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
-  await cam.getByLabel('Seite Kontur 1').selectOption('back');
-  await cam.getByLabel('Seite Kontur 3').selectOption('back');
+  await (await openProperties(page, 'drawing'))
+    .getByRole('checkbox', { name: 'Von beiden Seiten fräsen' })
+    .check();
+  await (await sideOf(page, 1)).selectOption('back');
+  await (await sideOf(page, 3)).selectOption('back');
   await (await partDepth(cam, 1)).fill('12,5');
-  await cam.getByLabel('Materialdicke (mm)').fill('12');
+  await (await field(page, 'Materialdicke (mm)')).fill('12');
   // Turned over its front edge this time: the holes go in front of and behind the plate.
+  await openProperties(page, 'drawing');
   const sides = page.getByTestId('cam-sides');
   await sides.getByRole('button', { name: /Über die Vorderkante/ }).click();
   await expect(page.getByTestId('flip-holes')).toHaveText('Passlöcher: Ø 8 mm, 96 mm auseinander');
@@ -274,8 +305,8 @@ test('both sides on pins, over the front edge, the front turned to the board fir
   await expect(page.getByTestId('flip-method')).toContainText(
     'so genau, wie die Stifte in die Löcher passen',
   );
-  await expect(page.getByTestId('cam-flip-notes')).toHaveCount(0);
-  await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
+  await expect(await flipNotes(page)).toHaveCount(0);
+  await stripButton(page, 'G-Code erzeugen').click();
 
   const flow = page.getByTestId('flip-card');
   // On pins there is nothing to look for: three steps.

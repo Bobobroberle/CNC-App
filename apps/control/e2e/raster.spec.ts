@@ -55,9 +55,7 @@ async function openDrawing(page: Page) {
 /** How many rows the parts window lists (it is opened for it, and the properties window comes back after) */
 async function listed(page: Page, n: number) {
   await openParts(page);
-  await expect(
-    camRoot(page).getByTestId('cam-contours').getByRole('listitem'),
-  ).toHaveCount(n);
+  await expect(camRoot(page).getByTestId('cam-contours').getByRole('listitem')).toHaveCount(n);
   await openProperties(page, 'part');
 }
 
@@ -309,8 +307,10 @@ test('goes out to show a raster that is out of view – and leaves the view alon
   const scale = async () => Number((await view()).split(',')[0]);
   const tight = await rested(page, scale);
   await arrange.getByRole('button', { name: 'Raster', exact: true }).click();
-  await arrange.getByLabel('Spalten').fill('3');
-  // 3 columns of a circle of 20 mm at 14 px per mm: further than the view reaches – it goes out
+  await arrange.getByLabel('Spalten').fill('4');
+  // 4 columns of a circle of 20 mm (110 mm across) at 13 px per mm: further than the view reaches – it goes out. (Three were
+  // enough before the picture was the whole width of the main area: at 1202 px they fit the scale the circle alone was fitted to,
+  // and the view only moved)
   await expect.poll(scale).toBeLessThan(tight);
   const shown = await rested(page, view);
   // a part that is moved (here by its number, 30 mm to the right: the last copies of the raster leave the view, the part
@@ -321,12 +321,15 @@ test('goes out to show a raster that is out of view – and leaves the view alon
   await arrange.getByLabel('X Mitte (mm)').fill('10');
   await page.waitForTimeout(300);
   expect(await view()).toBe(shown);
-  // the wheel takes the view; more columns are typed: the view stays where the operator put it
+  // the wheel takes the view (the window is put away: a window over the table takes a turn that lands on it – the draft of the
+  // raster is the store's, not the window's); more columns are typed: the view stays where the operator put it
+  await closeDrawers(page);
   const { box } = await tableGeometry(page);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -200);
   const taken = await rested(page, view);
   expect(taken).not.toBe(shown);
+  await openProperties(page, 'part');
   await arrange.getByLabel('Spalten').fill('5');
   await expect.poll(async () => (await preview(page))?.count).toBe(5);
   await page.waitForTimeout(500);
@@ -396,12 +399,16 @@ test('goes out to show the raster whatever the view was before the panel opened 
     );
   };
   const zoomIn = async () => {
+    // (the window is put away for the wheel: a window over the table takes a turn that lands on it)
+    await closeDrawers(page);
     const { box } = await tableGeometry(page);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const before = await scale();
     await page.mouse.wheel(0, -300);
     await expect.poll(scale).toBeGreaterThan(before);
-    return rested(page, scale);
+    const rest = await rested(page, scale);
+    await openProperties(page, 'part');
+    return rest;
   };
   // the operator zooms in on the part – the view is theirs – and only then opens "Raster" and asks for twelve columns
   const zoomed = await zoomIn();
@@ -434,11 +441,11 @@ test('goes out to show the raster whatever the view was before the panel opened 
 test('keeps "Anwenden" and "Abbrechen" where they are while numbers are typed – ready, one piece, refused, far, overlapping, a long apply', async ({
   page,
 }) => {
-  const { cam, arrange } = await openDrawing(page);
+  const { arrange } = await openDrawing(page);
   // four parts: the longest words ("… ergäben 2.400 Konturen …") and a long apply come with them
   for (let n = 0; n < 3; n++) await drawShape(page, 'Kreis');
   await arrange.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
-  await expect(cam.getByTestId('cam-selected')).toContainText('4 Teile');
+  await expect(arrange.getByTestId('cam-selected')).toContainText('4 Teile');
   await page.addStyleTag({
     content: '.panel-body, .panel-body * { overflow-anchor: none !important }',
   });
@@ -564,10 +571,10 @@ test('keeps "Anwenden" where it is in the fullest state, too: the count over two
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  await openCam(page);
   // a star of 32 tips (64 vertices): 599 copies are more lines than outlines are drawn for – frames, said in the panel
   await drawShape(page, 'Stern', { Spitzen: '32' });
-  const arrange = camRoot(page).getByTestId('cam-arrange');
+  const arrange = (await openProperties(page, 'part')).getByTestId('cam-arrange');
   await page.addStyleTag({
     content: '.panel-body, .panel-body * { overflow-anchor: none !important }',
   });
@@ -606,8 +613,10 @@ test('says that nothing is copied where the selected part is hidden, closes the 
   await arrange.getByLabel('Spalten').fill('3');
   await expect.poll(async () => (await preview(page))?.count).toBe(3);
   const ready = await applyAt(page);
-  // the eye of the part: hidden, still the one that is selected
+  // the eye of the part (in the parts window): hidden, still the one that is selected
+  await openParts(page);
   await cam.getByTestId('cam-eye').first().click();
+  await openProperties(page, 'part');
   const info = arrange.getByTestId('cam-raster-info');
   await expect(info).toHaveAttribute('data-raster', 'hidden');
   const words =
@@ -622,23 +631,20 @@ test('says that nothing is copied where the selected part is hidden, closes the 
   const box = (await apply.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expectReadableHint(page, words);
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(1);
+  await listed(page, 1);
   // shown again: the ghosts are back
+  await openParts(page);
   await cam.getByTestId('cam-eye').first().click();
+  await openProperties(page, 'part');
   await expect.poll(async () => (await preview(page))?.count).toBe(3);
   await expect(apply).toBeEnabled();
 });
 
-test('on the machine screen (800 × 600): the fields and the button are in reach in the sheet, and the ghosts show on the picture above it', async ({
+test('the fields and the buttons are in reach in the properties window, and the ghosts show on the picture the window lies over', async ({
   page,
-}, info) => {
-  test.skip(
-    info.project.name !== 'tablet',
-    'the viewport is the same in every project: once is enough (and 56 px is the machine screen’s target)',
-  );
-  await page.setViewportSize({ width: 800, height: 600 });
-  const { cam, arrange } = await openDrawing(page);
-  const body = page.locator('.panel-body');
+}) => {
+  const { arrange } = await openDrawing(page);
+  const body = camScroller(page);
   await arrange.getByRole('button', { name: 'Raster', exact: true }).click();
   for (const control of [
     arrange.getByLabel('Spalten'),
@@ -650,15 +656,15 @@ test('on the machine screen (800 × 600): the fields and the button are in reach
     const where = await inReach(page, control, body);
     expect(where.inside, JSON.stringify(where)).toBe(true);
     expect(where.reached, JSON.stringify(where)).toBe(true);
-    // a finger's size on the machine's own screen: 56 px
-    expect(where.box.height).toBeGreaterThanOrEqual(55.5);
+    expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await arrange.getByLabel('Spalten').fill('4');
   await expect.poll(async () => (await preview(page))?.count).toBe(4);
-  // the ghosts are on the part of the table the sheet leaves free
-  const sheet = (await page.locator('[data-slot="sheet"]').boundingBox())!;
+  // the window lies inside the picture's box (it does not take room from it): the ghosts are on the table the window leaves free
+  const win = (await camScroller(page).boundingBox())!;
   const stage = (await page.getByTestId('stage-canvas').boundingBox())!;
-  expect(sheet.y).toBeGreaterThan(stage.y + 100);
+  expect(win.x).toBeGreaterThanOrEqual(stage.x);
+  expect(win.x + win.width).toBeLessThanOrEqual(stage.x + stage.width);
   // the buttons stay where they are for what is typed here, too: a refusal in words takes the place of the count and no more
   const at = await applyAt(page);
   await arrange.getByLabel('Spalten').fill('21');
@@ -671,5 +677,5 @@ test('on the machine screen (800 × 600): the fields and the button are in reach
   await expect(arrange.getByTestId('cam-raster-refused')).toHaveCount(0);
   await expect.poll(async () => (await preview(page))?.count).toBe(4);
   await arrange.getByTestId('cam-raster-apply').click();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(4);
+  await listed(page, 4);
 });

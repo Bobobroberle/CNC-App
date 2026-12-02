@@ -1,5 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { goTo, openApp, openDemo, restingTable, stageMode, startJob, tableSpot } from './helpers';
+import {
+  closeDrawers,
+  goTo,
+  openApp,
+  openCam,
+  openDemo,
+  openParts,
+  restingTable,
+  stageMode,
+  startJob,
+  tableSpot,
+} from './helpers';
 
 /**
  * The table of a big drawing: the parts that are not selected, and their tabs, are painted from bitmaps that only move while
@@ -8,6 +19,12 @@ import { goTo, openApp, openDemo, restingTable, stageMode, startJob, tableSpot }
  * 120 plates of 50 × 20 mm on a grid of 60 × 30, each with the four tabs of the default (the hidden ones have none): with
  * the tabs that is 600 – over what the table draws from bitmaps (`HEAVY_AT`) –, some in a colour, some hidden. The same picture is made twice, in two pages: one with the bitmaps, one
  * with `window.lowriderDirectDraw` – the table drawn straight, as before the bitmaps – and the pixels are compared.
+ *
+ * LAYOUT M (Stage 3.2): nothing of what this file measures is in a panel – the table, its bitmaps and the pixels are the picture's. What changed is
+ * how the drawing is opened and what lies over the picture: the project is read by the hidden file input of the tool column, the list of the 120 rows is
+ * the PARTS window (mounted only while it is open – looked at once, then put away), and "Großbild" is gone from the CAM (there is no panel for it to
+ * put away: the picture has the whole main area). No window is open while the table is pressed, panned, zoomed or compared: a window over the table
+ * takes the presses that land on it and covers pixels of it.
  */
 
 const COLUMNS = 12;
@@ -91,14 +108,15 @@ async function openDrawing(page: Page, direct = false) {
     }
   });
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  await openCam(page);
   await page.getByTestId('cam-project-file').setInputFiles({
     name: 'raster.lowrider.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(project())),
   });
+  await expect(await openParts(page)).toBeVisible();
   await expect(page.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(ROWS * COLUMNS);
-  await page.getByTestId('stage-wide').click();
+  await closeDrawers(page);
   await restingTable(page);
   // the program is made (a part of what the table paints) and the picture rests
   await expect

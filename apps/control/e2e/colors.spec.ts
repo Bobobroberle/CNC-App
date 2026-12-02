@@ -12,13 +12,13 @@ import {
   openApp,
   openCam,
   openParts,
+  openProblems,
   openProperties,
   partDepth,
   partKind,
   seedTools,
   selectAllParts,
   selectNoParts,
-  stripButton,
   tableSpot,
   TARGET_MIN,
 } from './helpers';
@@ -180,8 +180,7 @@ test('a colour with another cutter makes two blocks with a tool change; back to 
   );
   await tool.selectOption('v1');
   // the sentence of the tools is in the problems window (the strip's "Probleme")
-  await stripButton(page, 'Probleme').click();
-  const summary = camDom(page).root.getByTestId('cam-tools-summary');
+  const summary = (await openProblems(page)).getByTestId('cam-tools-summary');
   await expect(summary).toContainText(
     '2 Werkzeuge in einem Programm: T4 V-Fräser 60° · T1 Schaftfräser 8 mm.',
   );
@@ -209,8 +208,7 @@ test('a colour with another cutter makes two blocks with a tool change; back to 
   // The colour back to "wie die Zeichnung": the program of before, byte for byte
   await openColors(page);
   await tool.selectOption('');
-  await stripButton(page, 'Probleme').click();
-  await expect(camDom(page).root.getByTestId('cam-tools-summary')).toHaveCount(0);
+  await expect((await openProblems(page)).getByTestId('cam-tools-summary')).toHaveCount(0);
   expect(await drawnProgram(page)).toBe(plain);
 });
 

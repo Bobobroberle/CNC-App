@@ -153,7 +153,16 @@ async function setup(page: Page, aids = true) {
     // a window over the table would take the press
     await closeDrawers(page);
     const at = await tableSpot(page, { x, y });
-    expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
+    expect(
+      await onStage(page, at),
+      `${x},${y} is on the stage – what lies there: ${await page.evaluate(
+        ({ px, py }) => {
+          const el = document.elementFromPoint(px, py);
+          return `${el?.tagName}.${el?.className} [${el?.closest('[data-testid]')?.getAttribute('data-testid')}] at ${Math.round(px)},${Math.round(py)}`;
+        },
+        { px: at.x, py: at.y },
+      )}`,
+    ).toBe(true);
     return at;
   };
   const click = async (x: number, y: number, keys: Keys = []) => {
@@ -1083,8 +1092,13 @@ test('the pointer says what a press would take: a frame, a move only over a sele
   expect(await cursor(page), 'the middle button is held: grabbing').toBe('grabbing');
   await page.mouse.move(line.x + 30, line.y + 20, { steps: 6 });
   expect(await cursor(page)).toBe('grabbing');
+  // still for a moment before it lets go, as every pan of this file: a view let go in motion keeps gliding (momentum is the
+  // view's), and on this picture – the plates lie low in it – the glide of a drag released at once took plate A's top line
+  // under the strip in two runs of three
+  await page.waitForTimeout(150);
   await page.mouse.up({ button: 'middle' });
   expect(await cursor(page), 'let go over the selected line: move again').toBe('move');
+  await restingTable(page);
 
   // measuring: a crosshair wherever the pointer is, also over a selected line
   // (a tool of the column, a switch with a state: `aria-pressed`)

@@ -10,7 +10,6 @@ import {
   drawShape,
   drawThreePlates,
   expectReadableHint,
-  field,
   goTo,
   inReach,
   installFakeCameraPi,
@@ -49,6 +48,23 @@ import {
  * Touch on the iPad Air: real multi-touch through the DevTools protocol
  * (the `ipad` project in playwright.config.ts). Gestures move the view only;
  * whatever is held to move the machine lets go when the touch is lost.
+ *
+ * The drawing workspace is Layout M (Stage 3.2): a tool column, one bar in the top row, a strip under the picture and three
+ * windows over it (the parts, the properties with the tabs "Teil" and "Zeichnung", the problems) – no panel beside the picture,
+ * no bottom sheet. The cases below reach it through the helpers of `e2e/cam.ts` (`openProperties`, `openParts`, `closeDrawers`,
+ * `tool`, `stripButton` …). A window over the table takes the touches that land on it, so a case reads what it needs in a window
+ * (`inProperties`, `inParts`, `cardSays`) and puts it away before the next finger goes to the table.
+ *
+ * VOID with Layout M, deleted and not ported (decision 11 of `docs/cam-umbau-entscheidungen.md`: there is no 800 × 600 machine
+ * screen, the targets are a desktop with a mouse and perhaps an iPad):
+ *   - the `the machine screen (800 × 600), touched` describe – the bar in the head row of the sheet and the closed button there;
+ *     both cases are the two cases above them (the bar under a finger, the closed control) with no sheet to measure;
+ *   - "a finger on a part of the table brings its card into view; a second finger resting on the panel keeps the panel where it
+ *     is" – the card, the panel that scrolled to it and `revealDecision` (R1–R7) are gone; it is replaced by "the windows by
+ *     finger" (what lies over the table takes the touches that land on it);
+ *   - in the cases that stay: the card's `data-reveal` marks, the pinned head, the panel's scroll position and the sheet's rests.
+ * Touch targets: the chrome's controls are 44 px (`TARGET_MIN`), PAUSE, NOT-HALT and the rest of the app keep 48 and more
+ * (`SAFETY_MIN`); the long press that names a symbol button is measured with a finger in `e2e/camchrome.spec.ts` (tablet project).
  */
 
 interface Finger {
@@ -759,7 +775,10 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   const grip = await tableSpot(page, { x: 27.5, y: 15 });
   expect(await onStage(page, grip)).toBe(true);
   await touch.start({ id: 1, x: grip.x, y: grip.y });
-  // (up and to the right, into the small plate: a frame that only met the line it began on would depend on a float's last bit)
+  // (up and to the right, into the small plate. Measured with the first version of this drag, down and to the right: the frame's
+  // near edge lay at y = 15.0 – exactly on the plate's own edge (`data-drawing-marquee` 27.5,8.5,37.3,15.0) – and it took only
+  // the large plate (`hits` [1]): a frame that merely meets a box's edge takes it or not by the rounding at that edge, and that
+  // is not what this case is about. Up and into the plate (27.5,15.0,37.3,21.5) it takes both.)
   await touch.move([{ id: 1, x: grip.x + 60, y: grip.y - 40 }], 10);
   await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(2);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
@@ -1009,6 +1028,14 @@ test('a registration hole follows the finger and snaps in line with the other on
     );
     await expect(win.getByRole('button', { name: 'Duplizieren' })).toBeHidden();
   });
+  // …nor in the top bar, where copy and delete live for a part: with a hole selected the bar is the sentence of the holes
+  await expect(camDom(page).bar).toHaveAttribute('data-state', 'holes');
+  await expect(
+    page.getByTestId('cam-top').getByRole('button', { name: 'Kopie anlegen' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByTestId('cam-top').getByRole('button', { name: 'Auswahl löschen' }),
+  ).toHaveCount(0);
   await inProperties(page, 'drawing', (win) =>
     holes(win, `Passlöcher: Ø 8 mm, ${Math.round(118 - (put[0]! + 4))} mm auseinander`),
   );
@@ -1523,6 +1550,55 @@ test.describe('upright', () => {
     await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-frame', /.+/);
   });
 
+  test('the chrome of the drawing keeps its own 44 px where the rest of the app takes the coarse pointer’s 56 – PAUSE and NOT-HALT keep their full size', async ({
+    page,
+  }) => {
+    // 820 px upright with a finger: under 1024 px the app's `--target` is 56, and only what lies in the chrome of the drawing
+    // workspace (`.cam-chrome`) has the 44 of its own token
+    await openApp(page);
+    await page.getByTestId('step-cam').click();
+    const dom = camDom(page);
+    await tool(page, 'Rechteck').tap();
+    await expect(dom.bar).toHaveAttribute('data-state', 'parts');
+    const top = page.getByTestId('cam-top');
+    const sizes = async (piece: Locator, what: string) => {
+      const controls = await piece.locator('button, select, input[type="text"]').all();
+      const measured: { name: string; width: number; height: number }[] = [];
+      for (const control of controls) {
+        const box = await control.boundingBox();
+        if (box === null || box.width === 0) continue;
+        measured.push({
+          name: (await control.getAttribute('aria-label')) ?? (await control.innerText()),
+          width: box.width,
+          height: box.height,
+        });
+      }
+      expect(measured.length, `${what} has controls`).toBeGreaterThan(3);
+      return measured;
+    };
+    for (const [piece, what] of [
+      [dom.tools, 'the tool column'],
+      [dom.strip, 'the strip'],
+      [top, 'the top bar'],
+    ] as const) {
+      for (const m of await sizes(piece, what)) {
+        expect(m.height, `${what}: ${m.name} is a target`).toBeGreaterThanOrEqual(TARGET_MIN);
+        expect(m.height, `${what}: ${m.name} keeps the chrome’s 44, not the 56`).toBeLessThan(
+          SAFETY_MIN,
+        );
+      }
+    }
+    // …while PAUSE and NOT-HALT keep the size the rest of the app takes (the coarse pointer's 56)
+    for (const button of [
+      page.getByTestId('pause'),
+      page.getByRole('button', { name: 'NOT-HALT' }),
+    ]) {
+      const size = (await button.boundingBox())!;
+      expect(size.width).toBeGreaterThanOrEqual(SAFETY_MIN);
+      expect(size.height).toBeGreaterThanOrEqual(SAFETY_MIN);
+    }
+  });
+
   test('a phone only watches: state, progress, the picture, PAUSE, abort – and NOT-HALT', async ({
     page,
   }) => {
@@ -1908,8 +1984,10 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   await touch.tap(beside.x, beside.y);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await page.waitForTimeout(400);
-  // (the spot is worked out again: a part carried up toward the legend's box and put back by the undo leaves the view fitted anew –
-  // the rule of "the legend of the table" – so the place of plate A on the screen is not the one it had at the start)
+  // (the spot is worked out again: the view is fitted anew when the carry is released – measured step by step, scale 6.1154 and
+  // origin 153.5,516.5 before, 6.0380 and 119.3,541.0 after, unchanged by the list, the windows, the undos and the align; with
+  // the legend's rule of `inView` switched off the release leaves the view as it was – so the place of plate A on the screen is
+  // not the one it had at the start. That is the open decision `cam-ux39`, here seen by touch.)
   const againA = await spot(10, 20);
   await touch.tap(againA.x, againA.y);
   await expect.poll(box).toEqual([0, 0, 40, 20]);
@@ -1926,6 +2004,13 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   await expect.poll(box).toEqual([0, 0, 130, 70]);
   await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
   await expect(bar).toHaveAttribute('data-count', '2');
+  // "Auswahl aufheben" is a symbol button of the same card: a finger on it lets go of both parts
+  const deselect = arrange.getByRole('button', { name: 'Auswahl aufheben' });
+  const deselectBox = (await deselect.boundingBox())!;
+  expect(Math.min(deselectBox.width, deselectBox.height)).toBeGreaterThanOrEqual(TARGET_MIN);
+  await deselect.tap();
+  await expect(table).not.toHaveAttribute('data-drawing-selected');
+  await expect(bar).toHaveAttribute('data-state', 'none');
 });
 
 test('the frame by finger: one finger on empty table draws it and shows what it takes while it is down, it replaces the selection on release; a second finger or a lost touch takes nothing', async ({
