@@ -219,7 +219,13 @@ button.cam-summary:focus-visible {
 .cam-strip > [data-slot='button'] {
   flex: none;
 }
-.cam-strip-count {
+/* The room of the problems' count is kept while no count shows (`ProblemsButton`): a strip button must not shift by the width
+   of a mark under a finger when a problem comes. The slot is as wide as the mark of one digit (measured: 30 px) and takes
+   the margin the mark had. */
+.cam-strip-count-slot {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 1.875rem;
   margin-left: 0.25rem;
 }
 

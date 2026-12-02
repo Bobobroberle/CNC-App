@@ -5,12 +5,15 @@ import { Checkbox } from '../ui/checkbox';
 import { Label } from '../ui/label';
 
 /**
- * Einstellungen → Maschine → "Beschriftungen zeigen": the names beside the symbol buttons of the drawing workspace (the
- * tool column and the view's buttons) – off by default, because the symbols are the point (DESIGN.md §7: the exception
- * to "icons always with a label" is an assumption the operator has not confirmed; this is the way back). **This device's
- * choice**: it lives in the browser (`useUi.labels`, key `lowrider-control.camLabels`, like `oneFinger`) and is never one
- * of the settings the Pi hands to the other devices. A long press on a symbol shows its name whatever is chosen here.
- * The same switch is in the strip's menu "Anzeigen".
+ * Einstellungen → Maschine → "Beschriftungen zeigen": the words beside the symbol buttons of **the tool column and the
+ * properties window's grids** – and nowhere else: the top bar's buttons, the strip's symbol form, the view's four buttons and the
+ * windows' close buttons keep their symbol, because a word beside each of them would cost the width the chrome has no
+ * room for (the tiers of the top bar and the strip are measured without words). Off by default, because the symbols are the
+ * point (DESIGN.md §7: the exception to "icons always with a label" is an assumption the operator has not confirmed; this
+ * is the way back). **This device's choice**: it lives in the browser (`useUi.labels`, key `lowrider-control.camLabels`, like
+ * `oneFinger`) and is never one of the settings the Pi hands to the other devices. **A long press (500 ms) names EVERY symbol
+ * button of the drawing workspace** – the column, the grids, the top bar, the strip, the view's buttons, the windows' close
+ * buttons (`SymbolButton`, `ui/name-hint.tsx`) – whatever is chosen here. The same switch is in the strip's menu "Anzeigen".
  *
  * The quick search finds the card by `cam-labels` (the entry `camLabels`, Einstellungen → Maschine).
  */

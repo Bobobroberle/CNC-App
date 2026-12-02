@@ -592,6 +592,13 @@ export const de = {
         action:
           'Den Job zu Ende laufen lassen – oder in Fräsen beenden („Job abbrechen“, zwischen zwei Teilen „Restliche Teile abbrechen“) – und es dann noch einmal versuchen.',
       },
+      camNotCut: {
+        cause:
+          'Die Zeichnung enthält ein Teil, das sich mit dem gewählten Werkzeug oder so nicht fräsen lässt (Werkzeug zu groß, offene Kontur, Loch zu klein …).',
+        effect: 'Das Programm wurde übergeben – ohne dieses Teil. Es wird nicht gefräst.',
+        action:
+          'In der Zeichnung unter Probleme steht der Grund je Teil. Werkzeug oder Teil ändern, das Programm neu erzeugen.',
+      },
       scanScale: {
         cause:
           'Die gescannte Fläche liegt in anderer Entfernung zur Kamera als bei der Kalibrierung des Maßstabs (anderer Z-Nullpunkt, anderes Material, andere Kamerahöhe) – oder die Maschine fährt eine andere Strecke als gemeldet; beides sieht für die Messung gleich aus.',
@@ -2560,6 +2567,9 @@ export const de = {
     showDrawing: 'Zeichnung auf den Tisch legen',
     undo: 'Rückgängig',
     redo: 'Wiederholen',
+    // why undo and redo of the drawing are closed (the top bar has no card for "reason.missing" to point to)
+    undoNothing: 'Es gibt noch nichts rückgängig zu machen.',
+    redoNothing: 'Es gibt nichts zu wiederholen.',
     live: {
       size: '{w} × {h} mm',
       angle: '{a}°',
@@ -2936,8 +2946,11 @@ export const de = {
         // the two closed states: the field cannot be typed into – the word says so without a tap
         none: 'nicht gefräst',
         mixed: 'nur lesbar',
+        // an import is one group: the depth is read-only until it is ungrouped – the tag says the way out
+        mixedGroup: 'Gruppe aufheben',
       },
-      empty: 'Noch nichts gezeichnet – links eine Form antippen.',
+      // (what to do is the hint line's sentence under the picture; the bar says what it is for, so the two never say the same)
+      empty: 'Noch nichts gezeichnet – hier steht, wie ein Teil gefräst wird.',
       none: 'Nichts ausgewählt – ein Teil antippen.',
       defaults: 'Standard der Zeichnung: Frästiefe {depth} mm · Gravurtiefe {engrave} mm · {tool}',
       holes:
@@ -2956,6 +2969,10 @@ export const de = {
       depthNoneMany: 'Nicht fräsen – diese Teile haben keine Tiefe.',
       depthMixed:
         'Gravur und Fräsen haben je eine eigene Standardtiefe – eine Zahl für beides wäre mehrdeutig. Die Teile einzeln auswählen.',
+      // the same for a group (an imported file with an open line beside closed contours): the way to one contour is the
+      // properties window's "Gruppierung aufheben" – the bar has no control for it
+      depthMixedGroup:
+        'Gravur und Fräsen haben je eine eigene Standardtiefe – eine Zahl für beides wäre mehrdeutig. Die Datei ist eine Gruppe: „Gruppierung aufheben“ (… → Eigenschaften → Teil), dann die Konturen einzeln wählen.',
       varies: 'verschieden',
       sourceMixed: 'Die Teile haben verschiedene Werte.',
       sourceOwnSame: 'Eigener Wert bei allen Teilen: {mm} mm',
@@ -3140,6 +3157,10 @@ export const de = {
     look: 'Die Fräsbahnen stehen schon auf dem Tisch-Bild. Gefräst wird in dieser Reihenfolge: Bohrungen, Taschen und Gravuren, Ausschnitte – und die Außenkontur jedes Teils zuletzt.',
     generate: 'G-Code erzeugen',
     generated: 'G-Code aus der Zeichnung {name} erzeugt.',
+    // said (a warning, kept in the message centre) when the hand-over made a program without a part: the list names each
+    // part as the Problems window does
+    generatedNotCutOne: 'G-Code erzeugt – aber 1 Teil wird nicht gefräst. {list}',
+    generatedNotCut: 'G-Code erzeugt – aber {n} Teile werden nicht gefräst. {list}',
     download: 'Als .nc speichern',
   },
   // The chrome of the drawing workspace (Layout M, Stage 3.2): one group per lane, so that three agents write
@@ -3153,6 +3174,9 @@ export const de = {
       problemsOne: '1 Problem',
       problemsMany: '{n} Probleme',
       parts: 'Teile',
+      // why "G-Code erzeugen" is closed (besides a job under way, all parts hidden and a refused tool list, which have texts of their own)
+      nothingToCut: 'Noch nichts gezeichnet – es gibt nichts zu fräsen.',
+      flipBlocked: 'Für die beiden Seiten fehlt noch etwas – Einzelheiten unter Probleme.',
     },
     windows: {
       parts: 'Teile',
@@ -3213,8 +3237,8 @@ export const de = {
       extras: 'Größe, Werkzeug, Kopie und Löschen',
       sizeOf: '{word} Kontur {n} (mm)',
       sizeOfSelection: '{word} der Auswahl (mm)',
-      // the one letter for the depth's word where the bar is narrow (T for Tiefe, as B and H for the size)
-      depthShort: 'T',
+      // the short word for the depth where the bar is narrow ("Frästiefe (mm)" and where the number comes from do not fit)
+      depthShort: 'Tiefe',
       sizeVaries: 'verschieden',
       sizeEvenly:
         'Breite und Höhe ändern sich gemeinsam: die Größe wird gleichmäßig geändert, die Form behält ihr Verhältnis.',
@@ -3245,7 +3269,7 @@ export const de = {
       displayGroup: 'Was das Bild zeigt',
       labels: 'Beschriftungen zeigen',
       labelsHint:
-        'Setzt jedem Symbolknopf im Zeichnen sein Wort daneben. Die Spalte wird dadurch breiter und das Bild schmaler. Auch ohne diese Wahl zeigt ein langes Drücken (eine halbe Sekunde) auf ein Symbol seinen Namen – ohne etwas auszulösen.',
+        'Setzt den Symbolknöpfen der Werkzeugspalte und des Eigenschaftenfensters ihr Wort daneben. Die Spalte wird dadurch breiter und das Bild schmaler. Die übrigen Symbolknöpfe der Zeichnung (obere Leiste, Leiste unter dem Bild, Ansichtsknöpfe, Fenster) behalten ihr Symbol. Auch ohne diese Wahl zeigt ein langes Drücken (eine halbe Sekunde) auf einen Symbolknopf der Zeichnung seinen Namen – ohne etwas auszulösen.',
       labelsSaved: 'Gilt für dieses Gerät und bleibt gespeichert.',
     },
     hint: {
@@ -3264,7 +3288,15 @@ export const de = {
       labelsOff: 'Beschriftungen aus: Die Symbolknöpfe zeigen nur ihr Symbol.',
       other: 'Auf dem Tisch liegt „{file}“, nicht diese Zeichnung.',
       behind: 'Die Zeichnung ist weiter als das Programm auf dem Tisch.',
+      importNote: '1 Hinweis zur Datei – Einzelheiten unter Probleme.',
       importNotes: '{n} Hinweise zur Datei – Einzelheiten unter Probleme.',
+      // while the selection is a group whose depth cannot be typed (an import with an open line beside closed contours)
+      groupMixed:
+        'Die Auswahl ist eine Gruppe aus Gravur und Fräsen: erst „Gruppierung aufheben“ (… → Eigenschaften → Teil), dann einzeln wählen.',
+      // while something is not cut or no program can be made: the Problems window says which
+      notCutOne: '1 Teil wird nicht gefräst – Probleme öffnen.',
+      notCutMany: '{n} Teile werden nicht gefräst – Probleme öffnen.',
+      noProgram: 'Es lässt sich noch kein Programm machen – Probleme öffnen.',
     },
   },
   flip: {

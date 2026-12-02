@@ -20,10 +20,10 @@ const NEED = {
   noCutter: 944,
   /** without copy and delete */
   noCopy: 840,
-  /** the word of the depth is one letter, the kind select 9 rem */
-  oneLetter: 705,
-  /** without the size, the kind select 8 rem – what a window of 600 px (506 px of room) has to hold */
-  narrowest: 485,
+  /** the depth's word is the short word "Tiefe" (35 px), the kind select 8 rem – an iPad upright (726 px of room) holds it with 11 px to spare */
+  shortWord: 715,
+  /** without the size, the kind select 7.5 rem with a slimmer chevron, the depth's field 4 rem – what a window of 600 px (506 px of room) has to hold */
+  narrowest: 495,
 } as const;
 
 /** What a threshold keeps of slack over the width the tier below it needs, px (sub-pixel boxes, a scrollbar's hair) */
@@ -36,7 +36,7 @@ const tiers = [...css.matchAll(/@container cambar \(max-width: (\d+)px\) \{([\s\
 
 describe('the tiers of the top bar', () => {
   it('are four, widest first, each a container query on the bar’s own container', () => {
-    expect(tiers.map((t) => t.width)).toEqual([1170, 952, 848, 713]);
+    expect(tiers.map((t) => t.width)).toEqual([1170, 952, 848, 723]);
     expect(css).toMatch(/\.cam-chrome \.cam-topbar \{[^}]*container:\s*cambar \/ inline-size/);
     // (no query of the panel's old container, no query of the screen)
     expect(css).not.toMatch(/@container cam-workspace|@media/);
@@ -48,14 +48,14 @@ describe('the tiers of the top bar', () => {
     expect(t1 - SLACK).toBeGreaterThanOrEqual(NEED.wide);
     expect(t2 - SLACK).toBeGreaterThanOrEqual(NEED.noCutter);
     expect(t3 - SLACK).toBeGreaterThanOrEqual(NEED.noCopy);
-    expect(t4 - SLACK).toBeGreaterThanOrEqual(NEED.oneLetter);
+    expect(t4 - SLACK).toBeGreaterThanOrEqual(NEED.shortWord);
     // the narrowest tier must hold in a window of 600 px: the viewport less 94 px of the picture's frame
     expect(600 - 94).toBeGreaterThanOrEqual(NEED.narrowest);
     // the tiers get narrower by what they drop, never wider
     expect(NEED.wide).toBeGreaterThan(NEED.noCutter);
     expect(NEED.noCutter).toBeGreaterThan(NEED.noCopy);
-    expect(NEED.noCopy).toBeGreaterThan(NEED.oneLetter);
-    expect(NEED.oneLetter).toBeGreaterThan(NEED.narrowest);
+    expect(NEED.noCopy).toBeGreaterThan(NEED.shortWord);
+    expect(NEED.shortWord).toBeGreaterThan(NEED.narrowest);
   });
 
   it('serve the targets of the machine’s screens: the whole row at 1280, without the cutter at 1138 and 1180, and so on', () => {
@@ -79,10 +79,11 @@ describe('the tiers of the top bar', () => {
     expect(copy).toMatch(/\.cam-bar-dup,\s*\.cam-bar-del \{\s*display:\s*none/);
     expect(word).toMatch(/\.cam-bar-dstack \{\s*display:\s*none/);
     expect(word).toMatch(/\.cam-bar-dshort \{\s*display:\s*block/);
-    expect(word).toMatch(/\.cam-bar-kind \{\s*width:\s*9rem/);
+    expect(word).toMatch(/\.cam-bar-kind \{\s*width:\s*8rem/);
     // (everything the group holds is gone by now: the group itself goes, so no empty gap of 16 px is left in the row)
     expect(narrow).toMatch(/\.cam-bar-extras \{\s*display:\s*none/);
-    expect(narrow).toMatch(/\.cam-bar-kind \{\s*width:\s*8rem/);
+    expect(narrow).toMatch(/\.cam-bar-kind \{\s*width:\s*7\.5rem/);
+    expect(narrow).toMatch(/\.cam-bar-field \[data-slot='input-control'\] \{\s*width:\s*4rem/);
     for (const stays of [
       '.cam-head-back',
       '.cam-head-more',

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactNode } from 'react';
 import { t, type MessageKey } from '../../i18n';
 import { useUi } from '../../store/ui';
 import { Checkbox } from '../../ui/checkbox';
@@ -127,7 +127,16 @@ export function SelectRow({
   );
 }
 
-/** A switch: its name on the left, the checkbox on the right – the whole row is the target, as the label of a checkbox always was */
+/**
+ * A switch: its name on the left, the checkbox on the right – the whole row is the target, as the label of a checkbox always was.
+ *
+ * **With an `extra` slot the row is no label** (the tabs: "Haltestege" and "Stege einstellen"): a label around both would
+ * reach – with its whole box – up to the button, so a tap just left of it switched the tabs instead of opening their panel (a
+ * hit area that met the button at 0 px, measured by the review of Stage 3.2). Here the row is a plain box, the visible WORD is
+ * the `<label htmlFor>` of the checkbox (the left column, up to the checkbox) and the button stands 8 px from the checkbox with
+ * nothing between that takes a tap. The names stay: the checkbox's own `aria-label`, the button's own – the word names the
+ * checkbox by the same words.
+ */
 export function CheckRow({
   word,
   mark,
@@ -144,11 +153,35 @@ export function CheckRow({
   rowId?: string;
   hidden?: boolean;
   /**
-   * A button that goes with the switch and stands beside it (the tabs: "Stege einstellen"). It is inside the row's label, so the
-   * checkbox needs its own `aria-label` – a label's text would name it with the button's word too.
+   * A button that goes with the switch and stands beside it (the tabs: "Stege einstellen"); `null` where it is not there at the
+   * moment (the row is the same without it). The checkbox needs its own `aria-label` – it is what names it, the row's word is
+   * only the same words for the eye.
    */
   extra?: ReactNode;
 }) {
+  const own = useId();
+  // (`null` is a slot too: the row keeps its structure whether or not the button is there, so opening the panel the button goes
+  // to – or switching the tabs off – never makes the row a different element and the checkbox a new one)
+  if (extra !== undefined) {
+    const id = box.id ?? own;
+    return (
+      <PropRow
+        label={
+          <label htmlFor={id} className="prop-check-word">
+            {word}
+          </label>
+        }
+        mark={mark}
+        find={find}
+        testId={rowId}
+        className={cn('prop-check prop-check-split', className)}
+        hidden={hidden}
+      >
+        <Checkbox {...box} id={id} />
+        {extra}
+      </PropRow>
+    );
+  }
   return (
     <PropRow
       label={word}
@@ -160,7 +193,6 @@ export function CheckRow({
       as="label"
     >
       <Checkbox {...box} />
-      {extra}
     </PropRow>
   );
 }

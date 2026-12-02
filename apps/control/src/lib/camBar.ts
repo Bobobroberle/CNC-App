@@ -39,6 +39,23 @@ export function mixesEngraving(kinds: readonly OperationKind[]): boolean {
   return cut.includes('on') && cut.some((k) => k !== 'on');
 }
 
+/**
+ * Whether the selection is a group the bar cannot give one depth: parts that share a group (an imported file) with an
+ * engraving beside cuts – `barState` says `mixed` with `grouped` for exactly this. The way out is the properties window's
+ * "Gruppierung aufheben"; the hint line says so while it stands. Lean (no texts, one pass over the items), because the
+ * hint line asks it at every change of the store.
+ */
+export function depthLockedByGroup(
+  items: readonly CamItem[] | undefined,
+  selected: Selection,
+): boolean {
+  if (selected === null || !items) return false;
+  const parts = partsOf(items.filter((i) => isSelected(i, selected)));
+  if (parts.length < 2) return false;
+  const groups = new Set(parts.map((i) => i.group));
+  return groups.size < parts.length && mixesEngraving(parts.map((i) => i.kind));
+}
+
 /** The word for the depth of a set that is not one kind: cuts and drills together, or an engraving beside cuts */
 export type BarWord = DepthWord | 'cut' | 'mixed' | 'none';
 
@@ -63,8 +80,12 @@ export type BarWho =
 export type BarDepth =
   /** Every part is "Nicht fräsen": there is no depth – the field is closed, with the reason */
   | { mode: 'none'; reason: string; reset: BarReset }
-  /** An engraving beside cuts: the depth is read-only "verschieden" – with the reason; the reset still works */
-  | { mode: 'mixed'; reason: string; reset: BarReset }
+  /**
+   * An engraving beside cuts: the depth is read-only "verschieden" – with the reason; the reset still works. `grouped`:
+   * some of the selected parts are one group (an imported file with an open line beside closed contours) – the way to
+   * one contour is "Gruppierung aufheben" in the properties window, and the reason and the short tag say so
+   */
+  | { mode: 'mixed'; reason: string; reset: BarReset; grouped: boolean }
   /** One depth to set for all (the parts of one word: cuts and drills, or engravings) */
   | {
       mode: 'edit';
@@ -124,6 +145,7 @@ function depthOf(
   colors: ColorTable | undefined,
   settings: EffectiveSettings,
   several: boolean,
+  grouped: boolean,
 ): BarDepth {
   const cut = parts.filter((i) => i.kind !== 'none');
   if (cut.length === 0) {
@@ -141,7 +163,12 @@ function depthOf(
   };
   const words = new Set(infos.map((i) => i.word));
   if (words.has('engrave') && words.size > 1) {
-    return { mode: 'mixed', reason: t('cam.bar.depthMixed'), reset };
+    return {
+      mode: 'mixed',
+      reason: t(grouped ? 'cam.bar.depthMixedGroup' : 'cam.bar.depthMixed'),
+      reset,
+      grouped,
+    };
   }
   const word: BarWord = words.size === 1 ? first.word : 'cut';
   // What all of them have of their own, where it is the same number
@@ -209,7 +236,8 @@ export function barState(
     ids: parts.map((i) => i.id),
     numbers,
     kind: kinds.size === 1 ? parts[0]!.kind : 'mixed',
-    depth: depthOf(parts, colors, settings, parts.length > 1),
+    // (parts that share a group are one unit for the bar: the way to the single contour is to ungroup)
+    depth: depthOf(parts, colors, settings, parts.length > 1, groups.size < parts.length),
     ...who,
   };
 }

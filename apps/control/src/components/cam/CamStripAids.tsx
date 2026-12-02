@@ -2,7 +2,7 @@ import { t } from '../../i18n';
 import { useCamHint } from '../../store/camHint';
 import { useUi } from '../../store/ui';
 import { useState } from 'react';
-import { Button } from '../../ui/button';
+import { SymbolButton } from '../../ui/name-hint';
 import { Checkbox } from '../../ui/checkbox';
 import { Flyout } from '../../ui/float';
 import { Label } from '../../ui/label';
@@ -25,9 +25,11 @@ export function SnapButton() {
   const snap = useUi((s) => s.aids.snap);
   const word = t('cam.arrange.snap');
   return (
-    <Button
+    <SymbolButton
       variant="outline"
       pressed={snap}
+      name={word}
+      side="top"
       className="cam-strip-switch"
       data-find="cam-snap"
       data-testid="cam-snap"
@@ -39,7 +41,7 @@ export function SnapButton() {
     >
       <Icon name="magnet" size={20} filled={snap} />
       <span className="cam-strip-word">{word}</span>
-    </Button>
+    </SymbolButton>
   );
 }
 
@@ -56,19 +58,20 @@ export function ShowMenu() {
       label={t('camChrome.tools.displayGroup')}
       className="cam-display-menu"
       trigger={({ open: shown, toggle, ref }) => (
-        <Button
+        <SymbolButton
           ref={ref}
           variant="outline"
+          name={t('camChrome.tools.display')}
+          side="top"
           className="cam-strip-switch"
           aria-expanded={shown}
           aria-haspopup="true"
-          title={t('camChrome.tools.display')}
           data-testid="cam-display-button"
           onClick={toggle}
         >
           <Icon name="layers" size={20} />
           <span className="cam-strip-word">{t('camChrome.tools.display')}</span>
-        </Button>
+        </SymbolButton>
       )}
     >
       <Label className="min-h-target gap-3 font-normal" data-find="cam-gaps">

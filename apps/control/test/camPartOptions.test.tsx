@@ -128,8 +128,10 @@ describe('a group with several contours – one block each, with every option it
     [...el.querySelectorAll('select, button, [role="checkbox"]')].map(
       (c) =>
         c.getAttribute('aria-label') ??
-        // (the box of the tabs is named by the label around it)
-        (c.getAttribute('role') === 'checkbox' ? c.closest('label')?.textContent : c.textContent),
+        // (the box of the tabs carries its own name; its row's word is the same words, as the label of the box)
+        (c.getAttribute('role') === 'checkbox'
+          ? c.closest('.prop-row')?.querySelector('label')?.textContent
+          : c.textContent),
     );
 
   it('names each block by the number of its contour, and gives each the controls its kind has', () => {

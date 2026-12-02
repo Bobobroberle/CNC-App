@@ -78,7 +78,7 @@
   padding-inline: 0.75rem;
 }
 
-/* ---------- the hint line: one line, one target high, never another height ---------- */
+/* ---------- the hint line: one target high, never another height – up to two lines of text inside it ---------- */
 
 .cam-hint {
   /* the cell that takes what the strip's buttons leave; its own width is what the container query below reads */
@@ -98,11 +98,24 @@
 .cam-hint[data-kind='empty'] {
   color: var(--muted-foreground);
 }
+/* A sentence of the line may take two lines inside the target's height (2 × 20 px in 44): cut at the end of the second with
+   an ellipsis, whole in the title. It was one line cut by an ellipsis in the middle of the instruction – at 1024 px and while
+   measuring at 1138 – and the title is no way for a finger to read the rest. The words are not made smaller (14 px, DESIGN.md §7). */
 .cam-hint-text {
   flex: 1 1 auto;
   min-width: 0;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25rem;
+}
+/* A number with its unit ("58,12 mm"), and a word with its number, stay on one line */
+.cam-hint-text .font-mono,
+.cam-hint-pair {
   white-space: nowrap;
 }
 /* Where the line is too narrow for "Abstand 58,12 mm" and the button, the number comes first and the word goes (it stays

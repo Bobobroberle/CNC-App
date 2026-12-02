@@ -618,3 +618,51 @@ test('the boxes of three rows ticked one after the other at places worked out be
   const cam = await openDrawing(page);
   await ticksAtFixedPlaces(page, cam);
 });
+
+/**
+ * The controls inside a row of the parts window – the box that takes the part into the selection, its name, the eye – stood 4 px
+ * apart (the review of Stage 3.2 measured it at every width; `camchrome.spec` measures the column, the bar, the strip and the
+ * cluster, not the rows of a window). The chrome's rule is 8 px between controls and 44 px for each of them. A hidden part's row
+ * and a row with a place in the order carry more between the controls (the word "ausgeblendet", the badge): the gap between
+ * neighbours is never smaller then.
+ */
+test('the controls of a row of the parts window – the box, the name, the eye – are targets and stand 8 px apart, in every state of a row', async ({
+  page,
+}) => {
+  await openDrawing(page);
+  // the states that put something between the controls: a hidden part ("ausgeblendet"), a selected one, one with a place of its own
+  const list = await openParts(page);
+  await list.getByRole('listitem').nth(1).getByTestId('cam-eye').click();
+  const rows = list.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  for (let n = 0; n < 3; n++) {
+    const found = await rows.nth(n).evaluate((row) => {
+      const box = (el: Element | null) => {
+        const r = el!.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      };
+      const head = row.querySelector('.cam-head')!;
+      return {
+        pick: box(head.querySelector('[data-testid="cam-pick"]')),
+        name: box(head.querySelector('.cam-name')),
+        eye: box(head.querySelector('[data-testid="cam-eye"]')),
+        state: head.querySelector('.cam-state') !== null,
+      };
+    });
+    const where = `row ${n + 1}: ${JSON.stringify(found)}`;
+    for (const c of [found.pick, found.name, found.eye]) {
+      expect(c.h, where).toBeGreaterThanOrEqual(TARGET_MIN);
+      expect(c.w, where).toBeGreaterThanOrEqual(TARGET_MIN);
+    }
+    expect(
+      found.name.x - (found.pick.x + found.pick.w),
+      `${where}: box → name`,
+    ).toBeGreaterThanOrEqual(7.5);
+    expect(
+      found.eye.x - (found.name.x + found.name.w),
+      `${where}: name → eye`,
+    ).toBeGreaterThanOrEqual(7.5);
+    // (row 2 is the hidden one: its word stands between the name and the eye and keeps the gaps)
+    expect(found.state, where).toBe(n === 1);
+  }
+});

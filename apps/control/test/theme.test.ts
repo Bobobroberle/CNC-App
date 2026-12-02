@@ -403,7 +403,8 @@ describe('the words of the bar of the selection and of a row of the list', () =>
 
   it('is as tall in every state through one token – one row, a target high, set in one rule and nowhere else', () => {
     // the one class sets the height from the token, in every state of the bar (nothing else in the sheet sets it)
-    expect(bodyOf('.cam-bar')).toMatch(/height:\s*var\(--cam-bar-h\)/);
+    // (anchored: `min-height: var(--cam-bar-h)` must not pass for the one fixed height)
+    expect(bodyOf('.cam-bar')).toMatch(/(?:^|[;{\s])height:\s*var\(--cam-bar-h\)/);
     expect(bodyOf('.cam-bar')).toMatch(/--cam-bar-h:\s*var\(--target\)\s*;/);
     // no second value of the token: the bar is one row at every width (the tiers drop items, they never make it taller)
     expect(barRules.filter((r) => /--cam-bar-h:/.test(r.body))).toHaveLength(1);

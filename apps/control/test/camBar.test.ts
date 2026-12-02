@@ -1,6 +1,13 @@
 import { circle, rectangle } from '@lowrider/cam';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { barState, BAR_KINDS, mixesEngraving, rowSummary, type BarState } from '../src/lib/camBar';
+import {
+  barState,
+  BAR_KINDS,
+  depthLockedByGroup,
+  mixesEngraving,
+  rowSummary,
+  type BarState,
+} from '../src/lib/camBar';
 import { cam, items, resetTools, scene } from './camToolsFixtures';
 
 /** What the bar says now, for the selection the store has */
@@ -229,6 +236,52 @@ describe('the bar for several parts', () => {
     expect('reason' in d && d.reason).toContain('eigene Standardtiefe');
     cam().setItem(text, { depth: 0.5 });
     expect(parts().depth).toMatchObject({ mode: 'mixed', reset: { enabled: true, reason: null } });
+  });
+
+  describe('an imported file – one group with an engraving beside closed contours', () => {
+    /** One group of a plate and a hole, the hole engraved: what an SVG with an open line beside closed contours comes to */
+    function importedGroup() {
+      cam().close();
+      scene();
+      cam().add([rectangle(0, 0, 40, 30), circle(10, 10, 3)]);
+      const [a, b] = items().map((i) => i.id) as [number, number];
+      cam().setItem(b, { kind: 'on' });
+      cam().select(items()[0]!.group);
+      return [a, b] as const;
+    }
+
+    it('names the way out – ungroup first – in the reason and in the short tag, where the parts are one group', () => {
+      importedGroup();
+      expect(new Set(items().map((i) => i.group)).size).toBe(1);
+      const d = parts().depth;
+      expect(d).toMatchObject({ mode: 'mixed', grouped: true });
+      expect('reason' in d && d.reason).toContain('Gruppierung aufheben');
+      expect('reason' in d && d.reason).toContain('Eigenschaften');
+      expect(depthLockedByGroup(items(), cam().selected)).toBe(true);
+    });
+
+    it('says only that the parts are to be selected one by one where they are no group – nothing to ungroup', () => {
+      cam().select([group(plate), group(text)]);
+      const d = parts().depth;
+      expect(d).toMatchObject({ mode: 'mixed', grouped: false });
+      expect('reason' in d && d.reason).not.toContain('Gruppierung aufheben');
+      expect(depthLockedByGroup(items(), cam().selected)).toBe(false);
+    });
+
+    it('is not locked once the group is ungrouped, for one part, for a group of cuts only and for no selection', () => {
+      importedGroup();
+      cam().ungroup();
+      expect(depthLockedByGroup(items(), cam().selected)).toBe(false);
+      cam().select(null);
+      expect(depthLockedByGroup(items(), cam().selected)).toBe(false);
+      expect(depthLockedByGroup(undefined, 'all')).toBe(false);
+      // a group of cuts (no engraving beside them) has one depth to type
+      cam().close();
+      scene();
+      cam().add([rectangle(0, 0, 40, 30), circle(10, 10, 3)]);
+      cam().select(items()[0]!.group);
+      expect(depthLockedByGroup(items(), cam().selected)).toBe(false);
+    });
   });
 
   it('is only about the parts that are cut: one that is not cut is left out of what the depth shows', () => {

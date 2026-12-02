@@ -96,7 +96,7 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   von 600 bis 1023 px und hochkant ab 600 px liegt das Bedienfeld als Blatt unten in drei Stellungen
   – zugeklappt, halb (so beginnt es: das Bild bleibt frei darüber) und ganz –, bewegt nur mit
   beschrifteten Tasten im Griff (_Zuklappen_ · _Aufklappen_ · _Kleiner_ · _Größer_; je Bereich
-  gemerkt, nicht solange etwas gehalten wird; im CAM gibt es kein Blatt: dort gilt ab 600 px ein Layout aus Spalte, Leiste, Streifen und Fenstern über dem Bild); Ziele 48 px, mit dem Finger bis 1023 px 56 px, im CAM 44 px; unter 600 px (Telefon) nur Überwachung (eingerichtet und gestartet wird dort nicht) ohne Reiter und Aktionsleiste: der Job mit Fortschritt groß,
+  gemerkt, nicht solange etwas gehalten wird; im CAM gibt es kein Blatt: dort gilt ab 600 px ein Layout aus Spalte, Leiste, Streifen und Fenstern über dem Bild – nur das Panel des Serienablaufs ist unter 1024 px oder hochkant ein Blatt); Ziele 48 px, mit dem Finger bis 1023 px 56 px, im CAM 44 px; unter 600 px (Telefon) nur Überwachung (eingerichtet und gestartet wird dort nicht) ohne Reiter und Aktionsleiste: der Job mit Fortschritt groß,
   Restzeit, aktuelle Operation, „pausiert“, Position, das Bild (das Kamerabild, wo eine Kamera
   läuft), die wartende Meldung, _Job abbrechen …_ mit Rückfrage, ohne Verbindung außerdem _Verbinden_ (nur mit eingetragener Adresse) – und oben PAUSE und NOT-HALT.
 - **Zahlen** tippt man mit Finger oder Stift in ein eigenes Zahlenfeld (±, Komma, Einheit); steht schon

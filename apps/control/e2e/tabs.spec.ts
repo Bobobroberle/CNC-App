@@ -595,7 +595,8 @@ test('"Stege einstellen" and the box of the tabs keep their place under the fing
   const win = await partTab(page);
   const open = win.getByRole('button', { name: 'Stege von Teil 3 einstellen' });
   const box = win.getByRole('checkbox', { name: 'Haltestege' });
-  const row = box.locator('xpath=ancestor::label[1]');
+  // (the row is a plain box while the button is beside the switch: the word is the box's label, the button is no part of it)
+  const row = box.locator('xpath=ancestor::*[contains(@class,"prop-row")][1]');
   /**
    * Taps the control where it stands (a mouse click at a measured point) and says how far the row of the box – which is
    * always there – moved: the button gives way to the panel it opens, the row it stands in must stay where it was
@@ -611,12 +612,67 @@ test('"Stege einstellen" and the box of the tabs keep their place under the fing
   expect(await tapAndMeasure(open)).toBeLessThan(1.5);
   await expect(tabsPanel(page)).toHaveCount(1);
   // the box of the tabs, off and on again: the part's tabs go and come, and the row with the box stays where the finger put it
-  expect(await tapAndMeasure(row)).toBeLessThan(1.5);
+  expect(await tapAndMeasure(box)).toBeLessThan(1.5);
   await expect(box).not.toBeChecked();
   await expect(tabsPanel(page)).toHaveCount(0);
-  expect(await tapAndMeasure(row)).toBeLessThan(1.5);
+  expect(await tapAndMeasure(box)).toBeLessThan(1.5);
   await expect(box).toBeChecked();
   await expect(tabsPanel(page)).toHaveCount(1);
+});
+
+/**
+ * "Haltestege" and "Stege einstellen" are one row: the switch's box and the button beside it. The row used to be ONE label around
+ * both, whose hit area reached the button with nothing between – a tap just left of the button switched the tabs off instead of
+ * opening their panel (measured by the review of Stage 3.2: the label 796–972 px, the button 972–1186). Now the row is a plain box,
+ * the word is the box's label, and the button stands 8 px beyond the box with nothing between that takes a tap. Measured by
+ * hit testing along the row's middle line – what a finger would reach – and by a tap in the gap.
+ */
+test('"Haltestege": the box and "Stege einstellen" stand 8 px apart with nothing between that takes a tap – a tap in the gap does nothing', async ({
+  page,
+}) => {
+  await openApp(page);
+  await drawThreePlates(page);
+  const win = await partTab(page);
+  const box = win.getByRole('checkbox', { name: 'Haltestege' });
+  const open = win.getByRole('button', { name: 'Stege von Teil 3 einstellen' });
+  await open.scrollIntoViewIfNeeded();
+  const scan = await box.evaluate((el) => {
+    const row = el.closest('.prop-row')!;
+    const button = row.querySelector<HTMLElement>('[data-testid="cam-tabs-open"]')!;
+    const b = el.getBoundingClientRect();
+    const o = button.getBoundingClientRect();
+    const y = b.top + b.height / 2;
+    let lastBox = -Infinity;
+    let firstButton = Infinity;
+    for (let x = Math.floor(b.left - 160); x < Math.ceil(o.right); x++) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || !row.contains(hit)) continue;
+      if (hit.closest('button')) firstButton = Math.min(firstButton, x);
+      else if (hit.closest('label, [role="checkbox"]')) lastBox = Math.max(lastBox, x);
+    }
+    return {
+      boxRight: b.right,
+      buttonLeft: o.left,
+      y,
+      // the pixels between the last one that reaches the box (its label included) and the first that reaches the button
+      free: firstButton - lastBox - 1,
+      lastBox,
+      firstButton,
+    };
+  });
+  expect(scan.buttonLeft - scan.boxRight, JSON.stringify(scan)).toBeGreaterThanOrEqual(7.5);
+  expect(
+    scan.free,
+    `what reaches the box ends ${scan.lastBox}, the button starts ${scan.firstButton}`,
+  ).toBeGreaterThanOrEqual(7.5);
+  // a tap in the middle of the gap: nothing happens – the tabs stay on, their panel stays shut
+  await page.mouse.click((scan.lastBox + scan.firstButton) / 2, scan.y);
+  await page.waitForTimeout(250);
+  await expect(box).toBeChecked();
+  await expect(tabsPanel(page)).toHaveCount(0);
+  // the word is the box's label: a tap on it switches the tabs
+  await win.locator('.prop-check-word').first().click();
+  await expect(box).not.toBeChecked();
 });
 
 /**
@@ -668,7 +724,7 @@ test('a panel opened low in the window is brought into view – the button that 
   const box = win.getByRole('checkbox', { name: 'Haltestege' });
   await box.uncheck();
   await expect(panel).toHaveCount(0);
-  const tick = await low(box.locator('xpath=ancestor::label[1]'));
+  const tick = await low(box);
   await page.mouse.click(tick.x, tick.y);
   await expect(box).toBeChecked();
   await reached('the box "Haltestege"');

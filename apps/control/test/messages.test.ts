@@ -144,6 +144,7 @@ describe('what a line of the log becomes', () => {
       'jobLocked',
       'scanTiming',
       'scanScale',
+      'camNotCut',
       'sync',
       'done',
       'general',

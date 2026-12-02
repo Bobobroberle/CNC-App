@@ -5,7 +5,7 @@ import { subscribeViewControl, viewControl } from '../lib/viewControl';
 import { useCam } from '../store/cam';
 import { useSeries } from '../store/series';
 import { useUi } from '../store/ui';
-import { Button } from '../ui/button';
+import { SymbolButton } from '../ui/name-hint';
 import { Icon } from './Icon';
 
 /** What one press of Vergrößern or Verkleinern does to the view's scale (about the middle of the picture) */
@@ -23,6 +23,9 @@ const ICON = 22;
  * **Where it lies** is `.view-cluster` in `stage.css`: a column in the top right corner while the picture is tall
  * enough for four buttons, a row in the bottom right corner where it is not (the machine's screen at the sheet's half
  * rest) – asked of the picture's own size by a container query on `.view-cluster-host`, not of the window.
+ *
+ * The four are symbol buttons (`SymbolButton`): the name is the accessible name and the tooltip, and a long press shows it
+ * beside the button – on the left, where the picture is – and triggers nothing, so a finger can read them too.
  */
 export function ViewCluster() {
   const hand = useCam((s) => s.hand);
@@ -42,13 +45,14 @@ export function ViewCluster() {
         data-no-gesture
       >
         {/* In the series flow one finger moves the view as it is: a switch there would do nothing */}
-        <Button
+        <SymbolButton
           variant="outline"
           size="icon"
+          side="left"
+          name={t('stage.view.hand')}
           pressed={handOn}
           disabled={seriesOpen}
           reason={seriesOpen ? t('stage.view.handSeries') : undefined}
-          aria-label={t('stage.view.hand')}
           title={t('stage.view.handHint')}
           data-testid="view-hand"
           data-find="view-hand"
@@ -62,40 +66,40 @@ export function ViewCluster() {
             fill={handOn ? 'currentColor' : 'none'}
             data-filled={handOn ? '' : undefined}
           />
-        </Button>
-        <Button
+        </SymbolButton>
+        <SymbolButton
           variant="outline"
           size="icon"
+          side="left"
+          name={t('stage.view.zoomIn')}
           disabled={!view}
           reason={noTable}
-          aria-label={t('stage.view.zoomIn')}
-          title={t('stage.view.zoomIn')}
           data-testid="view-zoom-in"
           data-find="view-zoom-in"
           onClick={() => view?.zoomBy(ZOOM_STEP)}
         >
           <PlusIcon size={ICON} strokeWidth={1.8} aria-hidden="true" />
-        </Button>
-        <Button
+        </SymbolButton>
+        <SymbolButton
           variant="outline"
           size="icon"
+          side="left"
+          name={t('stage.view.zoomOut')}
           disabled={!view}
           reason={noTable}
-          aria-label={t('stage.view.zoomOut')}
-          title={t('stage.view.zoomOut')}
           data-testid="view-zoom-out"
           onClick={() => view?.zoomBy(1 / ZOOM_STEP)}
         >
           <MinusIcon size={ICON} strokeWidth={1.8} aria-hidden="true" />
-        </Button>
+        </SymbolButton>
         {/* The stage head's own "Einpassen" while there is no cluster: the same name, the same anchor for the search */}
-        <Button
+        <SymbolButton
           variant="outline"
           size="icon"
+          side="left"
+          name={t('job.fit')}
           disabled={!view}
           reason={noTable}
-          aria-label={t('job.fit')}
-          title={t('job.fit')}
           data-testid="view-fit"
           data-find="fit"
           onClick={() => {
@@ -104,7 +108,7 @@ export function ViewCluster() {
           }}
         >
           <Icon name="fit" size={ICON} />
-        </Button>
+        </SymbolButton>
       </div>
     </div>
   );

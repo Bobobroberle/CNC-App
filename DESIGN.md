@@ -74,7 +74,7 @@ Er reagiert kontextabhängig (z. B. nach Unterbrechung: „Job fortsetzen“; be
 Start │ Job │ Zeichnen/CAM │ Einrichten & Fahren │ Fräsen │ Service │ Einstellungen
 ```
 
-Im Reiter stehen kurze Namen: **Job · CAM · Einrichten · Fräsen · Service · Einstellungen**. Unter 1100 px behält nur der aktuelle Reiter sein Wort, die anderen sind ihr Zeichen (mit Namen für Screenreader).
+Im Reiter stehen kurze Namen: **Job · CAM · Einrichten · Fräsen · Service · Einstellungen**. Bis 1100 px behält nur der aktuelle Reiter sein Wort, die anderen sind ihr Zeichen (mit Namen für Screenreader).
 
 Keine vorgegebenen Schritte: jeder Bereich wird je nach Absicht angewählt. Im Bereich sieht man nur das, was dort gebraucht wird.
 
@@ -168,7 +168,7 @@ Im **Zeichnen/CAM** sieht die Shell so aus (Skizze; Spalte: Rechteck, Kreis, Lan
 | 600–1023 px (iPad hochkant, schmale Fenster) | Panel als Bottom Sheet, Reiter als Icons + Name des aktuellen |
 | < 600 px (Smartphone) | Nur Überwachung: Status, Fortschritt, Kamerabild, Pause, Abbruch |
 
-**Im Zeichnen/CAM gilt von 600 px an ein Layout** (Spalte, obere Leiste, Streifen, Fenster über dem Bild); ein Bottom Sheet gibt es dort nicht, und die Zeilen oben („Panel“, „Kontext-Panel“) gelten dort nur für den Serienablauf. Wo es eng wird, lassen obere Leiste und Streifen Teile weg, nie quetschen sie (eigene Container-Abfragen, nicht die Bildschirmbreite; gemessen, Beschriftungen aus):
+**Im Zeichnen/CAM gilt von 600 px an ein Layout** (Spalte, obere Leiste, Streifen, Fenster über dem Bild); ein Bottom Sheet gibt es dort nicht; die Zeilen oben („Panel“, „Kontext-Panel“, Bottom Sheet) gelten dort nur für den Serienablauf, dessen Panel unter 1024 px oder hochkant ein Sheet ist. Wo es eng wird, lassen obere Leiste und Streifen Teile weg, nie quetschen sie (eigene Container-Abfragen, nicht die Bildschirmbreite; gemessen, Beschriftungen aus):
 
 | Fensterbreite (Beispiele) | obere Leiste (Breite der Leiste = Fenster − 94 px) | Streifen (Breite seines Inhalts = Fenster − 94 px; sein Kasten mit den 16 px Rand ist Fenster − 78 px breit) |
 |---|---|---|

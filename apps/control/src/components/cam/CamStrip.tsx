@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import { partsOf } from '../../lib/camItems';
-import { splitProblems } from '../../lib/camProblems';
+import { problemText, splitProblems } from '../../lib/camProblems';
 import { TOOL_NOTE_EFFECT } from '../../lib/camTools';
 import { blocksFlip, useCam } from '../../store/cam';
 import { useMachine } from '../../store/machine';
@@ -8,6 +8,7 @@ import { useUi, type CamDrawer } from '../../store/ui';
 import { useJobUnderWay } from '../../store/underway';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
+import { SymbolButton } from '../../ui/name-hint';
 import { Icon, type IconName } from '../Icon';
 import { CamHint } from './CamHint';
 import { ShowMenu, SnapButton } from './CamStripAids';
@@ -42,12 +43,13 @@ function WindowButton({
   const open = useUi((s) => s.camDrawer === drawer);
   const setDrawer = useUi((s) => s.setCamDrawer);
   return (
-    <Button
+    <SymbolButton
       variant="outline"
       className="cam-strip-window"
+      name={word}
+      side="top"
       aria-expanded={open}
       aria-description={description}
-      title={word}
       data-open={open ? '' : undefined}
       data-testid={testId}
       onClick={() => setDrawer(open ? null : drawer)}
@@ -57,7 +59,7 @@ function WindowButton({
       </span>
       <span className="cam-strip-word">{word}</span>
       {children}
-    </Button>
+    </SymbolButton>
   );
 }
 
@@ -83,11 +85,15 @@ function ProblemsButton() {
             : t('camChrome.strip.problemsMany', { n: count })
       }
     >
-      {count > 0 ? (
-        <Badge variant="error" className="cam-strip-count" aria-hidden="true">
-          {count}
-        </Badge>
-      ) : null}
+      {/* The room of the count is kept whether it shows or not: the buttons of the strip must not shift under a finger
+          when a problem comes (the slot is as wide as the mark of one digit) */}
+      <span className="cam-strip-count-slot" aria-hidden="true">
+        {count > 0 ? (
+          <Badge variant="error" className="cam-strip-count">
+            {count}
+          </Badge>
+        ) : null}
+      </span>
     </WindowButton>
   );
 }
@@ -122,7 +128,9 @@ function HandOver() {
             ? t('cam.hide.allHidden')
             : toolRefused
               ? t('cam.tools.noProgram')
-              : 'missing'
+              : flipBlocked
+                ? t('camChrome.strip.flipBlocked')
+                : t('camChrome.strip.nothingToCut')
       }
       disabled={shown.length === 0 || flipBlocked || toolRefused || running}
       data-find="cam-hand-over"
@@ -132,6 +140,23 @@ function HandOver() {
         // With the job made, the next step is the job itself.
         if (cam.remake({ take: true })) {
           addLog('info', t('cam.generated', { name }));
+          // A part the program does not hold is said once more where the operator lands: the Job view does not show the
+          // drawing's problems, and the tap handed the program over all the same (one tap, as ever)
+          // (read the store again: `cam` above is the state from before the program was made)
+          const made = useCam.getState();
+          const split = splitProblems(made.problems, made.toolNotes, made.flipNotes);
+          const { notCut } = split;
+          const n = notCut.length + split.toolRefused.length;
+          if (n > 0) {
+            const list = notCut.map(problemText).join(' ');
+            addLog(
+              'error',
+              n === 1
+                ? t('cam.generatedNotCutOne', { list })
+                : t('cam.generatedNotCut', { n, list }),
+              n === 1 ? 'cam.generatedNotCutOne' : 'cam.generatedNotCut',
+            );
+          }
           cam.select(null);
           useUi.getState().setView('job', 'prepare');
           useUi.getState().leaveCam();

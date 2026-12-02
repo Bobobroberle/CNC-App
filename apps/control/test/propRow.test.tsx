@@ -274,18 +274,76 @@ describe('a row names a value on the left and keeps the control its own name', (
     expect(document.querySelector('.prop-label')!.textContent).toBe('Richtung');
     expect(screen.queryAllByLabelText('Richtung')).toHaveLength(0);
     expect(document.querySelector('.prop-row')!.tagName).toBe('DIV');
-    // the switch is named by its row's word, whatever stands beside it – and the button beside it by its own name
+    // the switch keeps its own name, whatever stands beside it – and the button beside it its own
     const box = screen.getByRole('checkbox', { name: 'Haltestege' });
     expect(screen.getByRole('button', { name: 'Stege von Teil 2 einstellen' })).not.toBeNull();
     fireEvent.click(box);
     expect(toggled).toHaveBeenCalledTimes(1);
-    // a tap on a button beside the switch does not switch it (interactive content of a label is no activation of it)
+    // a tap on the button beside the switch does not switch it
     fireEvent.click(screen.getByRole('button', { name: 'Stege von Teil 2 einstellen' }));
     expect(toggled).toHaveBeenCalledTimes(1);
     // the row of a choice between buttons is no <label>: a tap on its word must not press the first button
     const choice = screen.getByText('Eintauchen').closest('.prop-row')!;
     expect(choice.tagName).toBe('DIV');
-    expect(box.closest('.prop-row')!.tagName).toBe('LABEL');
+    // a switch WITH a button beside it is no label either: a label around both would reach the button with its whole box (a tap
+    // just left of the button switched the tabs instead of opening their panel). The word is the box's own label.
+    const split = box.closest('.prop-row')!;
+    expect(split.tagName).toBe('DIV');
+    expect(split.classList.contains('prop-check-split')).toBe(true);
+    expect(split.querySelector('label')!.textContent).toBe('Haltestege');
+    expect(split.querySelectorAll('label')).toHaveLength(1);
+    // … and it is a label of the box only: the hidden input of the checkbox is what its `for` names, the button is not inside it
+    const word = split.querySelector('label')!;
+    expect(word.getAttribute('for')).toBe(split.querySelector('input[type="checkbox"]')!.id);
+    expect(word.contains(screen.getByRole('button', { name: 'Stege von Teil 2 einstellen' }))).toBe(
+      false,
+    );
+    // a tap on the word switches it (the label's activation), as the whole row did
+    fireEvent.click(word);
+    expect(toggled).toHaveBeenCalledTimes(2);
+  });
+
+  it('a switch without a button beside it is wholly the target: its row is the label, and a tap on the word switches it', () => {
+    const toggled = vi.fn();
+    render(
+      <CheckRow
+        word="Ecken meiden"
+        checked={false}
+        onCheckedChange={toggled}
+        aria-label="Ecken meiden"
+      />,
+    );
+    const box = screen.getByRole('checkbox', { name: 'Ecken meiden' });
+    const row = box.closest('.prop-row')!;
+    expect(row.tagName).toBe('LABEL');
+    expect(row.classList.contains('prop-check-split')).toBe(false);
+    fireEvent.click(screen.getByText('Ecken meiden'));
+    expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it('a switch with an empty button slot keeps the same structure whether or not the button is there', () => {
+    const { rerender } = render(
+      <CheckRow
+        word="Haltestege"
+        checked
+        onCheckedChange={() => {}}
+        extra={null}
+        aria-label="Haltestege"
+      />,
+    );
+    const first = screen.getByRole('checkbox', { name: 'Haltestege' }).closest('.prop-row')!;
+    expect(first.tagName).toBe('DIV');
+    rerender(
+      <CheckRow
+        word="Haltestege"
+        checked
+        onCheckedChange={() => {}}
+        extra={<button type="button">Stege</button>}
+        aria-label="Haltestege"
+      />,
+    );
+    // the same row element and the same checkbox: nothing remounted under a finger
+    expect(screen.getByRole('checkbox', { name: 'Haltestege' }).closest('.prop-row')).toBe(first);
   });
 });
 

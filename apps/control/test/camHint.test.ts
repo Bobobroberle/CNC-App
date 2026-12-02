@@ -29,6 +29,7 @@ const quiet: HintState = {
   importNote: null,
   used: null,
   table,
+  attention: { groupLocked: false, notCut: 0, blocked: 0 },
 };
 const hint = (over: Partial<HintState>) => hintOf({ ...quiet, ...over });
 const A = { x: 0, y: 0 };
@@ -110,6 +111,12 @@ describe('what the last file said', () => {
       params: { n: 3 },
     });
     expect(importSaid({ empty: false, skipped: {}, notes: 0 })).toBeNull();
+  });
+
+  it('says one note in the singular – "1 Hinweis", not "1 Hinweise"', () => {
+    expect(importSaid({ empty: false, skipped: {}, notes: 1 })).toEqual({
+      key: 'camChrome.hint.importNote',
+    });
   });
 });
 
@@ -194,6 +201,65 @@ describe('what the hint line says, in order', () => {
     });
     // a function used last is in front of a mode
     expect(hint({ hand: true, used: { key: 'camChrome.hint.added', at: NOW } }).kind).toBe('used');
+  });
+
+  describe('what stands in the way – a group that cannot be given one depth, a part that is not cut, no program', () => {
+    const open = (over: Partial<HintState['attention']>): Partial<HintState> => ({
+      attention: { ...quiet.attention, ...over },
+    });
+
+    it('says the way out of a group of engraving and cutting: ungroup it in the properties window', () => {
+      expect(hint(open({ groupLocked: true }))).toEqual({
+        kind: 'attention',
+        say: { key: 'camChrome.hint.groupMixed' },
+      });
+    });
+
+    it('says how many parts are not cut – in the singular for one – and where to look', () => {
+      expect(hint(open({ notCut: 1 }))).toEqual({
+        kind: 'attention',
+        say: { key: 'camChrome.hint.notCutOne' },
+      });
+      expect(hint(open({ notCut: 3 }))).toEqual({
+        kind: 'attention',
+        say: { key: 'camChrome.hint.notCutMany', params: { n: 3 } },
+      });
+    });
+
+    it('says that no program can be made where something blocks it and no part is the cause', () => {
+      expect(hint(open({ blocked: 2 }))).toEqual({
+        kind: 'attention',
+        say: { key: 'camChrome.hint.noProgram' },
+      });
+    });
+
+    it('puts the group before the parts that are not cut, and the parts before the blocks', () => {
+      expect(hint(open({ groupLocked: true, notCut: 2, blocked: 1 })).say).toEqual({
+        key: 'camChrome.hint.groupMixed',
+      });
+      expect(hint(open({ notCut: 2, blocked: 1 })).say).toEqual({
+        key: 'camChrome.hint.notCutMany',
+        params: { n: 2 },
+      });
+    });
+
+    it('is in front of the standing sentence – with something drawn and with nothing – and behind everything fresher', () => {
+      const stuck = open({ notCut: 1 });
+      expect(hint({ ...stuck, drawn: false }).kind).toBe('attention');
+      // behind: the measurement, a fresh file note, the table's sentence, the function used last, the hand and tabs by hand
+      expect(hint({ ...stuck, measuring: { on: true, a: null, b: null } }).kind).toBe('measure');
+      expect(hint({ ...stuck, importNote: { key: 'cam.fileEmpty', at: NOW } }).kind).toBe('import');
+      expect(hint({ ...stuck, table: { ...table, fileName: 'teil.nc', owns: false } }).kind).toBe(
+        'table',
+      );
+      expect(hint({ ...stuck, used: { key: 'camChrome.hint.added', at: NOW } }).kind).toBe('used');
+      expect(hint({ ...stuck, hand: true }).kind).toBe('mode');
+      expect(hint({ ...stuck, placing: true }).kind).toBe('mode');
+      // the used function fades: back to the sentence about what is wrong
+      expect(
+        hint({ ...stuck, used: { key: 'camChrome.hint.added', at: NOW - USED_MS - 1 } }).kind,
+      ).toBe('attention');
+    });
   });
 });
 

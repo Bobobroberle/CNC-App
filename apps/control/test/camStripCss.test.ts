@@ -83,7 +83,8 @@ describe('the top row of the chrome', () => {
     // The fields and selects of the bar are 46 px (a target of 44 and the two borders of their shell); with parts selected
     // they made the row 2 px taller than the message of the empty states, and the picture below it moved and shrank by 2 px
     // with every change between "nothing selected" and "a part" (measured: top row 52 → 54 px, picture top 188.2 → 190.2).
-    expect(body(cambar, '\n.cam-topbar-row {')).toMatch(/height:\s*var\(--target\)/);
+    // (anchored: a `min-height` would not hold the row to one height)
+    expect(body(cambar, '\n.cam-topbar-row {')).toMatch(/(?:^|[;{\s])height:\s*var\(--target\)/);
     // the top row itself has a minimum of a target and its margins and no height of its own
     expect(body(css, '\n.cam-top {')).toMatch(/min-height:\s*var\(--cam-row\)/);
     expect(body(css, '\n.cam-top {')).not.toMatch(/(?:^|[^-])height:/);

@@ -12,9 +12,11 @@
  *     copy · delete · "…" · undo · redo
  *   - narrower:  the cutter goes (it is in the properties window anyway); the reset is its icon, the name stays
  *   - narrower still:  copy and delete go too (the properties window has them)
- *   - narrower still:  the word of the depth and its short word give way to one letter ("T") before the field – the
- *     name of the field stays whole –, the kind select is narrower (an iPad upright has room for this and no more)
- *   - narrowest (a window of about 600 px):  the size goes (it is on the card of the properties window), the kind narrower
+ *   - narrower still:  the word of the depth and its short word give way to a SHORT WORD before the field ("Tiefe" – never
+ *     a bare letter: "T" reads as the tool) – the name of the field stays whole –, the kind select is narrower (an iPad
+ *     upright has room for this and no more: 726 px of room, 715 needed). The tag that says where the number comes from
+ *     ("Standard", "eigener Wert", "nicht gefräst") has no room here – the word is in the field's title and its reason on a tap
+ *   - narrowest (a window of about 600 px):  the size goes (it is on the card of the properties window), the kind and the field narrower
  * The thresholds are widths of `.cam-topbar`, the bar's own container (`cambar`), in px: the room the row has between the
  * edges of the top row, whatever else the top row holds. They are measured, not computed (the comment at each says
  * what was measured, `test/cambarCss.test.ts` holds the numbers together).
@@ -161,11 +163,13 @@
   white-space: nowrap;
 }
 
-/* The one-letter word of the depth for the narrow tiers, where the word over the field has no room (the field's name is whole) */
+/* The short word of the depth ("Tiefe") for the narrow tiers, where "Frästiefe (mm)" over the source has no room (the field's
+   name is whole). A word, never a single letter: "T" reads as the tool of the bar's own T3 */
 .cam-bar-dshort {
   display: none;
-  min-width: 1ch;
+  flex: none;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 /* A number field of the bar – the depth's and the size's: the short word in front, the field as narrow as its number */
@@ -289,7 +293,8 @@
   }
 }
 
-/* 840: the word of the depth and its short word give way to one letter before the field, the kind is narrower (705) */
+/* 840: the word of the depth and its short word give way to the short word before the field ("Tiefe"), the kind is
+   narrower (the room the word takes: re-measured, `test/cambarCss.test.ts`) */
 @container cambar (max-width: 848px) {
   .cam-bar-dstack {
     display: none;
@@ -298,16 +303,23 @@
     display: block;
   }
   .cam-bar-kind {
-    width: 9rem;
+    width: 8rem;
   }
 }
 
-/* 705: the size goes too, the kind narrower still (485: a window of 600 px has 506) */
-@container cambar (max-width: 713px) {
+/* 715: the size goes too, and what the word "Tiefe" took is given back where a window of 600 px has no more: the kind a little
+   narrower with a slimmer chevron, the depth's field a little narrower (the row then needs 495; a window of 600 px has 506) */
+@container cambar (max-width: 723px) {
   .cam-bar-extras {
     display: none;
   }
   .cam-bar-kind {
-    width: 8rem;
+    width: 7.5rem;
+  }
+  .cam-bar-kind [data-slot='select'] {
+    padding-inline-end: 1.75rem;
+  }
+  .cam-bar-field [data-slot='input-control'] {
+    width: 4rem;
   }
 }

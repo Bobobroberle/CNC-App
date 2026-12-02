@@ -1,7 +1,7 @@
 import { t } from '../../i18n';
 import { useCam } from '../../store/cam';
 import { useUi } from '../../store/ui';
-import { Button } from '../../ui/button';
+import { SymbolButton } from '../../ui/name-hint';
 import { CamBar } from '../CamBar';
 import { Icon } from '../Icon';
 
@@ -10,7 +10,8 @@ import { Icon } from '../Icon';
  * its size, its cutter, a copy, the deletion: the bar of the selection (`CamBar`) –, the way to the properties window and
  * undo and redo, in ONE row over the picture, as tall in every state. It lies in the grid row `top` of `CamStage`.
  *
- * The way back is an icon whose name stays for assistive technology and as the tooltip; the title of the drawing stays in
+ * The way back, "…", undo and redo are symbol buttons (`SymbolButton`): the name stays for assistive technology and as the
+ * tooltip, and a long press shows it beside the button – so a finger can read them too. The title of the drawing stays in
  * the page and is not on the screen. "…" opens the properties window on the tab of what is selected – "Teil" with a
  * selection, "Zeichnung" without – and closes it again: a layout change, nothing for the machine or the program.
  *
@@ -27,26 +28,28 @@ export function CamTopBar() {
   return (
     <div className="cam-topbar" data-testid="cam-topbar">
       <div className="cam-topbar-row">
-        <Button
+        <SymbolButton
           variant="outline"
           size="icon"
+          side="bottom"
+          name={t('cam.back')}
           className="cam-head-back"
           onClick={() => useUi.getState().leaveCam()}
-          title={t('cam.back')}
           data-testid="cam-back"
         >
           <span className="with-icon">
             <Icon name="back" size={20} /> <span className="cam-back-text">{t('cam.back')}</span>
           </span>
-        </Button>
+        </SymbolButton>
         <h2 className="cam-title">{t('cam.title', { name })}</h2>
         {/* How the selection is cut – as tall in every state */}
         <CamBar />
-        <Button
+        <SymbolButton
           variant="outline"
           size="icon"
+          side="bottom"
+          name={t('camChrome.bar.more')}
           className="cam-head-more"
-          aria-label={t('camChrome.bar.more')}
           aria-expanded={propsOpen}
           title={t('camChrome.bar.moreHint')}
           data-testid="cam-top-props"
@@ -63,32 +66,32 @@ export function CamTopBar() {
           }}
         >
           <Icon name="more" size={22} filled={propsOpen} />
-        </Button>
-        <Button
-          reason="missing"
+        </SymbolButton>
+        <SymbolButton
+          reason={t('cam.undoNothing')}
           variant="outline"
           size="icon"
+          side="bottom"
+          name={t('cam.undo')}
           className="cam-head-undo"
-          aria-label={t('cam.undo')}
           data-find="cam-undo"
-          title={t('cam.undo')}
           disabled={!canUndo}
           onClick={cam.undo}
         >
           <Icon name="undo" size={22} />
-        </Button>
-        <Button
-          reason="missing"
+        </SymbolButton>
+        <SymbolButton
+          reason={t('cam.redoNothing')}
           variant="outline"
           size="icon"
+          side="bottom"
+          name={t('cam.redo')}
           className="cam-head-redo"
-          aria-label={t('cam.redo')}
-          title={t('cam.redo')}
           disabled={!canRedo}
           onClick={cam.redo}
         >
           <Icon name="redo" size={22} />
-        </Button>
+        </SymbolButton>
       </div>
     </div>
   );

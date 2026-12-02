@@ -1,7 +1,7 @@
 import { XIcon } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { registerFold } from '../lib/reveal';
-import { Button } from './button';
+import { SymbolButton } from './name-hint';
 import { cn } from './utils';
 
 /**
@@ -83,16 +83,17 @@ export function FloatWindow({
     >
       <header className="float-window-head">
         <h2 className="float-window-title">{title}</h2>
-        <Button
+        {/* a symbol: its name is what a long press shows (`name-hint.tsx`) */}
+        <SymbolButton
           variant="outline"
           size="icon"
-          aria-label={closeLabel}
-          title={closeLabel}
+          side="bottom"
+          name={closeLabel}
           data-testid={`${testId}-close`}
           onClick={onClose}
         >
           <XIcon aria-hidden="true" className="size-5" />
-        </Button>
+        </SymbolButton>
       </header>
       <div className={cn('panel-body float-window-body', bodyClassName)}>{children}</div>
     </section>

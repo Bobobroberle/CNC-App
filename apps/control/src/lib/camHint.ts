@@ -16,7 +16,11 @@ import type { MessageKey } from '../i18n';
  *    operator must never have to wait for a message to fade before he can take the drawing to the table.
  * 5. **The function used last** ("Rechteck hinzugefügt") for `USED_MS`, then it fades back to the standing sentence.
  * 6. **A mode that gives a drag another meaning**: the hand, putting tabs by hand.
- * 7. **The standing sentence**: what a tap and a drag on the table do – with nothing drawn, what the tools in the column
+ * 7. **What stands in the way** (`attention`): while the selection is a group whose depth cannot be typed (an imported file
+ *    with an open line beside closed contours) the way out – "Gruppierung aufheben" in the properties window, which the bar
+ *    has no control for –; while a part is not cut, or no program can be made, the number of them and where to look. A
+ *    fault must not wait for the operator to open a window: the strip's "Probleme" shows a number only.
+ * 8. **The standing sentence**: what a tap and a drag on the table do – with nothing drawn, what the tools in the column
  *    do; with parts, the frame (its words follow the device setting `useUi.oneFinger`: it never claims that a drag draws
  *    a frame where the setting moves the view). Never a drag-to-draw: the shape tools put the shape on the table at once.
  *
@@ -55,6 +59,18 @@ export interface HintState {
   used: (Said & { at: number }) | null;
   /** The facts of the table's sentence */
   table: TableFacts;
+  /** What stands in the way (see `attention` of the order above) */
+  attention: Attention;
+}
+
+/** What the line says while something stands in the way */
+export interface Attention {
+  /** The selection is a group of engraving and cutting: its depth is read-only until it is ungrouped */
+  groupLocked: boolean;
+  /** Parts the program does not hold (`splitProblems(…).notCut`) */
+  notCut: number;
+  /** Things that keep a program from being made (a refused tool list, a blocking note of the two sides) */
+  blocked: number;
 }
 
 /** What `tableNotice` needs: the facts that the card of the drawing used to read from the stores */
@@ -126,6 +142,7 @@ export function importSaid(f: {
       params: { list: skipped.map(([k, n]) => `${n}× ${k}`).join(', ') },
     };
   }
+  if (f.notes === 1) return { key: 'camChrome.hint.importNote' };
   if (f.notes > 0) return { key: 'camChrome.hint.importNotes', params: { n: f.notes } };
   return null;
 }
@@ -137,6 +154,7 @@ export type Hint =
   | { kind: 'table'; notice: TableNotice }
   | { kind: 'used'; say: Said }
   | { kind: 'mode'; say: Said }
+  | { kind: 'attention'; say: Said }
   | { kind: 'frame'; view: boolean }
   | { kind: 'empty'; say: Said };
 
@@ -155,6 +173,20 @@ export function hintOf(s: HintState): Hint {
   }
   if (s.hand) return { kind: 'mode', say: { key: 'stage.view.handHint' } };
   if (s.placing) return { kind: 'mode', say: { key: 'camChrome.hint.placing' } };
+  const { attention } = s;
+  if (attention.groupLocked) {
+    return { kind: 'attention', say: { key: 'camChrome.hint.groupMixed' } };
+  }
+  if (attention.notCut > 0) {
+    return {
+      kind: 'attention',
+      say:
+        attention.notCut === 1
+          ? { key: 'camChrome.hint.notCutOne' }
+          : { key: 'camChrome.hint.notCutMany', params: { n: attention.notCut } },
+    };
+  }
+  if (attention.blocked > 0) return { kind: 'attention', say: { key: 'camChrome.hint.noProgram' } };
   if (s.drawn) return { kind: 'frame', view: s.oneFinger === 'view' };
   return { kind: 'empty', say: { key: 'camChrome.hint.empty' } };
 }

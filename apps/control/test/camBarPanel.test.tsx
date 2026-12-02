@@ -60,8 +60,12 @@ describe('where the bar is and what it says when there is no part to edit', () =
   it('says that nothing is drawn, with an empty drawing – no controls', () => {
     renderCam();
     expect(bar().getAttribute('data-state')).toBe('empty');
-    // (the tools are the column's, at the left of the picture: the sentence says where)
-    expect(bar().textContent).toBe('Noch nichts gezeichnet – links eine Form antippen.');
+    // (the tools are the column's, and what to do is the hint line's sentence under the picture: the bar says what IT is for,
+    // so the empty state does not say the same twice)
+    expect(bar().textContent).toBe(
+      'Noch nichts gezeichnet – hier steht, wie ein Teil gefräst wird.',
+    );
+    expect(bar().textContent).not.toContain('antippen');
     expect(bar().querySelector('select, input, button')).toBeNull();
   });
 
@@ -574,13 +578,14 @@ describe('the way to the properties, "…"', () => {
   });
 });
 
-describe('the depth’s one letter, for the narrow row', () => {
-  it('is in the bar for the style sheet to show where the word has no room – hidden from assistive technology', () => {
+describe('the depth’s short word, for the narrow row', () => {
+  it('is a WORD – "Tiefe", never a bare letter that reads as the tool – in the bar for the style sheet to show where the long word has no room, hidden from assistive technology', () => {
     parts();
     renderCam(null);
     pick(1);
     const short = bar().querySelector('.cam-bar-dshort')!;
-    expect(short.textContent).toBe('T');
+    expect(short.textContent).toBe('Tiefe');
+    expect(short.textContent!.length).toBeGreaterThan(1);
     expect(short.getAttribute('aria-hidden')).toBe('true');
     expect(short.getAttribute('title')).toBe('Frästiefe');
   });

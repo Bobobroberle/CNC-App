@@ -582,6 +582,13 @@ export const en: DictionaryShape = {
         action:
           'Let the job finish – or end it in Fräsen (“Abort job”, between two parts “Cancel the remaining parts”) – and try again.',
       },
+      camNotCut: {
+        cause:
+          'The drawing holds a part that cannot be cut with the chosen cutter or this way (cutter too large, open contour, hole too small …).',
+        effect: 'The program was handed over – without this part. It will not be cut.',
+        action:
+          'The drawing’s Problems window says why for each part. Change the cutter or the part and make the program again.',
+      },
       scanScale: {
         cause:
           'The scanned surface is at another distance from the camera than when the scale was calibrated (another Z zero, another material, another camera height) – or the machine travels another distance than reported; for the measurement the two look alike.',
@@ -2521,6 +2528,8 @@ export const en: DictionaryShape = {
     showDrawing: 'Put the drawing on the table',
     undo: 'Undo',
     redo: 'Redo',
+    undoNothing: 'There is nothing to undo yet.',
+    redoNothing: 'There is nothing to redo.',
     live: {
       size: '{w} × {h} mm',
       angle: '{a}°',
@@ -2857,9 +2866,9 @@ export const en: DictionaryShape = {
     depthEngraveOf: 'Engraving depth of contour {n} (mm)',
     // How deep a part is cut, by the kind of cut: the visible caption of its field and what is said under it
     depthWord: {
-      mill: 'Cutting depth',
-      drill: 'Drilling depth',
-      engrave: 'Engraving depth',
+      mill: 'Cut depth',
+      drill: 'Drill depth',
+      engrave: 'Engrave depth',
       // for a set of parts: cuts and drills together, an engraving beside cuts, parts that are not cut
       cut: 'Cut/drill depth',
       mixed: 'Cut/engrave depth',
@@ -2891,8 +2900,9 @@ export const en: DictionaryShape = {
         // the two closed states: the field cannot be typed into – the word says so without a tap
         none: 'not cut',
         mixed: 'read-only',
+        mixedGroup: 'ungroup first',
       },
-      empty: 'Nothing drawn yet – tap a shape on the left.',
+      empty: 'Nothing drawn yet – this is where it says how a part is cut.',
       none: 'Nothing selected – tap a part.',
       defaults: 'Drawing default: cutting depth {depth} mm · engraving depth {engrave} mm · {tool}',
       holes:
@@ -2911,6 +2921,8 @@ export const en: DictionaryShape = {
       depthNoneMany: 'Not cut – these parts have no depth.',
       depthMixed:
         'Engraving and cutting each have a default depth of their own – one number for both would be ambiguous. Select the parts one by one.',
+      depthMixedGroup:
+        'Engraving and cutting each have a default depth of their own – one number for both would be ambiguous. The file is one group: “Ungroup” (… → Properties → Part), then select the contours one by one.',
       varies: 'differs',
       sourceMixed: 'The parts have different values.',
       sourceOwnSame: 'Own value for all parts: {mm} mm',
@@ -3092,6 +3104,8 @@ export const en: DictionaryShape = {
     look: 'The toolpaths are on the table picture already. They are cut in this order: holes, pockets and engravings, cut-outs – and the outline of each part last.',
     generate: 'Generate G-code',
     generated: 'G-code generated from the drawing {name}.',
+    generatedNotCutOne: 'G-code generated – but 1 part is not cut. {list}',
+    generatedNotCut: 'G-code generated – but {n} parts are not cut. {list}',
     download: 'Save as .nc',
   },
   // The chrome of the drawing workspace (Layout M, Stage 3.2): one group per lane, so that three agents write
@@ -3104,6 +3118,8 @@ export const en: DictionaryShape = {
       problemsNone: 'No problems',
       problemsOne: '1 problem',
       problemsMany: '{n} problems',
+      nothingToCut: 'Nothing drawn yet – there is nothing to cut.',
+      flipBlocked: 'Something is still missing for the two sides – details under Problems.',
       parts: 'Parts',
     },
     windows: {
@@ -3165,8 +3181,8 @@ export const en: DictionaryShape = {
       extras: 'Size, tool, copy and delete',
       sizeOf: '{word} of contour {n} (mm)',
       sizeOfSelection: '{word} of the selection (mm)',
-      // the one letter for the depth's word where the bar is narrow (D for depth, as W and H for the size)
-      depthShort: 'D',
+      // the short word for the depth where the bar is narrow
+      depthShort: 'Depth',
       sizeVaries: 'differs',
       sizeEvenly:
         'Width and height change together: the size changes evenly, the shape keeps its proportions.',
@@ -3197,7 +3213,7 @@ export const en: DictionaryShape = {
       displayGroup: 'What the picture shows',
       labels: 'Show labels',
       labelsHint:
-        'Puts its word beside every symbol button of the drawing. The column gets wider and the picture narrower. Even without this choice a long press (half a second) on a symbol shows its name – and triggers nothing.',
+        'Puts its word beside the symbol buttons of the tool column and the properties window. The column gets wider and the picture narrower. The other symbol buttons of the drawing (top bar, strip under the picture, view buttons, windows) keep their symbol. Even without this choice a long press (half a second) on a symbol button of the drawing shows its name – and triggers nothing.',
       labelsSaved: 'Applies to this device and is remembered.',
     },
     hint: {
@@ -3215,7 +3231,13 @@ export const en: DictionaryShape = {
       labelsOff: 'Labels off: the symbol buttons show only their symbol.',
       other: 'The table holds “{file}”, not this drawing.',
       behind: 'The drawing is ahead of the program on the table.',
+      importNote: '1 note about the file – details under Problems.',
       importNotes: '{n} notes about the file – details under Problems.',
+      groupMixed:
+        'The selection is a group of engraving and cutting: first “Ungroup” (… → Properties → Part), then select one by one.',
+      notCutOne: '1 part is not cut – open Problems.',
+      notCutMany: '{n} parts are not cut – open Problems.',
+      noProgram: 'No program can be made yet – open Problems.',
     },
   },
   flip: {

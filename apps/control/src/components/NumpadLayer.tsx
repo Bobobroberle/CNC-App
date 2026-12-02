@@ -126,12 +126,23 @@ export function NumpadLayer() {
     // (only a window over the picture: the places' own panels are as they were)
     const scroller = field.closest<HTMLElement>('.float-window-body');
     if (!pad || !scroller) return;
-    // (assigned, not `scrollTo({ behavior: 'instant' })`: an older Safari throws on it)
-    scroller.scrollTop += scrollAbovePad(
+    const lift = scrollAbovePad(
       field.getBoundingClientRect(),
       pad.getBoundingClientRect(),
       scroller.getBoundingClientRect(),
     );
+    // A field near the foot of the window cannot be lifted above the pad – the window cannot scroll further than its content
+    // (measured: the nest gap of the properties window, the last field, lay 887 px from the top with the pad's top at 824; the
+    // window ended 175 px below it, so the most it could rise was 169 of the 284 px it had to). So the window gets the room it
+    // lacks as padding at its foot, as much as this field needs and only once (it stays for as long as the window does: taking
+    // it away when the pad closes would move the window's content under the finger that closed the pad).
+    const short = lift - (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop);
+    if (short > 0) {
+      const now = Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+      scroller.style.paddingBottom = `${now + Math.ceil(short)}px`;
+    }
+    // (assigned, not `scrollTo({ behavior: 'instant' })`: an older Safari throws on it)
+    scroller.scrollTop += lift;
   }, [field]);
 
   // The display shows what the field holds. A field may make something else of a text than was written into it – keep its

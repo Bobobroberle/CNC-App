@@ -59,7 +59,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   shows, `camDom` the named pieces (`bar`, `tools`, `strip`, `hint`, `propsDrawer`, `partsDrawer`, `cluster`, `canvas`); `openProperties(page, tab?)`, `openParts` and `closeDrawers` open and
   close the windows idempotently, the way an operator does (the top bar's "…", the strip's "Teile"); `field`/`setField` find a labelled field in the bar, then in the properties window
   (opening the tab that holds it), then in the root; `drawShape` uses the column (and the flyout for Ellipse, Stern, Zahnrad, Spirale); `selectPart` taps the name of the part's row in the
-  parts window; `selectAllParts`, `selectNoParts`, `drawnProgram` (the .nc text through the tab Zeichnung, the window put back as it was found, its scroll offset included), `tool`,
+  parts window; `selectAllParts`, `selectNoParts`, `drawnProgram` (the .nc text through the tab Zeichnung; the properties window is closed again if it was not open and its scroll offset is put back – but the tab stays Zeichnung, `programAsFound` brings the windows and the tab back as they were), `tool`,
   `stripButton`, `camScroller`, `reach` and `inReach` (a control's box lies inside the box it is measured against – `reach` takes the window's body that scrolls it, else the workspace for a control of the fixed bar; `inReach` takes any container, `camflow.spec` hands it the top row – and a touch at its middle reaches it;
   `toBeVisible` cannot see clipping). `drawShape`, `selectPart`, `partKind`, `partDepth` and `drawThreePlates` stay in `helpers.ts` and ask `cam.ts`. Two constants: `TARGET_MIN` (43.5: the chrome's 44 px) for everything inside the chrome and `SAFETY_MIN` (47.5) for PAUSE, NOT-HALT, hold buttons, jog
   keys and the global audits – it never follows the smaller token. **What a spec must know:** a window over the table takes the taps that land on it, so `closeDrawers` before a gesture on
@@ -110,8 +110,8 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   none. The start lock stays: the readiness list and its "dealt with here" mapping stay. **In the CAM only the CAM and
   the status bar are shown** (no action bar and so no jog button, no run bar, no program card, no camera inset, no
   mode switch or stage tools; the stage's own head is not rendered there – the drawing workspace has the chrome of its own, "CAM, Layout M" below: **Einpassen is the fourth button of the view cluster over the picture** and Großbild exists only in the series flow's top row – "The view cluster" below): `shellParts(place)` in `store/ui.ts` is the one predicate
-  every piece of the shell asks (`App`, `Stage`, `setJogOpen` – which from the CAM opens the jog panel over Einrichten –,
-  the search's `goTo`, `TableView`: no tap tool and no clamp reaches the finger there, no tool marks are drawn; its part `chrome` (true for the CAM only) is what makes `App` mount `CamStage` instead of `Stage`; **the view cluster is the one piece that does not ask it** – `CamStage` mounts it, the phone's monitor never shows it, and `test/shell.test.ts` deep-equals the object). The
+  the shell asks (`App`, `Stage`, `setJogOpen` – which from the CAM opens the jog panel over Einrichten –,
+  the search's `goTo`; `TableView` reads `place === 'cam'` itself: no tap tool and no clamp reaches the finger there, no tool marks are drawn; the predicate's part `chrome` (true for the CAM only) is what makes `App` mount `CamStage` instead of `Stage`; **the view cluster is the one piece that does not ask it** – `CamStage` mounts it, the phone's monitor never shows it, and `test/shell.test.ts` deep-equals the object). The
   PAUSE and NOT-HALT, the alarm banner, the tool-change card and the critical message stay everywhere. **Stage 3 – the
   docked main action** (`ui/dock.tsx`, `.dock` in `rooms.css`): the card that has a main action puts it in a `Dock`, a
   sticky footer of the card at the bottom of the panel that scrolls – the one button stays in its card (never a second
@@ -137,7 +137,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   the free area needed no inset (they were not changed) and no bar hides a handle. `CamStage` also owns what `Stage` did here: `useCamKeys()` (`components/cam/useCamKeys.ts`, mounted once,
   resting while the series flow is open), `useSimClock()` (`components/useSimClock.ts`, shared with `Stage`), the table whatever view was chosen last with "Folgen" never following into it,
   and it leaves for the Job when the drawing is gone (it then renders nothing). Where the grid leaves the picture room: the picture and the strip are 1060 px wide at 1138 (lane W1a's
-  re-measure for `legend.spec` and `camchrome.spec`); the free picture with every window closed is at least 55 % of the window (computed 59 % at 1280 × 720 and 1138 × 712; held by
+  re-measure for `legend.spec` and `camchrome.spec`); the free picture with every window closed is at least 55 % of the window (computed 59 % at 1280 × 720 and 1138 × 712; one measured run by a docs lane on a private build – `docs/cam-umbau-entscheidungen.md` – gave 61.0 % at 1138 × 712, 60.9 % at 1280 × 720 and 66.3 % at 820 × 1180; held by
   `camchrome.spec` at the project's viewport and at 820 × 1180).
   **One layout from 600 px up** – the desktop, a tablet lying or upright, an iPad: there is no bottom `Sheet` in the CAM – except the series flow's own panel, which is the `Sheet` of every other place below 1024 px or upright (`App`'s `SHEET` query) – and no layout for a machine screen (under 600 px the phone's
   `Monitor` is unchanged; the `Sheet` and its 56 px token stay for the other places and are what an iPad upright needs there).
@@ -189,8 +189,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `lib/camProblems.ts` is the one function for the number and the window's lists), "Teile" (`cam-parts-toggle`) and at the right end "G-Code erzeugen" (`cam-hand-over`,
   `data-find="cam-hand-over"`). The two window buttons carry `aria-expanded` and `data-open` (a rim, a tint and a bolder word – never colour alone), a second tap closes the window.
   **One tier:** `@container camstrip (max-width: 52rem)` – above, the four word buttons (Fangen, Anzeigen, Probleme, Teile) show their words; at or below, their symbol alone, 44 px wide, the
-  word clipped and never `display: none` (the accessible name is the word at every width, `title` too); the count stays; "G-Code erzeugen" keeps its words. Measured (`camchrome.spec`): words
-  above 832 px of strip (the container query reads the strip's content box, so the strip itself is 848 px there – 16 px of padding; the spec compares the whole strip, and none of its five widths lies near the threshold), strip widths 1202 / 1060 / 946 / 742 / 622 for the viewports 1280 / 1138 / 1024 / 820 / 700; `test/camStripCss.test.ts` holds the threshold against the widths it was
+  word clipped and never `display: none` (the accessible name is the word at every width, `title` too); the count stays; "G-Code erzeugen" keeps its words. `camchrome.spec` runs the five viewports and asserts words above 832 px of strip and the symbol alone below (the container query reads the strip's content box, so the strip itself is 848 px there – 16 px of padding; the spec compares the whole strip, and none of its five widths lies near the threshold); the strip widths 1202 / 1060 / 946 / 742 / 622 for the viewports 1280 / 1138 / 1024 / 820 / 700 are lane W1a's readings (its contract; the spec does not pin them – `legend.spec` names 1202, 1060 and 742); `test/camStripCss.test.ts` holds the threshold against the widths it was
   measured from (119 + 132 + 105 + 68 + 169 px of words, 8 px gaps, a count of two digits 42, the hint at least 140 px). One row of `--cam-row`, so the picture above never changes its size
   with a sentence. **"G-Code erzeugen" keeps the one tap and the disabled/reason logic of the old card's button** (`remake({ take: true })`, then the Job's Vorbereiten and out of the CAM;
   closed with a reason while nothing is in sight to cut, the two sides stand in the way, the tool list lets no program be made, a job is under way): it is deliberately no hold and not docked
@@ -244,12 +243,12 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   **Labels and the long press.** `useUi.labels` ("Beschriftungen zeigen", `lowrider-control.camLabels`, a JSON boolean, **this device's choice, never synced, no key of the settings
   document**, off by default; switches: the strip's "Anzeigen" menu and a card in Einstellungen → Maschine, `CamLabelsCard` `cam-labels`, entry `camLabels`): with it on the word stands
   beside the symbol – in the column (its cell then `max-content`, 168 px with the longest word, which costs the strip 116 px: the hint line 198 px at 820 wide, 78 at 700, 0 at 600, all
-  measured without a count; the strip's symbol form until about 1024 px) and on the symbol buttons of the properties window (`GridButton`). **It does not reach the top bar's icon buttons,
-  the strip's symbol form or the view cluster's four buttons**: they carry `aria-label` and `title` only. **The long press** (`lib/longPress.ts`, pure state machine; `ui/name-hint.tsx`:
+  measured without a count – lane I1's readings from its contract; `camchrome.spec` holds only that the column stays within 200 px and grows by more than 60; the strip's symbol form until about 1024 px) and on the symbol buttons of the properties window (`GridButton`). **It does not reach the top bar's icon buttons,
+  the strip's symbol form, the view cluster's four buttons or the windows' close buttons (✕)**: they carry `aria-label` and `title` only. **The long press** (`lib/longPress.ts`, pure state machine; `ui/name-hint.tsx`:
   `useNameHint`, `SymbolButton`; `LONG_PRESS_MS` = `TAP_MS` = 500 ms, finger and mouse alike, `NAME_LINGER_MS` 1.5 s): a press that long shows the button's NAME in a bubble beside it
   (`.name-hint`, a portal into the page, `position: fixed`, `aria-hidden`, no pointer, below the status bar – `namePlace`, as `ReasonLayer`) and **triggers nothing**: the click after the
   lift is swallowed, a slide beyond the slop, a second finger, `pointercancel` and a lost focus take the name away, `contextmenu` is prevented, and it registers nothing in `lib/holds.ts` (it
-  is no "hold": it moves and confirms nothing). It is on the `SymbolButton`s only – the column, the hint line's two buttons, the symbol grids of the properties window.
+  is no "hold": it moves and confirms nothing). It is on the `SymbolButton`s only – the column, the hint line's two buttons, the symbol grids of the properties window and its deselect × ("Auswahl aufheben").
   `test/longPress.test.ts` (the machine), `test/nameHint.test.tsx` (the driver), `e2e/camchrome.spec.ts` (mouse and finger).
   **Quick search.** The anchor NAMES stay, the elements moved: `cam-draw` is the column (so a chain of the selection's functions ends `[…, 'cam-frame', 'cam-draw']`; with an empty drawing
   the first present is `cam-frame`, the hint line), `cam-how` the parts window, `cam-props` the properties window, `cam-done` the problems window, `cam-hand-over` the strip's button (the
@@ -270,13 +269,13 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   `test/stickyHead.ts`.
   **Not built, and why:** the tool "Auswählen" (a tap on a part selects: decision 1), the "Nullpunkt" chip (Stage 4), drag-to-draw for the shape tools (a tap adds the shape at once, as
   before), the one-row head for the machine screen (decision 11: there is none), a legend inside "Anzeigen" (the legend stays on the picture, Stage 3.1).
-  **Defaults taken while the operator was away – each can be changed, none was asked:** (1) docked bars, not floating; (2) 44 px inside the chrome only; (3) one layout from 600 px, no bottom
+  **Defaults taken while the operator was away – each can be changed, none was asked** (a shortened list, numbered here for itself; the full one – 21 points – is "Annahmen und Auslassungen" in `docs/cam-umbau-entscheidungen.md`, numbered differently): (1) docked bars, not floating; (2) 44 px inside the chrome only; (3) one layout from 600 px, no bottom
   sheet in the CAM, the series flow keeps its panel; (4) the properties window was first MOVED as it was and COMPACTED into rows afterwards; (5) "G-Code erzeugen" one tap at the strip's
   right end, no hold; (6) the Text tool opens the properties window; (7) `PartOptions` for ONE group only; (8) Großbild only in the series flow, and the `wide` entry leaves the CAM; (9) the
   parts' rows mounted only while their window is open; (10) "…" as the one door to the properties; (11) pairs beyond B/H and X/Y (slot, ellipse, star, gear, spiral, corners, tab) so that
   tabs, gear and drawing did not get taller than before, and the segments of a tab strip 2 px apart (the shared `SubNav` pattern; `camchrome.spec` asserts their size, not an 8 px gap); (12)
   **symbol-only buttons:** decision 8 covers the drawing elements – the column and the properties window's actions – and the same exception to DESIGN.md §7 "icons always with a label" is
-  used by the top bar's back, undo, redo, "…", copy, delete, the strip's symbol form and the view cluster; the operator has not confirmed it for those, and where a name is a hover title only
+  used by the top bar's back, undo, redo, "…", copy, delete, the strip's symbol form, the view cluster and the windows' close buttons (✕); the operator has not confirmed it for those, and where a name is a hover title only
   that also deviates from DESIGN.md §8 "no information only by hover" (catalog `cam-view4`).
   **Tests:** unit – `camChrome` (strip, windows, options, lean row: what is mounted and what `hidden` says), `camWindows` (what each window holds and when, one at a time, tabs, what stays
   while closed), `camPartOptions`, `camOptions`, `camProblems`, `camHint` (pure) and `camHintLine`, `camImportNotes`, `camStripAids`, `camStripCss`, `cambarCss`, `camBarFields`,
@@ -289,7 +288,7 @@ changed screen and wins where an older rule here says otherwise. Open hardware q
   migrated by later lanes of the stage, which this note does not cover.
   **Not verified:** a real iPad, Safari, a GPU, Windows (Chromium on a software raster, touch as CDP emulation); English in the top bar's tiers, the strip, the hint line and the windows'
   widths (only the properties window was looked at in English); the light theme in the chrome (the new rules are held by `theme.test.ts`, the pictures were not looked at); the tool column
-  does not scroll – in a window under about 520 px high it is taller than its card (381 px in a 358 px card at 1138 × 500; the cluster's row case uses that height) – a limit with decision
+  does not scroll – in a window under about 520 px high it is taller than its card (381 px in a 358 px card at 1138 × 500 – lane W1a's reading, no spec holds it; the cluster's row case uses that height) – a limit with decision
   11, not a defect; the alarm banner lies over the STRIP while an alarm shows – `.alarm` is anchored at the bottom of the stage (`stage.css`), so the strip's buttons, "G-Code erzeugen" among them, are covered and the top bar is not (a review lane's one-off probe at 1280 × 720 found all five strip buttons covered and the top bar clear; not kept in the repo, no spec holds it, nothing changed for it); the number pad, the strip and the hint line by finger
   (`camchrome.spec` has one touch case, the long press); whether the strip's symbols and the long press are enough for an operator at the bench (nobody has used it).
 - **Merkliste** (the living checklist of what is deferred or wished for: the artifact "LowRider Ideenliste",

@@ -1,6 +1,13 @@
-import { PROBLEM_EFFECT } from '@lowrider/cam';
+import { MIN_PECK, PROBLEM_EFFECT } from '@lowrider/cam';
+import { t } from '../i18n';
 import { blocksFlip, type CamFlipNote, type CamProblem } from '../store/cam';
 import { TOOL_NOTE_EFFECT, type ToolNote } from './camTools';
+import { formatNumber } from './format';
+
+/** A problem of one part in words, the way the Problems window lists it ("Kontur 2: Werkzeug zu groß dafür.") */
+export function problemText(p: CamProblem): string {
+  return t(`cam.problems.${p.code}`, { n: p.row + 1, min: formatNumber(MIN_PECK, 2) });
+}
 
 /**
  * What the drawing's program cannot do or does differently, sorted the way the Problems window shows it and the strip

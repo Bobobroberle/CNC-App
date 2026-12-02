@@ -27,7 +27,7 @@ import { useCam } from '../store/cam';
 import { useWorkshop } from '../store/workshop';
 import { NumberField } from './camParts';
 import { Icon, type IconName } from './Icon';
-import { Button } from '../ui/button';
+import { SymbolButton } from '../ui/name-hint';
 import { NativeSelect } from '../ui/native-select';
 
 /**
@@ -37,7 +37,7 @@ import { NativeSelect } from '../ui/native-select';
  */
 function tagOf(depth: BarDepth): string {
   if (depth.mode === 'none') return t('cam.bar.tag.none');
-  if (depth.mode === 'mixed') return t('cam.bar.tag.mixed');
+  if (depth.mode === 'mixed') return t(depth.grouped ? 'cam.bar.tag.mixedGroup' : 'cam.bar.tag.mixed');
   const info = depth.info;
   // (no common source: the same number of its own for all of them – only what they would fall back to differs – or none)
   if (info === null) return t(depth.value !== undefined ? 'cam.bar.tag.own' : 'cam.bar.tag.varies');
@@ -302,11 +302,11 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
         </span>
       </span>
       {/* The reset is the word where the bar has room and its icon where it has not – the name stays */}
-      <Button
+      <SymbolButton
         variant="outline"
         className="cam-bar-reset"
-        aria-label={resetName}
-        title={resetName}
+        name={resetName}
+        side="bottom"
         data-testid="cam-bar-reset"
         disabled={!reset.enabled}
         reason={reset.reason}
@@ -319,7 +319,7 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
           strokeWidth={1.8}
           aria-hidden="true"
         />
-      </Button>
+      </SymbolButton>
       <span id={sourceId} className="cam-bar-source" title={source} data-testid="cam-bar-source">
         {source}
       </span>
@@ -352,28 +352,30 @@ function PartsExtras({
     >
       {size ? <SizeFields size={size} n={n} /> : null}
       <ToolSelect tool={tool} n={n} />
-      <Button
+      <SymbolButton
         variant="outline"
         size="icon"
-        className="cam-bar-dup"
-        aria-label={t('camChrome.bar.duplicate')}
+        side="bottom"
+        name={t('camChrome.bar.duplicate')}
         title={t('camChrome.bar.duplicateHint')}
+        className="cam-bar-dup"
         data-testid="cam-bar-duplicate"
         onClick={() => cam.duplicate()}
       >
         <Icon name="copy" size={22} />
-      </Button>
-      <Button
+      </SymbolButton>
+      <SymbolButton
         variant="outline"
         size="icon"
-        className="cam-bar-del"
-        aria-label={t('camChrome.bar.delete')}
+        side="bottom"
+        name={t('camChrome.bar.delete')}
         title={t('camChrome.bar.deleteHint')}
+        className="cam-bar-del"
         data-testid="cam-bar-delete"
         onClick={() => cam.removeSelection()}
       >
         <Icon name="trash" size={22} />
-      </Button>
+      </SymbolButton>
     </div>
   );
 }

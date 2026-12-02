@@ -97,6 +97,33 @@
   min-width: 0;
 }
 
+/* A switch with a button beside it – "Haltestege" and "Stege einstellen" (`CheckRow` with `extra`) – is no label around both: the
+   word is the checkbox's own label, and it takes the left column up to the checkbox (the row's column gap goes into the word, so
+   the hit area has no hole before the checkbox); the checkbox's hit area is a target high by a pseudo box above and below it and
+   no wider; the button stands 8 px (the value's gap) beyond it with nothing between that takes a tap. */
+.prop-check-split {
+  column-gap: 0;
+}
+.prop-check-split .prop-label {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.prop-check-split .prop-check-word {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding-right: 0.5rem;
+  cursor: pointer;
+}
+.prop-check-split [data-slot='checkbox']::after {
+  content: '';
+  position: absolute;
+  inset: -0.625rem 0;
+}
+
 /* A select and a segmented choice fill the value; the switch stays at its left edge */
 .prop-value [data-slot='select-control'],
 .prop-value [data-slot='segmented-control'] {

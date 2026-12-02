@@ -75,6 +75,7 @@ export type MessageGroup =
   | 'jobLocked'
   | 'scanTiming'
   | 'scanScale'
+  | 'camNotCut'
   | 'sync'
   | 'done'
   | 'general';
@@ -132,6 +133,9 @@ const GROUP_OF_KEY: Record<string, MessageGroup> = {
   'goto.limited': 'limit',
   // The program stays while a job is under way: nothing went wrong, nothing was changed
   'job.locked': 'jobLocked',
+  // The hand-over made a program that leaves a part out (the drawing's own Problems window says why)
+  'cam.generatedNotCut': 'camNotCut',
+  'cam.generatedNotCutOne': 'camNotCut',
 };
 
 export function groupOf(key: string | undefined): MessageGroup {

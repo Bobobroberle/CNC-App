@@ -24,7 +24,7 @@ Kette „Weiter“ aus der Aktionsleiste, Schnellsuche und Tests nachgezogen) ·
 **3** angedockte Hauptaktion je Panel. Jede Stufe nur nach Freigabe, mit eigenem Commit; alle e2e-Projekte (desktop, tablet, ipad) und `pnpm check` grün; Screenshots bei 1280 und 800 px.
 
 Umgesetzt in Stufe 1 (mit den Entscheidungen des Betreibers, `bewertung/entscheidungen.md` 21–24): kurze Reiternamen (Job · CAM ·
-Einrichten · Fräsen · Service · Einstellungen; unter 1100 px behält nur der aktuelle sein Wort); in der Ansicht *Prüfen* unten
+Einrichten · Fräsen · Service · Einstellungen; bis 1100 px behält nur der aktuelle sein Wort); in der Ansicht *Prüfen* unten
 rechts keine Primäraktion; die Aktionsleiste kennt kein „Weiter“ mehr, Strg+→ ist weg; das CAM öffnet über `openCam()` und
 ändert nie das Programm unter einem laufenden Job (`store/underway.ts`) – ein fremdes Programm ersetzt nur der Knopf
 „Zeichnung auf den Tisch legen“.
