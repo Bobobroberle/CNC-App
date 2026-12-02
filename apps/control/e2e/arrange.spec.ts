@@ -241,7 +241,7 @@ test('inverts and selects everything, groups and takes apart – a group is one 
   const folded = await openParts(page);
   await expect(groupRows(page)).toHaveCount(1);
   await expect(folded.getByRole('listitem')).toHaveCount(1);
-  await expect(groupRows(page).first()).toContainText('Gruppe aus 3 Konturen · 1–3');
+  await expect(groupRows(page).first()).toContainText('1–3 · Gruppe aus 3 Konturen');
   await expect(groupRows(page).first().getByTestId('cam-group-toggle')).toHaveAttribute(
     'aria-expanded',
     'false',

@@ -2706,7 +2706,7 @@ test('imports an SVG, says what it left out and frees the corners of a slot', as
   const list = await openParts(page);
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(groupRows(page)).toHaveAttribute('data-count', '4');
-  await expect(groupRows(page)).toContainText('Gruppe aus 4 Konturen · 1–4');
+  await expect(groupRows(page)).toContainText('1–4 · Gruppe aus 4 Konturen');
   await expect(groupRows(page).getByTestId('cam-group-summary')).toHaveText('verschieden');
   await unfoldGroups(page);
   await expect(list.getByRole('listitem')).toHaveCount(5);

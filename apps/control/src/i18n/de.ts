@@ -3325,7 +3325,7 @@ export const de = {
       displayGroup: 'Was das Bild zeigt',
       labels: 'Beschriftungen zeigen',
       labelsHint:
-        'Setzt den Symbolknöpfen der Werkzeugspalte und des Eigenschaftenfensters ihr Wort daneben. Die Spalte wird dadurch breiter und das Bild schmaler. Die übrigen Symbolknöpfe der Zeichnung (obere Leiste, Leiste unter dem Bild, Ansichtsknöpfe, Fenster) behalten ihr Symbol. Auch ohne diese Wahl zeigt ein langes Drücken (eine halbe Sekunde) auf einen Symbolknopf der Zeichnung seinen Namen – ohne etwas auszulösen. Nur das Auge und das ✕ in den Zeilen der Teile-Liste und „Großbild“ im Serienablauf haben das nicht.',
+        'Setzt den Symbolknöpfen der Werkzeugspalte und des Eigenschaftenfensters ihr Wort daneben. Die Spalte wird dadurch breiter und das Bild schmaler. Die übrigen Symbolknöpfe der Zeichnung (obere Leiste, Leiste unter dem Bild, Ansichtsknöpfe, Fenster) behalten ihr Symbol. Auch ohne diese Wahl zeigt ein langes Drücken (eine halbe Sekunde) auf einen Symbolknopf der Zeichnung seinen Namen – ohne etwas auszulösen. Nur das Auge und das ✕ in den Zeilen der Teile-Liste, der Aufklappknopf und das Auge einer Gruppenzeile und „Großbild“ im Serienablauf haben das nicht.',
       labelsSaved: 'Gilt für dieses Gerät und bleibt gespeichert.',
     },
     hint: {
