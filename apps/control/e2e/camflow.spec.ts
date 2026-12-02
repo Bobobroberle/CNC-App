@@ -9,6 +9,7 @@ import {
   openApp,
   partDepth,
   partKind,
+  reach,
   reasonHint,
   restingTable,
   tableSpot,
@@ -250,11 +251,10 @@ async function barInReach(page: Page, cam: Locator, what: string) {
     ['the kind', kindOf(cam)],
     ['the depth', depthOf(cam)],
   ] as const) {
-    const reach = await inReach(page, control, body(page));
-    expect(reach.box.height, `${what}: ${name} is a full target`).toBeGreaterThanOrEqual(
-      TARGET_MIN,
-    );
-    expect(reach.inside && reach.reached, `${what}: ${name} ${JSON.stringify(reach)}`).toBe(true);
+    // (`reach` finds the box that scrolls the control – today the panel – by itself)
+    const at = await reach(page, control);
+    expect(at.box.height, `${what}: ${name} is a full target`).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(at.inside && at.reached, `${what}: ${name} ${JSON.stringify(at)}`).toBe(true);
   }
 }
 

@@ -1,6 +1,6 @@
 import { cleanup, render, type RenderResult } from '@testing-library/react';
 import { vi } from 'vitest';
-import { CamCard } from '../src/components/CamCard';
+import { CamWorkspace } from '../src/components/cam/CamWorkspace';
 import { openCam } from '../src/store/camPlace';
 import { useUi } from '../src/store/ui';
 import { resetTools, scene } from './camToolsFixtures';
@@ -13,7 +13,7 @@ import { resetTools, scene } from './camToolsFixtures';
  *
  *   beforeEach(resetCam);          // stores clean, the observers stubbed, a drawing open on the table
  *   afterEach(cleanupCam);         // the render removed, the tool list put back
- *   renderCam();                   // the workspace – `render(<CamCard />)` today
+ *   renderCam();                   // the workspace: the top bar of the chrome and the panel (`CamWorkspace`)
  *
  * `resetCam` and `renderCam` are apart on purpose: most tests put the drawing in order BEFORE they render it
  * (`parts(); renderCam()`), so a render that reset the stores would throw that away.
@@ -23,11 +23,13 @@ import { resetTools, scene } from './camToolsFixtures';
  * closed by what is MOUNTED (a store flag), not by a class – jsdom role queries skip `hidden`, and a drawer that is only
  * hidden by CSS would show here as open and hide nothing.
  *
- * ON TODAY'S LAYOUT (one panel, `CamCard`) `openDrawers` is a no-op and `CamWorkspace` is `CamCard`. WHAT MUST CHANGE
- * WHEN THE DRAWERS EXIST – the whole list of edits to this file:
- *   1. `CamWorkspace`: the exported composition of the chrome (bar, tool column, strip) and the drawers, WITHOUT the
- *      stage (no TableView, no layout CSS) – the shell the layout builds (`CamCard` stays its export name; if the
- *      composition is another export, import that one here). Tests that need the picture mock it as `stageCluster` does.
+ * STAGE 3.2, STEP S3.1 (the top bar is out of the panel, the panel is still beside the picture): `CamWorkspace`
+ * (`src/components/cam/CamWorkspace.tsx`) is the composition – `CamTopBar` and `CamCard`, without the picture –
+ * and `openDrawers` is still a no-op, because there are no drawers yet. WHAT MUST CHANGE AS THE LAYOUT GROWS – the whole
+ * list of edits to this file:
+ *   1. `CamWorkspace` (the source file, not this one) grows into the composition of the chrome – bar, tool column, strip –
+ *      and the drawers, WITHOUT the stage (no TableView, no layout CSS); this file only imports it. Tests that need the
+ *      picture mock it as `stageCluster` does.
  *   2. `openDrawers`: set the store flag that opens the drawers (`useUi.camDrawer`, one of `null | 'parts' | 'props' |
  *      'problems'` in the shell plan – one at a time; the tests that read the list of the parts AND the properties at
  *      once need either a value that opens both – e.g. `'all'`, defined for tests only – or a prop of the composition
@@ -51,14 +53,8 @@ export function stubObservers() {
 }
 
 /**
- * The composition the workspace is rendered as: everything of the CAM place except the picture. Today the panel; the
- * layout rebuild changes this one line (see the header).
- */
-export const CamWorkspace = CamCard;
-
-/**
  * Opens the drawers of the workspace for a test that reads what lies in them (the properties, the list of the parts).
- * Today everything is in one panel and always there: a no-op.
+ * There are none yet – everything is in the panel and always there: a no-op.
  */
 export function openDrawers() {}
 

@@ -39,12 +39,10 @@ export const camCard = (page: Page): Locator => page.getByTestId('cam-card');
 
 /**
  * Everything the drawing workspace consists of: what a spec scopes its locators to (`const cam = camRoot(page)`).
- * Today that is `cam-card`, which holds the whole panel – the bar, the tiles, the selection card, the list and the
- * cards of the drawing.
- * LAYOUT M: the bar, the tool column, the strip and the windows are laid around and over the picture and are not under
- * `cam-card` – this becomes the main area that holds them all (`.main`). THE one line to change.
+ * The main area (`main.main`): the bar, the tool column, the strip and the windows are laid around and over the
+ * picture and are not under `cam-card` (Stage 3.2, S3.1: the bar already is not; the panel still is, until S3.3).
  */
-export const camRoot = (page: Page): Locator => camCard(page);
+export const camRoot = (page: Page): Locator => page.locator('main.main');
 
 /**
  * The named pieces of the workspace as locators. Those that do not exist today (the strip) match nothing – count 0 –

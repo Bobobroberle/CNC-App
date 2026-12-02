@@ -3,7 +3,7 @@ import { circle, rectangle } from '@lowrider/cam';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CamArrange } from '../src/components/CamArrange';
-import { CamCard } from '../src/components/CamCard';
+import { CamWorkspace } from '../src/components/cam/CamWorkspace';
 import { droppedName } from '../src/components/CamColors';
 import { t } from '../src/i18n';
 import { findCommands } from '../src/lib/commandSearch';
@@ -60,7 +60,7 @@ describe('the colours in the workspace', () => {
 
   describe('the choice of a colour in the card of the selection', () => {
     it('is there with a selection only – not with nothing selected, not for a registration hole alone', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       expect(choice()).toBeNull();
       act(() => cam().select(items()[0]!.group));
       expect(choice()).not.toBeNull();
@@ -73,7 +73,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('offers none and the four colours by letter and name, and gives the selection the one that is chosen', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => cam().select(items()[0]!.group));
       const select = choice()!;
       expect([...select.querySelectorAll('option')].map((o) => [o.value, o.textContent])).toEqual([
@@ -92,7 +92,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('gives every selected part the colour in one step, and says "verschieden" where they differ', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => {
         cam().setColor('a', [plate]);
         cam().selectAll();
@@ -111,7 +111,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('is anchored for the quick search, and the select keeps one place in the card with any selection', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => cam().select(items()[0]!.group));
       expect(document.querySelectorAll('[data-find="cam-color"]')).toHaveLength(1);
       const at = (e: Element | null) =>
@@ -124,7 +124,7 @@ describe('the colours in the workspace', () => {
 
   describe('the colour in the list', () => {
     it('marks a part with a small mark that is named "Farbe A, Orange" – and no row gets another control', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       const controls = () =>
         rows().map((r) => r.querySelectorAll('select, input, button, textarea, a').length);
       const before = controls();
@@ -144,7 +144,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('shows the depth of the colour where the part has none of its own: the placeholder is the colour’s', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       // (the field is named by the kind of cut: a cut-out is "Frästiefe", the engraved text "Gravurtiefe")
       // (it is in the bar of the selection: the part is selected first)
       const depth = (n: number, key: 'cam.depthOf' | 'cam.depthEngraveOf' = 'cam.depthOf') => {
@@ -162,7 +162,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('names the colour in the direction and the cutter where the colour decides', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => cam().setColor('b', [plate, text]));
       const direction = () =>
         screen.getByRole<HTMLSelectElement>('combobox', { name: t('cam.direction', { n: 1 }) });
@@ -190,7 +190,7 @@ describe('the colours in the workspace', () => {
 
   describe('the card "Farbgruppen" below the list', () => {
     it('is a folded part below the list, closed until opened once – and then as it was left', () => {
-      const { unmount } = render(<CamCard />);
+      const { unmount } = render(<CamWorkspace />);
       const fold = screen.getByTestId('cam-colors');
       expect(fold.getAttribute('data-find')).toBe('cam-colors');
       const list = screen.getByTestId('cam-contours');
@@ -202,7 +202,7 @@ describe('the colours in the workspace', () => {
       fireEvent.click(trigger);
       expect(useUi.getState().depth.camColors).toBe('more');
       unmount();
-      render(<CamCard />);
+      render(<CamWorkspace />);
       expect(
         within(screen.getByTestId('cam-colors'))
           .getByRole('button', { name: t('cam.colors.title') })
@@ -211,7 +211,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('says how to give a colour while none is in use, and lists only the colours some part carries', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       const fold = screen.getByTestId('cam-colors');
       expect(within(fold).getByText(t('cam.colors.empty'))).not.toBeNull();
       expect(card('a')).toBeNull();
@@ -232,7 +232,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('says what a colour does not do: parts keep their own values, the order of the cuts is not its matter', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => cam().setColor('a', [plate]));
       const hint = within(screen.getByTestId('cam-colors')).getByText(t('cam.colors.hint'));
       expect(hint.textContent).toContain('Was ein Teil selbst eingestellt hat, geht vor');
@@ -240,7 +240,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('counts the parts of a colour and says how many of them are hidden', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => cam().setColor('a', [plate, text]));
       expect(screen.getByTestId('cam-color-a-count').textContent).toBe('Teile: 2');
       act(() => cam().setHidden(text, true));
@@ -257,7 +257,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('sets the depth: typed with a comma or a point, the placeholder is the drawing’s, emptied it is the drawing’s again', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       unfold();
       act(() => cam().setColor('a', [plate]));
       const depth = () => colourField('a', 'depthOf');
@@ -279,7 +279,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('sets the direction: as the drawing, climb, conventional', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       unfold();
       act(() => cam().setColor('a', [plate]));
       const select = () =>
@@ -306,7 +306,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('sets the cutter: every tool that is no probe, "wie die Zeichnung" first, a missing one stays visible, a V-bit comes with its warning', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       unfold();
       act(() => {
         cam().setColor('a', [text]);
@@ -341,7 +341,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('sets the tab defaults under "Mehr Optionen": count, width and height, the drawing’s values as placeholders', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       unfold();
       act(() => cam().setColor('a', [plate]));
       expect(colourField('a', 'tabCountOf').placeholder).toBe('4');
@@ -358,7 +358,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('the dot of a colour’s field says what it is compared with – the drawing’s setting, with its unit – and not a recommendation', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       unfold();
       act(() => cam().setColor('a', [plate]));
       const dots = () =>
@@ -394,7 +394,7 @@ describe('the colours in the workspace', () => {
     });
 
     it('a part keeps its own value: the panel of its tabs shows the colour’s as the default', () => {
-      render(<CamCard />);
+      render(<CamWorkspace />);
       act(() => {
         cam().setColor('a', [plate]);
         cam().setColorValue('a', { tabs: { count: 2, width: 9 } });
@@ -447,7 +447,7 @@ describe('the colours in the workspace', () => {
       ]);
       render(
         <>
-          <CamCard />
+          <CamWorkspace />
         </>,
       );
       expect(document.querySelector('[data-find="cam-colors"]')).not.toBeNull();
@@ -532,7 +532,7 @@ describe('opening a project file whose peck was left out', () => {
     // (an empty drawing again – the file is opened from the card that is there with nothing drawn)
     openCam();
     useMachine.setState({ log: [] });
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const input = screen.getByTestId('cam-project-file');
     fireEvent.change(input, {
       target: { files: [{ size: text.length, text: () => Promise.resolve(text) }] },

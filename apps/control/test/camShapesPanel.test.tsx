@@ -2,7 +2,7 @@
 import { circle, rectangle } from '@lowrider/cam';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CamCard } from '../src/components/CamCard';
+import { CamWorkspace } from '../src/components/cam/CamWorkspace';
 import { t } from '../src/i18n';
 import { itemsBounds } from '../src/lib/camItems';
 import { START } from '../src/lib/camStart';
@@ -56,7 +56,7 @@ describe('the further basic shapes in the add card', () => {
   afterEach(cleanup);
 
   it('folds the four tiles away under "Weitere Grundformen", and keeps the fold as it was left', () => {
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const fold = screen.getByTestId('cam-shapes-more');
     const trigger = fold.querySelector<HTMLElement>('[data-fold-trigger]')!;
     expect(trigger.textContent).toBe(t('cam.moreShapes'));
@@ -79,7 +79,7 @@ describe('the further basic shapes in the add card', () => {
 
   it('puts a shape on the table with one tap each – selected, at its usual size', () => {
     useUi.getState().setDepth('camShapes', 'more');
-    render(<CamCard />);
+    render(<CamWorkspace />);
     for (const shape of ['ellipse', 'star', 'gear', 'spiral'] as const) {
       fireEvent.click(button(t(`cam.shapes.${shape}`)));
       expect(items().at(-1)!.sketch).toEqual(START[shape]);
@@ -95,7 +95,7 @@ describe('the numbers of the further shapes', () => {
 
   it('shows each shape its own fields, and a number typed changes the drawing at once', () => {
     cam().addSketch(START.ellipse);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     type(t('cam.fields.rx'), '55');
     expect(items()[0]!.sketch).toEqual({ type: 'ellipse', rx: 55, ry: 25 });
     type(t('cam.fields.ry'), '30,5');
@@ -127,7 +127,7 @@ describe('the numbers of the further shapes', () => {
 
   it('shows a number as it is drawn: 99 tips are 32, and the field says so', () => {
     cam().addSketch(START.star);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     type(t('cam.fields.points'), '99');
     // what was typed is kept, what is drawn and said is what the star can be
     expect(items()[0]!.sketch).toMatchObject({ points: 99 });
@@ -140,7 +140,7 @@ describe('the numbers of the further shapes', () => {
 
   it('does not take a number below what a shape can be', () => {
     cam().addSketch(START.gear);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     // 5 teeth are fewer than a gear can have (6): ignored, the shape stays as it is
     type(t('cam.fields.teeth'), '5');
     expect(items()[0]!.sketch).toMatchObject({ teeth: 16 });
@@ -161,7 +161,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('is folded away under "Ecken einzeln", only for a rectangle, remembered once opened', () => {
     cam().addSketch(START.circle);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     expect(screen.queryByTestId('cam-radii')).toBeNull();
     act(() => cam().addSketch(START.rect));
     const trigger = fold().querySelector<HTMLElement>('[data-fold-trigger]')!;
@@ -179,7 +179,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('puts the number of a corner on that corner – and the field for all says "verschieden"', () => {
     cam().addSketch(START.rect);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     open();
     // the one radius for all is a number as long as the corners are alike
     expect(field(t('cam.fields.r')).value).toBe('0');
@@ -210,7 +210,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('takes all four corners with the radius for all – and shows it as one radius again', () => {
     cam().addSketch(START.rect);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     open();
     type(t('cam.radii.ul'), '12');
     type(t('cam.radii.lr'), '3');
@@ -230,7 +230,7 @@ describe('the radii of the corners of a rectangle', () => {
 
   it('holds a radius to half of the shorter side in what it draws, and shows it so', () => {
     cam().addSketch(START.rect);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     open();
     type(t('cam.radii.ll'), '500');
     // 100 × 60: 30 at most
@@ -255,7 +255,7 @@ describe('packing the selected parts onto the stock', () => {
   const gap = () => field(t('cam.nest.gap'));
 
   it('is in the align panel: shown from two units, with the words of what it is – boxes, no interlocking', () => {
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const [a, b] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select(a));
     expect(screen.queryByTestId('cam-nest')).toBeNull();
@@ -271,7 +271,7 @@ describe('packing the selected parts onto the stock', () => {
   });
 
   it('is closed with its reason where there is no stock – "Rohteil eingeben"', () => {
-    render(<CamCard />);
+    render(<CamWorkspace />);
     act(() => cam().select('all'));
     const nest = screen.getByTestId('cam-nest');
     expect(nest.hasAttribute('disabled')).toBe(true);
@@ -288,7 +288,7 @@ describe('packing the selected parts onto the stock', () => {
 
   it('shows the default gap as the placeholder – the cutter and 2 mm – and packs with the one typed', () => {
     stock(130, 40);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const [a, b] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select([a, b]));
     expect(gap().value).toBe('');
@@ -310,7 +310,7 @@ describe('packing the selected parts onto the stock', () => {
 
   it('says what it did in the card, names what has no place, and is gone with the next change', () => {
     stock(130, 40);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     act(() => cam().select('all'));
     type(t('cam.nest.gap'), '10');
     const was = cam().past.length;
@@ -343,7 +343,7 @@ describe('packing the selected parts onto the stock', () => {
     // a fourth part lies on the stock, not selected: the first of the two packed lands on it
     cam().add([rectangle(10, 10, 60, 40)]);
     stock(200, 100);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const [a, b, , lying] = items().map((i) => i.group) as [number, number, number, number];
     act(() => cam().select([a, b]));
     // the hint says before the tap that this can happen
@@ -369,7 +369,7 @@ describe('packing the selected parts onto the stock', () => {
 
   it('counts more than one part that has no place', () => {
     stock(70, 40);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     act(() => cam().select('all'));
     type(t('cam.nest.gap'), '10');
     fireEvent.click(screen.getByTestId('cam-nest'));
@@ -380,7 +380,7 @@ describe('packing the selected parts onto the stock', () => {
 
   it('says so where the parts lie so already, and where a hole went with its plate', () => {
     stock(130, 40);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const [a, b] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select([a, b]));
     type(t('cam.nest.gap'), '10');
@@ -399,7 +399,7 @@ describe('packing the selected parts onto the stock', () => {
 
   it('stays while the selection changes, and does not say a word of the old one about a new one', () => {
     stock(130, 40);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     const [a, b, c] = items().map((i) => i.group) as [number, number, number];
     act(() => cam().select([a, b]));
     type(t('cam.nest.gap'), '10');
@@ -417,7 +417,7 @@ describe('packing the selected parts onto the stock', () => {
   it('asks for turning with a box of its own, off at first – 90° only', () => {
     // 45 wide and 200 high: a plate of 60 × 40 fits only turned (40 × 60), three of them one above the other
     stock(45, 200);
-    render(<CamCard />);
+    render(<CamWorkspace />);
     act(() => cam().select('all'));
     const box = () => screen.getByRole('checkbox', { name: t('cam.nest.rotate') });
     expect(t('cam.nest.rotate')).toContain('90°');
@@ -445,7 +445,7 @@ describe('packing the selected parts onto the stock', () => {
   it('warns a two-sided drawing to group what belongs together first', () => {
     stock(400, 100);
     cam().setTwoSided({});
-    render(<CamCard />);
+    render(<CamWorkspace />);
     act(() => cam().select('all'));
     expect(
       within(screen.getByTestId('cam-align')).queryByText(t('cam.nest.twoSided')),
