@@ -59,7 +59,7 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   (Werkzeugspalte links, obere Leiste, Streifen unten, Fenster auf Wunsch – Abschnitt „CAM“): keine
   Aktionsleiste, kein Jog-Knopf, keine Bühnenwerkzeuge und kein Bedienfeld neben dem Bild (_Großbild_ gibt es dort nur im
   Serienablauf, _Einpassen_ steht bei den vier Ansichtsknöpfen über dem Bild). Alarm,
-  Werkzeugwechsel-Karte und die kritische Meldung bleiben auch dort.
+  Werkzeugwechsel-Karte und die kritische Meldung bleiben auch dort (der Alarm im CAM als Zeile zwischen Bild und Streifen).
 - Im **Menü** (rechts in der Zeile; mit offenem Bereich trägt der Knopf dessen Namen):
   _Werkzeugliste_ und _Konsole_ (nur mit Expertenfunktionen), siehe Abschnitt „Menü“. Was eine Liste
   ist (Werkzeugliste, Service außer _Kalibrieren_, Einstellungen außer _Kamera_, Konsole), bekommt
@@ -284,13 +284,13 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   nicht, getippte Punkte und Messlinien der Bühnenwerkzeuge werden nicht gezeichnet. Wird von hier
   das Jog-Feld verlangt (etwa über die Suche), öffnet es sich über Einrichten.
 - _Aufbau des Bereichs (Layout M):_ kein Bedienfeld neben dem Bild; das Bild ist, was die angedockten
-  Leisten übrig lassen (mit „Beschriftungen zeigen“ aus am Tablet 1138 × 712 rund 61 % des Fensters, hochkant 66 %; gemessen). **Links die
+  Leisten übrig lassen (mit „Beschriftungen zeigen“ aus am Tablet 1138 × 712 rund 61 % des Fensters, hochkant 66 %; gemessen – nicht in jedem Fenster 55 % und mehr: bei 600 × 800 sind es 53,6 %, DESIGN.md §4). **Links die
   Werkzeugspalte** (Rechteck, Kreis, Langloch, Text, Datei, Weitere Formen, Messen – nur Symbole; ein langes Drücken
-  zeigt den Namen). **Oben eine Leiste** in einer Zeile: Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“,
+  zeigt den Namen, auf jedem Symbolknopf der Zeichnung außer dem Auge und dem × der Teileliste und „Großbild“ im Serienablauf). **Oben eine Leiste** in einer Zeile: Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“,
   Rückgängig, Wiederholen (was bei einem schmalen Fenster nicht passt, lässt sie weg; es steht im Fenster _Eigenschaften_ – der Fräser mehrerer Teile zugleich nicht, die Optionen dort gibt es nur bei einer gewählten Gruppe). **Unten der
   Streifen**: Hinweiszeile, _Fangen_, _Anzeigen_, _Probleme_ (mit der Zahl), _Teile_ und rechts _G-Code erzeugen_. **Fenster** über dem Bild,
   eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. Wo die
-  Karten des früheren Panels jetzt liegen, steht in [umbau-guide.md](docs/umbau-guide.md), „Umbau des CAM-Layouts“; die Maße und die
+  Karten des früheren Panels jetzt liegen, steht in [umbau-guide.md](docs/umbau-guide.md), „Umbau des CAM-Layouts“; ein offenes Fenster liegt auch über dem Teil, das gerade bearbeitet wird, und lässt sich nicht verschieben (DESIGN.md §4); die Maße und die
   Regeln in DESIGN.md §4, §5 und §7. Wo der Text unten „Karte“, „Panel“ oder „Zeile“ sagt, ist das jeweilige dieser Elemente gemeint.
 - _Die Zeichnung in drei kurzen Schritten_ – früher drei Karten von oben nach unten, jetzt: **1 · Zeichnen** die
   Werkzeugspalte, **2 · Wie wird gefräst?** die obere Leiste und die Fenster _Teile_ und _Eigenschaften_, **3 · Ansehen und
@@ -437,10 +437,10 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     und _Zurücksetzen_ nimmt den eigenen Wert weg (der Knopf ist immer da und ausgegraut, solange es keinen gibt).
     Ein leeres Feld zeigt die Zahl, die dann gilt, nur blass; angezeigt oder verlassen wird nichts eingetragen.
     Eine eigene Tiefe wird auf 0,01 … 500 mm gehalten. Wo das Feld gesperrt ist (_Nicht fräsen_, Gravur neben Fräsungen), steht
-    neben ihm ein kurzes Wort dafür (_nicht gefräst_, _nur lesbar_), und der Grund erscheint beim Antippen.
+    neben ihm ein kurzes Wort dafür (_nicht gefräst_, _nur lesbar_, bei einer Gruppe aus Gravur und Fräsen _Gruppe aufheben_ – der Weg ist _Gruppierung aufheben_ im Fenster _Eigenschaften_, und die Hinweiszeile sagt es), und der Grund erscheint beim Antippen; bei einem schmalen Fenster steht statt des Wortes der Tiefe samt Marke nur das kurze Wort „Tiefe“.
     Ist nichts gewählt, sagt die Leiste, womit die Zeichnung fräst (_Standard der Zeichnung: Frästiefe 6 mm …_), bei
     einer leeren Zeichnung, dass noch nichts gezeichnet ist. Was in einem schmalen Fenster nicht neben Art und Tiefe passt, lässt die Leiste weg (zuerst
-    den Fräser, dann Kopie und Löschen, dann das Wort „Tiefe“ zugunsten des Buchstabens „T“, dann die Größe): es steht im Fenster _Eigenschaften_. Für das eine gewählte Teil gibt das Fenster, wo es gilt, drei weitere
+    den Fräser, dann Kopie und Löschen, dann das Wort der Tiefe mit Einheit und Marke zugunsten des kurzen Wortes „Tiefe“, dann die Größe): es steht im Fenster _Eigenschaften_. Für das eine gewählte Teil gibt das Fenster, wo es gilt, drei weitere
     Wahlen (alle eingeklappt, bis man sie braucht): bei einer _Tasche_ das _Eintauchen_ – _Rampe_ (wie
     immer), _Helix_ (mit der Lochbreite; passt sie mit Schlichtzugabe nicht in die Tasche, wird mit der
     Rampe eingetaucht und ein Hinweis unter _Ansehen und übergeben_ sagt es: „Gefräst, aber anders als
@@ -1438,7 +1438,7 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
 - Vom Pi ausgeliefert und in Safari über _Teilen → Zum Home-Bildschirm_ abgelegt, startet die
   Steuerung im Vollbild mit eigenem Symbol (Symbol, Manifest und Startbilder liegen als Dateien
   neben der Seite; aus `file://` läuft die App wie bisher, nur ohne Symbol).
-- Fingergesten auf der Bühne (schieben, mit zwei Fingern zoomen, Doppeltipp passt ein; im CAM zieht ein Finger auf leerer Fläche einen Rahmen, s. o.; ein langes Drücken auf einem Symbol der Werkzeugspalte zeigt seinen Namen, [ipad.md](docs/ipad.md)); seitliches
+- Fingergesten auf der Bühne (schieben, mit zwei Fingern zoomen, Doppeltipp passt ein; im CAM zieht ein Finger auf leerer Fläche einen Rahmen, s. o.; ein langes Drücken auf einem Symbolknopf der Zeichnung zeigt seinen Namen, [ipad.md](docs/ipad.md)); seitliches
   Wischen auf dem Bedienfeld wechselt die Ansicht des Bereichs (etwa _Vorbereiten_ ↔ _Extras_ im Job
   – die Bereiche selbst wechseln nur in der Reiterzeile); _Großbild_ für die Bühne über die ganze
   Breite (ein Reiter in der Leiste holt das Bedienfeld zurück). **Keine Geste bewegt die Maschine**;
