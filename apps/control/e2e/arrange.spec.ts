@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   onStage,
   openApp,
@@ -7,6 +8,7 @@ import {
   restingTable,
   tableGeometry,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -33,7 +35,7 @@ const selectedBox = async (page: Page) =>
 async function openDrawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -54,8 +56,7 @@ async function openDrawing(page: Page) {
 
 /** The box of the part in row `n`, taken by selecting it alone (the drawing is not changed by looking) */
 async function part(page: Page, n: number) {
-  await page
-    .getByTestId('cam-card')
+  await camRoot(page)
     .getByRole('button', { name: new RegExp(`^${n}\\. `) })
     .click();
   // the picture shows the new selection a moment after the tap
@@ -86,8 +87,8 @@ test('picks parts with the boxes of the list, aligns and spreads them – each b
 
   // The box of every row is a target for a finger, and takes its part in or out
   const target = (await cam.getByTestId('cam-pick').first().boundingBox())!;
-  expect(target.width).toBeGreaterThanOrEqual(47.5);
-  expect(target.height).toBeGreaterThanOrEqual(47.5);
+  expect(target.width).toBeGreaterThanOrEqual(TARGET_MIN);
+  expect(target.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await tick(cam, 1).click();
   await expect.poll(() => selectedBox(page)).toEqual(A);
   await tick(cam, 2).click();
@@ -107,7 +108,7 @@ test('picks parts with the boxes of the list, aligns and spreads them – each b
   const align = cam.getByTestId('cam-align');
   await expect(align).toBeVisible();
   for (const control of await align.getByRole('button').all()) {
-    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
 
   // Horizontal middles: all on the middle of the selection (65)

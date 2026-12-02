@@ -20,6 +20,7 @@ describe('what the shell shows around a place', () => {
         runBar: !bare,
         jog: !bare,
         stageTools: !bare,
+        chrome: bare,
       });
     }
   });

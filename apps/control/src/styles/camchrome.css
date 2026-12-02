@@ -1,0 +1,104 @@
+/*
+ * The chrome of the drawing workspace (Stage 3, "Layout M": components/cam/CamStage.tsx, CamTopBar.tsx): the picture with
+ * a grid of docked rows and a column around it – the bar of the selection on top, a column for the tools on the left, a
+ * strip under the picture. Docked, not floating: the picture is what is left, so no handle, no fit and no tap needs a
+ * margin for a bar lying over it. Imported after `rooms.css` (the bar's own rules are still there, `.cam-bar*`).
+ *
+ * `.cam-chrome` scopes the chrome's own touch size: 44 px (`--cam-target`) for everything inside it – the bar, the
+ * column, the strip, the view's buttons over the picture – while the rest of the app keeps `--target` (48, 56 on a
+ * coarse pointer under 1024 px). The Tailwind utilities (`min-h-target`, `size-target` …) and every `var(--target)`
+ * rule read the token where they are used (`@theme inline`), so one declaration on the root reaches them all. PAUSE,
+ * NOT-HALT, the hold buttons and the jog keys are not inside it and keep their size.
+ */
+.cam-chrome {
+  --cam-target: 2.75rem;
+  --target: var(--cam-target);
+  /* a tool of the column or a row of the strip: one target and a margin */
+  --cam-col: calc(var(--target) + 0.5rem);
+  --cam-row: calc(var(--target) + 0.5rem);
+  /* the width of the tool column – nothing is in it yet; the column that fills it sets this to `var(--cam-col)` */
+  --cam-tools-w: 0px;
+}
+
+/* One grid, three rows and a column: no gap between its areas (the empty ones must take no room) */
+.cam-grid {
+  display: grid;
+  grid-template-columns: var(--cam-tools-w) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'tools top'
+    'tools pic'
+    'tools strip';
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cam-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: var(--cam-row);
+  box-sizing: border-box;
+  padding: 0.25rem 0.5rem;
+  /* the bar's rules ask this container for its room (`@container cam-workspace`, rooms.css): the wide, one-row form */
+  container: cam-workspace / inline-size;
+}
+
+.cam-tools {
+  grid-area: tools;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cam-pic {
+  grid-area: pic;
+  /* the picture is dragged on: no text selection – the stage had it, the bar's fields must not */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cam-strip {
+  grid-area: strip;
+  min-width: 0;
+}
+
+/* Großbild stays at the right end of the row – also where the bar is away (the series flow) */
+.cam-top .stage-wide {
+  flex: none;
+  margin-left: auto;
+}
+
+/* The series flow keeps the panel and puts its own cards there: the bar of the selection has nothing to act on */
+.cam-grid[data-series] .cam-topbar {
+  display: none;
+}
+
+/* The top bar: the way back, the bar of the selection, undo and redo – the head's one row, out of the panel */
+.cam-topbar {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'back bar undo redo';
+  align-items: center;
+  gap: var(--gap);
+}
+
+/* Kept in the page (it names the drawing, and the tests read it), not on the screen; the way back is its icon, its name the tooltip */
+.cam-topbar .cam-title,
+.cam-topbar .cam-back-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The panel beside the picture has no head to pin any more: the element stays for what reads it, and is not there */
+.panel-body .cam-workspace-head {
+  display: none;
+  position: static;
+}

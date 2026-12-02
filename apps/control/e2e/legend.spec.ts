@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camCard,
+  camRoot,
   drawShape,
   drawThreePlates,
   goTo,
@@ -35,7 +37,7 @@ import {
  */
 
 const legend = (page: Page) => page.getByTestId('stage-legend');
-const cam = (page: Page) => page.getByTestId('cam-card');
+const cam = (page: Page) => camRoot(page);
 
 /** The ids of what the legend lists, in order (the last is the grid) */
 const ids = (page: Page) =>
@@ -50,7 +52,7 @@ const TOOLPATH = [...MATERIAL, 'done', 'current'];
 async function openCam(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  await expect(cam(page)).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
 }
 
 /** A part of its own in the drawing workspace */

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drawShape, goTo, openApp } from './helpers';
+import { camRoot, drawShape, goTo, openApp } from './helpers';
 
 // Stage 2, the part that is no gesture: the device setting "Ein Finger auf leerer Fläche" (Einstellungen → Maschine), the
 // sentence that took the place of the chips "Mehrfach" and "Rahmen", the quick search to both and the key sheet. What a
@@ -115,7 +115,7 @@ test('"Mehrere Teile wählen / Rahmen" is a sentence, not a switch: always there
 }, info) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',

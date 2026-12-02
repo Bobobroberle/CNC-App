@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeJog, connect, goTo, installFakeFluidNC, openApp, openJog, sent } from './helpers';
+import {
+  camCard,
+  closeJog,
+  connect,
+  goTo,
+  installFakeFluidNC,
+  openApp,
+  openJog,
+  sent,
+} from './helpers';
 
 // The rare functions can be hidden (Einstellungen → Maschine → Funktionen): their cards and
 // buttons go, the quick search leads back to the switch – and nothing reaches FluidNC.
@@ -49,7 +58,7 @@ test('hidden functions: the entry points go, the search leads to the switch, sho
   await expect(anchor(page, 'macros')).toHaveCount(0);
   await closeJog(page);
   await goTo(page, 'CAM');
-  await expect(page.getByTestId('cam-card')).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
   await expect(page.getByTestId('series-entry')).toHaveCount(0);
 
   // The search still knows the functions and says where they went: to the switch
@@ -89,7 +98,7 @@ test('what is hidden stays hidden after a reload: it is a setting', async ({ pag
   await feature(page, 'jigs').click();
   await page.reload();
   await goTo(page, 'CAM');
-  await expect(page.getByTestId('cam-card')).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
   await expect(page.getByTestId('series-entry')).toHaveCount(0);
   await goTo(page, 'Job');
   await expect(anchor(page, 'jigs')).toHaveCount(0);

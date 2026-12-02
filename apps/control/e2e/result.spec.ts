@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camCard,
+  camRoot,
   drawShape,
   onStage,
   openApp,
@@ -22,7 +24,7 @@ import {
  */
 
 const table = (page: Page) => page.getByTestId('table-view');
-const cam = (page: Page) => page.getByTestId('cam-card');
+const cam = (page: Page) => camRoot(page);
 interface Line {
   part: number;
   c: number;
@@ -52,7 +54,7 @@ const cutter = (page: Page, id: string) =>
 async function openCam(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  await expect(cam(page)).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
 }
 
 /** A 40 × 30 pocket at the work zero, cut with the 6 mm cutter */

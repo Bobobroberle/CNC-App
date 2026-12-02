@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   expectReadableHint,
   goTo,
@@ -12,8 +13,8 @@ import {
   openDemo,
   partKind,
   restingTable,
-  tableSpot,
   startJob,
+  tableSpot,
 } from './helpers';
 
 // A series on scattered blanks, on the simulated machine of the demo with its series
@@ -88,7 +89,7 @@ async function openSeriesScene(page: Page) {
   await sim.getByRole('button', { name: '50×' }).click();
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
   return cam;
 }
@@ -482,10 +483,7 @@ test.describe('the machine screen (800 × 600)', () => {
     await page.locator('[data-slot="sheet-larger"]').click();
     await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '16' });
     // (the drawing's own title is the clipped one: the control that guards the test)
-    const drawingTitle = (await page
-      .getByTestId('cam-card')
-      .locator('.workspace-head h2')
-      .boundingBox())!;
+    const drawingTitle = (await camRoot(page).locator('.workspace-head h2').boundingBox())!;
     expect(drawingTitle.width).toBeLessThanOrEqual(1.5);
     await page
       .getByTestId('series-entry')

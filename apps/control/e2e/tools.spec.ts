@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   boardToWork,
+  camRoot,
+  camScroller,
   drawShape,
   goTo,
   hold,
@@ -12,6 +14,7 @@ import {
   partDepth,
   partKind,
   seedTools,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -24,7 +27,7 @@ import {
 /** The program of the drawing as the workspace saves it. */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -38,7 +41,7 @@ const field = (cam: Locator, n: number) =>
 /** A plate (60 × 40, the outline) and a circle on it engraved along its line: the two parts every case starts from */
 async function drawPlateAndCircle(page: Page) {
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
   await (await partKind(cam, 2)).selectOption('on');
@@ -60,8 +63,8 @@ test('a part gets a V-bit: the program has two blocks with their tool changes; b
     const select = field(cam, n);
     await expect(select).toBeVisible();
     const box = (await select.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(47.5);
-    expect(box.width).toBeGreaterThanOrEqual(47.5);
+    expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.width).toBeGreaterThanOrEqual(TARGET_MIN);
     await expect(select).toHaveValue('');
     await expect(select.locator('option').first()).toHaveText(
       'Wie die Zeichnung (T1 Schaftfräser 8 mm, Ø 8,0)',
@@ -165,13 +168,13 @@ test('the machine screen (800 × 600): the field and the summary are in reach in
   const cam = await drawPlateAndCircle(page);
   await page.locator('[data-slot="sheet-larger"]').click();
   await expect(page.locator('[data-slot="sheet"]')).toHaveAttribute('data-level', 'full');
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   const select = field(cam, 2);
   await select.scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
   const where = await inReach(page, select, scroller);
   expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
-  expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+  expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await select.selectOption('v1');
   const summary = page.getByTestId('cam-tools-summary');
   await summary.scrollIntoViewIfNeeded();
@@ -227,7 +230,7 @@ test('on the simulated machine the two cutters cut as wide as they are: the engr
   await page.getByTestId('simulator-card').getByRole('button', { name: '50×' }).click();
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
   // A 120 × 60 plate at 60/60, cut out 3 mm deep, with a circle Ø 20 on it at 90/90 engraved with the V-bit
   await drawShape(page, 'Rechteck', {

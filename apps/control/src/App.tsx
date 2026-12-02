@@ -13,6 +13,7 @@ import { Monitor } from './components/Monitor';
 import { NavRow } from './components/NavRow';
 import { NumpadLayer } from './components/NumpadLayer';
 import { ConsoleArea, ServiceArea, SettingsArea, ToolListArea } from './components/places/Areas';
+import { CamStage } from './components/cam/CamStage';
 import { CamStep, JobStep, RunStep, SetupStep } from './components/places/Steps';
 import { ReasonLayer } from './components/ReasonLayer';
 import { RunBar } from './components/RunBar';
@@ -212,7 +213,9 @@ export function App() {
             ) : (
               <div className="stage-column">
                 <div className="stage-wrap">
-                  <Stage />
+                  {/* The drawing workspace has the chrome of its own around the picture (Stage 3): the table is
+                      mounted at this one place whatever the series flow does beside it */}
+                  {shellParts(place).chrome ? <CamStage /> : <Stage />}
                   <AlarmBanner />
                 </div>
                 {/* A tool change the job waits for is asked wherever the panel is: with "Großbild"

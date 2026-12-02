@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { goTo, inReach, openApp } from './helpers';
+import { camRoot, camScroller, goTo, inReach, openApp, TARGET_MIN } from './helpers';
 
 /**
  * The faces of a text ("Schriftart") and the licences that travel with them. A text is set in one of four
@@ -25,7 +25,7 @@ const licenceFile = (name: string) => readFileSync(join(root, 'licenses', name),
 async function drawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  return page.getByTestId('cam-card');
+  return camRoot(page);
 }
 
 const addText = (cam: Locator) =>
@@ -34,7 +34,7 @@ const addText = (cam: Locator) =>
 /** The program of the drawing as the workspace saves it. */
 async function program(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -150,8 +150,8 @@ test('the block "Schrift" is the first thing of the card of a selected text – 
     ['the fold', more],
   ] as const) {
     const box = (await control.boundingBox())!;
-    expect(box.height, name).toBeGreaterThanOrEqual(47.5);
-    expect(box.width, name).toBeGreaterThanOrEqual(47.5);
+    expect(box.height, name).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.width, name).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   // the spacing and the lines are there to be opened
   await more.click();
@@ -391,7 +391,7 @@ test('the quick search leads to the face of a text and to the licences', async (
 
 /** A control is in reach: inside the scroll box of the panel and reached by a touch at its middle – no scroll first. */
 async function reach(page: Page, cam: Locator, name: string, control: Locator) {
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   const at = await inReach(page, control, scroller);
   expect(at.inside && at.reached, `${name}: ${JSON.stringify(at)}`).toBe(true);
 }

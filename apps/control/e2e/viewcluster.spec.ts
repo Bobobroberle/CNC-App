@@ -1,5 +1,6 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   goTo,
   inReach,
@@ -9,6 +10,7 @@ import {
   tableGeometry,
   tableSpot,
   tableWork,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -36,7 +38,7 @@ async function drawing(page: Page, sheetFull = false) {
   // (on the machine's screen the drawing is made at the sheet's largest rest – the table lies behind it – and then
   // the sheet goes back to the half rest, where the table is above it)
   if (sheetFull) await page.locator('[data-slot="sheet-larger"]').click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -300,16 +302,18 @@ const overlap = (a: Spot, b: Spot) =>
  */
 async function geometry(page: Page): Promise<'column' | 'row'> {
   // the touch target the page asks for here: 48 px, 56 on the machine's own touch screen (coarse pointer under
-  // 1024 px) – read from the token through a box that is that high, never written down as a number
+  // 1024 px) – read from the token through a box that is that high, never written down as a number. The box is put
+  // where the cluster lives: the CAM chrome has a token of its own (`TARGET_MIN`), the rest of the app keeps 48.
   const target = await page.evaluate(() => {
     const probe = document.createElement('div');
     probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--target)';
-    document.body.append(probe);
+    const where = document.querySelector('[data-testid="view-cluster-host"]') ?? document.body;
+    where.append(probe);
     const px = probe.getBoundingClientRect().height;
     probe.remove();
     return px;
   });
-  expect(target).toBeGreaterThanOrEqual(47.5);
+  expect(target).toBeGreaterThanOrEqual(TARGET_MIN);
   const machineScreen = await page.evaluate(
     () => matchMedia('(pointer: coarse) and (max-width: 1023px)').matches,
   );

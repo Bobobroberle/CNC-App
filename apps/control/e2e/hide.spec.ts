@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawThreePlates, onStage, openApp, restingTable, tableSpot } from './helpers';
+import {
+  camRoot,
+  drawThreePlates,
+  onStage,
+  openApp,
+  restingTable,
+  tableSpot,
+  TARGET_MIN,
+} from './helpers';
 
 /**
  * The eye of a part ("Teile ausblenden"): a hidden part is not cut, is drawn faint and dashed on the table, cannot
@@ -18,7 +26,7 @@ const selectedBox = async (page: Page) =>
 /** The program of the drawing as the workspace saves it. */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -59,8 +67,8 @@ test('hides a part with its eye: not cut, faint on the table, out of reach of a 
   await expect(cam.getByTestId('cam-eye')).toHaveCount(3);
   for (const eye of await cam.getByTestId('cam-eye').all()) {
     const box = (await eye.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(47.5);
-    expect(box.height).toBeGreaterThanOrEqual(47.5);
+    expect(box.width).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
 
   // The eye of row 2: the finger stays where it was (nothing above it changes), the row keeps its height
@@ -85,7 +93,7 @@ test('hides a part with its eye: not cut, faint on the table, out of reach of a 
     'data-reason',
     'Ein ausgeblendetes Teil hat keine Stege auf dem Tisch – erst einblenden.',
   );
-  expect((await tabs.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await tabs.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
 
   // Not cut: the cutter does not go to plate 2 any more – plate 3 (to x = 110, and the cutter's radius) is the
   // furthest right now
@@ -154,7 +162,7 @@ test('"Alle einblenden" stands below the list while a part is hidden; with every
   const noteBox = (await note.boundingBox())!;
   expect(noteBox.y).toBeGreaterThanOrEqual(list.y + list.height - 1);
   const showAll = note.getByRole('button', { name: 'Alle einblenden' });
-  expect((await showAll.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await showAll.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
 
   // every part hidden: the job leaves the stage like an empty drawing's, the panel says so, hand-over is closed
   await cam.getByTestId('cam-eye').nth(1).click();

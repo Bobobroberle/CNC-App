@@ -7,9 +7,8 @@ import {
   type Relief,
   type Side,
 } from '@lowrider/cam';
-import { memo, useEffect, useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n';
-import { camKey, typingInto } from '../lib/camKeys';
 import { rowSummary } from '../lib/camBar';
 import { colorOf, effective } from '../lib/camGroups';
 import { isSelected, partsOf } from '../lib/camItems';
@@ -39,7 +38,6 @@ import { useJobUnderWay } from '../store/underway';
 import { useWorkshop } from '../store/workshop';
 import { CamAdd } from './CamAdd';
 import { CamArrange } from './CamArrange';
-import { CamBar } from './CamBar';
 import { CamSides } from './CamSides';
 import { describeItem, mm, NumberField } from './camParts';
 import { Icon } from './Icon';
@@ -425,51 +423,8 @@ export const ItemRow = memo(function ItemRow({ item, n }: { item: CamItem; n: nu
   );
 }, sameRow);
 
-/**
- * The keys of a drawing program, while the drawing workspace is on the
- * screen and the keys are not being typed into a field. They act on the
- * drawing alone – never on the machine.
- */
-function useCamKeys() {
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (typingInto(e.target) || document.querySelector('dialog[open], [role="dialog"]')) return;
-      const key = camKey(e);
-      const cam = useCam.getState();
-      if (!key || !cam.project) return;
-      // Without a selection the keys that act on it stay the browser's (arrows scroll the page).
-      const onSelection = ['delete', 'nudge', 'duplicate', 'copy'].includes(key.do);
-      if (onSelection && cam.selected === null) return;
-      e.preventDefault();
-      switch (key.do) {
-        case 'delete':
-          return cam.removeSelection();
-        case 'deselect':
-          return cam.select(null);
-        case 'nudge':
-          return cam.nudge(key.dx, key.dy);
-        case 'undo':
-          return cam.undo();
-        case 'redo':
-          return cam.redo();
-        case 'duplicate':
-          return cam.duplicate();
-        case 'copy':
-          return cam.copy();
-        case 'paste':
-          return cam.paste();
-        case 'all':
-          return cam.selectAll();
-      }
-    };
-    window.addEventListener('keydown', down);
-    return () => window.removeEventListener('keydown', down);
-  }, []);
-}
-
-/** The drawing itself; the keys of a drawing program belong to it while it shows. */
+/** The drawing itself: the card of what is drawn and its hand-over note, the add card and the selection's card */
 function Drawing() {
-  useCamKeys();
   const project = useCam((s) => s.project);
   const ahead = useCam((s) => s.ahead);
   const fileName = useJob((s) => s.fileName);
@@ -556,10 +511,9 @@ export function CamCard() {
   const ahead = useCam((s) => s.ahead);
   const pending = useCam((s) => s.programPending);
   const running = useJobUnderWay();
-  const canUndo = useCam((s) => s.past.length > 0);
-  const canRedo = useCam((s) => s.future.length > 0);
-  // The sticky head tells the panel how much of its top is pinned (`--cam-pinned`); a tap on the table that leaves
-  // another selection may bring the card into view (`useCamReveal`: only after the finger has left the table)
+  // The head's element tells the panel how much of its top is pinned (`--cam-pinned`: nothing now, see the head below);
+  // a tap on the table that leaves another selection may bring the card into view (`useCamReveal`: only after the finger
+  // has left the table)
   const pinnedHead = usePinnedHead();
   const root = useRef<HTMLDivElement>(null);
   useCamReveal(root, seriesOpen);
@@ -631,49 +585,10 @@ export function CamCard() {
       data-program-pending={pending ? '' : undefined}
       ref={root}
     >
-      <div className="workspace-head cam-workspace-head" ref={pinnedHead}>
-        {/* (in a wide sheet the head's row is shared with the bar and the name is cut to its icon – the name stays for
-            assistive technology and as the tooltip) */}
-        <Button
-          variant="outline"
-          className="cam-head-back"
-          onClick={back}
-          title={t('cam.back')}
-          data-testid="cam-back"
-        >
-          <span className="with-icon">
-            <Icon name="back" size={20} /> <span className="cam-back-text">{t('cam.back')}</span>
-          </span>
-        </Button>
-        <h2>{t('cam.title', { name: project.name })}</h2>
-        <Button
-          reason="missing"
-          variant="outline"
-          size="icon"
-          className="cam-head-undo"
-          aria-label={t('cam.undo')}
-          data-find="cam-undo"
-          title={t('cam.undo')}
-          disabled={!canUndo}
-          onClick={cam.undo}
-        >
-          <Icon name="undo" size={22} />
-        </Button>
-        <Button
-          reason="missing"
-          variant="outline"
-          size="icon"
-          className="cam-head-redo"
-          aria-label={t('cam.redo')}
-          title={t('cam.redo')}
-          disabled={!canRedo}
-          onClick={cam.redo}
-        >
-          <Icon name="redo" size={22} />
-        </Button>
-        {/* How the selection is cut – pinned with the head, as tall in every state */}
-        <CamBar />
-      </div>
+      {/* The panel's head is no head any more: the way back, undo, redo and the bar of the selection are the top bar of
+          the chrome (`cam/CamTopBar.tsx`), over the picture. What is left is the element the panel's reveal reads – it pins
+          nothing (`display: none`, `camchrome.css`), so `--cam-pinned` is written 0 – until the reveal machinery goes. */}
+      <div className="workspace-head cam-workspace-head" ref={pinnedHead} />
 
       <Drawing />
 

@@ -65,10 +65,15 @@ export interface ShellParts {
   jog: boolean;
   /** The stage's tools: mode switch, tap tools, joystick, live inset, follow, the Z gauge */
   stageTools: boolean;
+  /**
+   * The chrome of the drawing workspace instead of the stage's head: the grid around the picture (`CamStage`) with the
+   * bar of the selection on top, the tool column and the strip – Stage 3, "Layout M".
+   */
+  chrome: boolean;
 }
 export function shellParts(place: Place): ShellParts {
   const bare = place === CAM;
-  return { actionBar: !bare, runBar: !bare, jog: !bare, stageTools: !bare };
+  return { actionBar: !bare, runBar: !bare, jog: !bare, stageTools: !bare, chrome: bare };
 }
 
 /**

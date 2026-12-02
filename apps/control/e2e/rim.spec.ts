@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drawShape, openDemo, partKind, restingTable, tableGeometry } from './helpers';
+import {
+  camCard,
+  camRoot,
+  drawShape,
+  openDemo,
+  partKind,
+  restingTable,
+  tableGeometry,
+} from './helpers';
 
 /**
  * The rim of the drawn line over the photo of the board (`render/draw.ts` `strokeRim`, `needsRim`): in the dark theme the line is
@@ -8,7 +16,7 @@ import { drawShape, openDemo, partKind, restingTable, tableGeometry } from './he
  * contrast, linear luminance of the 8-bit values).
  */
 
-const cam = (page: Page) => page.getByTestId('cam-card');
+const cam = (page: Page) => camRoot(page);
 
 /** A plate with its bottom edge at 175 mm and the pixels across that edge, 40 places along it, 9 px (device) each side */
 async function across(page: Page) {
@@ -72,7 +80,7 @@ test('over the photo of the board a rim of the ground lies under the line: the d
 }) => {
   await openDemo(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  await expect(cam(page)).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
   const columns = await across(page);
   // the darkest pixel beside the line against the wood: 3 : 1 and better in nine places of ten (measured 8.9 at the 10th
   // percentile, one device pixel to the px; without the rim 1.1)

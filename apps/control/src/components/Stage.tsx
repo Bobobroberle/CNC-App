@@ -1,16 +1,15 @@
-import { useEffect } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { useCamera } from '../store/camera';
 import { useJob, type ViewMode } from '../store/job';
-import { CAM, hasPicture, shellParts, useUi } from '../store/ui';
+import { hasPicture, shellParts, useUi } from '../store/ui';
 import { CameraView } from './CameraView';
 import { Icon } from './Icon';
 import { LiveInset } from './LiveInset';
 import { MiniMap } from './MiniMap';
 import { Stage3D } from './Stage3D';
 import { TableView } from './TableView';
+import { useSimClock } from './useSimClock';
 import { StageDock, ToolStrip } from './ToolStrip';
-import { ViewCluster } from './ViewCluster';
 import { ZGauge } from './ZGauge';
 import { Button } from '../ui/button';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
@@ -28,16 +27,12 @@ const MODES: { mode: ViewMode; label: MessageKey }[] = [
  * corner inset always shows the other of the two and swaps on a tap.
  */
 export function Stage({ monitor = false }: { monitor?: boolean }) {
-  // The drawing workspace shows the table with the drawing and nothing else: the view is the
-  // place's, not whatever the keys or the search set last, and none of the stage's tools show.
-  // The phone's monitor has no row of tabs to leave the drawing workspace by: it keeps the choice
-  // of the view whatever place the app was left in.
+  // The drawing workspace has a stage of its own (`CamStage`, `shellParts(place).chrome`): this one is not shown there.
+  // Should it be, it shows the table and none of the stage's tools. The phone's monitor has no row of tabs to leave
+  // the drawing workspace by: it keeps the choice of the view whatever place the app was left in.
   const tools = useUi((s) => monitor || shellParts(s.place).stageTools);
   const chosen = useJob((s) => s.view);
   const view: ViewMode = tools ? chosen : 'table';
-  // In the drawing workspace the table's view has fixed buttons over the picture (Hand, Plus, Minus, Einpassen): the
-  // stage head's own "Einpassen" is one of them there, never a second one beside it
-  const cluster = useUi((s) => !monitor && s.place === CAM);
   const showView = useJob((s) => s.setView);
   // A view chosen by hand in a step is that step's view from then on.
   const setView = (mode: ViewMode) => {
@@ -53,22 +48,7 @@ export function Stage({ monitor = false }: { monitor?: boolean }) {
   const follow = useUi((s) => s.follow);
   const setFollow = useUi((s) => s.setFollow);
 
-  // Simulation clock.
-  const playing = useJob((s) => s.playing);
-  useEffect(() => {
-    if (!playing) return;
-    let last = performance.now();
-    let frame = requestAnimationFrame(function tick(now) {
-      const { simTime, speed, analysis: a, setSimTime, setPlaying } = useJob.getState();
-      const total = a?.timeline?.total ?? 0;
-      const next = simTime + ((now - last) / 1000) * speed;
-      last = now;
-      setSimTime(next);
-      if (next >= total) setPlaying(false);
-      else frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  useSimClock();
 
   return (
     <section className="stage" aria-label={t('stage.live')}>
@@ -91,7 +71,7 @@ export function Stage({ monitor = false }: { monitor?: boolean }) {
           ) : null}
           <div className="stage-options">
             {/* Only what does something in this mode. */}
-            {view !== 'camera' && !cluster ? (
+            {view !== 'camera' ? (
               <Button
                 variant="outline"
                 data-find="fit"
@@ -140,7 +120,6 @@ export function Stage({ monitor = false }: { monitor?: boolean }) {
           {view === 'table' ? (
             <TableView follow={follow && tools} onPan={() => setFollow(false)} />
           ) : null}
-          {view === 'table' && cluster ? <ViewCluster /> : null}
           {view === '3d' ? <Stage3D /> : null}
           {view === 'camera' ? <CameraView /> : null}
           {/* One inset, always the other view: a tap swaps table and camera. */}

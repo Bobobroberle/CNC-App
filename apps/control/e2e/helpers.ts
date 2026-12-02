@@ -6,8 +6,12 @@ import {
   type CameraErrorCode,
 } from '../../companion/src/camera';
 import { fakeCamera } from '../../companion/test/cameraRig';
+import { camRoot, openCam, openParts, setField, tool } from './cam';
 
 // Helpers shared by the e2e specs: a scripted FluidNC, the way to the stage's controls.
+
+// The way through the CAM place – where its pieces live, the target sizes (TARGET_MIN, SAFETY_MIN), `inReach` – is `cam.ts`.
+export * from './cam';
 
 /** Replaces window.WebSocket with a scripted FluidNC that answers every line with ok. */
 export async function installFakeFluidNC(page: Page) {
@@ -484,20 +488,16 @@ export async function drawShape(
   shape: 'Rechteck' | 'Kreis' | 'Langloch' | 'Ellipse' | 'Stern' | 'Zahnrad' | 'Spirale',
   fields: Record<string, string> = {},
 ) {
-  const cam = page.getByTestId('cam-card');
   // "Weitere Grundformen" are folded away in the add card until the fold is opened (once; then it stays)
   if (['Ellipse', 'Stern', 'Zahnrad', 'Spirale'].includes(shape)) {
-    const more = cam.getByTestId('cam-shapes-more').getByRole('button', {
+    const more = camRoot(page).getByTestId('cam-shapes-more').getByRole('button', {
       name: 'Weitere Grundformen',
       exact: true,
     });
     if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
   }
-  await cam.getByTestId('cam-add').getByRole('button', { name: shape, exact: true }).click();
-  const selection = cam.getByTestId('cam-arrange');
-  for (const [label, value] of Object.entries(fields)) {
-    await selection.getByLabel(label, { exact: true }).fill(value);
-  }
+  await tool(page, shape).click();
+  for (const [label, value] of Object.entries(fields)) await setField(page, label, value);
 }
 
 /** Where to look for a part's controls: the whole page or the drawing workspace. */
@@ -514,6 +514,8 @@ type PartScope = Page | Locator;
 export async function selectPart(scope: PartScope, n: number): Promise<void> {
   const kind = scope.getByLabel(`Bearbeitung Kontur ${n}`, { exact: true });
   if ((await kind.count()) === 1) return;
+  // the list of the parts must be on the screen (where the layout keeps it in a drawer, this opens it)
+  await openParts('goto' in scope ? scope : scope.page());
   await scope
     .getByTestId('cam-contours')
     .getByRole('listitem')
@@ -545,8 +547,7 @@ export async function partDepth(scope: PartScope, n: number): Promise<Locator> {
  * together 0 0 130 110. Returns the workspace.
  */
 export async function drawThreePlates(page: Page) {
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -574,29 +575,6 @@ export const onStage = (page: Page, spot: { x: number; y: number }) =>
 /** The first number in a text as it is shown in German ("−4,7" → −4.7). */
 export const numberIn = (text: string | null) =>
   Number((/[−-]?\d+(?:,\d+)?/.exec(text ?? '')?.[0] ?? 'NaN').replace('−', '-').replace(',', '.'));
-
-/**
- * Measures that a control is in reach: it lies inside the visible area of the container that
- * scrolls (a panel, the stage's prompt) and a touch at its middle reaches it – `toBeVisible`
- * cannot see a control that is clipped by a scroll box or covered by another. A closed field takes no pointer events
- * (`pointer-events: none`): the touch lands on the wrapper that carries its reason (`data-reason`) – that is the control's
- * own place, so it counts as reaching it.
- */
-export async function inReach(page: Page, control: Locator, container: Locator) {
-  const area = (await container.boundingBox())!;
-  const box = (await control.boundingBox())!;
-  const reached = await control.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return el.contains(hit) || hit?.closest('[data-reason]')?.contains(el) === true;
-  });
-  return {
-    inside: box.y >= area.y - 0.5 && box.y + box.height <= area.y + area.height + 0.5,
-    reached,
-    box,
-    area,
-  };
-}
 
 /**
  * A companion that answers on the app's own origin and can set the camera: the camera's routes run the companion's own

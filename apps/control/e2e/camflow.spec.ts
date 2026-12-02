@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   expectReadableHint,
   inReach,
@@ -11,6 +12,7 @@ import {
   reasonHint,
   restingTable,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -52,7 +54,7 @@ async function drawing(page: Page, sheetFull = false) {
   // (on the machine's screen the drawing is made at the sheet's largest rest, then the sheet goes back to half)
   if (sheetFull) await page.locator('[data-slot="sheet-larger"]').click();
   await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -186,10 +188,7 @@ class Hand {
 /** The program of the drawing as the workspace saves it – read without scrolling to the button: the click is dispatched */
 async function program(page: Page) {
   const download = page.waitForEvent('download');
-  await page
-    .getByTestId('cam-card')
-    .getByRole('button', { name: 'Als .nc speichern' })
-    .dispatchEvent('click');
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).dispatchEvent('click');
   return readFileSync(await (await download).path(), 'utf8');
 }
 const zs = (text: string) => [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]!));
@@ -252,7 +251,9 @@ async function barInReach(page: Page, cam: Locator, what: string) {
     ['the depth', depthOf(cam)],
   ] as const) {
     const reach = await inReach(page, control, body(page));
-    expect(reach.box.height, `${what}: ${name} is a full target`).toBeGreaterThanOrEqual(47.5);
+    expect(reach.box.height, `${what}: ${name} is a full target`).toBeGreaterThanOrEqual(
+      TARGET_MIN,
+    );
     expect(reach.inside && reach.reached, `${what}: ${name} ${JSON.stringify(reach)}`).toBe(true);
   }
 }

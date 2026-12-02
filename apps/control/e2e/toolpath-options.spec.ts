@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, drawThreePlates, inReach, openApp, partKind, restingTable } from './helpers';
+import {
+  camRoot,
+  drawShape,
+  drawThreePlates,
+  inReach,
+  openApp,
+  partKind,
+  restingTable,
+  TARGET_MIN,
+} from './helpers';
 
 /**
  * The toolpath options of the drawing, set with the real controls and read from the program the workspace saves:
@@ -15,7 +24,7 @@ const fixture = (name: string) =>
 /** The program of the drawing as the workspace saves it. */
 async function program(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -94,7 +103,7 @@ function bottoms(text: string) {
 async function drawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  return page.getByTestId('cam-card');
+  return camRoot(page);
 }
 
 /** The flat 6 mm cutter of the workshop's list (the first of the list is a flat 8 mm one): the numbers below are its. */
@@ -150,7 +159,7 @@ test('tabs off the corners: the marks on the table are the places the program li
   // the part's own choice is marked, and the box is 48 px high
   expect(
     (await avoid.locator('xpath=ancestor::label').boundingBox())!.height,
-  ).toBeGreaterThanOrEqual(47.5);
+  ).toBeGreaterThanOrEqual(TARGET_MIN);
   await expect(panel.getByTestId('cam-tabs-avoid')).toContainText(
     'Weicht von der Empfehlung ab (an)',
   );
@@ -185,7 +194,7 @@ test('the default of the drawing, under "Erweitert": tabs off the corners and a 
   for (const box of [corners, route]) {
     expect(
       (await box.locator('xpath=ancestor::label').boundingBox())!.height,
-    ).toBeGreaterThanOrEqual(47.5);
+    ).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   // the default of the drawing is what a part without a choice of its own does
   await cam.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
@@ -212,7 +221,7 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
   for (const entry of ['ramp', 'helix', 'plunge']) {
     expect(
       (await fold.getByTestId(`cam-entry-${entry}`).boundingBox())!.height,
-    ).toBeGreaterThanOrEqual(47.5);
+    ).toBeGreaterThanOrEqual(TARGET_MIN);
   }
 
   // Helix: arcs in the program, a hint of what it asks of the pocket, the width of the hole with its range
@@ -301,7 +310,7 @@ test('peck drilling: one go until there is a step, then in steps – and a hole 
   expect(breaking).not.toBe(pecked);
   // the fields are targets of 48 px
   for (const field of [peck, retract]) {
-    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await peck.fill('');
   expect(await program(page)).toBe(straight);
@@ -401,7 +410,7 @@ test('the order of the cuts by hand: where a part comes, earlier and later, auto
   for (const id of ['earlier', 'later', 'auto']) {
     expect(
       (await fold.getByTestId(`cam-order-${id}`).boundingBox())!.height,
-    ).toBeGreaterThanOrEqual(47.5);
+    ).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await expect(fold.getByTestId('cam-order-auto')).toBeDisabled();
   const automatic = await program(page);
@@ -636,7 +645,7 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
   expect((await box(avoid)).height, 'automatic again: the same block').toBe(height);
   await expect(avoid.getByRole('checkbox')).toBeEnabled();
   // the box and its hint are a full target, ticking it changes the program and not a height of the panel
-  expect((await box(avoid.locator('label'))).height).toBeGreaterThanOrEqual(47.5);
+  expect((await box(avoid.locator('label'))).height).toBeGreaterThanOrEqual(TARGET_MIN);
   const room = (await box(panel)).height;
   await tap(avoid.getByRole('checkbox'));
   await expect(avoid.getByRole('checkbox')).not.toBeChecked();
@@ -661,7 +670,7 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
     await centred(control);
     const reach = await inReach(page, control, container);
     expect(reach.reached, 'a touch at its middle reaches it').toBe(true);
-    expect(reach.box.height).toBeGreaterThanOrEqual(47.5);
+    expect(reach.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   const before = await rowTop(cam, 1);
   await tap(later);

@@ -1,10 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
 import { fileURLToPath } from 'node:url';
 import {
   boardToWork,
+  camCard,
   cameraSpot,
+  camRoot,
   closeJog,
   connect,
   drawShape,
@@ -18,12 +20,14 @@ import {
   numberIn,
   onStage,
   openApp,
+  openCam,
   openDemo,
   openJog,
   partDepth,
   partKind,
   rested,
   restingTable,
+  SAFETY_MIN,
   seedCamera,
   sent,
   stageMode,
@@ -184,13 +188,17 @@ test('the side view is offered where depth matters and leads back to the table',
 test('every visible control is a large enough touch target', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Beispiel laden' }).click();
+  // (the global size of the app outside the CAM chrome: SAFETY_MIN, never the smaller target of the CAM)
   const small = () =>
-    page.$$eval('button:not([disabled]), input[type="text"], select', (els) =>
-      els
-        .filter((el) => (el as HTMLElement).offsetParent !== null)
-        // Layout size: a just-tapped button may still be easing back from its press.
-        .map((el) => ({ text: el.textContent?.trim(), h: (el as HTMLElement).offsetHeight }))
-        .filter((b) => b.h < 47.5),
+    page.$$eval(
+      'button:not([disabled]), input[type="text"], select',
+      (els, min) =>
+        els
+          .filter((el) => (el as HTMLElement).offsetParent !== null)
+          // Layout size: a just-tapped button may still be easing back from its press.
+          .map((el) => ({ text: el.textContent?.trim(), h: (el as HTMLElement).offsetHeight }))
+          .filter((b) => b.h < min),
+      SAFETY_MIN,
     );
   // Start, every step and every side area, each with every view of its second level.
   const places: [Parameters<typeof goTo>[1], (string | undefined)[]][] = [
@@ -217,6 +225,48 @@ test('every visible control is a large enough touch target', async ({ page }) =>
   await page.getByTestId('menu-button').click();
   await expect(page.getByTestId('menu')).toBeVisible();
   expect(await small(), 'Menü').toEqual([]);
+});
+
+/**
+ * What the machine's safety hangs on keeps its size, whatever size the CAM chrome gets: PAUSE and NOT-HALT in the status
+ * bar (on every place, the drawing workspace included), every hold button and the jog keys are at least `SAFETY_MIN`
+ * (48 px) high and wide. The CAM's own controls are measured against the smaller `TARGET_MIN`; this is the one check
+ * that a blanket change of 47.5 to 43.5 in the specs – or a token that reaches beyond the CAM chrome – cannot weaken.
+ */
+test('PAUSE, NOT-HALT, the hold buttons and the jog keys keep the safety size – in the CAM as everywhere', async ({
+  page,
+}) => {
+  await openApp(page);
+  const sized = async (what: string, control: Locator) => {
+    const box = (await control.boundingBox())!;
+    expect(box, `${what} is on the screen`).not.toBeNull();
+    expect(box.height, `${what}: height`).toBeGreaterThanOrEqual(SAFETY_MIN);
+    expect(box.width, `${what}: width`).toBeGreaterThanOrEqual(SAFETY_MIN);
+  };
+  const statusBar = async (where: string) => {
+    await sized(`PAUSE (${where})`, page.getByTestId('pause'));
+    await sized(`NOT-HALT (${where})`, page.locator('.estop'));
+  };
+  const holds = async (where: string) => {
+    const buttons = await page.locator('button.hold:visible, button.jog:visible').all();
+    expect(buttons.length, `${where}: there are hold buttons to measure`).toBeGreaterThan(0);
+    for (const [i, button] of buttons.entries())
+      await sized(`hold or jog key ${i} (${where})`, button);
+  };
+  // Start: the quick actions are holds
+  await goTo(page, 'Start');
+  await statusBar('Start');
+  await holds('Start');
+  // the Job room with the jog panel over it: the jog keys and the quick actions
+  await goTo(page, 'Job');
+  await openJog(page);
+  await statusBar('Job, jog panel open');
+  await holds('Job, jog panel open');
+  await closeJog(page);
+  // the drawing workspace with a part in it: the chrome of the CAM has its own size, the status bar must not follow it
+  await openCam(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
+  await statusBar('CAM');
 });
 
 test('loads a job, estimates its time and simulates it', async ({ page }) => {
@@ -2449,14 +2499,14 @@ test('the calibration knows the travel: a field that does not fit is said, and r
 test('draws a part, chooses the cuts and gets a checked job, like Estlcam', async ({ page }) => {
   await openApp(page);
   // The start of the Job room: the program card, nothing of the drawing.
-  const cam = page.getByTestId('cam-card');
-  await expect(cam).toHaveCount(0);
+  const cam = camRoot(page);
+  await expect(camCard(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   // The drawing is a workspace of its own, with the way back on top.
-  await expect(cam).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
   await expect(page.getByTestId('setup-material')).toHaveCount(0);
   await cam.getByRole('button', { name: 'Zurück zum Job' }).click();
-  await expect(cam).toHaveCount(0);
+  await expect(camCard(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Beispiel laden' })).toBeVisible();
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   // Only the cutting values that matter show; the rest is under "Erweitert".
@@ -2484,7 +2534,7 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
   await expect(page.getByRole('group', { name: 'Ablauf' })).toHaveCount(0);
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
   // … and with the job made, the Job room is back at its first step.
-  await expect(cam).toHaveCount(0);
+  await expect(camCard(page)).toHaveCount(0);
   await expect(page.getByTestId('setup-material')).toBeVisible();
   await jobView(page, 'Prüfen');
   await expect(page.getByTestId('job-summary')).toContainText('zeichnung.nc');
@@ -2553,7 +2603,7 @@ test('draws a part, chooses the cuts and gets a checked job, like Estlcam', asyn
 /** The program of the drawing as the workspace saves it. */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -2568,7 +2618,7 @@ test('engraves a text on a sign: from the words to the program in the Job room',
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // The sign: 200 × 80 mm.
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '200', 'Höhe (mm)': '80' });
   // A text appears at once, its words marked to be typed over – with what German needs.
@@ -2605,7 +2655,7 @@ test('engraves a text on a sign: from the words to the program in the Job room',
 
   // Handed over, it is a job like any other: checked by the Job room's own list.
   await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
-  await expect(cam).toHaveCount(0);
+  await expect(camCard(page)).toHaveCount(0);
   await jobView(page, 'Prüfen');
   await expect(page.getByTestId('job-summary')).toContainText('zeichnung.nc');
   await expect(page.getByTestId('assistant-checks')).toContainText('G-Code ohne Fehler');
@@ -2615,7 +2665,7 @@ test('engraves a text on a sign: from the words to the program in the Job room',
 test('imports an SVG, says what it left out and frees the corners of a slot', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // A plate of 120 × 60 mm with a slot, a hole, a curved line – and a text that is not paths.
   await page.getByTestId('cam-file').setInputFiles({
     name: 'halter.svg',
@@ -2718,7 +2768,7 @@ test('arranges the drawing by numbers: move, turn, mirror, copies in rows and co
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const arrange = cam.getByTestId('cam-arrange');
   await expect(arrange).toHaveCount(0);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
@@ -2784,7 +2834,7 @@ test('the drawing is a drawing tool: one click adds, handles change, keys delete
   await connect(page);
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const list = cam.getByTestId('cam-contours');
   const width = cam.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true });
@@ -2903,7 +2953,7 @@ test('the demo: the aligned program lies on the table until the drawing is put t
   await openDemo(page);
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   // The demo's sign is drawn by its measures: its plate can be changed like one drawn by hand.
   await cam.getByRole('button', { name: '1. Rechteck 280 × 160 mm' }).click();
@@ -3033,7 +3083,7 @@ test('the demo starts as a set-up machine and keeps the real settings untouched'
   await goTo(page, 'Job');
   await expect(stageMode(page, 'Tisch')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('setup-material')).toBeVisible();
-  await expect(page.getByTestId('cam-card')).toHaveCount(0);
+  await expect(camCard(page)).toHaveCount(0);
 
   // The pre-scanned photo map lies under the job: many pictures, and on the canvas
   // the light wood of the board with the toolpath on it – blue: red is for alarms only.
@@ -3544,14 +3594,16 @@ test('on the camera picture the zero snaps to the corner of the board, the edge 
 test('the panels of the stage tools keep finger-sized targets', async ({ page }) => {
   await openDemo(page);
   const small = () =>
-    page.getByTestId('tool-panel').evaluate((panel) =>
-      [...panel.querySelectorAll<HTMLElement>('button, input')]
-        .map((el) => ({
-          text: el.textContent || el.ariaLabel,
-          h: el.offsetHeight,
-          w: el.offsetWidth,
-        }))
-        .filter((b) => b.h < 47.5 || b.w < 47.5),
+    page.getByTestId('tool-panel').evaluate(
+      (panel, min) =>
+        [...panel.querySelectorAll<HTMLElement>('button, input')]
+          .map((el) => ({
+            text: el.textContent || el.ariaLabel,
+            h: el.offsetHeight,
+            w: el.offsetWidth,
+          }))
+          .filter((b) => b.h < min || b.w < min),
+      SAFETY_MIN,
     );
   const spot = await tableSpot(page, boardToWork(100, 40));
   for (const tool of ['Nullpunkt', 'Messen', 'Spannmittel']) {
@@ -3571,6 +3623,6 @@ test('the panels of the stage tools keep finger-sized targets', async ({ page })
       els.map((el) => el.getBoundingClientRect()).map((r) => ({ y: r.y, h: r.height, w: r.width })),
     );
   expect(row.length).toBe(5);
-  expect(row.every((r) => r.h >= 47.5 && r.w >= 47.5)).toBe(true);
+  expect(row.every((r) => r.h >= SAFETY_MIN && r.w >= SAFETY_MIN)).toBe(true);
   expect(new Set(row.map((r) => Math.round(r.y))).size).toBe(1);
 });

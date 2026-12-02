@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   drawThreePlates,
   goTo,
@@ -9,6 +10,7 @@ import {
   rested,
   restingTable,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -220,7 +222,7 @@ test('"Fangen" and "Abstände zeigen" are switches of the card – on, remembere
   const spaces = arrange.getByRole('checkbox', { name: 'Abstände zeigen', exact: true });
   // Folded away at first – both are on, nothing is needed from them – under one line that is a full target
   const fold = arrange.getByRole('button', { name: 'Fangen und Abstände' });
-  expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await expect(snap).toBeHidden();
   await expect(spaces).toBeHidden();
   await fold.click();
@@ -229,7 +231,7 @@ test('"Fangen" and "Abstände zeigen" are switches of the card – on, remembere
   // Each is a 48 px target
   for (const box of [snap, spaces]) {
     const row = box.locator('xpath=ancestor::label');
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   const undo = cam.getByRole('button', { name: 'Rückgängig', exact: true });
 
@@ -304,7 +306,7 @@ test("names two equal gaps on opposite sides, with the number in the app's forma
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // L: 0 0 20.5 20 · R: 99.5 0 119.5 20 · M: 60 0 80 20 between them – at x 50 both gaps are 29.5
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '20,5', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {

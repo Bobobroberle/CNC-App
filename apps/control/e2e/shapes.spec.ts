@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, openApp, partKind, rested, restingTable } from './helpers';
+import { camRoot, drawShape, openApp, partKind, rested, restingTable, TARGET_MIN } from './helpers';
 
 /**
  * The further basic shapes ("Weitere Grundformen": ellipse, star, gear, spiral) and the radius of each corner of a
@@ -27,13 +27,13 @@ async function drawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   await restingTable(page);
-  return page.getByTestId('cam-card');
+  return camRoot(page);
 }
 
 /** The program of the drawing as the workspace saves it. */
 async function program(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -67,8 +67,8 @@ test('four more shapes are folded away in the add card – one tap puts each on 
   // every tile is a full target for a finger
   for (const name of ['Ellipse', 'Stern', 'Zahnrad', 'Spirale']) {
     const box = (await add.getByRole('button', { name, exact: true }).boundingBox())!;
-    expect(box.width, name).toBeGreaterThanOrEqual(47.5);
-    expect(box.height, name).toBeGreaterThanOrEqual(47.5);
+    expect(box.width, name).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.height, name).toBeGreaterThanOrEqual(TARGET_MIN);
   }
 
   const rows = cam.getByTestId('cam-contours').getByRole('listitem');
@@ -237,7 +237,7 @@ test('a drawing with the further shapes and a rectangle with its radii is kept b
   // a fresh session opens it
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const again = page.getByTestId('cam-card');
+  const again = camRoot(page);
   await again.getByTestId('cam-project-file').setInputFiles({
     name: 'formen.lowrider.json',
     mimeType: 'application/json',

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camCard,
   closeJog,
   connect,
   goTo,
@@ -141,7 +142,7 @@ test('a wrong word or a typing mistake finds the function, and choosing it leads
 
   // The drawing workspace.
   await find(page, 'skizze', 'Zeichnen', 'Zeichnen/CAM');
-  await expect(page.getByTestId('cam-card')).toBeVisible();
+  await expect(camCard(page)).toBeVisible();
   await landed(page, 'cam-draw');
   // Nothing was drawn by going there.
   await expect(page.getByTestId('cam-add').getByRole('button', { name: 'Rechteck' })).toBeVisible();
@@ -149,7 +150,7 @@ test('a wrong word or a typing mistake finds the function, and choosing it leads
   // A part too long for the table: the demo's job fits, so the search leads to the list
   // that offers the sections when one does not.
   await find(page, 'zu lang', 'In Abschnitten fräsen', 'Prüfen');
-  await expect(page.getByTestId('cam-card')).toBeHidden();
+  await expect(camCard(page)).toBeHidden();
   await landed(page, 'readiness');
 
   // What was used comes back as "Zuletzt benutzt".

@@ -1,20 +1,10 @@
 // @vitest-environment jsdom
 import { circle, rectangle } from '@lowrider/cam';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CamCard } from '../src/components/CamCard';
-import { openCam } from '../src/store/camPlace';
-import { useUi } from '../src/store/ui';
-import { cam, items, program, resetTools, scene } from './camToolsFixtures';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanupCam, renderCam, resetCam } from './camHarness';
+import { cam, items, program } from './camToolsFixtures';
 import { NO_ROW_CONTROLS, rowControls } from './rowControls';
-
-// jsdom has no observers; the segmented controls want them
-class Quiet {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', Quiet);
 
 const bar = () => screen.getByTestId('cam-bar');
 const kind = () => within(bar()).getByRole<HTMLSelectElement>('combobox');
@@ -31,15 +21,8 @@ let plate = 0;
 let hole = 0;
 let text = 0;
 
-beforeEach(() => {
-  scene();
-  openCam();
-  useUi.setState({ depth: {} });
-});
-afterEach(() => {
-  cleanup();
-  resetTools();
-});
+beforeEach(resetCam);
+afterEach(cleanupCam);
 
 /** A plate (outside), a small circle (a hole to drill) and a text "Hi" (engraved), nothing selected */
 function parts() {
@@ -52,7 +35,7 @@ function parts() {
 
 describe('where the bar is and what it says when there is no part to edit', () => {
   it('is one bar, in the sticky head of the workspace, in every state', () => {
-    render(<CamCard />);
+    renderCam();
     for (const state of ['empty', 'none', 'parts', 'holes']) {
       if (state === 'none') act(() => parts());
       if (state === 'parts') pick(1);
@@ -68,7 +51,7 @@ describe('where the bar is and what it says when there is no part to edit', () =
   });
 
   it('says that nothing is drawn, with an empty drawing – no controls', () => {
-    render(<CamCard />);
+    renderCam();
     expect(bar().getAttribute('data-state')).toBe('empty');
     expect(bar().textContent).toBe('Noch nichts gezeichnet – oben eine Form antippen.');
     expect(bar().querySelector('select, input, button')).toBeNull();
@@ -76,7 +59,7 @@ describe('where the bar is and what it says when there is no part to edit', () =
 
   it('says what the drawing cuts with while nothing is selected – and follows the settings', () => {
     parts();
-    render(<CamCard />);
+    renderCam();
     expect(bar().getAttribute('data-state')).toBe('none');
     expect(bar().textContent).toContain('Nichts ausgewählt – ein Teil antippen.');
     expect(bar().textContent).toContain(
@@ -90,7 +73,7 @@ describe('where the bar is and what it says when there is no part to edit', () =
   it('says that registration holes have no operation of their own – and edits nothing of them', () => {
     parts();
     cam().setTwoSided({ thickness: 10 });
-    render(<CamCard />);
+    renderCam();
     act(() => cam().select(items().find((i) => i.registration === 1)!.group));
     expect(bar().getAttribute('data-state')).toBe('holes');
     expect(bar().textContent).toContain('Passlöcher haben keine eigene Bearbeitung');
@@ -102,7 +85,7 @@ describe('the bar for the parts that are selected', () => {
   beforeEach(parts);
 
   it('sets the kind of one part – and of all the parts selected, in one step of undo', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1);
     expect(kind().value).toBe('outside');
     expect(kind().getAttribute('aria-label')).toBe('Bearbeitung Kontur 1');
@@ -133,7 +116,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('sets the depth of one part and of all the selected ones: what is typed is the program’s depth, with the parts’ numbers in the name', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1);
     expect(depth().getAttribute('aria-label')).toBe('Frästiefe Kontur 1 (mm)');
     type(depth(), '4');
@@ -153,7 +136,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('holds what is typed in the depth field to the range of a project file: the field shows the number that is kept – also for a second number beyond it', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1);
     type(depth(), '60');
     expect(items()[0]!.depth).toBe(60);
@@ -182,7 +165,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('says "eigener Wert" – not "verschieden" – where every part has the same depth of its own over different defaults', () => {
-    render(<CamCard />);
+    renderCam();
     // a colour that sets a depth on one of the two parts: what they would fall back to differs
     act(() => cam().setColor('a', [items()[0]!.id]));
     act(() => cam().setColorValue('a', { depth: 3 }));
@@ -204,7 +187,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('keeps what was typed for one part from showing in the field of the next: the field is the selection’s', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1);
     // something that is no number stays in the field (nothing is written)
     type(depth(), 'abc');
@@ -216,7 +199,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('has a reset that is always there: closed with its reason, open with an own number – and it takes the own numbers of all the selected away', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1, 2);
     expect(reset().disabled).toBe(true);
     expect(reset().getAttribute('data-reason')).toBe(
@@ -232,7 +215,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('closes the field of a part that is not cut, with the reason – the reset too – and the kind can open it again', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1);
     fireEvent.change(kind(), { target: { value: 'none' } });
     expect(depth().disabled).toBe(true);
@@ -262,7 +245,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('makes the depth of an engraving beside cuts read-only "verschieden", with the reason – the reset still opens where a part has a number', () => {
-    render(<CamCard />);
+    renderCam();
     pick(1, 3);
     expect(depth().disabled).toBe(true);
     expect(depth().placeholder).toBe('verschieden');
@@ -285,7 +268,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('counts what it edits in the words of its caption, for a part, several parts, a file’s contours and a group', () => {
-    render(<CamCard />);
+    renderCam();
     const who = () => bar().querySelector('.cam-bar-who')!.textContent;
     pick(2);
     expect(who()).toBe('Bearbeitung · Teil 2');
@@ -299,7 +282,7 @@ describe('the bar for the parts that are selected', () => {
   });
 
   it('tells each row how it is cut, read-only, and has no kind or depth control of its own any more', () => {
-    render(<CamCard />);
+    renderCam();
     pick(2);
     for (const row of rows()) expect(rowControls(row)).toEqual(NO_ROW_CONTROLS);
     act(() => cam().setItem(plate, { kind: 'none' }));

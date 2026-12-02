@@ -39,6 +39,10 @@ const componentFiles = [
     .filter((f) => f.endsWith('.tsx'))
     .map((f) => join(COMPONENTS, f)),
   ...readdirSync(join(COMPONENTS, 'places')).map((f) => join(COMPONENTS, 'places', f)),
+  // the chrome of the drawing workspace (bar, tools, strip, windows) lives in its own folder
+  ...readdirSync(join(COMPONENTS, 'cam'))
+    .filter((f) => f.endsWith('.tsx'))
+    .map((f) => join(COMPONENTS, 'cam', f)),
   join(SRC, 'App.tsx'),
 ];
 const sources = componentFiles.map(read).join('\n');

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawThreePlates,
   onStage,
   openApp,
@@ -243,7 +244,7 @@ test('a press on a part of the selection carries the whole selection – with Sh
   await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
 
   // Each drag is one step: undo twice brings them both back, first to where the first drag left them
-  const undo = page.getByTestId('cam-card').getByRole('button', { name: 'Rückgängig' });
+  const undo = camRoot(page).getByRole('button', { name: 'Rückgängig' });
   await undo.click();
   await expect.poll(() => selectedBox(page)).toEqual(first);
   await undo.click();

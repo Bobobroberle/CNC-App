@@ -7,6 +7,7 @@ import {
   restingTable,
   tableSpot,
   tableWork,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -108,7 +109,7 @@ test('taps set A and B on corners, read distance, ΔX, ΔY and angle – a third
 
   // "Messung löschen": the points go, the mode stays; a 48 px target
   const clear = result.getByRole('button', { name: 'Messung löschen' });
-  expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await clear.click();
   expect(await measured(page)).toBeNull();
   await expect(mode).toBeChecked();

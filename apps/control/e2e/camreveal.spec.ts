@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, inReach, onStage, openApp, restingTable, tableSpot } from './helpers';
+import { camRoot, drawShape, inReach, onStage, openApp, restingTable, tableSpot } from './helpers';
 
 /**
  * The card of the selection after a tap on the TABLE – and the panel that never moves under a finger.
@@ -27,7 +27,7 @@ async function drawing(page: Page, sheetFull = false) {
   if (sheetFull) await page.locator('[data-slot="sheet-larger"]').click();
   // (Safari has no scroll anchoring: what is measured here must hold without it)
   await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',

@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, openApp, partDepth, partKind, selectPart } from './helpers';
+import {
+  camRoot,
+  drawShape,
+  openApp,
+  partDepth,
+  partKind,
+  selectPart,
+  TARGET_MIN,
+} from './helpers';
 
 /**
  * How deep a part is cut, in the bar of the selection: the field is named by the kind of cut (Frästiefe, Bohrtiefe,
@@ -13,7 +21,7 @@ import { drawShape, openApp, partDepth, partKind, selectPart } from './helpers';
 /** The program of the drawing as the workspace saves it. */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -24,7 +32,7 @@ const zs = (text: string) => [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m)
 async function drawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // (Safari has no scroll anchoring: what is measured here must hold without it)
   await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
@@ -176,8 +184,10 @@ async function checks(page: Page) {
   }
   // the touch size of the field and of the reset, the size of the words
   const input = await partDepth(cam, 1);
-  expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
-  expect((await reset(cam, 1, 'Frästiefe').boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  expect((await reset(cam, 1, 'Frästiefe').boundingBox())!.height).toBeGreaterThanOrEqual(
+    TARGET_MIN,
+  );
   const size = (el: Locator) => el.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   expect(await size(caption(cam))).toBeGreaterThanOrEqual(14);
   expect(await size(source(cam))).toBeGreaterThanOrEqual(14);
@@ -197,7 +207,7 @@ async function checks(page: Page) {
     ).toEqual(base.map((r) => r.summary));
   }
   // …and the rows say it in words, read-only, in a slot as tall as a target
-  expect(base[0]!.summary).toBeGreaterThanOrEqual(47.5);
+  expect(base[0]!.summary).toBeGreaterThanOrEqual(TARGET_MIN);
 }
 
 test('the depth of a part says what it is, where the number comes from and how to take its own away – and no row moves with it', async ({

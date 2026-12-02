@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { drawShape, goTo, inReach, moreOptions, openApp, rested } from './helpers';
+import {
+  camRoot,
+  drawShape,
+  goTo,
+  inReach,
+  moreOptions,
+  openApp,
+  rested,
+  TARGET_MIN,
+} from './helpers';
 
 /**
  * "Verschachteln": the selected parts packed onto the entered stock by their boxes – the boxes of the parts are read
@@ -26,7 +35,7 @@ async function enterStock(page: Page, x: number, y: number) {
 
 async function threePlates(page: Page) {
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const plate = (w: string, h: string, x: string, y: string) =>
     drawShape(page, 'Rechteck', {
       'Breite (mm)': w,
@@ -43,8 +52,7 @@ async function threePlates(page: Page) {
 
 /** The box of the part in row `n`, taken by selecting it alone (the drawing is not changed by looking) */
 async function part(page: Page, n: number) {
-  await page
-    .getByTestId('cam-card')
+  await camRoot(page)
     .getByRole('button', { name: new RegExp(`^${n}\\. `) })
     .click();
   return rested(page, () => selectedBox(page));
@@ -90,7 +98,7 @@ test('packs three plates onto the stock with the room between them, says so in t
   await expect(button).toBeEnabled();
   await button.scrollIntoViewIfNeeded();
   const box = (await button.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(47.5);
+  expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await button.click();
   const line = result(cam);
   await expect(line).toContainText('3 Teile verschachtelt.');
@@ -175,7 +183,7 @@ test('turns a part by 90° only where that is asked for, and the box after the t
   // each box is a full target
   expect(
     (await rotate.locator('xpath=ancestor::label').boundingBox())!.height,
-  ).toBeGreaterThanOrEqual(47.5);
+  ).toBeGreaterThanOrEqual(TARGET_MIN);
   await nestButton(cam).click();
   await expect(result(cam).getByTestId('cam-nest-unplaced')).toContainText('2 Teile passen nicht');
   await rotate.click();
@@ -250,7 +258,7 @@ test('is closed with its reason where no stock is entered – and says what to d
 test('carries the hole of a plate with it', async ({ page }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // a plate 100 × 60 at (300, 200) with a hole of 10 in it at (320, 230), and a second plate – each its own thing
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '100',
@@ -302,7 +310,7 @@ test('on the machine screen (800 × 600): in the sheet at its largest the button
   const reach = await inReach(page, button, container);
   expect(reach.inside).toBe(true);
   expect(reach.reached).toBe(true);
-  expect(reach.box.height).toBeGreaterThanOrEqual(47.5);
+  expect(reach.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await button.click();
   await expect(result(cam)).toContainText('3 Teile verschachtelt.');
   // the sheet is not asked to move: it is still at its largest, and the answer can be scrolled to

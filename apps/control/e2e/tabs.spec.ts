@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camRoot,
+  camScroller,
   drawShape,
   drawThreePlates,
   inReach,
@@ -9,6 +11,7 @@ import {
   rested,
   restingTable,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -41,7 +44,7 @@ const xy = (list: Site[]) => list.map((s) => [s.x, s.y]);
 /** The program of the drawing as the workspace saves it. */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -85,7 +88,7 @@ test('shows the tabs on the table, in their width, and takes values of their own
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   // A 100 × 60 plate: cut outside, tabs on – the drawing's defaults are four of 6 mm
   await drawShape(page, 'Rechteck');
@@ -108,12 +111,12 @@ test('shows the tabs on the table, in their width, and takes values of their own
   const panel = cam.getByTestId('cam-tabs');
   await expect(panel).toHaveCount(0);
   const openIt = cam.getByTestId('cam-tabs-open');
-  expect((await openIt.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await openIt.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await openIt.click();
   // The panel of this part: automatic, with the drawing's values shown as what an empty field takes
   await expect(panel).toBeVisible();
   expect((await panel.getByTestId('cam-tabs-close').boundingBox())!.height).toBeGreaterThanOrEqual(
-    47.5,
+    TARGET_MIN,
   );
   await expect(panel.getByRole('button', { name: 'Automatisch' })).toHaveAttribute(
     'aria-pressed',
@@ -128,7 +131,7 @@ test('shows the tabs on the table, in their width, and takes values of their own
   await expect(count).toHaveValue('');
   // Every control is a touch target
   for (const control of [count, width, height, panel.getByRole('button', { name: 'Von Hand' })]) {
-    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
 
   // Two tabs, 10 mm wide: at a quarter and three quarters of the line
@@ -180,7 +183,7 @@ test('puts tabs by hand: a tap on the line sets one, a drag moves it along, a ta
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   await drawShape(page, 'Rechteck');
   const panel = cam.getByTestId('cam-tabs');
@@ -216,7 +219,7 @@ test('puts tabs by hand: a tap on the line sets one, a drag moves it along, a ta
   // Without "Stege setzen" a finger on the table does what it did: a tap on the line adds nothing
   const place = panel.getByRole('button', { name: 'Stege setzen' });
   await expect(place).toHaveAttribute('aria-pressed', 'false');
-  expect((await place.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await place.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   const onLine = await tableSpot(page, { x: 30, y: 0 });
   expect(await onStage(page, onLine)).toBe(true);
   await page.mouse.click(onLine.x, onLine.y);
@@ -325,7 +328,7 @@ test('keeps the places of the tabs when the part is moved, and carries them into
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck');
   const panel = cam.getByTestId('cam-tabs');
   await cam.getByTestId('cam-tabs-open').click();
@@ -356,7 +359,7 @@ test('the panel of the tabs opens on demand only: nothing that selects changes t
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const arrange = cam.getByTestId('cam-arrange');
   const table = page.getByTestId('table-view');
   // Three plates, each with its tabs on
@@ -389,7 +392,7 @@ test('the panel of the tabs opens on demand only: nothing that selects changes t
   // Every row has the button, a full target, and none has a panel
   await expect(cam.getByTestId('cam-tabs-open')).toHaveCount(3);
   for (const button of await cam.getByTestId('cam-tabs-open').all()) {
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await unchanged('three plates drawn');
 
@@ -556,7 +559,7 @@ test('"Stege einstellen" and the box of the tabs keep their place under the fing
  * scrolls, and a touch at its middle reaches it (`toBeVisible` cannot see a control below the fold).
  */
 async function panelOpensInReach(page: Page, cam: Locator) {
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).click();
   const panel = cam.getByTestId('cam-tabs');
   const close = cam.getByRole('button', { name: 'Haltestege von Teil 3 schließen' });

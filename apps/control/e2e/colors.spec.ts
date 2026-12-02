@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camRoot,
+  camScroller,
   drawShape,
   goTo,
   inReach,
@@ -9,6 +11,7 @@ import {
   partKind,
   seedTools,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -21,7 +24,7 @@ import {
 /** The program of the drawing as the workspace saves it. */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 
@@ -33,7 +36,7 @@ const changes = (text: string) => text.split('\n').filter((l) => /^T\d+ M6$/.tes
 /** Two plates (60 × 40 and 30 × 30, side by side), the first selected last drawn: the second */
 async function drawTwoPlates(page: Page) {
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -48,7 +51,7 @@ async function drawTwoPlates(page: Page) {
 /** A plate and a circle on it engraved along its line */
 async function drawPlateAndCircle(page: Page) {
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
   await (await partKind(cam, 2)).selectOption('on');
@@ -187,7 +190,7 @@ test('the card lists the colours in use below the list – closed until opened o
   const list = (await cam.getByTestId('cam-contours').boundingBox())!;
   const at = (await trigger.boundingBox())!;
   expect(at.y).toBeGreaterThanOrEqual(list.y + list.height - 0.5);
-  expect(at.height).toBeGreaterThanOrEqual(47.5);
+  expect(at.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await openColors(cam);
   await expect(fold).toContainText('Noch keine Farbe vergeben');
   await expect(page.getByTestId('cam-color-a')).toHaveCount(0);
@@ -240,8 +243,8 @@ test('the card lists the colours in use below the list – closed until opened o
     card.getByRole('combobox', { name: 'Werkzeug von Farbe C', exact: true }),
   ]) {
     const box = (await control.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(47.5);
-    expect(box.width).toBeGreaterThanOrEqual(47.5);
+    expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.width).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await expect(
     card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe C', exact: true }),
@@ -255,11 +258,11 @@ test('the card lists the colours in use below the list – closed until opened o
   ]) {
     const field = card.getByRole('textbox', { name });
     await expect(field).toHaveAttribute('inputmode', 'decimal');
-    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   // The choice itself is a full target too
   const select = (await choice(cam).boundingBox())!;
-  expect(select.height).toBeGreaterThanOrEqual(47.5);
+  expect(select.height).toBeGreaterThanOrEqual(TARGET_MIN);
 
   // Folded again and opened on the next visit as it was left
   await trigger.click();
@@ -458,14 +461,14 @@ test('the machine screen (800 × 600): the choice and the card are in reach in t
   const cam = await drawTwoPlates(page);
   await page.locator('[data-slot="sheet-larger"]').click();
   await expect(page.locator('[data-slot="sheet"]')).toHaveAttribute('data-level', 'full');
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   await pick(cam, 1);
   const select = choice(cam);
   await select.scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
   let where = await inReach(page, select, scroller);
   expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
-  expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+  expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   // A colour changes no row in the sheet either: every row keeps its height and its place
   const before = { heights: await heights(cam), tops: await tops(cam) };
   await select.selectOption('a');
@@ -488,7 +491,7 @@ test('the machine screen (800 × 600): the choice and the card are in reach in t
     await page.waitForTimeout(100);
     where = await inReach(page, control, scroller);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
-    expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+    expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   // Typed in the sheet: the depth reaches the program
   await colourField(cam, 'Frästiefe (mm) von Farbe A').fill('2,5');
@@ -504,7 +507,7 @@ test('the pill of a colour in the light theme: the letter in the text colour on 
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await choice(cam).selectOption('a');
   const pill = page.getByTestId('cam-color-pill');

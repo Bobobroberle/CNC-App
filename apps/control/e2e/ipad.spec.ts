@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import {
   boardToWork,
+  camRoot,
+  camScroller,
   closeJog,
   connect,
   drawShape,
@@ -21,6 +23,7 @@ import {
   reasonHint,
   rested,
   restingTable,
+  SAFETY_MIN,
   seedCamera,
   seedTools,
   sent,
@@ -28,6 +31,7 @@ import {
   stageTool,
   tableGeometry,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -653,7 +657,7 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   // No machine needed: arranging a drawing works at the kitchen table too.
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   const box = async () =>
@@ -769,7 +773,7 @@ test('the handles of a drawn shape follow the finger; delete and undo are button
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   const box = async () =>
@@ -835,8 +839,8 @@ test('the handles of a drawn shape follow the finger; delete and undo are button
   const undo = cam.getByRole('button', { name: 'Rückgängig' });
   for (const button of [remove, undo, cam.getByRole('button', { name: 'Wiederholen' })]) {
     const size = (await button.boundingBox())!;
-    expect(size.height).toBeGreaterThanOrEqual(47.5);
-    expect(size.width).toBeGreaterThanOrEqual(47.5);
+    expect(size.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(size.width).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await remove.tap();
   await expect(cam.getByTestId('cam-contours')).toHaveCount(0);
@@ -855,7 +859,7 @@ test('a registration hole follows the finger and snaps in line with the other on
   // A part for both sides at the kitchen table: no machine needed to place its holes.
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   const box = async () =>
@@ -871,7 +875,7 @@ test('a registration hole follows the finger and snaps in line with the other on
     cam.getByRole('button', { name: /Über die Vorderkante/ }),
   ]) {
     const size = (await target.boundingBox())!;
-    expect(size.height).toBeGreaterThanOrEqual(47.5);
+    expect(size.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await page.waitForTimeout(400);
 
@@ -1461,7 +1465,7 @@ test('a series: a finger on a blank leaves it out or takes it in, a finger that 
     .click();
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '30', 'Höhe (mm)': '12' });
   await (await partKind(cam, 1)).selectOption('on');
@@ -1638,7 +1642,7 @@ test('tabs by hand with a finger: a tap sets one, a drag moves it along the line
   // No machine needed: the tabs belong to the drawing.
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   await drawShape(page, 'Rechteck');
@@ -1700,7 +1704,7 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   // No machine needed: arranging a drawing works at the kitchen table too.
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   const box = async () =>
@@ -1736,8 +1740,8 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   // The list adds: the box in a row is a full target, and a touch on it takes the part into the selection
   const pick = cam.getByTestId('cam-pick').nth(1);
   const target = (await pick.boundingBox())!;
-  expect(target.height).toBeGreaterThanOrEqual(47.5);
-  expect(target.width).toBeGreaterThanOrEqual(47.5);
+  expect(target.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  expect(target.width).toBeGreaterThanOrEqual(TARGET_MIN);
   await pick.tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
   await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
@@ -1777,7 +1781,7 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
 
   // Aligning is a button, large enough for a finger: the two plates on one left edge – one step
   const left = cam.getByRole('button', { name: 'Linksbündig ausrichten' });
-  expect((await left.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await left.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await left.tap();
   await expect.poll(box).toEqual([0, 0, 40, 70]);
   await cam.getByRole('button', { name: 'Rückgängig' }).tap();
@@ -1796,7 +1800,7 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   const invert = arrange.getByRole('button', { name: 'Auswahl umkehren' });
   const all = arrange.getByRole('button', { name: 'Alles auswählen' });
   for (const button of [invert, all]) {
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await invert.tap();
   await expect.poll(box).toEqual([100, 40, 130, 70]);
@@ -2104,12 +2108,12 @@ test('a part dragged by finger snaps to a line: guide and gaps while the finger 
   const snap = async () => table.getAttribute('data-drawing-snap');
   // The switches are full targets – the two that are on stand folded under one line, itself a full target
   const fold = arrange.getByRole('button', { name: 'Fangen und Abstände' });
-  expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await fold.tap();
   await expect(arrange.getByRole('checkbox', { name: 'Fangen', exact: true })).toBeVisible();
   for (const name of ['Fangen', 'Abstände zeigen', 'Messen']) {
     const row = cam.getByText(name, { exact: true }).locator('xpath=ancestor::label');
-    expect((await row.boundingBox())!.height, name).toBeGreaterThanOrEqual(47.5);
+    expect((await row.boundingBox())!.height, name).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await page.waitForTimeout(400);
   const grip = await tableSpot(page, { x: 10, y: 0 });
@@ -2294,14 +2298,14 @@ test('the further shapes and packing by finger: the fold, the tiles and "Verscha
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const table = page.getByTestId('table-view');
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
   const tall = async (target: Locator, what: string) => {
     const b = (await target.boundingBox())!;
-    expect(b.height, what).toBeGreaterThanOrEqual(47.5);
-    expect(b.width, what).toBeGreaterThanOrEqual(47.5);
+    expect(b.height, what).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(b.width, what).toBeGreaterThanOrEqual(TARGET_MIN);
   };
 
   // The tiles are folded away: the fold is a full target, a tap opens it, and so are the four tiles
@@ -2353,18 +2357,18 @@ test('the cutter of a part: a full target in reach under a finger – a choice m
   await seedTools(page);
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
   await (await partKind(cam, 2)).selectOption('on');
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   const rows = cam.getByTestId('cam-contours').getByRole('listitem');
   const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   for (const n of [1, 2]) {
     const select = cam.getByRole('combobox', { name: `Werkzeug von Teil ${n}` });
     await select.scrollIntoViewIfNeeded();
     const where = await inReach(page, select, scroller);
-    expect(where.box.height, `part ${n}`).toBeGreaterThanOrEqual(47.5);
+    expect(where.box.height, `part ${n}`).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
   const still = await heights();
@@ -2386,7 +2390,7 @@ test('the colours: full targets in reach under a finger – a colour gives its p
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -2394,7 +2398,7 @@ test('the colours: full targets in reach under a finger – a colour gives its p
     'X links (mm)': '100',
     'Y unten (mm)': '0',
   });
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   const rows = cam.getByTestId('cam-contours').getByRole('listitem');
   const geometry = () =>
     rows.evaluateAll((els) =>
@@ -2409,7 +2413,7 @@ test('the colours: full targets in reach under a finger – a colour gives its p
     .getByRole('combobox', { name: 'Farbe', exact: true });
   await choice.scrollIntoViewIfNeeded();
   let where = await inReach(page, choice, scroller);
-  expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+  expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   const still = await geometry();
   await choice.selectOption('a');
@@ -2432,7 +2436,7 @@ test('the colours: full targets in reach under a finger – a colour gives its p
   ]) {
     await control.scrollIntoViewIfNeeded();
     where = await inReach(page, control, scroller);
-    expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+    expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
   // A finger on the depth gets the app's number pad, which knows the field's name and its unit from the label ("(mm)")
@@ -2463,11 +2467,12 @@ test('the face of a text on a finger: the block is full targets, a pick changes 
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
-  const tall = async (target: Locator, what: string) => {
+  const cam = camRoot(page);
+  // (`min`: the CAM chrome's TARGET_MIN; what is not in the CAM chrome – the licence folds of Einstellungen – is held to SAFETY_MIN)
+  const tall = async (target: Locator, what: string, min = TARGET_MIN) => {
     const b = (await target.boundingBox())!;
-    expect(b.height, what).toBeGreaterThanOrEqual(47.5);
-    expect(b.width, what).toBeGreaterThanOrEqual(47.5);
+    expect(b.height, what).toBeGreaterThanOrEqual(min);
+    expect(b.width, what).toBeGreaterThanOrEqual(min);
   };
   const program = async () => {
     const download = page.waitForEvent('download');
@@ -2477,7 +2482,7 @@ test('the face of a text on a finger: the block is full targets, a pick changes 
   await cam.getByTestId('cam-add').getByRole('button', { name: 'Text', exact: true }).tap();
   const select = cam.getByLabel('Schriftart', { exact: true });
   // the words, the face and the height are in reach of a finger without a scroll by hand – the panel brought them in
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   const reached = async (control: Locator, what: string) => {
     const at = await inReach(page, control, scroller);
     expect(at.inside && at.reached, `${what}: ${JSON.stringify(at)}`).toBe(true);
@@ -2526,7 +2531,7 @@ test('the face of a text on a finger: the block is full targets, a pick changes 
     ['ofl', 'Lizenztext: SIL Open Font License 1.1'],
   ] as const) {
     const head = page.getByTestId(`licence-text-${id}`).getByRole('button', { name: title });
-    await tall(head, title);
+    await tall(head, title, SAFETY_MIN);
     await head.tap();
     await expect(page.getByTestId(`licence-pre-${id}`)).toBeVisible();
   }
@@ -2623,10 +2628,10 @@ test('a finger on a part of the table brings its card into view; a second finger
 async function barUnderAFinger(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
-  const scroller = cam.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  const scroller = camScroller(page);
   const bar = cam.getByTestId('cam-bar');
   const kind = bar.getByRole('combobox');
   const depth = bar.getByRole('textbox');
@@ -2637,7 +2642,7 @@ async function barUnderAFinger(page: Page) {
   await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
   for (const control of [kind, depth]) {
     const where = await inReach(page, control, scroller);
-    expect(where.box.height).toBeGreaterThanOrEqual(47.5);
+    expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
   const scrolled = await scroller.evaluate((el) => el.scrollTop);
@@ -2690,7 +2695,7 @@ test('a depth typed on the number pad over an own depth replaces it; C gives the
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   const bar = cam.getByTestId('cam-bar');
   const depth = bar.getByRole('textbox');
@@ -2759,7 +2764,7 @@ test('a finger on a second number field with the pad open moves the pad to it �
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   const bar = cam.getByTestId('cam-bar');
   const depth = bar.getByRole('textbox');
@@ -2814,7 +2819,7 @@ test('the pad shows the number the field kept: 99 tips of a star are 32 on the f
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Stern');
   const tips = cam.getByTestId('cam-arrange').getByLabel('Spitzen', { exact: true });
   const pad = page.locator('[data-slot="numpad"]');
@@ -2845,7 +2850,7 @@ test('the pad shows the number the field kept: 99 tips of a star are 32 on the f
 async function closedUnderAFinger(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const bar = cam.getByTestId('cam-bar');
   const touch = await Touch.on(page);
   const touchOn = async (control: Locator) => {
@@ -3034,7 +3039,7 @@ test('the drawing by finger: a part on the table, then its depth and its width o
     ['the depth', depth],
   ] as const) {
     const where = await inReach(page, control, panel);
-    expect(where.box.height, `${name} is a full target`).toBeGreaterThanOrEqual(47.5);
+    expect(where.box.height, `${name} is a full target`).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, `${name} ${JSON.stringify(where)}`).toBe(true);
   }
   await expect(bar.locator('.cam-bar-who')).toHaveText('Bearbeitung · Teil 1');
@@ -3106,7 +3111,7 @@ test('the raster by finger: every digit on the pad shows its ghosts at once, a r
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Kreis');
   const arrange = cam.getByTestId('cam-arrange');
   const table = page.getByTestId('table-view');

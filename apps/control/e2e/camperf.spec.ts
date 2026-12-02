@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camCard,
+  camRoot,
   drawShape,
   drawThreePlates,
   openApp,
@@ -24,7 +26,7 @@ const PENDING = 'data-program-pending';
 /** The program the workspace saves, as the click that is made right now finds it */
 async function saved(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 const zs = (text: string) => [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
@@ -33,9 +35,9 @@ async function spiral(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   await drawShape(page, 'Spirale', { Windungen: '40' });
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // the program of the first edits is made – then nothing waits any more
-  await expect(cam).not.toHaveAttribute(PENDING, '');
+  await expect(camCard(page)).not.toHaveAttribute(PENDING, '');
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(1);
   return cam;
 }
@@ -50,7 +52,7 @@ test('a number typed into a large drawing is in the drawing at once, and the pro
   // the part says it at once (the row reads the drawing, not the program) …
   await expect(row.getByTestId('cam-summary')).toContainText('4,5');
   // … and the program of the table is made without anyone asking
-  await expect(cam).not.toHaveAttribute(PENDING, '');
+  await expect(camCard(page)).not.toHaveAttribute(PENDING, '');
   expect(Math.min(...zs(await saved(page)))).toBe(-4.5);
 });
 
@@ -64,7 +66,7 @@ test('what needs the program makes it first: the file saved right after typing i
     // saved at once, while the program of this very number may still wait for its turn
     const program = await saved(page);
     expect(Math.min(...zs(program))).toBe(-Number(depth.replace(',', '.')));
-    await expect(cam).not.toHaveAttribute(PENDING, '');
+    await expect(camCard(page)).not.toHaveAttribute(PENDING, '');
   }
 });
 
@@ -78,7 +80,7 @@ test('the program of the last edit is on the table when the drawing workspace is
   await page.getByTestId('step-job').click();
   await expect(page.getByTestId('job-loaded')).toBeVisible();
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  await expect(page.getByTestId('cam-card')).not.toHaveAttribute(PENDING, '');
+  await expect(camCard(page)).not.toHaveAttribute(PENDING, '');
   expect(Math.min(...zs(await saved(page)))).toBe(-1.5);
 });
 
@@ -87,7 +89,7 @@ test('a view zoomed in on a detail stays where it is when the drawing makes its 
 }) => {
   await openApp(page);
   const cam = await drawThreePlates(page);
-  await expect(cam).not.toHaveAttribute(PENDING, '');
+  await expect(camCard(page)).not.toHaveAttribute(PENDING, '');
   const view = async () => (await page.getByTestId('table-view').getAttribute('data-view')) ?? '';
   const fitted = await tableGeometry(page);
   // the wheel zooms in on the first plate: the three plates are no longer all in view
@@ -99,7 +101,7 @@ test('a view zoomed in on a detail stays where it is when the drawing makes its 
   // an edit that makes the program anew – and a moment for it to land (it is made after the edit, 150 ms and more)
   const field = await partDepth(cam, 1);
   await field.fill('4,5');
-  await expect(cam).not.toHaveAttribute(PENDING, '');
+  await expect(camCard(page)).not.toHaveAttribute(PENDING, '');
   await page.waitForTimeout(600);
   expect(await rested(page, view)).toBe(zoomed);
 });

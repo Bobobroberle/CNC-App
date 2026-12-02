@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   expectReadableHint,
   inReach,
@@ -7,6 +8,7 @@ import {
   rested,
   tableGeometry,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -27,7 +29,7 @@ async function openDrawing(page: Page) {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   await drawShape(page, 'Kreis');
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   const arrange = cam.getByTestId('cam-arrange');
   await expect(arrange.getByTestId('cam-selected')).toContainText('Kreis');
   return { cam, arrange };
@@ -262,8 +264,8 @@ test('its controls are as large as a finger needs', async ({ page }) => {
   ]) {
     await control.scrollIntoViewIfNeeded();
     const box = (await control.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(47.5);
-    expect(box.width).toBeGreaterThanOrEqual(47.5);
+    expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.width).toBeGreaterThanOrEqual(TARGET_MIN);
   }
 });
 
@@ -533,7 +535,7 @@ test('keeps "Anwenden" where it is in the fullest state, too: the count over two
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   // a star of 32 tips (64 vertices): 599 copies are more lines than outlines are drawn for – frames, said in the panel
   await drawShape(page, 'Stern', { Spitzen: '32' });
-  const arrange = page.getByTestId('cam-card').getByTestId('cam-arrange');
+  const arrange = camRoot(page).getByTestId('cam-arrange');
   await page.addStyleTag({
     content: '.panel-body, .panel-body * { overflow-anchor: none !important }',
   });

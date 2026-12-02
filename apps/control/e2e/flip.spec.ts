@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   boardToWork,
+  camRoot,
   drawShape,
   goTo,
   hold,
@@ -63,7 +64,7 @@ async function drawTwoSided(page: Page) {
   await page.getByTestId('simulator-card').getByRole('button', { name: '50×' }).click();
   await goTo(page, 'Job');
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '120',

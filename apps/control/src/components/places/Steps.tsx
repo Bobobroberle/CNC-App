@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Feature } from '../Feature';
 import { t } from '../../i18n';
 import { formatNumber } from '../../lib/format';
@@ -90,14 +89,11 @@ function NoProgram() {
 /**
  * Zeichnen/CAM – what do I draw? The drawing workspace, a place of its own: only the CAM, with the
  * status bar around it – no program card, no bar of a running job, no jog button (`shellParts`).
+ * Its picture, the bar of the selection and the keys are `CamStage`'s (over the picture, where the stage is); this is
+ * the panel beside it. A drawing that was closed is left by `CamStage`.
  */
 export function CamStep() {
   const hasDrawing = useCam((s) => s.project !== null);
-  const leave = useUi((s) => s.leaveCam);
-  // A drawing that was closed leaves nothing to show here: back to the Job.
-  useEffect(() => {
-    if (!hasDrawing) leave();
-  }, [hasDrawing, leave]);
   if (!hasDrawing) return null;
   return (
     <div className="flex flex-col gap-3 job-room">

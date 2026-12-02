@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camRoot,
   drawShape,
   expectReadableHint,
   inReach,
@@ -11,6 +12,7 @@ import {
   restingTable,
   selectPart,
   tableSpot,
+  TARGET_MIN,
 } from './helpers';
 
 /**
@@ -35,7 +37,7 @@ async function drawing(page: Page, sheetFull = false) {
   if (sheetFull) await page.locator('[data-slot="sheet-larger"]').click();
   // (Safari has no scroll anchoring: what is measured here must hold without it)
   await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -93,7 +95,7 @@ const tick = (cam: Locator, n: number) =>
 /** The program of the drawing as the workspace saves it */
 async function drawnProgram(page: Page) {
   const download = page.waitForEvent('download');
-  await page.getByTestId('cam-card').getByRole('button', { name: 'Als .nc speichern' }).click();
+  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
   return readFileSync(await (await download).path(), 'utf8');
 }
 /** The deepest Z of a program, mm (negative) */
@@ -188,7 +190,7 @@ test('the bar is as tall in the empty drawing and with nothing selected as with 
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
   await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   await expect(bar(cam)).toHaveAttribute('data-state', 'empty');
   await expect(bar(cam)).toContainText('Noch nichts gezeichnet');
   const empty = (await boxes(cam)).bar!;
@@ -218,7 +220,7 @@ test('the bar stays in reach however far the panel is scrolled – the sticky he
     const reach = await inReach(page, control, panel);
     expect(reach.inside, 'inside the panel').toBe(true);
     expect(reach.reached, 'a touch at its middle reaches it').toBe(true);
-    expect(reach.box.height).toBeGreaterThanOrEqual(47.5);
+    expect(reach.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   // (the reset is closed while no part has a number of its own – a closed button takes no touch itself, its reason is shown
   // by the layer; with a number it is a button like the others)
@@ -226,7 +228,7 @@ test('the bar stays in reach however far the panel is scrolled – the sticky he
   const reset = await inReach(page, cam.getByTestId('cam-bar-reset'), panel);
   expect(reset.inside).toBe(true);
   expect(reset.reached).toBe(true);
-  expect(reset.box.height).toBeGreaterThanOrEqual(47.5);
+  expect(reset.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   // a tap on the depth field does not scroll the panel (the field lies in the pinned head: no margin of the head's own height)
   const was = await panel.evaluate((el) => el.scrollTop);
   await tap(page, cam.locator('.cam-bar input'));
@@ -343,7 +345,7 @@ test('a closed button says why on a tap, wherever it stands: the reset of the ba
 }) => {
   await openApp(page);
   await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = page.getByTestId('cam-card');
+  const cam = camRoot(page);
   // nothing drawn: "Rückgängig" is closed with the general reason and is no wrapped button – the browser's hit test skips a
   // disabled button (`pointer-events: none`), so the layer has to find it by its box
   const undo = cam.getByRole('button', { name: 'Rückgängig' });
@@ -409,7 +411,7 @@ test.describe('the machine screen (800 × 600)', () => {
     const at = (await boxes(cam)).bar!;
     // one row: the bar is as tall as one target (48 px, 56 on the machine's own touch screen), the head hardly taller
     const target = (await cam.locator('.cam-bar select').boundingBox())!.height;
-    expect(target).toBeGreaterThanOrEqual(47.5);
+    expect(target).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(at.h).toBe(target);
     expect(head.height).toBeLessThan(at.h + 8);
     // beside undo and redo, left of them
@@ -564,7 +566,7 @@ test.describe('a sheet narrower than 700 px (640 × 600)', () => {
     await openApp(page);
     await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
     await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-    const cam = page.getByTestId('cam-card');
+    const cam = camRoot(page);
     const panel = body(page);
     const head = cam.locator('.workspace-head');
     const position = () => head.evaluate((el) => getComputedStyle(el).position);

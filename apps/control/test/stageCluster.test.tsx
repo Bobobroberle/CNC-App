@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CamStage } from '../src/components/cam/CamStage';
 import { Stage } from '../src/components/Stage';
 import { t } from '../src/i18n';
 import { provideViewControl } from '../src/lib/viewControl';
 import { useCam } from '../src/store/cam';
 import { useJob } from '../src/store/job';
-import { useUi } from '../src/store/ui';
+import { shellParts, useUi } from '../src/store/ui';
 
 // The pictures are not what is looked at here: the stage's head and what lies over the table's picture are.
 vi.mock('../src/components/TableView', () => ({
@@ -34,9 +35,16 @@ const fits = () => screen.queryAllByRole('button', { name: t('job.fit') });
 const head = () => document.querySelector('.stage-head') as HTMLElement;
 const canvas = () => document.querySelector('.stage-canvas') as HTMLElement;
 
+/** What App puts in the stage's place: the chrome of the drawing workspace there, the stage everywhere else */
+function StagePlace() {
+  const chrome = useUi((s) => shellParts(s.place).chrome);
+  return chrome ? <CamStage /> : <Stage />;
+}
+
 describe('the stage and the buttons of the table view', () => {
   beforeEach(() => {
     useJob.getState().setView('table');
+    useCam.getState().open();
     useUi.setState({ place: 'cam', follow: false });
   });
   afterEach(() => {
@@ -45,24 +53,25 @@ describe('the stage and the buttons of the table view', () => {
     useUi.setState({ place: 'start', follow: false });
   });
 
-  it('has the cluster in the drawing workspace and no second "Einpassen" in the head', () => {
-    render(<Stage />);
+  it('has the cluster in the drawing workspace and no second "Einpassen" – and no head of the stage there', () => {
+    render(<CamStage />);
     const group = screen.getByRole('group', { name: t('stage.view.group') });
     // one button of that name in the whole page – the cluster's, with the anchor of the search on it
     expect(fits()).toHaveLength(1);
     expect(group.contains(fits()[0]!)).toBe(true);
     expect(fits()[0]!.getAttribute('data-find')).toBe('fit');
-    expect(within(head()).queryByRole('button', { name: t('job.fit') })).toBeNull();
     expect(document.querySelectorAll('[data-find="fit"]')).toHaveLength(1);
-    // what stays in the head of the picture: the wide view
-    expect(within(head()).getByRole('button', { name: t('stage.wide') })).toBeTruthy();
+    // the stage's head is not there: what stays of it is the wide view, in the top row of the chrome
+    expect(head()).toBeNull();
+    const top = screen.getByTestId('cam-top');
+    expect(within(top).getByRole('button', { name: t('stage.wide') })).toBeTruthy();
   });
 
-  it('lays the cluster over the picture, after the table view, never in the head', () => {
-    render(<Stage />);
+  it('lays the cluster over the picture, after the table view, never in the top row', () => {
+    render(<CamStage />);
     const host = screen.getByTestId('view-cluster-host');
     expect(host.parentElement).toBe(canvas());
-    expect(head().contains(host)).toBe(false);
+    expect(screen.getByTestId('cam-top').contains(host)).toBe(false);
     const table = screen.getByTestId('table-view');
     expect(table.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // and not inside the table's own element: a touch on a button is never a touch on the picture
@@ -88,21 +97,22 @@ describe('the stage and the buttons of the table view', () => {
   });
 
   it('has exactly one "Einpassen" while the place changes under it', () => {
-    render(<Stage />);
+    render(<StagePlace />);
     expect(fits()).toHaveLength(1);
+    expect(head()).toBeNull();
     act(() => useUi.setState({ place: 'job' }));
     expect(fits()).toHaveLength(1);
     expect(within(head()).queryByRole('button', { name: t('job.fit') })).not.toBeNull();
     act(() => useUi.setState({ place: 'cam' }));
     expect(fits()).toHaveLength(1);
-    expect(within(head()).queryByRole('button', { name: t('job.fit') })).toBeNull();
+    expect(head()).toBeNull();
   });
 
   it('fits through the table view from the cluster, and by the old request from the head', () => {
     const fit = vi.fn();
     const take = provideViewControl({ zoomBy: vi.fn(), fit });
     try {
-      render(<Stage />);
+      render(<CamStage />);
       const before = useJob.getState().fitRequest;
       fireEvent.click(fits()[0]!);
       expect(fit).toHaveBeenCalledTimes(1);
