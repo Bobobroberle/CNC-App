@@ -436,7 +436,9 @@ export async function openProblems(page: Page): Promise<Locator> {
 /**
  * `drawnProgram`, with the windows left as they were found: open or closed – and, where the properties window was open, on the
  * tab it showed (`drawnProgram` leaves it on "Zeichnung", where the button is). For a spec that works in the tab "Teil" and
- * reads the program between two steps of it, so that its next locator is in the tab that is shown. Where the parts or the
+ * reads the program between two steps of it, so that its next locator is in the tab that is shown (the tab comes back at its TOP:
+ * the two tabs share one scroller and a tab that comes up starts at its top – `drawnProgram` keeps the scroll offset of the tab it
+ * was on, but the tab it switches back to is shown from the top, as the app does it). Where the parts or the
  * problems window was open it is open again (the list is mounted anew, as `openParts` mounts it).
  */
 export async function programAsFound(page: Page): Promise<string> {

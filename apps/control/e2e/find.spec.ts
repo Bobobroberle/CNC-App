@@ -730,7 +730,8 @@ test('the search walks the table with a part: the entries of a part land in the 
     // the entries of the selection: the window's tab "Teil"
     { query: 'Alles auswählen', title: 'Alles auswählen', anchor: 'cam-select-all', ...mine },
     { query: 'Auswahl umkehren', title: 'Auswahl umkehren', anchor: 'cam-invert', ...mine },
-    { query: 'raster', title: 'Raster', anchor: 'cam-raster', ...mine },
+    // (the word of the tile that "Raster" replaced still finds it)
+    { query: 'lochraster', title: 'Raster', anchor: 'cam-raster', ...mine },
     { query: 'schnittfolge', title: 'Reihenfolge', anchor: 'cam-order', ...mine },
     { query: 'farbe zuweisen', title: 'Farbe', anchor: 'cam-color', ...mine },
     { query: 'haltestege', title: 'Haltestege', anchor: 'cam-tabs-open', ...mine },
@@ -748,6 +749,16 @@ test('the search walks the table with a part: the entries of a part land in the 
       window: 'cam-props-window',
       tab: 'drawing',
     },
+    // the card of the colours is there with a part (folded, unfolded for the search) – and the next entry of a part brings the
+    // tab "Teil" back up
+    {
+      query: 'tiefe je farbe',
+      title: 'Farbgruppen',
+      anchor: 'cam-colors',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+    { query: 'Auswahl umkehren', title: 'Auswahl umkehren', anchor: 'cam-invert', ...mine },
     // the list: its rows exist while its window is open – closed, the search ends on the window and opens it
     {
       query: 'ausblenden',
@@ -809,6 +820,72 @@ test('the search walks the table with a pocket and with two parts: the way in, t
   await expect(
     camDom(page).partsDrawer.getByRole('button', { name: 'Teil 1 einblenden' }),
   ).toHaveCount(0);
+});
+
+test('the search walks the rest of the table: the tools of the column and the flyout of the more shapes, the bar, the stops of a part, the way into the list, the drawing tab – all by their names', async ({
+  page,
+}) => {
+  test.slow();
+  await installFakeFluidNC(page);
+  await openApp(page);
+  await connect(page);
+  await openCam(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
+  await closeDrawers(page);
+  const before = await fingerprint(page);
+  const sentBefore = await sent(page);
+  const mine = { window: 'cam-props-window', tab: 'part' } as const;
+  const drawing = { window: 'cam-props-window', tab: 'drawing' } as const;
+  await walk(page, [
+    // the column: the tools by their names (a tap on a tile would put a shape on the table: the search only shows it), the flyout
+    // of the four more shapes opens for the ones inside it, and for its own button
+    { query: 'kreis', title: 'Kreis', anchor: 'shape-circle' },
+    { query: 'langloch', title: 'Langloch', anchor: 'shape-slot' },
+    { query: 'beschriftung text', title: 'Text', anchor: 'shape-text' },
+    { query: 'svg', title: 'Datei (DXF, SVG)', anchor: 'shape-file' },
+    { query: 'weitere formen', title: 'Weitere Formen', anchor: 'cam-more' },
+    { query: 'stern', title: 'Stern', anchor: 'shape-star' },
+    { query: 'zahnrad', title: 'Zahnrad', anchor: 'shape-gear' },
+    { query: 'spirale', title: 'Spirale', anchor: 'shape-spiral' },
+    { query: 'projekt öffnen', title: 'Projekt öffnen …', anchor: 'project-open' },
+    // the bar: undo and the kind of cut
+    { query: 'rückgängig', title: 'Rückgängig', anchor: 'cam-undo' },
+    { query: 'art des schnitts', title: 'Bearbeitung (Art des Schnitts)', anchor: 'cam-kind' },
+    // the tabs of a part (the panel is open on demand: the search ends on the button that opens it), the cutter of the part, the
+    // order (reset) – the tab "Teil"
+    { query: 'stege setzen', title: 'Stege setzen', anchor: 'cam-tabs-open', ...mine },
+    {
+      query: 'gleichmäßig verteilen',
+      title: 'Gleichmäßig verteilen',
+      anchor: 'cam-tabs-open',
+      ...mine,
+    },
+    {
+      query: 'werkzeug eines teils',
+      title: 'Werkzeug eines Teils',
+      anchor: 'cam-part-tool',
+      ...mine,
+    },
+    // one part has nothing to ungroup or distribute: the sentence
+    { query: 'gruppierung aufheben', title: 'Gruppierung aufheben', anchor: 'cam-frame' },
+    { query: 'verteilen', title: 'Verteilen', anchor: 'cam-frame' },
+    // the drawing tab: its folded "Erweitert" and the series
+    { query: 'erweitert', title: 'Erweitert', anchor: 'cam-advanced', ...drawing },
+    { query: 'serie', title: 'Serie: auf Rohlinge verteilen', anchor: 'series', ...drawing },
+    // the eye lives in the list: closed, the search ends on the window; "Alle einblenden" with nothing hidden does the same
+    {
+      query: 'alle einblenden',
+      title: 'Alle einblenden',
+      anchor: 'cam-how',
+      window: 'cam-parts-drawer',
+    },
+  ]);
+  await closeDrawers(page);
+  expect(await fingerprint(page)).toEqual(before);
+  expect(await sent(page)).toEqual(sentBefore);
+  // the drawing is as it was: one part, no step of undo, no tool of the column pressed
+  await expect((await openParts(page)).getByRole('listitem')).toHaveCount(1);
+  await closeDrawers(page);
 });
 
 test('the buttons over the table are found by name – Hand and Vergrößern are outlined, nothing is pressed, no focus moves', async ({

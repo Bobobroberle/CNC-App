@@ -660,11 +660,16 @@ test('the fields and the buttons are in reach in the properties window, and the 
   }
   await arrange.getByLabel('Spalten').fill('4');
   await expect.poll(async () => (await preview(page))?.count).toBe(4);
-  // the window lies inside the picture's box (it does not take room from it): the ghosts are on the table the window leaves free
-  const win = (await camScroller(page).boundingBox())!;
-  const stage = (await page.getByTestId('stage-canvas').boundingBox())!;
-  expect(win.x).toBeGreaterThanOrEqual(stage.x);
-  expect(win.x + win.width).toBeLessThanOrEqual(stage.x + stage.width);
+  // the window lies over the picture and takes no room from it: the picture's box is the same with the window away and open …
+  const canvas = page.getByTestId('stage-canvas');
+  await closeDrawers(page);
+  const closed = await canvas.boundingBox();
+  await openProperties(page, 'part');
+  expect(await canvas.boundingBox()).toEqual(closed);
+  // … and the ghosts are painted: where the right edge of the first copy lies there is something on the canvas
+  const [minX, minY, maxX, maxY] = await rested(page, () => selectedBox(page));
+  const edge = await rested(page, () => tableSpot(page, { x: maxX! + 30, y: (minY! + maxY!) / 2 }));
+  await expect.poll(() => block(page, edge)).not.toMatch(/^(0,)*0$/);
   // the buttons stay where they are for what is typed here, too: a refusal in words takes the place of the count and no more
   const at = await applyAt(page);
   await arrange.getByLabel('Spalten').fill('21');

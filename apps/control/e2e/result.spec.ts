@@ -127,8 +127,9 @@ for (const theme of ['dark', 'light'] as const) {
       };
       const clear = (p: { x: number; y: number }) =>
         Math.min(Math.abs(p.x - corner.x), Math.abs(p.y - corner.y)) * g.scale;
-      // (the middle of each dash is the best place; where the picture is so large that the arc is only 46 px long, no dash middle
-      // that lies on the arc is clear of the edges, so every place at least 3 px inside a dash is looked at, the dash middles first)
+      // (the middle of each dash is the best place; at this viewport's fit of the pocket – about 9.7 px/mm, the arc of radius 3 is
+      // 46 px long – no dash middle that lies on the arc is clear of the edges (5 is on the line, 27 is 5.8 px from it), so every
+      // place at least 3 px inside a dash is looked at, the dash middles first: 25 px, 7.1 px clear, was the first that fits)
       const dashPlaces = [0, 1, 2, 3].flatMap((k) => [5, 3, 4, 6, 7, 8, 9].map((o) => k * 22 + o));
       const inDash = [...new Set(dashPlaces)].find((s) => s < arcPx - 5 && clear(along(s)) >= 6);
       expect(

@@ -110,15 +110,16 @@ test('a part gets a V-bit: the program has two blocks with their tool changes; b
   expect(plain).not.toMatch(/^\(T\d/m);
   await expect(await toolsSummary(page)).toHaveCount(0);
 
-  // The V-bit for the engraved circle: the finger's place and the rows stay as they were
+  // The V-bit for the engraved circle: the finger's place and the rows stay as they were (the select is read again straight
+  // after the choice, in the window it is in – before any other window is opened)
   const still = await heights();
   const select = await cutter(page, 2);
   const before = (await select.boundingBox())!;
   await select.selectOption('v1');
-  await expect(await toolsSummary(page)).toBeVisible();
   await page.waitForTimeout(200);
-  const after = (await (await cutter(page, 2)).boundingBox())!;
+  const after = (await select.boundingBox())!;
   expect(Math.abs(after.y - before.y)).toBeLessThan(1.5);
+  await expect(await toolsSummary(page)).toBeVisible();
   for (const [i, h] of (await heights()).entries())
     expect(Math.abs(h - still[i]!)).toBeLessThan(0.5);
 

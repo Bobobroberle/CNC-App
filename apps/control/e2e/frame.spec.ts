@@ -37,9 +37,12 @@ import {
  * selected, which does move something – so a case cannot pass because the gesture never reached the table.
  *
  * Three plates by hand (work mm, x from, y from, x to, y to):  A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110.
- * At the fitted view the table shows SCALE px per mm (it is read, not carried over: the picture is wider and taller than it was
- * beside a panel – the cases assert that A (20 mm high) and C (10 mm) are SMALL in the sense of `lookAt`, a selected one takes
- * a press anywhere in its frame, and that B (30 mm) is not).
+ * At the fitted view the table shows SCALE px per mm – read, never carried over: the picture is WIDER than it was beside a panel
+ * but LESS TALL (the top bar and the strip take the height), so the three plates fit at about 3.13 px/mm at the tablet project's
+ * 1138 × 712 (they were about 3.4 beside the panel; the desktop's 1280 × 720 is larger). A (20 mm high) and C (10 mm) are SMALL in
+ * the sense of `lookAt` – a selected one takes a press anywhere in its frame –, and so is B (30 mm = 94 px, under the 96 px of
+ * `4 × HANDLE_PX`) at the tablet's fit: the case that needs a part that is NOT small zooms in by the button of the view cluster
+ * and measures there (`the pointer says what a press would take`).
  *
  * Layout M (Stage 3.2): there is no panel beside the picture. The rows of the list (which plates are selected, as the list says
  * it) are in the parts window, "Alles auswählen"/"Auswahl aufheben" in the properties window, the eyes in the parts window and
@@ -1078,8 +1081,11 @@ test('the pointer says what a press would take: a frame, a move only over a sele
   expect(await cursor(page)).toBe('grabbing');
   await page.mouse.move(empty.x + 30, empty.y + 20, { steps: 6 });
   expect(await cursor(page), 'still grabbing while it is dragged').toBe('grabbing');
+  // (still for a moment before it lets go – no fling is left in the view; see the middle button's release below)
+  await page.waitForTimeout(150);
   await page.mouse.up();
   expect(await cursor(page), 'grab again when it lets go').toBe('grab');
+  await restingTable(page);
   await handButton(page).click();
   await expect(handButton(page)).toHaveAttribute('aria-pressed', 'false');
   const again = await s.spot(70, 60);
