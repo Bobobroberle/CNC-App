@@ -102,6 +102,16 @@ const PATHS = {
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
   eyeOff:
     'M3 3l18 18M10.6 5.1A9.8 9.8 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3 3.9M6.6 6.7A17 17 0 002 12s3.5 7 10 7a9.7 9.7 0 004.1-.9M9.9 9.9a3 3 0 004.2 4.2',
+  // The five kinds of cut, as the bar of the selection shows them in front of its kind select (Layout M): the cutter
+  // outside the part, inside the hole, over a whole pocket, along a line, a drill. The tool column's own symbols are
+  // lane C's: add them beside these.
+  kindOutside:
+    'M8 8h8v8H8zM4 9V6a2 2 0 012-2h3M15 4h3a2 2 0 012 2v3M20 15v3a2 2 0 01-2 2h-3M9 20H6a2 2 0 01-2-2v-3',
+  kindInside:
+    'M3 3h18v18H3zM8 11V9a1 1 0 011-1h2M13 8h2a1 1 0 011 1v2M16 13v2a1 1 0 01-1 1h-2M11 16H9a1 1 0 01-1-1v-2',
+  kindPocket: 'M4 4h16v16H4zM8 9h8M8 12h8M8 15h8',
+  kindEngrave: 'M3 16c3-6 6-6 9 0s6 6 9 0',
+  kindDrill: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 11v2',
 } as const;
 
 export type IconName = keyof typeof PATHS;
