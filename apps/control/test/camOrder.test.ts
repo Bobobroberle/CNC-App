@@ -4,11 +4,16 @@ import type { CamItem } from '../src/lib/camItems';
 import {
   CUT_KINDS,
   cutPlaces,
+  groupPlaces,
   hasOrder,
   isCutKind,
   MAX_SEQ,
+  movedGroupSeqs,
   movedSeqs,
+  movedUnitSeqs,
   rankOf,
+  ranksOfGroup,
+  unitsOfRank,
   wishedPlace,
   type CutPlace,
 } from '../src/lib/camOrder';
@@ -195,5 +200,219 @@ describe('the order the parts are cut in', () => {
   it('knows whether any part has a number', () => {
     expect(hasOrder([item(1), item(2)])).toBe(false);
     expect(hasOrder([item(1), item(2, { seq: 0 })])).toBe(true);
+  });
+});
+
+/** A part of a group: the id is the part's, `group` the block it belongs to (a part alone is a group of its own) */
+const member = (id: number, group: number, over: Partial<CamItem> = {}) =>
+  item(id, { group, ...over });
+const ids = (rank: readonly CamItem[]) => rank.map((i) => i.id);
+
+describe('a group is one unit of the order', () => {
+  // places 1…5 of a rank of holes: a part alone, two parts of the group 9 with another group's part between them, a part alone
+  const interleaved = () => [member(1, 1), member(2, 9), member(3, 3), member(4, 9), member(5, 5)];
+
+  it('makes units of a rank: by group, in the order of the first member, the members in the order they are cut', () => {
+    expect(unitsOfRank(interleaved()).map(ids)).toEqual([[1], [2, 4], [3], [5]]);
+    // a part alone is a unit; nothing is none
+    expect(unitsOfRank([member(7, 7), member(8, 8)]).map(ids)).toEqual([[7], [8]]);
+    expect(unitsOfRank([])).toEqual([]);
+    // the order of the rank, not of the group number or the id, decides who is first
+    expect(unitsOfRank([member(6, 2), member(5, 9), member(4, 2)]).map(ids)).toEqual([[6, 4], [5]]);
+  });
+
+  it('moves the block one place and numbers the rank so that its parts lie side by side – by hand', () => {
+    // earlier: the block takes the place of the part before it, the part before comes after the block
+    expect(movedUnitSeqs(interleaved(), 9, -1)).toEqual(
+      new Map([
+        [2, 0],
+        [4, 1],
+        [1, 2],
+        [3, 3],
+        [5, 4],
+      ]),
+    );
+    // later: the part between its members goes in front of it – the block is closed up where it ends
+    expect(movedUnitSeqs(interleaved(), 9, 1)).toEqual(
+      new Map([
+        [1, 0],
+        [3, 1],
+        [2, 2],
+        [4, 3],
+        [5, 4],
+      ]),
+    );
+    // a part alone moves past a block as one step, not part by part
+    expect(movedUnitSeqs(interleaved(), 3, -1)).toEqual(
+      new Map([
+        [1, 0],
+        [3, 1],
+        [2, 2],
+        [4, 3],
+        [5, 4],
+      ]),
+    );
+  });
+
+  it('cannot move before the first unit or after the last – even where its parts lie apart – nor where it is not in the rank', () => {
+    const rank = [member(1, 9), member(2, 2), member(3, 9)];
+    // (the block is the first unit: it does not go earlier, though a part of it is not the first cut)
+    expect(movedUnitSeqs(rank, 9, -1)).toBeNull();
+    expect(movedUnitSeqs(rank, 2, 1)).toBeNull();
+    expect(movedUnitSeqs(rank, 9, 1)).toEqual(
+      new Map([
+        [2, 0],
+        [1, 1],
+        [3, 2],
+      ]),
+    );
+    expect(movedUnitSeqs(rank, 2, -1)).toEqual(
+      new Map([
+        [2, 0],
+        [1, 1],
+        [3, 2],
+      ]),
+    );
+    expect(movedUnitSeqs(rank, 99, 1)).toBeNull();
+    expect(movedUnitSeqs([], 1, 1)).toBeNull();
+  });
+
+  it('is the old move of one part where every unit is a part alone', () => {
+    const rank = [member(10, 10), member(11, 11), member(12, 12), member(13, 13)];
+    // by hand: the third goes earlier, the numbers are the places 0…3
+    expect(movedUnitSeqs(rank, 12, -1)).toEqual(
+      new Map([
+        [10, 0],
+        [12, 1],
+        [11, 2],
+        [13, 3],
+      ]),
+    );
+    for (const { id } of rank) {
+      for (const by of [-1, 1] as const) {
+        expect(movedUnitSeqs(rank, id, by), `part ${id} by ${by}`).toEqual(movedSeqs(rank, id, by));
+      }
+    }
+  });
+
+  it('never numbers beyond what a project file may hold', () => {
+    const rank = Array.from({ length: MAX_SEQ + 20 }, (_, i) => member(i + 1, i + 1));
+    const moved = movedUnitSeqs(rank, MAX_SEQ + 19, -1)!;
+    expect(Math.max(...moved.values())).toBe(MAX_SEQ);
+    expect(moved.get(MAX_SEQ + 19)).toBe(MAX_SEQ);
+  });
+
+  // front: holes 1 2 9 (and 5, hidden, 8, without a place, 6, not cut); pockets 10 3. back: holes 4 11. The group 7 has the parts
+  // 2 3 4 5 6 8 and a registration hole 12 (a hole is no part: it is in no rank)
+  const scene = () => {
+    const items = [
+      member(1, 1),
+      member(2, 7),
+      member(9, 9),
+      member(3, 7, { kind: 'pocket' }),
+      member(10, 10, { kind: 'pocket' }),
+      member(4, 7, { side: 'back' }),
+      member(11, 11, { side: 'back' }),
+      member(5, 7, { hidden: true }),
+      member(6, 7, { kind: 'none' }),
+      member(8, 7),
+      member(12, 7, { registration: 1 }),
+    ];
+    const places: Record<number, CutPlace> = {
+      1: { n: 1, of: 3, kind: 'drill' },
+      2: { n: 2, of: 3, kind: 'drill' },
+      9: { n: 3, of: 3, kind: 'drill' },
+      10: { n: 1, of: 2, kind: 'pocket' },
+      3: { n: 2, of: 2, kind: 'pocket' },
+      4: { n: 1, of: 2, kind: 'drill' },
+      11: { n: 2, of: 2, kind: 'drill' },
+      12: { n: 3, of: 3, kind: 'drill' },
+    };
+    return { items, places };
+  };
+
+  it('finds the ranks a group has parts in – the kinds in the order they are cut, the front before the back – and only those', () => {
+    const { items, places } = scene();
+    // (hidden 5, not cut 6, without a place 8 and the registration hole 12 are in none)
+    expect(ranksOfGroup(7, items, places).map(ids)).toEqual([
+      [1, 2, 9],
+      [4, 11],
+      [10, 3],
+    ]);
+    expect(ranksOfGroup(9, items, places).map(ids)).toEqual([[1, 2, 9]]);
+    // nothing of it is cut: no rank
+    expect(ranksOfGroup(5, items, places)).toEqual([]);
+    expect(ranksOfGroup(99, items, places)).toEqual([]);
+  });
+
+  it('moves a group in every rank it has parts in – and only in those where it can', () => {
+    const { items, places } = scene();
+    // earlier: the holes of the front (the group is second), the pockets (second); the holes of the back – it is first there – stay
+    expect(movedGroupSeqs(items, places, 7, -1)).toEqual(
+      new Map([
+        [2, 0],
+        [1, 1],
+        [9, 2],
+        [3, 0],
+        [10, 1],
+      ]),
+    );
+    // later: the front holes (second of three), the back holes (first of two); the pockets – it is last there – stay
+    expect(movedGroupSeqs(items, places, 7, 1)).toEqual(
+      new Map([
+        [1, 0],
+        [9, 1],
+        [2, 2],
+        [11, 0],
+        [4, 1],
+      ]),
+    );
+    // a group in one rank at its end: nowhere to go
+    expect(movedGroupSeqs(items, places, 9, 1)).toBeNull();
+    expect(movedGroupSeqs(items, places, 9, -1)).toEqual(
+      new Map([
+        [1, 0],
+        [9, 1],
+        [2, 2],
+      ]),
+    );
+    // nothing of it is cut, or no such group
+    expect(movedGroupSeqs(items, places, 5, 1)).toBeNull();
+    expect(movedGroupSeqs(items, places, 99, -1)).toBeNull();
+    expect(movedGroupSeqs([], {}, 1, 1)).toBeNull();
+  });
+
+  it('says where a group is cut: the first and last place of its parts in every rank – read from the places, never counted again', () => {
+    const { items, places } = scene();
+    // (all that has the group, the registration hole too: it is no part and has no entry)
+    const parts = items.filter((i) => i.group === 7);
+    expect(groupPlaces(places, parts)).toEqual([
+      { kind: 'drill', side: 'front', first: 2, last: 2, of: 3, count: 1 },
+      { kind: 'drill', side: 'back', first: 1, last: 1, of: 2, count: 1 },
+      { kind: 'pocket', side: 'front', first: 2, last: 2, of: 2, count: 1 },
+    ]);
+    // several parts in one rank: from the first to the last of them (apart as they are), the count of the parts;
+    // the kinds in the order they are cut whatever the order of the parts
+    const group = [
+      member(21, 20, { kind: 'outside' }),
+      member(22, 20),
+      member(23, 20),
+      member(24, 20),
+      member(25, 20, { kind: 'none' }),
+    ];
+    const at: Record<number, CutPlace> = {
+      21: { n: 7, of: 7, kind: 'outside' },
+      22: { n: 3, of: 9, kind: 'drill' },
+      23: { n: 5, of: 9, kind: 'drill' },
+      24: { n: 4, of: 9, kind: 'drill' },
+      25: { n: 1, of: 1, kind: 'drill' },
+    };
+    expect(groupPlaces(at, group)).toEqual([
+      { kind: 'drill', side: 'front', first: 3, last: 5, of: 9, count: 3 },
+      { kind: 'outside', side: 'front', first: 7, last: 7, of: 7, count: 1 },
+    ]);
+    // nothing cut: no entry
+    expect(groupPlaces({}, group)).toEqual([]);
+    expect(groupPlaces(at, [])).toEqual([]);
   });
 });

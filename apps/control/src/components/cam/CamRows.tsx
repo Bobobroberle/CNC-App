@@ -65,7 +65,9 @@ export function sameRow(a: { item: CamItem; n: number }, b: { item: CamItem; n: 
  * its colour, its place in the order of the cuts, the eye – and under them how it is cut, in words, which is a way to
  * select it as the name is. The rest of what a part has (its side, its tabs, the way round, the relief, its own
  * cutter) is in the options block of the properties window (`PartOptions`), so every row is as tall as the next and
- * selecting never changes one.
+ * selecting never changes one. A part that is alone in its group has this row in the list; the parts of a group of
+ * several have one row for the group (`GroupRow`) and this row only inside it, while it is unfolded – `n` is the place among
+ * ALL parts either way.
  */
 export const ItemRow = memo(function ItemRow({ item, n }: { item: CamItem; n: number }) {
   const selected = useCam((s) => isSelected(item, s.selected));

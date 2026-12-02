@@ -114,7 +114,7 @@ import {
   rectSelection,
   toggleGroup,
 } from '../lib/camSelect';
-import { cutPlaces, movedSeqs, rankOf, type CutPlace } from '../lib/camOrder';
+import { cutPlaces, movedGroupSeqs, movedSeqs, rankOf, type CutPlace } from '../lib/camOrder';
 import { mixesEngraving } from '../lib/camBar';
 import { arrayPlan, arraySource, type Spacing } from '../lib/camCopies';
 import { defaultNestGap, planNest } from '../lib/camNest';
@@ -422,6 +422,12 @@ interface CamStore {
    */
   setSketch(id: number, sketch: AnySketch, field?: string): string[];
   removeItem(id: number): void;
+  /**
+   * Every part of a group removed – the cross of a group's row in the parts window (`GroupRow`): ONE step of undo, one
+   * `update` (the job lock and `ahead` hold, a group that was selected is no longer). A registration hole is never part
+   * of it; nothing happens, and nothing is remembered, for a group the drawing does not have.
+   */
+  removeGroup(group: number): void;
   /** Empties the drawing */
   clear(): void;
   setItem(id: number, patch: ItemPatch): void;
@@ -440,6 +446,13 @@ interface CamStore {
    * own step of undo. A registration hole cannot be hidden; nothing happens where it is so already.
    */
   setHidden(id: number, hidden: boolean): void;
+  /**
+   * The eye of a whole group (`GroupRow`): every part of it hidden or shown – ONE step of undo, one `update`, so the job
+   * lock, `ahead`, "everything" and the program follow as for a part's own eye. A registration hole is never touched;
+   * nothing is remembered where every part is as asked already. The row asks for hidden where any part is in sight and
+   * for shown where none is.
+   */
+  setGroupHidden(group: number, hidden: boolean): void;
   /** Every hidden part shown again, as one step */
   showAll(): void;
   /**
@@ -516,6 +529,15 @@ interface CamStore {
   moveInOrder(id: number, by: -1 | 1): boolean;
   /** Takes the number away from one part (it follows the numbered ones, by route) or from every part */
   clearOrder(id?: number): void;
+  /**
+   * Moves a GROUP one place earlier (−1) or later (1) as a block: in every kind of cut and on every side where it has
+   * parts, the group swaps with the unit next to it (a part alone is a unit) and the whole rank is numbered by place, so
+   * its parts lie side by side in the order and keep their order among themselves. One step to undo. False where it
+   * cannot move in any rank (it is the first or last there, nothing of it is cut) or the numbers would not change.
+   */
+  moveGroupInOrder(group: number, by: -1 | 1): boolean;
+  /** Takes the number away from every part of a group (they follow the numbered ones, by route); one step */
+  clearGroupOrder(group: number): void;
   /** Selects the thing's group alone and opens its panel of tabs, in one step; nothing for a thing without tabs */
   openTabs(id: number): void;
   /** Closes the panel of tabs – and ends putting tabs by hand with it */
@@ -625,8 +647,11 @@ interface CamStore {
    * parts (`gap`, as ever; the default of a mode is taken where none is given) or the distance of their middles
    * (`pitch`). The original is the first of them, columns × rows is what there is afterwards; the plan is the one the
    * ghosts on the table show (`arrayPlan`), made anew from these numbers here – and refused (false, nothing remembered)
-   * where it is none: more than `MAX_ELEMENTS`, more than a project file can carry, nothing to copy. **Nothing is
-   * selected afterwards.** One step of undo; the job lock, `ahead`, the holes and the flip follow as for every edit.
+   * where it is none: more than `MAX_ELEMENTS`, more than a project file can carry, nothing to copy. **The original parts
+   * and every copy are ONE new group** – the raster is rigid: it is moved, turned, scaled, aligned, nested and copied as one
+   * thing, shows as one row in the parts window, and "Gruppierung aufheben" is the way to single pieces (a group number is
+   * no part of what is cut: the program is the one the per-copy groups gave). **Nothing is selected afterwards.** One step
+   * of undo; the job lock, `ahead`, the holes and the flip follow as for every edit.
    */
   array(
     columns: number | undefined,
@@ -1297,17 +1322,21 @@ export const useCam = create<CamStore>((set, get) => {
     const by = new Map(changed.map((i) => [i.id, i]));
     set({ project: { ...p, items: p.items.map((i) => by.get(i.id) ?? i) } });
   };
-  /** Copies of the selection, each shifted by one of the offsets; one new group per copy and group. */
+  /**
+   * Copies of the selection, each shifted by one of the offsets; one new group per copy and group – or, with `oneGroup`
+   * (the raster), every copy of every part in that one group.
+   */
   const copies = (
     offsets: readonly { x: number; y: number }[],
     from: readonly CamItem[] = chosen(),
+    oneGroup?: number,
   ): CamItem[] => {
     const out: CamItem[] = [];
     for (const o of offsets) {
       const groups = new Map<number, number>();
       // The registration holes are not copied: there are two of them.
       for (const { seq: _place, ...i } of partsOf(from)) {
-        if (!groups.has(i.group)) groups.set(i.group, nextId++);
+        if (!groups.has(i.group)) groups.set(i.group, oneGroup ?? nextId++);
         const placement = compose(translation(o.x, o.y), i.placement);
         // (a copy has no place of its own among the parts cut the same way: the one the original was given was its
         // wish, and a copy that shared it would be cut ahead of every part without a number – it follows the route)
@@ -1673,6 +1702,16 @@ export const useCam = create<CamStore>((set, get) => {
       const { selected } = get();
       update(items, items.some((i) => isSelected(i, selected)) ? selected : null);
     },
+    removeGroup(group) {
+      const p = get().project;
+      if (!p) return;
+      // (a registration hole has a group of its own and is never taken away with a group's parts)
+      const items = p.items.filter((i) => i.group !== group || i.registration !== undefined);
+      if (items.length === p.items.length) return;
+      remember();
+      const { selected } = get();
+      update(items, items.some((i) => isSelected(i, selected)) ? selected : null);
+    },
     clear() {
       const p = get().project;
       // The name stays: the job on the stage is still this drawing's.
@@ -1748,6 +1787,17 @@ export const useCam = create<CamStore>((set, get) => {
       // Its own step each time: hiding, showing and hiding again are three steps (no `field` merges them)
       remember();
       update(p.items.map((i) => (i.id === id ? withHidden(i, hidden) : i)));
+    },
+    setGroupHidden(group, hidden) {
+      const p = get().project;
+      const targets = p?.items.filter(
+        (i) => i.group === group && i.registration === undefined && (i.hidden === true) !== hidden,
+      );
+      if (!p || !targets || targets.length === 0) return;
+      // One step for the whole group (hiding, showing and hiding again are three steps, as for a part's eye)
+      remember();
+      const marked = new Set(targets.map((i) => i.id));
+      update(p.items.map((i) => (marked.has(i.id) ? withHidden(i, hidden) : i)));
     },
     showAll() {
       const p = get().project;
@@ -1970,6 +2020,35 @@ export const useCam = create<CamStore>((set, get) => {
       const p = get().project;
       if (!p) return;
       const has = (i: CamItem) => i.seq !== undefined && (id === undefined || i.id === id);
+      if (!p.items.some(has)) return;
+      remember();
+      update(
+        p.items.map((i) => {
+          if (!has(i)) return i;
+          const { seq: _number, ...rest } = i;
+          return rest;
+        }),
+      );
+    },
+    moveGroupInOrder(group, by) {
+      // (flushed first, like `moveInOrder`: the places are those of the program that was made)
+      get().flushProgram();
+      const { project, cutOrder } = get();
+      if (!project) return false;
+      const seqs = movedGroupSeqs(project.items, cutOrder, group, by);
+      // Nothing remembered where nothing changes: a wish the library overrides writes the same numbers on a second tap
+      if (!seqs || !project.items.some((i) => seqs.has(i.id) && i.seq !== seqs.get(i.id))) {
+        return false;
+      }
+      remember();
+      update(project.items.map((i) => (seqs.has(i.id) ? { ...i, seq: seqs.get(i.id)! } : i)));
+      return true;
+    },
+    clearGroupOrder(group) {
+      const p = get().project;
+      if (!p) return;
+      const has = (i: CamItem) =>
+        i.group === group && i.registration === undefined && i.seq !== undefined;
       if (!p.items.some(has)) return;
       remember();
       update(
@@ -2273,9 +2352,15 @@ export const useCam = create<CamStore>((set, get) => {
       const plan = arrayPlan({ columns, rows, mode, value }, source);
       if (plan.kind !== 'ready') return false;
       remember();
-      const made = copies(plan.offsets);
+      // The whole raster is ONE group, rigid: the original parts and every copy share a new group id (moving, turning,
+      // scaling, aligning, nesting and copying treat it as one thing; "Gruppierung aufheben" is the way to single
+      // pieces). The list order is as it was – the originals where they were, the copies appended – so the program is
+      // the one the old per-copy groups gave: a group number is no part of what is cut.
+      const group = nextId++;
+      const originals = new Set(partsOf(taken).map((i) => i.id));
+      const made = copies(plan.offsets, taken, group);
       // Nothing is selected afterwards – not the original, not the whole result (600 selected parts are no help to anyone)
-      update([...p.items, ...made], null);
+      update([...p.items.map((i) => (originals.has(i.id) ? { ...i, group } : i)), ...made], null);
       return true;
     },
     arrangeBy(shifts) {

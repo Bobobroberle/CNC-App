@@ -84,9 +84,9 @@ describe('the raster the store applies', () => {
       expect(copy.maxX).toBe(original.maxX + o.x);
       expect(copy.maxY).toBe(original.maxY + o.y);
     });
-    // the original stays where it is, every copy is a group of its own, and nothing is selected
+    // the original stays where it is, original and copies are ONE group (a rigid raster), and nothing is selected
     expect(box(0)).toEqual(original);
-    expect(new Set(items().map((i) => i.group)).size).toBe(6);
+    expect(new Set(items().map((i) => i.group)).size).toBe(1);
     expect(cam().selected).toBeNull();
   });
 
@@ -149,9 +149,9 @@ describe('the raster the store applies', () => {
     // 600 pieces of one part: 600 items, well within the file's 2000
     expect(cam().array(20, 30, 1)).toBe(true);
     expect(items()).toHaveLength(MAX_ELEMENTS);
-    // the 600 are one group now: 3 more pieces of it would make 600 + 3 × 600 = 2400 items
+    // the 600 are one group (the raster is rigid): 3 more pieces of it would make 600 + 3 × 600 = 2400 items
+    expect(new Set(items().map((i) => i.group)).size).toBe(1);
     cam().select('all');
-    cam().group();
     const held = items().length;
     expect(cam().array(2, 2, 1)).toBe(false);
     expect(items()).toHaveLength(held);
@@ -196,13 +196,14 @@ describe('the raster the store applies', () => {
     expect(itemsBounds(copies)!.maxX - original.maxX).toBe(50);
   });
 
-  it('copies of a group of several parts come as many groups as pieces, all in the order of the plan', () => {
+  it('copies of a group of several parts are as many parts as pieces, all in the one group of the raster', () => {
     cam().add([rectangle(100, 0, 10, 10), circle(105, 5, 2)]);
     cam().select('all');
     cam().group();
     const parts = items().length;
     expect(cam().array(2, 2, 10)).toBe(true);
     expect(items()).toHaveLength(parts * 4);
+    expect(new Set(items().map((i) => i.group)).size).toBe(1);
     expect(cam().selected).toBeNull();
   });
 
@@ -214,6 +215,106 @@ describe('the raster the store applies', () => {
     expect(cam().array(3, 1, 10)).toBe(true);
     expect(items()).toHaveLength(3);
     expect(cam().ahead).toBe(true);
+    expect(text()).toBe(program);
+  });
+});
+
+describe('the raster is ONE rigid group', () => {
+  const groups = () => items().map((i) => i.group);
+
+  it('puts the original and every copy in one new group id – the list is the originals, then the copies in the plan order', () => {
+    const was = items()[0]!;
+    expect(cam().array(3, 2, 10)).toBe(true);
+    // 6 pieces, one group, and not the group the original had before
+    expect(items()).toHaveLength(6);
+    expect(new Set(groups()).size).toBe(1);
+    expect(groups()[0]).not.toBe(was.group);
+    // the original is where it was in the list, with the id it had; its copies were appended after it
+    expect(items()[0]!.id).toBe(was.id);
+    expect(
+      items()
+        .slice(1)
+        .every((i) => i.id > was.id),
+    ).toBe(true);
+    // (a raster is made once for what is selected: nothing is, and nothing is a group of its own beside it)
+    expect(cam().selected).toBeNull();
+  });
+
+  it('is one group for a selection of several groups – the pieces of all of them end up together – and leaves a hole alone', () => {
+    cam().add([rectangle(100, 0, 10, 10), circle(105, 5, 2)]);
+    cam().add([circle(200, 5, 3)]);
+    const [one, two, three] = [...new Set(groups())];
+    expect(items()).toHaveLength(4);
+    expect(one).toBeDefined();
+    expect(two).toBeDefined();
+    expect(three).toBeDefined();
+    cam().select([one!, three!]);
+    // the two selected groups hold 2 parts; their copies are 2 more, and the group in between is not touched
+    expect(cam().array(2, 1, 10)).toBe(true);
+    expect(items()).toHaveLength(6);
+    const byGroup = (g: number) => items().filter((i) => i.group === g);
+    const raster = [...new Set(groups())].filter((g) => g !== two);
+    expect(raster).toHaveLength(1);
+    expect(byGroup(raster[0]!)).toHaveLength(4);
+    expect(byGroup(two!)).toHaveLength(2);
+  });
+
+  it('keeps hidden parts hidden – the copies of a hidden part are hidden too – and takes none of the registration holes', () => {
+    cam().add([rectangle(100, 0, 10, 10), circle(105, 5, 2)]);
+    cam().select([...new Set(groups())]);
+    cam().group();
+    const grouped = cam().selected as number;
+    cam().setHidden(items()[1]!.id, true);
+    cam().select(grouped);
+    cam().setTwoSided({});
+    const holes = items().filter((i) => i.registration !== undefined);
+    expect(holes).toHaveLength(2);
+    expect(cam().array(2, 1, 10)).toBe(true);
+    const parts = items().filter((i) => i.registration === undefined);
+    expect(parts).toHaveLength(6);
+    expect(new Set(parts.map((i) => i.group)).size).toBe(1);
+    expect(parts.filter((i) => i.hidden === true)).toHaveLength(2);
+    // the two holes are still two, each in a group of its own, and not in the raster
+    const holesAfter = items().filter((i) => i.registration !== undefined);
+    expect(holesAfter).toHaveLength(2);
+    expect(holesAfter.every((h) => h.group !== parts[0]!.group)).toBe(true);
+  });
+
+  it('is taken apart by "Gruppierung aufheben": every part has a group of its own again', () => {
+    expect(cam().array(3, 2, 10)).toBe(true);
+    cam().select(items()[0]!.group);
+    cam().ungroup();
+    expect(items()).toHaveLength(6);
+    expect(new Set(groups()).size).toBe(6);
+  });
+
+  it('is one step of undo that brings the original groups back, and redo makes the raster group again', () => {
+    cam().add([rectangle(100, 0, 10, 10), circle(105, 5, 2)]);
+    const before = groups();
+    cam().select([...new Set(groups())]);
+    expect(cam().array(2, 1, 10)).toBe(true);
+    const raster = groups();
+    expect(new Set(raster).size).toBe(1);
+    cam().undo();
+    expect(groups()).toEqual(before);
+    cam().redo();
+    expect(groups()).toEqual(raster);
+  });
+
+  it('gives the program the per-copy groups gave – a group number is no part of what is cut', () => {
+    cam().add([rectangle(100, 0, 10, 10), circle(105, 5, 2)]);
+    cam().select([...new Set(groups())]);
+    cam().group();
+    expect(cam().array(2, 2, 10)).toBe(true);
+    const program = text();
+    expect(program).not.toBe('');
+    // the old grouping by hand: the originals keep their group, every copy of the group's two parts is a group of its own
+    const project = cam().project!;
+    const parts = project.items;
+    const old = parts.map((i, k) => (k < 3 ? i : { ...i, group: 9000 + Math.floor((k - 3) / 3) }));
+    expect(new Set(old.map((i) => i.group)).size).toBe(4);
+    useCam.setState({ project: { ...project, items: old } });
+    cam().generate();
     expect(text()).toBe(program);
   });
 });

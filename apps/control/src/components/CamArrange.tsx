@@ -417,7 +417,7 @@ export function CamArrange() {
           />
         </SymbolGrid>
         {/* (only where a part has a place of its own: then every number can be taken away from here too) */}
-        <OrderPanel single={null} group={false} place={undefined} />
+        <OrderPanel single={null} group={null} place={undefined} />
       </div>
     );
   }
@@ -667,7 +667,7 @@ export function CamArrange() {
       {!hole ? (
         <OrderPanel
           single={lone}
-          group={units.length === 1 && contours.length > 1}
+          group={units.length === 1 && contours.length > 1 ? units[0]!.group : null}
           place={lone ? cutOrder[lone.id] : undefined}
         />
       ) : null}

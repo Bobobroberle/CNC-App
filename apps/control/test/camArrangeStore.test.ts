@@ -333,7 +333,9 @@ describe('grouping', () => {
     cam().select(a);
     cam().array(2, 1, 5);
     expect(selected()).toBeNull();
-    cam().select([a, b]);
+    // (the raster is ONE group: `a` and its copy have a new group id together, `a` itself is gone)
+    expect(items().some((i) => i.group === a)).toBe(false);
+    cam().select([b, c]);
     const count = items().length;
     cam().array(2, 1, 5);
     expect(items().length).toBe(count + 2);

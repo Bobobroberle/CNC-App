@@ -378,15 +378,195 @@ describe('the panels of the toolpath options', () => {
     expect(texts.filter((x) => x!.includes('Wunsch ') && !x!.startsWith('Wunsch'))).toEqual([]);
   });
 
-  it('says what a group is: no place for it, and the way out', () => {
-    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 40, 30)]);
-    act(() => cam().select(items()[0]!.group));
-    renderCam('props');
-    // (the contours of one file are one group)
+  /** The lines "Schnitt a–b von m (…)" of the group block, one per kind of cut the group has parts in */
+  const groupLines = () =>
+    props()
+      .queryAllByTestId('cam-order-group-place')
+      .map((p) => p.textContent);
+  const groupButton = (which: 'earlier' | 'later' | 'auto') =>
+    props().getByTestId(`cam-order-group-${which}`) as HTMLButtonElement;
+  const openOrder = () => {
     const fold = props().getByTestId('cam-order');
-    fireEvent.click(within(fold).getByRole('button', { name: t('cam.order.title') }));
-    expect(within(fold).getByText(t('cam.order.group'))).not.toBeNull();
+    if (useUi.getState().depth.camOrder !== 'more') {
+      fireEvent.click(within(fold).getByRole('button', { name: t('cam.order.title') }));
+    }
+    return fold;
+  };
+  /** A part alone, a group of two parts, a part alone – all holes, cut in this order by route; the group is selected */
+  const holesWithGroup = () => {
+    cam().add([circle(20, 20, 6)]);
+    cam().add([circle(80, 20, 6), circle(140, 20, 6)]);
+    cam().add([circle(200, 20, 6)]);
+    act(() => {
+      for (const i of items()) cam().setItem(i.id, { kind: 'drill', tabs: false });
+      cam().select(items()[1]!.group);
+    });
+  };
+
+  it('a group of several parts is one block of the order: its places, earlier and later as a whole, automatic', () => {
+    holesWithGroup();
+    renderCam('props');
+    // (nothing of the block is worked out while the fold is closed)
+    expect(props().queryByTestId('cam-order-group-places')).toBeNull();
+    const fold = openOrder();
+    // the places of its two holes among the four, read from the program – no single part's place, no single part's buttons
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 2, b: 3, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(props().queryByTestId('cam-order-place')).toBeNull();
     expect(props().queryByTestId('cam-order-earlier')).toBeNull();
+    expect(within(fold).getByText(t('cam.order.groupNote'))).not.toBeNull();
+    // the names of the block's buttons are their own – the single part's are not in the page
+    expect(groupButton('earlier').getAttribute('aria-label')).toBe(
+      t('cam.order.groupEarlierLabel'),
+    );
+    expect(groupButton('later').getAttribute('aria-label')).toBe(t('cam.order.groupLaterLabel'));
+    expect(groupButton('auto').getAttribute('aria-label')).toBe(t('cam.order.groupAutoLabel'));
+    // no number yet: nothing to give back
+    expect(groupButton('auto').disabled).toBe(true);
+    expect(badges()).toHaveLength(0);
+    // earlier: the block is first of the four now – the first cannot go earlier (closed, with its reason)
+    fireEvent.click(groupButton('earlier'));
+    expect(items().map((i) => i.seq)).toEqual([2, 0, 1, 3]);
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 1, b: 2, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(groupButton('earlier').disabled).toBe(true);
+    expect(groupButton('earlier').getAttribute('data-reason')).toBe(t('cam.order.groupFirst'));
+    expect(groupButton('later').disabled).toBe(false);
+    expect(groupButton('later').getAttribute('data-reason')).toBeNull();
+    expect(groupButton('auto').disabled).toBe(false);
+    expect(props().getByTestId('cam-order-counted').textContent).toBe(
+      t('cam.order.counted', { n: 4 }),
+    );
+    // later, twice: past the hole before it, past the one behind – one step each, then it is the last
+    fireEvent.click(groupButton('later'));
+    fireEvent.click(groupButton('later'));
+    expect(items().map((i) => i.seq)).toEqual([0, 2, 3, 1]);
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 3, b: 4, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(groupButton('later').disabled).toBe(true);
+    expect(groupButton('later').getAttribute('data-reason')).toBe(t('cam.order.groupLast'));
+    // back to the route: the numbers of the block's parts go, the others keep theirs
+    fireEvent.click(groupButton('auto'));
+    expect(items().map((i) => i.seq)).toEqual([0, undefined, undefined, 1]);
+    expect(groupButton('auto').disabled).toBe(true);
+    expect(groupButton('auto').getAttribute('data-reason')).toBe(t('cam.order.groupNoNumber'));
+    // the way back for every number is still the card's own
+    fireEvent.click(props().getByTestId('cam-order-reset'));
+    expect(items().every((i) => i.seq === undefined)).toBe(true);
+  });
+
+  it('says a group’s places once for every kind of cut it has parts in – one place where it has one cut part there', () => {
+    // the group: a hole and a pocket; beside it a hole alone and a pocket alone
+    cam().add([circle(20, 20, 6)]);
+    cam().add([circle(80, 20, 6), rectangle(120, 0, 40, 30)]);
+    cam().add([rectangle(180, 0, 40, 30)]);
+    act(() => {
+      const [a, g1, g2, p] = items();
+      cam().setItem(a!.id, { kind: 'drill', tabs: false });
+      cam().setItem(g1!.id, { kind: 'drill', tabs: false });
+      cam().setItem(g2!.id, { kind: 'pocket', tabs: false });
+      cam().setItem(p!.id, { kind: 'pocket', tabs: false });
+      cam().select(g1!.group);
+    });
+    renderCam('props');
+    openOrder();
+    // the holes first, then the pockets (the kinds follow each other as ever); the group's hole is the second of two holes,
+    // its pocket the first of two pockets
+    expect(groupLines()).toEqual([
+      t('cam.order.place', { n: 2, m: 2, kind: t('cam.order.kinds.drill') }),
+      t('cam.order.place', { n: 1, m: 2, kind: t('cam.order.kinds.pocket') }),
+    ]);
+    // it can go earlier among the holes (and later among the pockets), so both buttons are open
+    expect(groupButton('earlier').disabled).toBe(false);
+    expect(groupButton('later').disabled).toBe(false);
+    // one tap moves it in both: the hole is first of the holes now, the pocket still first (it could not go earlier there)
+    fireEvent.click(groupButton('earlier'));
+    expect(groupLines()).toEqual([
+      t('cam.order.place', { n: 1, m: 2, kind: t('cam.order.kinds.drill') }),
+      t('cam.order.place', { n: 1, m: 2, kind: t('cam.order.kinds.pocket') }),
+    ]);
+    // both are first now: earlier is closed with its reason
+    expect(groupButton('earlier').disabled).toBe(true);
+  });
+
+  it('names the side where a group is cut on both sides in one kind of cut', () => {
+    cam().add([rectangle(0, 0, 100, 60)]);
+    act(() => cam().ungroup());
+    cam().add([circle(20, 20, 6), circle(80, 20, 6)]);
+    act(() => {
+      cam().setTwoSided({ thickness: 12 });
+      const [, h1, h2] = items();
+      cam().setItem(h1!.id, { kind: 'drill', tabs: false });
+      cam().setItem(h2!.id, { kind: 'drill', tabs: false, side: 'back' });
+      cam().select(h1!.group);
+    });
+    renderCam('props');
+    openOrder();
+    const kind = t('cam.order.kinds.drill');
+    expect(groupLines()).toEqual([
+      t('cam.order.place', { n: 1, m: 1, kind: `${kind}, ${t('cam.order.sides.front')}` }),
+      t('cam.order.place', { n: 1, m: 1, kind: `${kind}, ${t('cam.order.sides.back')}` }),
+    ]);
+    // each is alone on its side: the block cannot move
+    expect(groupButton('earlier').disabled).toBe(true);
+    expect(groupButton('later').disabled).toBe(true);
+  });
+
+  it('says so when no part of the group is cut – and its buttons are closed, with that reason', () => {
+    holesWithGroup();
+    act(() => {
+      for (const i of items().filter((x) => x.group === items()[1]!.group)) {
+        cam().setItem(i.id, { kind: 'none' });
+      }
+    });
+    renderCam('props');
+    openOrder();
+    expect(groupLines()).toEqual([t('cam.order.groupNone')]);
+    expect(groupButton('earlier').disabled).toBe(true);
+    expect(groupButton('earlier').getAttribute('data-reason')).toBe(t('cam.order.groupNone'));
+    expect(groupButton('later').disabled).toBe(true);
+    expect(groupButton('later').getAttribute('data-reason')).toBe(t('cam.order.groupNone'));
+    expect(groupButton('auto').disabled).toBe(true);
+    expect(groupButton('auto').getAttribute('data-reason')).toBe(t('cam.order.groupNoNumber'));
+  });
+
+  it('says so where the parts of the group are cut apart – and the next move closes the block up', () => {
+    holesWithGroup();
+    // a hole alone goes past the first hole of the group: A is cut between the group's two holes
+    act(() => cam().moveInOrder(items()[0]!.id, 1));
+    renderCam('props');
+    openOrder();
+    // the group's places, first to last, hold three cuts for its two parts: said, below the buttons
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 1, b: 3, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(props().getByTestId('cam-order-group-apart').textContent).toBe(
+      t('cam.order.groupApart'),
+    );
+    // it is the first unit: earlier is closed; later puts A in front of it and closes the group up
+    expect(groupButton('earlier').disabled).toBe(true);
+    fireEvent.click(groupButton('later'));
+    expect(groupLines()).toEqual([
+      t('cam.order.groupPlace', { a: 2, b: 3, m: 4, kind: t('cam.order.kinds.drill') }),
+    ]);
+    expect(props().queryByTestId('cam-order-group-apart')).toBeNull();
+  });
+
+  it('has no block for several groups – the way to take every number away is the card’s own', () => {
+    holesWithGroup();
+    act(() => {
+      cam().moveGroupInOrder(items()[1]!.group, -1);
+      cam().select([items()[0]!.group, items()[1]!.group]);
+    });
+    renderCam('props');
+    openOrder();
+    expect(props().queryByTestId('cam-order-group-place')).toBeNull();
+    expect(props().queryByTestId('cam-order-group-earlier')).toBeNull();
+    expect(props().queryByTestId('cam-order-place')).toBeNull();
+    expect((props().getByTestId('cam-order-reset') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('is not there with nothing selected and no number in the drawing', () => {

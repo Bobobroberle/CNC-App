@@ -15,6 +15,7 @@ import { useJob } from '../src/store/job';
 import { useMachine } from '../src/store/machine';
 import { useUi } from '../src/store/ui';
 import { cleanupCam, openDrawers, renderCam, resetCam } from './camHarness';
+import { openPartsSingly } from './camPartsSingly';
 import { useCamImport } from '../src/store/camImport';
 import { cam, items, VBIT } from './camToolsFixtures';
 
@@ -358,7 +359,7 @@ describe('the properties window', () => {
     expect(part.queryByTestId('cam-part-options')).toBeNull();
   });
 
-  it('shows the options of every contour of the one group selected, each by its number; none for several groups', () => {
+  it('shows the card "Auswahl" for the one group selected, with the options of every contour by its number in the fold "Konturen einzeln"; for several groups the card alone', () => {
     // two contours added together are one group (what an imported file is)
     cam().clear();
     cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
@@ -367,18 +368,24 @@ describe('the properties window', () => {
     cam().select(a!.group);
     renderCam('props');
     const part = within(win('cam-props-part'));
+    // the card, and the fold closed: no block of a contour is made
+    expect(part.getByTestId('cam-selection-options').getAttribute('data-count')).toBe('2');
+    expect(part.queryAllByTestId('cam-part-options-of')).toHaveLength(0);
+    openPartsSingly();
     const blocks = part.getAllByTestId('cam-part-options-of');
     expect(blocks).toHaveLength(2);
     // each block is named, so its controls are told apart
     expect(part.getByRole('combobox', { name: t('cam.direction', { n: 1 }) })).toBeTruthy();
     expect(part.getByRole('combobox', { name: t('cam.direction', { n: 2 }) })).toBeTruthy();
     expect(within(blocks[1]!).getByText(/^Optionen: 2\./)).toBeTruthy();
-    // a second group: a frame over both takes two groups – no block
+    // a second group: a frame over both takes two groups – the card, no block and no fold
     act(() => {
       cam().add([rectangle(200, 0, 20, 20)]);
       cam().selectAll();
     });
     expect(part.queryByTestId('cam-part-options-of')).toBeNull();
+    expect(part.queryByTestId('cam-parts-singly')).toBeNull();
+    expect(part.getByTestId('cam-selection-options').getAttribute('data-count')).toBe('3');
   });
 
   it('opens the panel of a part\'s tabs in the options block – "Stege einstellen" opens it, its own button closes it', () => {

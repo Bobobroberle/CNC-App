@@ -1,6 +1,13 @@
 import { circle, rectangle } from '@lowrider/cam';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { hasCorners, hasDirection, hasOptions, optionParts, through } from '../src/lib/camOptions';
+import {
+  hasCorners,
+  hasDirection,
+  hasOptions,
+  oneGroup,
+  optionParts,
+  through,
+} from '../src/lib/camOptions';
 import { cam, items, resetTools, scene } from './camToolsFixtures';
 
 beforeEach(() => {
@@ -99,5 +106,19 @@ describe('optionParts: whose options the window shows', () => {
     const two = items();
     expect(optionParts(two, 'all')).toEqual([]);
     expect(optionParts(two, [two[0]!.group, two[1]!.group])).toEqual([]);
+  });
+
+  it('"everything" of a drawing that is ONE group of several contours has all of them – whatever way the group is selected; over two groups none', () => {
+    cam().add([rectangle(0, 0, 40, 30), rectangle(60, 0, 100, 30)]);
+    const one = items();
+    expect(optionParts(one, 'all').map((i) => i.id)).toEqual(one.map((i) => i.id));
+    expect(optionParts(one, one[0]!.group).map((i) => i.id)).toEqual(one.map((i) => i.id));
+    expect(oneGroup(one)).toBe(true);
+    cam().add([rectangle(200, 0, 240, 30)]);
+    const two = items();
+    expect(oneGroup(two)).toBe(false);
+    expect(optionParts(two, 'all')).toEqual([]);
+    // a registration hole is no part: it never makes a group of two
+    expect(optionParts(two, [two[0]!.group, two[2]!.group])).toEqual([]);
   });
 });

@@ -1,6 +1,14 @@
 import { MIN_PECK } from '@lowrider/cam';
+import { useMemo } from 'react';
 import { t } from '../i18n';
-import { hasOrder, isCutKind, type CutPlace } from '../lib/camOrder';
+import {
+  groupPlaces,
+  hasOrder,
+  isCutKind,
+  movedGroupSeqs,
+  type CutPlace,
+  type GroupPlace,
+} from '../lib/camOrder';
 import {
   ENTRIES,
   helixRange,
@@ -9,7 +17,7 @@ import {
   takesPeck,
   type Entry,
 } from '../lib/camPath';
-import type { CamItem } from '../lib/camItems';
+import { partsOf, type CamItem } from '../lib/camItems';
 import { formatNumber } from '../lib/format';
 import { useCam } from '../store/cam';
 import { useItemDiameter } from '../store/camTools';
@@ -148,7 +156,8 @@ function Drilling({ item }: { item: CamItem }) {
  * program that was made – and the way to move it one place earlier or later, to give it back to the route
  * (Automatisch) or to take every number away. The kinds follow each other as always and what lies inside a
  * contour is cut before it: the hint says so, and a wish that would break it is told as a note below.
- * `single` is the one part that is selected, `group` says a group of several parts is.
+ * `single` is the one part that is selected; `group` is the group, when the selection is exactly ONE group of
+ * several parts: that group is one block of the order (`GroupBlock`), moved as a whole.
  */
 export function OrderPanel({
   single,
@@ -156,7 +165,7 @@ export function OrderPanel({
   place,
 }: {
   single: CamItem | null;
-  group: boolean;
+  group: number | null;
   place: CutPlace | undefined;
 }) {
   const open = useUi((s) => s.depth.camOrder === 'more');
@@ -165,7 +174,7 @@ export function OrderPanel({
   const numbered = items?.filter((i) => i.seq !== undefined).length ?? 0;
   const mine = single && isCutKind(single.kind) ? single : null;
   // Nothing to say: no part to place and nothing numbered
-  if (!mine && !group && !(items && hasOrder(items))) return null;
+  if (!mine && group === null && !(items && hasOrder(items))) return null;
   return (
     <Fold
       title={t('cam.order.title')}
@@ -220,8 +229,10 @@ export function OrderPanel({
               </Button>
             </div>
           </>
-        ) : group ? (
-          <p className="prop-note">{t('cam.order.group')}</p>
+        ) : group !== null && open ? (
+          // (made only while the fold is open: the places and the ranks it reads are worked out from every part of the
+          // drawing, and a raster of 600 parts that is dragged would do that for every frame behind a closed fold)
+          <GroupBlock group={group} />
         ) : null}
         <p className="prop-note">{t('cam.order.hint')}</p>
         {/* Always there while the panel is (closed, with its reason, where no part has a number): the first number
@@ -242,5 +253,106 @@ export function OrderPanel({
         </div>
       </div>
     </Fold>
+  );
+}
+
+/** "Schnitt 3–22 von 40 (Bohrungen)": where a group is cut in one rank – one place where it has one cut part there */
+function groupLine(line: GroupPlace, sideToo: boolean): string {
+  const kind = t(`cam.order.kinds.${line.kind}`);
+  const named = sideToo ? `${kind}, ${t(`cam.order.sides.${line.side}`)}` : kind;
+  return line.first === line.last
+    ? t('cam.order.place', { n: line.first, m: line.of, kind: named })
+    : t('cam.order.groupPlace', { a: line.first, b: line.last, m: line.of, kind: named });
+}
+
+/**
+ * The order of the cuts for ONE group of several parts: the group is one block. One line for every kind of cut it
+ * has parts in – "Schnitt a–b von m (Bohrungen)", read from the places of the program that was made – and
+ * "Früher" / "Später" / "Automatisch" for the whole block. Whether a button may act is asked of the same function
+ * the store writes the numbers with (`movedGroupSeqs`), so a button is never open for a move that is not made.
+ */
+function GroupBlock({ group }: { group: number }) {
+  const items = useCam((s) => s.project?.items);
+  const cutOrder = useCam((s) => s.cutOrder);
+  const cam = useCam.getState();
+  const parts = useMemo(
+    () => partsOf(items ?? []).filter((i) => i.group === group),
+    [items, group],
+  );
+  const lines = useMemo(() => groupPlaces(cutOrder, parts), [cutOrder, parts]);
+  const canEarlier = useMemo(
+    () => movedGroupSeqs(items ?? [], cutOrder, group, -1) !== null,
+    [items, cutOrder, group],
+  );
+  const canLater = useMemo(
+    () => movedGroupSeqs(items ?? [], cutOrder, group, 1) !== null,
+    [items, cutOrder, group],
+  );
+  const numbered = parts.some((i) => i.seq !== undefined);
+  return (
+    <>
+      <div className="flex flex-col gap-2" data-testid="cam-order-group-places">
+        {lines.length > 0 ? (
+          lines.map((line) => (
+            <p
+              key={`${line.kind}/${line.side}`}
+              className="tabular-nums"
+              data-testid="cam-order-group-place"
+              data-kind={line.kind}
+              data-side={line.side}
+            >
+              {/* (the side stands with the kind only where the group is cut on both sides in it) */}
+              {groupLine(
+                line,
+                lines.some((l) => l !== line && l.kind === line.kind),
+              )}
+            </p>
+          ))
+        ) : (
+          <p className="tabular-nums" data-testid="cam-order-group-place">
+            {t('cam.order.groupNone')}
+          </p>
+        )}
+      </div>
+      <div className="prop-buttons">
+        <Button
+          variant="outline"
+          aria-label={t('cam.order.groupEarlierLabel')}
+          disabled={!canEarlier}
+          reason={lines.length > 0 ? t('cam.order.groupFirst') : t('cam.order.groupNone')}
+          data-testid="cam-order-group-earlier"
+          onClick={() => cam.moveGroupInOrder(group, -1)}
+        >
+          {t('cam.order.earlier')}
+        </Button>
+        <Button
+          variant="outline"
+          aria-label={t('cam.order.groupLaterLabel')}
+          disabled={!canLater}
+          reason={lines.length > 0 ? t('cam.order.groupLast') : t('cam.order.groupNone')}
+          data-testid="cam-order-group-later"
+          onClick={() => cam.moveGroupInOrder(group, 1)}
+        >
+          {t('cam.order.later')}
+        </Button>
+        <Button
+          variant="outline"
+          aria-label={t('cam.order.groupAutoLabel')}
+          disabled={!numbered}
+          reason={t('cam.order.groupNoNumber')}
+          data-testid="cam-order-group-auto"
+          onClick={() => cam.clearGroupOrder(group)}
+        >
+          {t('cam.order.auto')}
+        </Button>
+      </div>
+      <p className="prop-note">{t('cam.order.groupNote')}</p>
+      {/* (below the buttons, so none moves when it comes: the parts of the group are cut apart – a part was moved in between) */}
+      {lines.some((l) => l.last - l.first + 1 !== l.count) ? (
+        <p className="prop-note" data-testid="cam-order-group-apart">
+          {t('cam.order.groupApart')}
+        </p>
+      ) : null}
+    </>
   );
 }

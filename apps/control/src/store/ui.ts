@@ -213,6 +213,12 @@ interface UiStore {
   /** The tab of the properties window */
   propsTab: PropsTab;
   setPropsTab(tab: PropsTab): void;
+  /**
+   * The groups of the parts window whose row is unfolded to the parts inside it (by group number) – not remembered, closed
+   * by default: a raster of 600 must not mount 600 rows unless someone asks.
+   */
+  groupsOpen: ReadonlySet<number>;
+  toggleGroupOpen(group: number): void;
   /** The names beside the symbol buttons of the drawing workspace – this device's choice, never synced, default off */
   labels: boolean;
   setLabels(on: boolean): void;
@@ -313,6 +319,13 @@ export const useUi = create<UiStore>((set) => ({
   setCamDrawer: (camDrawer) => set({ camDrawer }),
   propsTab: 'part',
   setPropsTab: (propsTab) => set({ propsTab }),
+  groupsOpen: new Set<number>(),
+  toggleGroupOpen: (group) =>
+    set((s) => {
+      const next = new Set(s.groupsOpen);
+      if (!next.delete(group)) next.add(group);
+      return { groupsOpen: next };
+    }),
   labels: loadJson(browserStorage, LABELS_KEY, validLabels, false),
   setLabels(on) {
     saveJson(browserStorage, LABELS_KEY, on);

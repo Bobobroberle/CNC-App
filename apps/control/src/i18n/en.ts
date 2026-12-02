@@ -2849,6 +2849,16 @@ export const en: DictionaryShape = {
       ungroup: 'Ungroup',
       needTwo: 'Select at least two parts or groups to group them – a group counts as one.',
       nothingToUngroup: 'The selection holds no group of several parts.',
+      // The row of a group of several parts in the parts window (`GroupRow`): {m} contours, standing at {a}–{b} of the list
+      rowName: 'Group of {m} contours · {a}–{b}',
+      pick: 'Group of {m} contours ({a}–{b}) in the selection',
+      hideOf: 'Hide group of {m} contours ({a}–{b})',
+      showOf: 'Show group of {m} contours ({a}–{b})',
+      removeOf: 'Remove group of {m} contours ({a}–{b})',
+      unfold: 'Show the contours of the group ({a}–{b})',
+      fold: 'Hide the contours of the group ({a}–{b})',
+      statePart: 'partly hidden',
+      mixed: 'differs',
     },
     pick: 'Contour {n} in the selection',
     empty: 'Nothing drawn yet – tap a shape, a text or a file on the left.',
@@ -3082,7 +3092,20 @@ export const en: DictionaryShape = {
       last: 'It is the last of its kind already.',
       noNumber: 'This part has no place of its own – it follows the route.',
       none: 'This part is not cut – it has no place in the order.',
-      group: 'Select a single part for the order – for a group, ungroup it first.',
+      // A group of several parts is one block of the order (Stage 3.3, step 3): its places, its buttons
+      sides: { front: 'front', back: 'back' },
+      groupPlace: 'Cut {a}–{b} of {m} ({kind})',
+      groupNone: 'This group is not cut – it has no place in the order.',
+      groupNote:
+        'The group moves as a block: its parts are cut one after the other, in the order they have now – in every kind of cut it has parts in.',
+      groupEarlierLabel: 'Cut the group earlier',
+      groupLaterLabel: 'Cut the group later',
+      groupAutoLabel: 'Put the group back to automatic',
+      groupApart:
+        'The parts of the group are not cut one after the other – the next move closes the group up as a block.',
+      groupFirst: 'The group is already cut first everywhere.',
+      groupLast: 'The group is already cut last everywhere.',
+      groupNoNumber: 'No part of the group has a place of its own – it follows the route.',
       hint: 'The holes are always cut first, then pockets, engravings, inside cuts and the outlines last – and what lies inside a contour before it. Only the order among parts that are cut the same way changes here. Parts without a place of their own come after, by route.',
       badge: 'No. {n}',
       badgeLabel: 'Own place {n} in the order',
@@ -3169,6 +3192,21 @@ export const en: DictionaryShape = {
       capEnd: 'end',
       tab: 'Tab',
       tabDefault: 'Default tab',
+      // The card "Selection": what several parts selected together are set to at once
+      selectionOptions: 'Selection: {what}',
+      selectionMixed: 'differs',
+      selectionSide: 'Side of the selection',
+      selectionTabs: 'Holding tabs of the selection',
+      selectionDirection: 'Direction of the selection',
+      selectionRelief: 'Corners of the selection',
+      selectionTool: 'Tool for the selection',
+      selectionSome: 'applies to {n} of {m} parts',
+      selectionTabsNote:
+        'Tabs are placed by hand for one part: select one part, or open "Contours singly" below.',
+      selectionTabsNoteApart:
+        'Tabs are placed by hand for one part: select one part (for a group, ungroup it first).',
+      selectionSingly: 'Contours singly',
+      selectionApart: 'For single contours: ungroup.',
     },
     bar: {
       // What the top bar adds to kind and depth: the size of what is selected, its cutter, a copy, the deletion, the way to

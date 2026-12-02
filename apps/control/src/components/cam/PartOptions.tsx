@@ -2,12 +2,12 @@ import type { Relief, Side } from '@lowrider/cam';
 import { t } from '../../i18n';
 import { colorOf, effective } from '../../lib/camGroups';
 import { partsOf } from '../../lib/camItems';
+import { selectedParts } from '../../lib/camBarFields';
 import {
   DIRECTIONS,
   hasCorners,
   hasDirection,
   hasOptions,
-  optionParts,
   RELIEFS,
   SIDES,
   through,
@@ -15,34 +15,51 @@ import {
 import { fitsKind } from '../../lib/camTools';
 import { formatNumber } from '../../lib/format';
 import { useCam, type CamItem } from '../../store/cam';
+import { useUi } from '../../store/ui';
 import { useWorkshop } from '../../store/workshop';
 import { Button } from '../../ui/button';
 import { PropSection } from '../../ui/prop-row';
 import { colorLetter } from '../CamColors';
 import { CamTabs } from '../CamTabs';
+import { Fold } from '../Fold';
 import { describeItem } from '../camParts';
 import { CheckRow, SelectRow } from './PropFields';
+import { SelectionOptions } from './SelectionOptions';
 
 /**
- * What a part has beyond kind and depth – the options block of the properties window, for the part (or the parts of the
- * one group) that is selected: its side in a two-sided drawing, the holding tabs and the way to set them, the way round,
- * the relief of the corners the cutter cannot reach, a cutter of its own. It was the block under every row of the list;
- * the row is lean now and these are shown where the selection's numbers are – `CamArrange` puts the block between its rows
- * of values and its grids of actions, as the rows of the same kind: the name of an option on the left, its control on the
- * right (`PropFields`), the switch of the tabs with its "Stege einstellen" beside it. The panel of a part's tabs (`CamTabs`)
- * opens under them on demand only, as it did in the row.
+ * What a part has beyond kind and depth – the options block of the properties window, for what is selected: its side in a
+ * two-sided drawing, the holding tabs and the way to set them, the way round, the relief of the corners the cutter cannot
+ * reach, a cutter of its own. It was the block under every row of the list; the row is lean now and these are shown where the
+ * selection's numbers are – `CamArrange` puts the block between its rows of values and its grids of actions, as the rows of the
+ * same kind: the name of an option on the left, its control on the right (`PropFields`), the switch of the tabs with its
+ * "Stege einstellen" beside it. The panel of a part's tabs (`CamTabs`) opens under them on demand only, as it did in the row.
  *
- * Which parts: `optionParts` – the contours of the one group selected (a file's contours each have their own), or the one
- * part among "everything"; several groups have none. Each part is named by its number in the list of the parts, as the
- * row named it, so the names of the controls ("Richtung Kontur 3") stay what the specs and the operator know.
+ * **One part** selected (alone, or the only part of "everything"): its block, each control named by the part's number in the
+ * list ("Richtung Kontur 3"). **Two parts or more** – one group of many contours, a raster, several groups, "everything": ONE
+ * card "Auswahl" for all of them (`SelectionOptions`: one control each, "verschieden" where they differ, one step of undo), so a
+ * row of holes is no wall of blocks and the cutter is changed once. What a single contour has of its own stays reachable: for ONE
+ * group of up to `PER_PART_MAX` contours the card has the fold "Konturen einzeln" below it with today's block of each contour –
+ * mounted only while it is open, so a closed fold costs nothing (the properties window stays mounted while it is hidden, and a
+ * raster is up to 600 parts); anything else – more contours, several groups – says "Gruppierung aufheben" is the way.
  */
 export function PartOptions() {
   const items = useCam((s) => s.project?.items);
   const selected = useCam((s) => s.selected);
   if (!items) return null;
-  const parts = optionParts(items, selected);
+  // (registration holes are no part: they have no options of their own)
+  const parts = selectedParts(items, selected);
   if (parts.length === 0) return null;
-  const all = partsOf(items);
+  if (parts.length === 1) return <ContourBlocks parts={parts} all={partsOf(items)} />;
+  return (
+    <SelectionOptions
+      parts={parts}
+      singly={<ContoursSingly parts={parts} all={partsOf(items)} />}
+    />
+  );
+}
+
+/** The block of each contour of `parts` – today's blocks, named by the number of the contour in the list `all` where there are several */
+function ContourBlocks({ parts, all }: { parts: readonly CamItem[]; all: readonly CamItem[] }) {
   return (
     <div className="cam-part-options" data-testid="cam-part-options">
       {parts.map((item) => (
@@ -54,6 +71,29 @@ export function PartOptions() {
         />
       ))}
     </div>
+  );
+}
+
+/**
+ * The fold "Konturen einzeln" of the card: the block of each contour of the one group that is selected. Closed until opened once
+ * (`useUi.depth.camPartsSingly`, then as it was left); the blocks are made only while it is open. It stays open while the panel
+ * of one of these contours' tabs is, or the tabs are put by hand (`tabsOpen`, `placing`): that panel is in the contour's block,
+ * and a fold that closed over it would leave "Stege setzen" on with no "Schließen" to end it.
+ */
+function ContoursSingly({ parts, all }: { parts: readonly CamItem[]; all: readonly CamItem[] }) {
+  const kept = useUi((s) => s.depth.camPartsSingly === 'more');
+  const busy = useCam((s) => parts.some((i) => s.tabsOpen === i.id || s.placing === i.id));
+  const open = kept || busy;
+  return (
+    <Fold
+      title={t('camChrome.props.selectionSingly')}
+      testId="cam-parts-singly"
+      open={open}
+      onOpenChange={(next) => useUi.getState().setDepth('camPartsSingly', next ? 'more' : 'simple')}
+      bodyClassName="prop-fold"
+    >
+      {open ? <ContourBlocks parts={parts} all={all} /> : null}
+    </Fold>
   );
 }
 

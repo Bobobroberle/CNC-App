@@ -1,4 +1,4 @@
-import type { OperationKind } from '@lowrider/cam';
+import type { OperationKind, Side } from '@lowrider/cam';
 import { partsOf, type CamItem } from './camItems';
 
 /**
@@ -9,6 +9,11 @@ import { partsOf, type CamItem } from './camItems';
  * for what lies inside: a number that would break either is overridden by the library (`order-overridden`).
  * What the operator reads – "Schnitt 2 von 5" – is taken from the program that was made (`Toolpath.cuts`),
  * never worked out a second time: the route decides where the parts without a number come.
+ *
+ * A GROUP of several parts is one unit of the order (Stage 3.3): in a rank the units are the groups (a part alone is a
+ * group of one), and moving a unit swaps it with the unit beside it and numbers the whole rank so that the members of
+ * every unit lie side by side. `moveInOrder` of the store stays the move of ONE part – next to a block it still goes past
+ * one part of it, and the block's own next move closes the group up again.
  */
 
 /** The highest number a part may carry (what a project file may hold; far more than any drawing has parts) */
@@ -87,6 +92,132 @@ export function movedSeqs(
   [order[from], order[to]] = [order[to]!, order[from]!];
   // (a drawing of more parts than a file may number: the last ones share the last number)
   return new Map(order.map((item, i) => [item, Math.min(i, MAX_SEQ)]));
+}
+
+/**
+ * The units of a rank, in the order they are cut in: a part alone is a unit, the parts of one group – in a rank
+ * only those that are cut here – are one. A unit stands where its FIRST member is cut, its members keep the
+ * order they are cut in. `rank` is a list as `rankOf` gives it (in the order cut).
+ */
+export function unitsOfRank(rank: readonly CamItem[]): CamItem[][] {
+  const units = new Map<number, CamItem[]>();
+  for (const item of rank) {
+    const unit = units.get(item.group);
+    if (unit) unit.push(item);
+    else units.set(item.group, [item]);
+  }
+  // (a Map walks in the order the groups were first seen: the order of their first member)
+  return [...units.values()];
+}
+
+/**
+ * The numbers the parts of a rank get when the group's block moves one place earlier (−1) or later (1) among
+ * the units of the rank: the block swaps with the unit next to it and the WHOLE rank is numbered by place
+ * (0, 1, 2 …) so that the members of every unit lie side by side – a unit whose members lay apart is closed up
+ * where it stands – and every member keeps its place among its own. Null where the block cannot move (the
+ * first unit cannot go earlier, the last not later) or the group has no part in the rank.
+ */
+export function movedUnitSeqs(
+  rank: readonly CamItem[],
+  group: number,
+  by: -1 | 1,
+): Map<number, number> | null {
+  const units = unitsOfRank(rank);
+  const from = units.findIndex((unit) => unit[0]!.group === group);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= units.length) return null;
+  [units[from], units[to]] = [units[to]!, units[from]!];
+  // (a drawing of more parts than a file may number: the last ones share the last number)
+  return new Map(units.flat().map((item, i) => [item.id, Math.min(i, MAX_SEQ)]));
+}
+
+/** The kind of cut and the side of the drawing: what a rank is (parts cut the same way, from the same side). */
+const rankKey = (item: CamItem) => `${item.kind}/${item.side}`;
+
+/**
+ * The ranks a group has parts in – each as `rankOf` lists it, with ALL the parts cut that way, not only the
+ * group's – the kinds in the order the library cuts them, the front before the back. A part of the group
+ * that is hidden or not cut (no place) is in none.
+ */
+export function ranksOfGroup(
+  group: number,
+  items: readonly CamItem[],
+  places: Readonly<Record<number, CutPlace>>,
+): CamItem[][] {
+  const seen = new Map<string, CamItem>();
+  for (const item of partsOf(items)) {
+    if (item.group !== group || item.hidden === true || places[item.id] === undefined) continue;
+    if (isCutKind(item.kind) && !seen.has(rankKey(item))) seen.set(rankKey(item), item);
+  }
+  const rank = (item: CamItem) =>
+    CUT_KINDS.indexOf(item.kind as CutKind) * 2 + (item.side === 'back' ? 1 : 0);
+  return [...seen.values()].sort((a, b) => rank(a) - rank(b)).map((i) => rankOf(i, items, places));
+}
+
+/**
+ * The numbers that move a group's block one place earlier (−1) or later (1) in EVERY rank it has parts in
+ * (the ranks do not share a part, so the numbers never clash) – only in those where it can move. Null where it
+ * can move in none. This is what the store writes and what the panel's buttons ask whether they may be open:
+ * the button and the action cannot disagree.
+ */
+export function movedGroupSeqs(
+  items: readonly CamItem[],
+  places: Readonly<Record<number, CutPlace>>,
+  group: number,
+  by: -1 | 1,
+): Map<number, number> | null {
+  const seqs = new Map<number, number>();
+  for (const rank of ranksOfGroup(group, items, places)) {
+    const moved = movedUnitSeqs(rank, group, by);
+    if (moved) for (const [id, n] of moved) seqs.set(id, n);
+  }
+  return seqs.size > 0 ? seqs : null;
+}
+
+/** Where the parts of a group are cut in one rank: from the `first` to the `last` of the `of` cuts of that kind and side. */
+export interface GroupPlace {
+  kind: CutKind;
+  side: Side;
+  first: number;
+  last: number;
+  of: number;
+  /** How many parts of the group are cut here */
+  count: number;
+}
+
+/**
+ * Where a group is cut, one entry per rank it has parts in (kinds in the order they are cut, front before back):
+ * the first and the last place of its members, read from the places of the program that was made – never worked
+ * out a second time. A part without a place (hidden, not cut) and a registration hole are left out; no entry where
+ * none of them is cut.
+ */
+export function groupPlaces(
+  places: Readonly<Record<number, CutPlace>>,
+  parts: readonly CamItem[],
+): GroupPlace[] {
+  const ranks = new Map<string, GroupPlace>();
+  for (const item of parts) {
+    const place = places[item.id];
+    if (!place || !isCutKind(item.kind) || item.registration !== undefined) continue;
+    const key = rankKey(item);
+    const here = ranks.get(key);
+    if (here) {
+      here.first = Math.min(here.first, place.n);
+      here.last = Math.max(here.last, place.n);
+      here.count++;
+    } else {
+      ranks.set(key, {
+        kind: item.kind,
+        side: item.side,
+        first: place.n,
+        last: place.n,
+        of: place.of,
+        count: 1,
+      });
+    }
+  }
+  const at = (p: GroupPlace) => CUT_KINDS.indexOf(p.kind) * 2 + (p.side === 'back' ? 1 : 0);
+  return [...ranks.values()].sort((a, b) => at(a) - at(b));
 }
 
 /**

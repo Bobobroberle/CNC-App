@@ -8,6 +8,7 @@ import { useCam } from '../src/store/cam';
 import { openCam } from '../src/store/camPlace';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
+import { useUi } from '../src/store/ui';
 import {
   closeWindows,
   inWindow,
@@ -16,12 +17,14 @@ import {
   showDrawer,
   stubObservers,
 } from './camHarness';
+import { openPartsSingly } from './camPartsSingly';
 
 /**
  * The panel of a part's holding tabs, in the layout of the chrome: its button "Stege einstellen", the box "Haltestege" and the
  * panel itself (`CamTabs`) are in the OPTIONS BLOCK of the tab "Teil" of the window "Eigenschaften" (`PartOptions`), for the
- * contours of the ONE group that is selected – the rows of the list (window "Teile") have no button for it any more, so a
- * test that drives the panel selects the part first. The window's body is the scroller (`.panel-body`).
+ * part that is selected – or, for one group of several contours, in the blocks of the fold "Konturen einzeln" of the card
+ * "Auswahl" (closed until opened once: `openPartsSingly`) – the rows of the list (window "Teile") have no button for it any
+ * more, so a test that drives the panel selects the part first. The window's body is the scroller (`.panel-body`).
  */
 
 const cam = () => useCam.getState();
@@ -42,6 +45,8 @@ describe('the tab panel of a part, in the options of the properties', () => {
     stubObservers();
     closeWindows();
     resetChrome();
+    // (the fold "Konturen einzeln" is closed until opened once, and the app remembers: so does the store, between tests)
+    useUi.setState({ depth: {} });
   });
   afterEach(cleanup);
 
@@ -72,19 +77,31 @@ describe('the tab panel of a part, in the options of the properties', () => {
     expect(items().every((i) => i.tabs)).toBe(true);
     renderCam('props');
     const buttons = () => screen.queryAllByTestId('cam-tabs-open');
-    // the group of the file is selected: one block and one button per contour, no panel
+    // the group of the file is selected: the card "Auswahl" – its switch for the tabs has no button (tabs by hand are one
+    // part's) and the fold "Konturen einzeln" is closed, so there is no block, no button and no panel
+    expect(blocks()).toHaveLength(0);
+    expect(buttons()).toHaveLength(0);
+    // …open it: one block and one button per contour, no panel
+    openPartsSingly();
     expect(blocks()).toHaveLength(3);
     expect(buttons()).toHaveLength(3);
     expect(panels()).toHaveLength(0);
-    // the same group picked again: the same three. Nothing selected, or "everything" (which is more than one part): none –
-    // what differs between parts is edited one part at a time
+    // the same group picked again: the same three. Nothing selected: none. "Everything" of a drawing that is one group is
+    // that group (the fold stays as it was left); with a second group it is several, and what differs between several
+    // groups is the card's, or one part at a time – no block
     act(() => cam().select(items()[0]!.group));
     expect(buttons()).toHaveLength(3);
-    for (const select of [null, 'all'] as const) {
-      act(() => cam().select(select));
-      expect(buttons(), String(select)).toHaveLength(0);
-      expect(panels()).toHaveLength(0);
-    }
+    act(() => cam().select(null));
+    expect(buttons()).toHaveLength(0);
+    expect(panels()).toHaveLength(0);
+    act(() => cam().select('all'));
+    expect(buttons()).toHaveLength(3);
+    act(() => {
+      cam().add([rectangle(200, 0, 40, 30)]);
+      cam().select('all');
+    });
+    expect(buttons()).toHaveLength(0);
+    expect(panels()).toHaveLength(0);
     act(() => cam().select(items()[0]!.group));
     // one contour asks for its panel: there it is, in that block only
     fireEvent.click(within(blocks()[2]!).getByTestId('cam-tabs-open'));

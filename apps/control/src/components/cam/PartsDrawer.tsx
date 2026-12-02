@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { groupRows } from '../../lib/camGroupRows';
 import { hasCorners } from '../../lib/camOptions';
 import { partsOf } from '../../lib/camItems';
 import { useCam } from '../../store/cam';
@@ -6,12 +7,15 @@ import { useUi } from '../../store/ui';
 import { Button } from '../../ui/button';
 import { FloatWindow } from '../../ui/float';
 import { ItemRow } from './CamRows';
+import { GroupRow } from './GroupRow';
 
 /**
  * "Teile": the list of the parts of the drawing in a window over the picture – one lean row each (`ItemRow`: the box that
- * takes it into the selection, its name, colour, place in the order, the eye, how it is cut in words, the way to remove it),
- * the notes that belong to the list (what the eyes have hidden, the relief, the text on the back) and the way to clear
- * the drawing. It is the old card "Wie wird gefräst?" without what is the drawing's as a whole (`DrawingProps`) – and it is
+ * takes it into the selection, its name, colour, place in the order, the eye, how it is cut in words, the way to remove it)
+ * **– and one row for a group of several parts** (`GroupRow`, `lib/camGroupRows.ts`: a raster, a file's contours, what was
+ * grouped by hand; it unfolds to the rows of its parts, closed by default), the notes that belong to the list (what the eyes
+ * have hidden, the relief, the text on the back – they count PARTS) and the way to clear the drawing. A part's row says its
+ * number among ALL the parts, in a group or out of it. It is the old card "Wie wird gefräst?" without what is the drawing's as a whole (`DrawingProps`) – and it is
  * where `data-find="cam-how"` is, the place the quick search ends in for everything of the parts.
  *
  * **The list is mounted while the window is open, not before** (the window itself stays in the page, hidden, for the quick
@@ -49,9 +53,18 @@ export function PartsDrawer() {
       {!open ? null : parts.length > 0 ? (
         <>
           <ul className="cam-list" data-testid="cam-contours">
-            {parts.map((item, i) => (
-              <ItemRow key={item.id} item={item} n={i + 1} />
-            ))}
+            {groupRows(parts).map((row) =>
+              row.items.length === 1 ? (
+                <ItemRow key={row.items[0]!.id} item={row.items[0]!} n={row.numbers[0]!} />
+              ) : (
+                <GroupRow
+                  key={`group-${row.group}`}
+                  group={row.group}
+                  items={row.items}
+                  numbers={row.numbers}
+                />
+              ),
+            )}
           </ul>
           {/* Below the list, never above it: what the eye just tapped must not move away from the finger */}
           {hiddenCount > 0 ? (

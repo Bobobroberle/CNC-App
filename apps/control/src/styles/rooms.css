@@ -761,6 +761,19 @@
   white-space: nowrap;
 }
 
+/* The row of a group of several parts (`GroupRow`): the head and the line under it are a part's row's own; the parts of an unfolded
+   group stand below as rows of their own, over the whole width, a little in – 8 px from the head and from each other (the list's
+   gap). They keep the row's one fill (the same as the group's), so a thin border sets each apart; a selected or hidden one has
+   its own look, as everywhere. Nothing is faded. */
+.cam-group-row > .cam-group-parts {
+  grid-column: 1 / -1;
+  padding-left: 0.5rem;
+}
+
+.cam-group-parts > .cam-row:not(.selected):not(.hidden-part) {
+  border-color: var(--border);
+}
+
 /* The place the operator gave a part among the parts cut the same way: a small mark beside the name. The name is one
    line, cut short where the row is narrow (`.cam-name`, for every row), so the row is as tall with the mark as without
    it – a mark that came to many rows at once ("Früher" numbers the whole rank) must not move any of them. */

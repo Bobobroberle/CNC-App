@@ -2896,6 +2896,16 @@ export const de = {
       needTwo:
         'Zum Gruppieren mindestens zwei Teile oder Gruppen auswählen – eine Gruppe zählt als eines.',
       nothingToUngroup: 'Die Auswahl enthält keine Gruppe aus mehreren Teilen.',
+      // The row of a group of several parts in the parts window (`GroupRow`): {m} contours, standing at {a}–{b} of the list
+      rowName: 'Gruppe aus {m} Konturen · {a}–{b}',
+      pick: 'Gruppe aus {m} Konturen ({a}–{b}) zur Auswahl',
+      hideOf: 'Gruppe aus {m} Konturen ({a}–{b}) ausblenden',
+      showOf: 'Gruppe aus {m} Konturen ({a}–{b}) einblenden',
+      removeOf: 'Gruppe aus {m} Konturen ({a}–{b}) entfernen',
+      unfold: 'Konturen der Gruppe ({a}–{b}) zeigen',
+      fold: 'Konturen der Gruppe ({a}–{b}) verbergen',
+      statePart: 'teils ausgeblendet',
+      mixed: 'verschieden',
     },
     pick: 'Kontur {n} zur Auswahl',
     empty: 'Noch nichts gezeichnet – links eine Form, einen Text oder eine Datei antippen.',
@@ -3134,8 +3144,21 @@ export const de = {
       last: 'Es ist schon das letzte dieser Art.',
       noNumber: 'Dieses Teil hat keinen eigenen Platz – es richtet sich nach dem Fahrweg.',
       none: 'Dieses Teil wird nicht gefräst – es hat keinen Platz in der Reihenfolge.',
-      group:
-        'Für die Reihenfolge ein einzelnes Teil auswählen – bei einer Gruppe erst die Gruppierung aufheben.',
+      // A group of several parts is one block of the order (Stage 3.3, step 3): its places, its buttons
+      sides: { front: 'Vorderseite', back: 'Rückseite' },
+      groupPlace: 'Schnitt {a}–{b} von {m} ({kind})',
+      groupNone: 'Diese Gruppe wird nicht gefräst – sie hat keinen Platz in der Reihenfolge.',
+      groupNote:
+        'Die Gruppe rückt als Block: Ihre Teile werden hintereinander gefräst, in der Reihenfolge, die sie jetzt haben – in jeder Art des Fräsens, in der sie Teile hat.',
+      groupEarlierLabel: 'Gruppe früher fräsen',
+      groupLaterLabel: 'Gruppe später fräsen',
+      groupAutoLabel: 'Gruppe automatisch einordnen',
+      groupApart:
+        'Die Teile der Gruppe liegen nicht am Stück – beim nächsten Verschieben rückt sie als Block zusammen.',
+      groupFirst: 'Die Gruppe wird schon überall als Erste gefräst.',
+      groupLast: 'Die Gruppe wird schon überall als Letzte gefräst.',
+      groupNoNumber:
+        'Kein Teil der Gruppe hat einen eigenen Platz – sie richtet sich nach dem Fahrweg.',
       hint: 'Es werden immer erst die Bohrungen gefräst, dann Taschen, Gravuren, Innenkonturen und zuletzt die Außenkonturen – und was in einer Kontur liegt, vor ihr. Hier ändert sich nur die Reihenfolge unter Teilen, die gleich gefräst werden. Teile ohne eigenen Platz kommen danach, nach dem Fahrweg.',
       badge: 'Nr. {n}',
       badgeLabel: 'Eigener Platz {n} in der Reihenfolge',
@@ -3225,6 +3248,22 @@ export const de = {
       capEnd: 'Ende',
       tab: 'Steg',
       tabDefault: 'Standard-Steg',
+      // The card "Auswahl" (components/cam/SelectionOptions.tsx): what several parts selected together are set to at once.
+      // The names are not those of a single part's controls ("Laufrichtung von Teil 3") nor the bar's ("Werkzeug der Auswahl")
+      selectionOptions: 'Auswahl: {what}',
+      selectionMixed: 'verschieden',
+      selectionSide: 'Seite der Auswahl',
+      selectionTabs: 'Haltestege der Auswahl',
+      selectionDirection: 'Laufrichtung der Auswahl',
+      selectionRelief: 'Ecken der Auswahl',
+      selectionTool: 'Werkzeug für die Auswahl',
+      selectionSome: 'gilt für {n} von {m} Teilen',
+      selectionTabsNote:
+        'Stege von Hand setzt man für ein Teil: ein Teil wählen oder unten „Konturen einzeln“ öffnen.',
+      selectionTabsNoteApart:
+        'Stege von Hand setzt man für ein Teil: ein Teil wählen (bei einer Gruppe erst „Gruppierung aufheben“).',
+      selectionSingly: 'Konturen einzeln',
+      selectionApart: 'Für einzelne Konturen: Gruppierung aufheben.',
     },
     bar: {
       // What the top bar adds to kind and depth: the size of what is selected, its cutter, a copy, the deletion, the way to

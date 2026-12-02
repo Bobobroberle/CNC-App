@@ -4,14 +4,17 @@ import { act, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
 import { cleanupCam, inWindow, renderCam, resetCam } from './camHarness';
+import { openPartsSingly } from './camPartsSingly';
 import { cam, items } from './camToolsFixtures';
 
 /**
  * `PartOptions` – what a part has beyond kind and depth (its side, holding tabs and the way to set them, the way round, the
  * relief of corners the cutter cannot reach, a cutter of its own) – is a block of the tab "Teil" of the window
- * "Eigenschaften", shown for the parts of the ONE group that is selected and for nothing else. These cases hold the rule
- * (`optionParts`, pure, is in `camOptions.test.ts`) as the window shows it, and what each control of a contour's block
- * writes. The panel of a part's tabs inside it is `camTabsPanel.test.tsx`; the lean row of the list in `camChrome.test.tsx`.
+ * "Eigenschaften": the block of the ONE part that is selected; for two parts or more the card "Auswahl" (`camSelectionCard
+ * .test.tsx`), whose fold "Konturen einzeln" holds the block of each contour of ONE group (opened here by `openPartsSingly`).
+ * These cases hold the rule (`optionParts`, pure, is in `camOptions.test.ts`) as the window shows it, and what each control of
+ * a contour's block writes. The panel of a part's tabs inside it is `camTabsPanel.test.tsx`; the lean row of the list in
+ * `camChrome.test.tsx`.
  */
 
 const L = {
@@ -32,7 +35,7 @@ const blocks = () => inWindow('props').queryAllByTestId('cam-part-options-of');
 beforeEach(resetCam);
 afterEach(cleanupCam);
 
-describe('the options block shows for the one group that is selected, and for nothing else', () => {
+describe('the block of a part shows for the one part that is selected; several parts have the card instead', () => {
   beforeEach(() => {
     // three groups of their own: a plate, a second plate and a hole
     cam().add([rectangle(0, 0, 40, 30)]);
@@ -56,12 +59,18 @@ describe('the options block shows for the one group that is selected, and for no
     expect(within(blocks()[0]!).queryByText(/^Optionen:/)).toBeNull();
   });
 
-  it('nothing for several groups – a frame over two parts, a ticked pair, everything over several parts', () => {
+  it('no block of a part for several groups – a frame over two parts, a ticked pair, everything over several parts: the card "Auswahl" instead, with no fold', () => {
     renderCam('props');
     const [a, b, c] = items().map((i) => i.group) as [number, number, number];
     for (const several of [[a, b], [a, c], [b, c], [a, b, c], 'all'] as const) {
       act(() => cam().select(several));
       expect(block(), JSON.stringify(several)).toBeNull();
+      expect(
+        inWindow('props').getByTestId('cam-selection-options'),
+        JSON.stringify(several),
+      ).toBeTruthy();
+      // (several groups: the way to single contours is to ungroup, said in a sentence – not a fold)
+      expect(inWindow('props').queryByTestId('cam-parts-singly')).toBeNull();
     }
     // …and the block is back with the one part
     act(() => cam().select(b));
@@ -74,12 +83,15 @@ describe('the options block shows for the one group that is selected, and for no
     cam().select('all');
     renderCam('props');
     expect(blocks()).toHaveLength(1);
-    // a second part: "everything" is two, so none
+    // a second part: "everything" is two, so the card instead of the block
     act(() => {
       cam().add([rectangle(60, 0, 100, 30)]);
       cam().select('all');
     });
     expect(block()).toBeNull();
+    expect(inWindow('props').getByTestId('cam-selection-options').getAttribute('data-count')).toBe(
+      '2',
+    );
     // a two-sided drawing of one part has two registration holes: "everything" is still that one part, with its options
     act(() => {
       cam().clear();
@@ -109,7 +121,7 @@ describe('the options block shows for the one group that is selected, and for no
   });
 });
 
-describe('a group with several contours – one block each, with every option its kind has', () => {
+describe('a group with several contours – the fold "Konturen einzeln" has one block each, with every option its kind has', () => {
   beforeEach(() => {
     // one group of four contours, as a file's contours are: a plate, an L (a notch the cutter cannot reach), a drilled hole
     // and a pocket – they are told apart by their numbers 1 … 4 in the list
@@ -136,6 +148,9 @@ describe('a group with several contours – one block each, with every option it
 
   it('names each block by the number of its contour, and gives each the controls its kind has', () => {
     renderCam('props');
+    // (the card "Auswahl" first, and the blocks of the contours only once the fold is open)
+    expect(blocks()).toHaveLength(0);
+    openPartsSingly();
     const [one, two, three, four] = blocks();
     expect(blocks()).toHaveLength(4);
     // each block says whose it is, with the number the list has
@@ -171,6 +186,7 @@ describe('a group with several contours – one block each, with every option it
     cam().setTwoSided({ thickness: 12 });
     cam().select(items()[0]!.group);
     renderCam('props');
+    openPartsSingly();
     for (const [i, n] of [
       [0, 1],
       [3, 4],
@@ -181,6 +197,7 @@ describe('a group with several contours – one block each, with every option it
 
   it('each control writes to its own contour and to no other', () => {
     renderCam('props');
+    openPartsSingly();
     const [plate, ell, , pocket] = items();
     const at = (n: number) => blocks()[n - 1]!;
     // the way round of the L, alone
