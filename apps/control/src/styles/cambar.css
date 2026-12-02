@@ -11,11 +11,16 @@
  *   - wide (the room of the whole bar):  back · kind · depth (word, short word, field, "Zurücksetzen") · size · cutter ·
  *     copy · delete · "…" · undo · redo
  *   - narrower:  the cutter goes (it is in the properties window anyway); the reset is its icon, the name stays
- *   - narrower still:  copy and delete go too (the properties window has them); the short word under the depth's word goes
- *   - narrowest:  the size goes (it is on the card of the properties window); the word of the depth goes, its field stays
+ *   - narrower still:  copy and delete go too (the properties window has them)
+ *   - narrower still:  the word of the depth and its short word give way to one letter ("T") before the field – the
+ *     name of the field stays whole –, the kind select is narrower (an iPad upright has room for this and no more)
+ *   - narrowest (a window of about 600 px):  the size goes (it is on the card of the properties window), the kind narrower
  * The thresholds are widths of `.cam-topbar`, the bar's own container (`cambar`), in px: the room the row has between the
  * edges of the top row, whatever else the top row holds. They are measured, not computed (the comment at each says
  * what was measured, `test/cambarCss.test.ts` holds the numbers together).
+ *
+ * The size, the cutter, copy and delete are a group of their own beside the bar (`.cam-bar-extras`, only with parts selected):
+ * the bar is still what it was – kind and depth – so that a spec that asks the bar for its one select and its one field finds one.
  *
  * The rules hold what test/theme.test.ts holds: the words are the plain text colour, no rule fades anything (no opacity),
  * the one exception is the number in force in a field (its placeholder, the muted colour at full strength), and the
@@ -36,7 +41,8 @@
 }
 
 .cam-topbar-row > [data-slot='button'],
-.cam-bar > [data-slot='button'] {
+.cam-bar > [data-slot='button'],
+.cam-bar-extras > [data-slot='button'] {
   flex: none;
 }
 
@@ -157,7 +163,8 @@
 }
 
 /* A number field of the bar – the depth's and the size's: the short word in front, the field as narrow as its number */
-.cam-bar-field {
+.cam-bar-field,
+.cam-bar-sizef {
   display: flex;
   flex: none;
   align-items: center;
@@ -165,19 +172,27 @@
   white-space: nowrap;
 }
 
-.cam-bar-field [data-slot='input-control'] {
+.cam-bar-field [data-slot='input-control'],
+.cam-bar-sizef [data-slot='input-control'] {
   width: 4.5rem;
 }
 
-/* The short word of a size field: B, H, Ø … (its name is the field's label, whole) */
+/* The short word of a size field: B, H, Ø, L, Rx, Ry (its name is the field's label, whole). One width for every word – the
+   widest of them, "Rx" – so that the width of the row never depends on which shape is selected */
 .cam-bar-cap {
-  min-width: 1ch;
+  flex: none;
+  width: 1.125rem;
   font-weight: 600;
+}
+
+.cam-bar-sizef {
+  gap: 0.25rem;
 }
 
 /* The number in force, where the field holds none of its own, is the one place that says it where the sentence is not (it
    is not on the screen here): the muted colour at its full strength – held to 4.5:1 – never the field's usual 72 % of it */
-.cam-bar-field [data-slot='input']::placeholder {
+.cam-bar-field [data-slot='input']::placeholder,
+.cam-bar-sizef [data-slot='input']::placeholder {
   color: var(--muted-foreground);
 }
 
@@ -191,6 +206,17 @@
 /* The reset is the word where the bar has room, its icon where it has not (the name is its label either way) */
 .cam-bar-reset-icon {
   display: none;
+}
+
+.cam-bar-extras {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  /* (not inside `.cam-bar`: its words are set as the bar's) */
+  font-size: var(--text-sm);
+  line-height: 1.125rem;
+  color: var(--foreground);
 }
 
 .cam-bar-size {
@@ -230,10 +256,10 @@
   -webkit-line-clamp: 1;
 }
 
-/* ---------- tiers (widths of `.cam-topbar`, see the head of this file) ---------- */
+/* ---------- tiers (widths of `.cam-topbar`, see the head of this file; each is the width the tier below it needs, measured, and 8 px) ---------- */
 
-/* narrower: the cutter goes, the reset is its icon */
-@container cambar (max-width: 1150px) {
+/* the whole row needs 1162: from here the cutter goes, the reset is its icon (the row then needs 944) */
+@container cambar (max-width: 1170px) {
   .cam-bar-tool {
     display: none;
   }
@@ -249,27 +275,30 @@
   }
 }
 
-/* narrower: copy and delete go */
-@container cambar (max-width: 925px) {
+/* 944: copy and delete go too (the row then needs 840) */
+@container cambar (max-width: 952px) {
   .cam-bar-dup,
   .cam-bar-del {
     display: none;
   }
 }
 
-/* narrower: the word of the depth and its short word give way to one letter before the field */
-@container cambar (max-width: 820px) {
+/* 840: the word of the depth and its short word give way to one letter before the field, the kind is narrower (705) */
+@container cambar (max-width: 848px) {
   .cam-bar-dstack {
     display: none;
   }
   .cam-bar-dshort {
     display: block;
   }
+  .cam-bar-kind {
+    width: 9rem;
+  }
 }
 
-/* narrowest: the size goes, the kind is narrower */
-@container cambar (max-width: 715px) {
-  .cam-bar-size {
+/* 705: the size goes too, the kind narrower still (485: a window of 600 px has 506) */
+@container cambar (max-width: 713px) {
+  .cam-bar-extras {
     display: none;
   }
   .cam-bar-kind {

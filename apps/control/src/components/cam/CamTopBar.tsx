@@ -49,7 +49,7 @@ export function CamTopBar() {
           aria-label={t('camChrome.bar.more')}
           aria-expanded={propsOpen}
           title={t('camChrome.bar.moreHint')}
-          data-testid="cam-more"
+          data-testid="cam-top-props"
           // (the window's own state is the pressed look; `aria-expanded` is what says it to assistive technology)
           data-pressed={propsOpen ? '' : undefined}
           onClick={() => {

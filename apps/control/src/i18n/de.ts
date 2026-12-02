@@ -3196,8 +3196,11 @@ export const de = {
       },
       // the word in front of the field: short, the name above is the whole word
       sizeShort: { w: 'B', h: 'H', d: 'Ø', l: 'L', rx: 'Rx', ry: 'Ry' },
+      extras: 'Größe, Werkzeug, Kopie und Löschen',
       sizeOf: '{word} Kontur {n} (mm)',
       sizeOfSelection: '{word} der Auswahl (mm)',
+      // the one letter for the depth's word where the bar is narrow (T for Tiefe, as B and H for the size)
+      depthShort: 'T',
       sizeVaries: 'verschieden',
       sizeEvenly:
         'Breite und Höhe ändern sich gemeinsam: die Größe wird gleichmäßig geändert, die Form behält ihr Verhältnis.',
@@ -3205,8 +3208,9 @@ export const de = {
         'Passlöcher bleiben, wo sie sind – mit ihnen zusammen lässt sich die Größe nicht ändern. Nur die Teile wählen.',
       toolOf: 'Werkzeug Kontur {n}',
       toolOfSelection: 'Werkzeug der Auswahl',
-      toolLikeDrawing: 'Zeichnung · {tool}',
-      toolLikeColor: 'Farbe {letter} · {tool}',
+      // (the tool leads: it is what the closed select can show of a long name; where it comes from follows)
+      toolLikeDrawing: '{tool} · Zeichnung',
+      toolLikeColor: '{tool} · Farbe {letter}',
       toolLikeEach: 'Zeichnung oder Farbe',
       toolMixed: 'verschieden',
       toolNone: 'Nicht fräsen – dieses Teil hat kein Werkzeug.',

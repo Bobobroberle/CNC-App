@@ -101,7 +101,9 @@ export function sizeOf(items: readonly CamItem[], selected: Selection): BarSize 
     const value = size[word];
     return {
       word,
-      value: Number.isFinite(value) && value > 0 ? value : undefined,
+      // (a size that is no number – there is none for a drawing that can be made – is "verschieden"; a part of no width
+      // has the number 0, which no factor turns into a size: `sizeChange` takes nothing for it)
+      value: Number.isFinite(value) ? value : undefined,
       min: 0.01,
       write: { via: 'scale', current: value },
     };

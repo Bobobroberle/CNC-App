@@ -91,7 +91,7 @@ function SizeFields({ size, n }: { size: NonNullable<BarSize>; n: number | null 
         return (
           <span
             key={`${size.key}${f.word}`}
-            className="cam-bar-field cam-bar-sizef"
+            className="cam-bar-sizef"
             data-testid={`cam-bar-size-${f.word}`}
           >
             <span className="cam-bar-cap" aria-hidden="true" title={name}>
@@ -179,16 +179,8 @@ function ToolSelect({ tool, n }: { tool: BarTool; n: number | null }) {
   );
 }
 
-/** The bar for the parts of the selection: kind, depth and where it comes from, size, cutter, copy, delete */
-function PartsBar({
-  bar,
-  size,
-  tool,
-}: {
-  bar: Extract<BarState, { state: 'parts' }>;
-  size: BarSize;
-  tool: BarTool;
-}) {
+/** The bar for the parts of the selection: kind, depth and where it comes from */
+function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
   const sourceId = useId();
   const cam = useCam.getState();
   const one = bar.ids.length === 1;
@@ -331,8 +323,35 @@ function PartsBar({
       <span id={sourceId} className="cam-bar-source" title={source} data-testid="cam-bar-source">
         {source}
       </span>
-      {size ? <SizeFields size={size} n={one ? n : null} /> : null}
-      <ToolSelect tool={tool} n={one ? n : null} />
+    </>
+  );
+}
+
+/**
+ * What the bar adds beside kind and depth for the parts selected: their size, their cutter, a copy, the deletion – a group of
+ * its own next to the bar (the same row, the same gap), so that "the bar" stays what it was: how the selection is cut, one
+ * select and one field – and what finds them by their kind (`.cam-bar select`, `.cam-bar input`) still finds one.
+ */
+function PartsExtras({
+  bar,
+  size,
+  tool,
+}: {
+  bar: Extract<BarState, { state: 'parts' }>;
+  size: BarSize;
+  tool: BarTool;
+}) {
+  const cam = useCam.getState();
+  const n = bar.ids.length === 1 ? bar.numbers[0]! : null;
+  return (
+    <div
+      className="cam-bar-extras"
+      role="group"
+      aria-label={t('camChrome.bar.extras')}
+      data-testid="cam-bar-extras"
+    >
+      {size ? <SizeFields size={size} n={n} /> : null}
+      <ToolSelect tool={tool} n={n} />
       <Button
         variant="outline"
         size="icon"
@@ -355,7 +374,7 @@ function PartsBar({
       >
         <Icon name="trash" size={22} />
       </Button>
-    </>
+    </div>
   );
 }
 
@@ -363,9 +382,9 @@ const NO_ITEMS: readonly CamItem[] = [];
 
 /**
  * The bar of the selection ("Auswahlleiste"): how the selected part – or all the selected parts at once – is cut and how
- * deep, how big it is and with which cutter, a copy and the deletion – in the top row of the drawing workspace, one row of
- * one target's height in EVERY state (`.cam-bar`, `styles/cambar.css`: nothing under it or beside it moves with the
- * selection). What it says is `lib/camBar.ts` (kind, depth) and `lib/camBarFields.ts` (size, cutter); where there is not room
+ * deep – and, in a group beside it (`PartsExtras`), how big it is, with which cutter, a copy and the deletion – in the top
+ * row of the drawing workspace, one row of one target's height in EVERY state (`.cam-bar`, `styles/cambar.css`: nothing
+ * under it or beside it moves with the selection). What it says is `lib/camBar.ts` (kind, depth) and `lib/camBarFields.ts` (size, cutter); where there is not room
  * for all of it the style sheet drops the least needed first (tiers by the width of the bar's own container).
  */
 export function CamBar() {
@@ -377,37 +396,42 @@ export function CamBar() {
   const bar = barState(project?.items, selected, project?.colors, settings);
   const drawingTool = tools.find((x) => x.id === settings.toolId);
   return (
-    <div
-      className="cam-bar"
-      role="group"
-      aria-label={t('cam.bar.label')}
-      data-testid="cam-bar"
-      data-state={bar.state}
-      data-count={bar.state === 'parts' ? bar.ids.length : 0}
-      data-numbers={bar.state === 'parts' ? bar.numbers.join(',') : ''}
-    >
+    <>
+      <div
+        className="cam-bar"
+        role="group"
+        aria-label={t('cam.bar.label')}
+        data-testid="cam-bar"
+        data-state={bar.state}
+        data-count={bar.state === 'parts' ? bar.ids.length : 0}
+        data-numbers={bar.state === 'parts' ? bar.numbers.join(',') : ''}
+      >
+        {bar.state === 'parts' ? (
+          <PartsBar bar={bar} />
+        ) : bar.state === 'empty' ? (
+          <Message lead={t('cam.bar.empty')} />
+        ) : bar.state === 'holes' ? (
+          <Message lead={t('cam.bar.holes')} />
+        ) : (
+          <Message
+            lead={t('cam.bar.none')}
+            more={t('cam.bar.defaults', {
+              depth: depthText(bar.defaults.depth),
+              engrave: depthText(bar.defaults.engraveDepth),
+              tool: drawingTool
+                ? `T${drawingTool.number} ${drawingTool.name}`
+                : t('cam.tools.gone', { id: bar.defaults.toolId }),
+            })}
+          />
+        )}
+      </div>
       {bar.state === 'parts' ? (
-        <PartsBar
+        <PartsExtras
           bar={bar}
           size={sizeOf(items, selected)}
           tool={toolOf(selectedParts(items, selected), tools, project?.colors, settings)}
         />
-      ) : bar.state === 'empty' ? (
-        <Message lead={t('cam.bar.empty')} />
-      ) : bar.state === 'holes' ? (
-        <Message lead={t('cam.bar.holes')} />
-      ) : (
-        <Message
-          lead={t('cam.bar.none')}
-          more={t('cam.bar.defaults', {
-            depth: depthText(bar.defaults.depth),
-            engrave: depthText(bar.defaults.engraveDepth),
-            tool: drawingTool
-              ? `T${drawingTool.number} ${drawingTool.name}`
-              : t('cam.tools.gone', { id: bar.defaults.toolId }),
-          })}
-        />
-      )}
-    </div>
+      ) : null}
+    </>
   );
 }

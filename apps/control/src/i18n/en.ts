@@ -3148,8 +3148,11 @@ export const en: DictionaryShape = {
       },
       // the word in front of the field: short, the name above is the whole word
       sizeShort: { w: 'W', h: 'H', d: 'Ø', l: 'L', rx: 'Rx', ry: 'Ry' },
+      extras: 'Size, tool, copy and delete',
       sizeOf: '{word} of contour {n} (mm)',
       sizeOfSelection: '{word} of the selection (mm)',
+      // the one letter for the depth's word where the bar is narrow (D for depth, as W and H for the size)
+      depthShort: 'D',
       sizeVaries: 'differs',
       sizeEvenly:
         'Width and height change together: the size changes evenly, the shape keeps its proportions.',
@@ -3157,8 +3160,9 @@ export const en: DictionaryShape = {
         'Registration holes stay where they are – the size cannot be changed with them selected. Select only the parts.',
       toolOf: 'Tool of contour {n}',
       toolOfSelection: 'Tool of the selection',
-      toolLikeDrawing: 'Drawing · {tool}',
-      toolLikeColor: 'Colour {letter} · {tool}',
+      // (the tool leads: it is what the closed select can show of a long name; where it comes from follows)
+      toolLikeDrawing: '{tool} · drawing',
+      toolLikeColor: '{tool} · colour {letter}',
       toolLikeEach: 'Drawing or colour',
       toolMixed: 'differs',
       toolNone: 'Do not cut – this part has no tool.',

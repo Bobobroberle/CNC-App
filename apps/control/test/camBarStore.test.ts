@@ -314,3 +314,58 @@ describe('the depth of a part stays in the range a project file can hold', () =>
     expect(program()).toBe(start);
   });
 });
+
+describe('setItems with a cutter – what the cutter select of the top bar writes', () => {
+  it('writes the cutter to every part it is given, in one step of undo – the same parts a row’s field would set one by one', () => {
+    const before = steps();
+    cam().setItems([plate, text], { toolId: 'f2' });
+    expect([item(plate).toolId, item(hole).toolId, item(text).toolId]).toEqual([
+      'f2',
+      undefined,
+      'f2',
+    ]);
+    expect(steps()).toBe(before + 1);
+    // (the same as setItem on each, one after the other)
+    const together = shape();
+    drawing();
+    cam().setItem(plate, { toolId: 'f2' });
+    cam().setItem(text, { toolId: 'f2' });
+    expect(shape()).toBe(together);
+    cam().undo();
+    cam().undo();
+    expect(items().map((i) => i.toolId)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('takes the key away for "like the drawing" – no `toolId: undefined` stays in the part', () => {
+    cam().setItems([plate, hole], { toolId: 'f2' });
+    cam().setItems([plate, hole], { toolId: undefined });
+    expect(items().every((i) => !('toolId' in i))).toBe(true);
+  });
+
+  it('remembers nothing and makes no program where nothing would change – the same choice twice, "like the drawing" with none', () => {
+    cam().setItems([plate], { toolId: 'f2' });
+    const after = steps();
+    const text0 = program();
+    cam().setItems([plate], { toolId: 'f2' });
+    expect(steps()).toBe(after);
+    expect(program()).toBe(text0);
+    cam().setItems([hole, text], { toolId: undefined });
+    expect(steps()).toBe(after);
+  });
+
+  it('leaves a registration hole alone, and does not drop a cutter that cannot make the cut (the select keeps it closed)', () => {
+    cam().setTwoSided({ thickness: 10 });
+    const holes = items().filter((i) => i.registration !== undefined);
+    cam().setItems(
+      holes.map((i) => i.id),
+      { toolId: 'f2' },
+    );
+    expect(items().filter((i) => i.registration !== undefined && 'toolId' in i)).toEqual([]);
+  });
+
+  it('is written to the parts that are given, cut or not: the bar gives it the parts that are cut only', () => {
+    cam().setItem(hole, { kind: 'none' });
+    cam().setItems([hole], { toolId: 'f2' });
+    expect(item(hole).toolId).toBe('f2');
+  });
+});

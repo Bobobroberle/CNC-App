@@ -1,21 +1,12 @@
 // @vitest-environment jsdom
 import { circle, rectangle } from '@lowrider/cam';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CamWorkspace } from '../src/components/cam/CamWorkspace';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
-import { openCam } from '../src/store/camPlace';
 import { useUi } from '../src/store/ui';
-import { cam, items, resetTools, scene } from './camToolsFixtures';
+import { cleanupCam, renderCam, resetCam } from './camHarness';
+import { cam, items } from './camToolsFixtures';
 import { NO_ROW_CONTROLS, rowControls } from './rowControls';
-
-// jsdom has no observers; the segmented controls want them
-class Quiet {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', Quiet);
 
 const rows = () => screen.getAllByRole('listitem').filter((li) => li.classList.contains('cam-row'));
 /** The bar of the selection (pinned in the head) and the depth in it */
@@ -36,22 +27,17 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   let hole = 0;
   let text = 0;
   beforeEach(() => {
-    scene();
-    openCam();
-    useUi.setState({ depth: {} });
+    resetCam();
     cam().add([rectangle(0, 0, 40, 30)]);
     cam().add([circle(20, 15, 4)]);
     cam().addText('Hi', { height: 8 });
     [plate, hole, text] = items().map((i) => i.id) as [number, number, number];
     cam().select(null);
   });
-  afterEach(() => {
-    cleanup();
-    resetTools();
-  });
+  afterEach(cleanupCam);
 
   it('is named by the kind of cut – the word is on the screen, and the name of the field holds it with the part’s number', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     expect(label()).toBe('Frästiefe (mm)');
     expect(field(1, 'cam.depthOf').getAttribute('aria-label')).toBe('Frästiefe Kontur 1 (mm)');
@@ -75,7 +61,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('says where the number comes from, in words, under the field – and the field is described by it', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     expect(source().textContent).toBe('Wie die Zeichnung: 6 mm');
     expect(block().getAttribute('data-mode')).toBe('edit');
@@ -105,7 +91,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('has the short word for where the number comes from beside the field, for the room where there is no sentence', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     const tag = () => bar().querySelector('.cam-bar-tag')?.textContent;
     expect(tag()).toBe('Standard');
@@ -119,7 +105,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('has a reset that is always there: closed with its reason while the part has no depth of its own, then it takes the own one away', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     const button = reset(1, 'Frästiefe');
     expect(button.disabled).toBe(true);
@@ -153,7 +139,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('keeps the placeholder semantics: the inherited number is only a placeholder – looking at the field or leaving it writes nothing, typing does', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     const input = field(1, 'cam.depthOf');
     const steps = cam().past.length;
@@ -175,7 +161,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('tells a part that is not cut so, with the reason, on a field that is closed – and the bar keeps its structure for every kind', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     const parts = () =>
       [...bar().children].map((c) => [...c.classList].find((name) => name.startsWith('cam-bar-')));
@@ -212,7 +198,8 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('is not in the rows any more: a row says only the kind and the depth in words, in a slot of its own', () => {
-    render(<CamWorkspace />);
+    // (the rows are in the window of the parts)
+    renderCam('parts');
     pick(2);
     for (const row of rows()) {
       expect(rowControls(row)).toEqual(NO_ROW_CONTROLS);
@@ -237,7 +224,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('names the values of the whole drawing as defaults – the engraving depth beside the cutting depth, out of "Erweitert"', () => {
-    render(<CamWorkspace />);
+    renderCam();
     const advanced = screen.getByTestId('cam-advanced');
     const depth = screen.getByLabelText<HTMLInputElement>('Standard-Frästiefe (mm)');
     const engrave = screen.getByLabelText<HTMLInputElement>('Standard-Gravurtiefe (mm)');
@@ -261,7 +248,8 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('calls the depth of a colour what it is – a cutting depth and an engraving depth', () => {
-    render(<CamWorkspace />);
+    // (the colours are on the tab of the drawing)
+    renderCam('drawing');
     act(() => {
       cam().setColor('a', [plate]);
       useUi.setState({ depth: { camColors: 'more' } });
@@ -279,7 +267,8 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('says in the panel of the tabs that their height is no cutting depth', () => {
-    render(<CamWorkspace />);
+    // (the panel of a part's tabs is in the properties of the part)
+    renderCam('props');
     act(() => cam().openTabs(plate));
     const panel = screen.getByTestId('cam-tabs');
     for (const name of ['Anzahl Stege', 'Stegbreite (mm)', 'Steghöhe (mm)']) {
@@ -291,7 +280,7 @@ describe('how deep a part is cut, in the bar of the selection', () => {
   });
 
   it('shows the placeholder with the digits of the number: a quarter of a millimetre is "0,25"', () => {
-    render(<CamWorkspace />);
+    renderCam();
     pick(1);
     act(() => cam().setSettings({ depth: 0.25 }));
     expect(field(1, 'cam.depthOf').placeholder).toBe('0,25');

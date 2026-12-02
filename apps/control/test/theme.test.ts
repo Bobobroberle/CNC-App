@@ -355,16 +355,27 @@ describe('a hidden part in the list of a drawing', () => {
 });
 
 describe('the words of the bar of the selection and of a row of the list', () => {
-  const rooms = readFileSync(join(__dirname, '../src/styles/rooms.css'), 'utf8');
+  // The bar's rules are in `cambar.css` (the top bar of the drawing workspace, Layout M); the row's summary is in `rooms.css`
+  const sheet = (file: string) => readFileSync(join(__dirname, '../src/styles', file), 'utf8');
+  const cambar = sheet('cambar.css');
+  const rooms = sheet('rooms.css');
   // Every rule whose selector names the bar or the summary of a row – also inside a container query: `selector { body }`
-  const rules = [...rooms.matchAll(/([^{}]*\.cam-(?:bar|summary)[^{}]*)\{([^{}]*)\}/g)].map(
-    (m) => ({
+  const rulesIn = (text: string) =>
+    [...text.matchAll(/([^{}]*\.cam-(?:bar|summary)[^{}]*)\{([^{}]*)\}/g)].map((m) => ({
       selector: m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(),
       body: m[2]!,
-    }),
-  );
+    }));
+  const barRules = rulesIn(cambar);
+  const rules = [...barRules, ...rulesIn(rooms)];
   const bodyOf = (selector: string) => rules.find((r) => r.selector === selector)?.body;
-  const PLACEHOLDER = ".cam-bar-field [data-slot='input']::placeholder";
+  // (the depth's field and the size's share one rule: the number in force is the same word in both)
+  const PLACEHOLDER =
+    ".cam-bar-field [data-slot='input']::placeholder,\n.cam-bar-sizef [data-slot='input']::placeholder";
+
+  it('keep the rules of the bar in cambar.css, none of them in rooms.css any more', () => {
+    expect(barRules.length).toBeGreaterThan(10);
+    expect(rulesIn(rooms).every((r) => !/\.cam-bar/.test(r.selector))).toBe(true);
+  });
 
   it('are the plain text colour – the muted one is 3.6:1 on the fill of a selected row – and never faded', () => {
     // the bar sets the colour once for everything in it (its words, its captions, its sentences), a row's summary for itself
@@ -383,31 +394,31 @@ describe('the words of the bar of the selection and of a row of the list', () =>
   });
 
   it('lays the number in force in the field – its placeholder – in the muted colour at its full strength, never faded', () => {
-    // the field's usual 72 % of it is 3.65:1 (light) / 3.9:1 (dark); in a wide sheet this is the only place the number stands
+    // the field's usual 72 % of it is 3.65:1 (light) / 3.9:1 (dark); in the one-row bar this is the only place the number stands
     const body = bodyOf(PLACEHOLDER);
     expect(body).toBeDefined();
     expect(body).toMatch(/color:\s*var\(--muted-foreground\)\s*;/);
     expect(body).not.toMatch(/color-mix|opacity|rgba?\(|\/\s*\d/);
   });
 
-  it('is as tall in every state through one token – a fixed height, a different token in the wide sheet', () => {
+  it('is as tall in every state through one token – one row, a target high, set in one rule and nowhere else', () => {
     // the one class sets the height from the token, in every state of the bar (nothing else in the sheet sets it)
     expect(bodyOf('.cam-bar')).toMatch(/height:\s*var\(--cam-bar-h\)/);
-    expect(bodyOf('.cam-bar')).toMatch(/--cam-bar-h:\s*calc\(var\(--target\) \+ 3rem\)/);
-    // the wide sheet: one row, a target high
-    const wide = rules.find(
-      (r) => r.selector === '.cam-bar' && /--cam-bar-h:\s*var\(--target\)/.test(r.body),
-    );
-    expect(wide).toBeDefined();
+    expect(bodyOf('.cam-bar')).toMatch(/--cam-bar-h:\s*var\(--target\)\s*;/);
+    // no second value of the token: the bar is one row at every width (the tiers drop items, they never make it taller)
+    expect(barRules.filter((r) => /--cam-bar-h:/.test(r.body))).toHaveLength(1);
     // no other rule changes the height of the bar
     for (const rule of rules) {
       if (/(?:^|[^-])height:/.test(rule.body)) {
-        expect(
-          rule.selector.startsWith('.cam-bar') && rule.selector === '.cam-bar',
-          rule.selector,
-        ).toBe(true);
+        expect(rule.selector === '.cam-bar', rule.selector).toBe(true);
       }
     }
+  });
+
+  it('puts nothing of the old head into the bar: no grid areas, no panel container, no sticky pin', () => {
+    expect(cambar).not.toMatch(
+      /grid-area|grid-template|@container cam-workspace|position:\s*sticky|--cam-pinned/,
+    );
   });
 });
 
