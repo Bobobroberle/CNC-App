@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   camCard,
   camRoot,
+  clearSelection,
   drawShape,
   openDemo,
   partKind,
@@ -27,10 +28,8 @@ async function across(page: Page) {
     'Höhe (mm)': '20',
   });
   await (await partKind(cam(page), 1)).selectOption('outside');
-  const done = cam(page)
-    .getByTestId('cam-arrange')
-    .getByRole('button', { name: 'Auswahl aufheben' });
-  if (await done.count()) await done.first().click();
+  // (nothing selected, the windows away: the plate's own line is what is measured, not the selection's violet)
+  await clearSelection(page);
   await restingTable(page);
   await page.waitForTimeout(400);
   const dpr = await page.evaluate(() => window.devicePixelRatio);

@@ -3,7 +3,7 @@
 ## Umbau 2 (beschlossen, in Stufen): sechs Bereiche statt fünf Schritte
 
 Entscheidung des Betreibers nach der unabhängigen Bewertung (`bewertung/`): Die fünf festen Schritte werden durch sechs
-Bereiche ersetzt, im Zeichnen/CAM ist nur das CAM zu sehen, die Kette „Weiter: …“ entfällt, der Startbildschirm bleibt.
+Bereiche ersetzt, im Zeichnen/CAM ist nur das CAM zu sehen (seit Stufe 3.2 des CAM-Umbaus mit eigenen Leisten und Fenstern auf dem Bild, s. „Umbau des CAM-Layouts“), die Kette „Weiter: …“ entfällt, der Startbildschirm bleibt.
 Plan, Layout und Risiken: `bewertung/plan-bereichs-oberflaeche.md`. **Stand: Stufe 0 (Text), Stufe 1 (Plätze), Stufe 2 (CAM-Fokus) und Stufe 3 (angedockte Hauptaktion) sind erledigt;
 Der Code zeigt sechs Reiter. Die Abschnitte „Etappe 11–13“ und „Wo liegt was?“ weiter unten
 nennen noch die Namen ①–⑤ des früheren Stands – die Tabelle oben sagt, wo diese jetzt liegen.**
@@ -11,7 +11,7 @@ nennen noch die Namen ①–⑤ des früheren Stands – die Tabelle oben sagt, 
 | Bisher (Code) | Künftig | Hinweis |
 |---|---|---|
 | ① Job | **Job** | Programm, Zuletzt verwendet, SD-Karte, Werkstück, Extras |
-| ① Job, Ansicht Zeichnen (`ui.drawing`) | **Zeichnen/CAM** (`cam`) | nur CAM und Statusleiste |
+| ① Job, Ansicht Zeichnen (`ui.drawing`) | **Zeichnen/CAM** (`cam`) | nur CAM und Statusleiste; seit Stufe 3.2 mit Spalte, Leiste, Streifen und Fenstern (Layout M) |
 | ② Werkzeuge | **Fräsen**, Ansicht Prüfen | Werkzeuge des Jobs |
 | ③ Einrichten | **Einrichten & Fahren** (`setup`) | Nullpunkt · Antasten · Kamera · Ausrichten |
 | ④ Prüfen | **Fräsen**, Ansicht Prüfen | Startklar-Liste, Simulation, Zeitleiste |
@@ -91,7 +91,7 @@ darin. Das Jog-Feld ist kein Ort: es legt sich aus jedem Bildschirm über das Ko
 | Bisher                                                   | Jetzt                                            |
 | -------------------------------------------------------- | ------------------------------------------------ |
 | Programmkarte (G-Code öffnen, Zeichnen, Beispiel)        | **① Job**                                        |
-| Zeichnen/CAM (CamCard, Serie, beide Seiten)              | **① Job** (Arbeitsfläche statt der Karten)       |
+| Zeichnen/CAM (CamCard, Serie, beide Seiten)              | **Zeichnen/CAM** (Reiter `cam`, s. „Umbau des CAM-Layouts“) |
 | SD-Karte, Vorrichtungen (ohne Programm)                  | **① Job**; SD-Karte außerdem **⑤ Fräsen**        |
 | Vorbereiten: Material, Rohteil                           | **① Job → Vorbereiten** (Werkstück)              |
 | Vorbereiten: Werkzeug je T-Nummer, Schnittvorschlag      | **② Werkzeuge** (Zeile je Werkzeug)              |
@@ -188,8 +188,10 @@ Die fünf Schritte lesen ihren Zustand aus der **einen** Startklar-Liste (`lib/r
   Namen; „Nicht verbunden“ steht ohnehin in der Zustandsmarke).
 - **Schrift 16 px** überall (der Guide nennt 14 px am Desktop): Felder brauchen auf dem iPad 16 px,
   und die Bedienelemente sind auf 48 px ausgelegt.
-- **56-px-Ziele nur auf dem Maschinen-Touchscreen** (Finger **und** unter 1024 px Breite); Tablet
-  und Desktop bleiben bei 48 px, wie §8 es trennt.
+- **Ziele:** 48 px, mit dem Finger unter 1024 px 56 px (das trifft das iPad hochkant; einen
+  Maschinen-Touchscreen, für den die Regel gedacht war, gibt es nicht – Entscheidung 11 der Entscheidungsdatei).
+  **Im Zeichnen/CAM sind es 44 px** (`.cam-chrome { --target: var(--cam-target) }`: Spalte, obere Leiste, Streifen,
+  Fenster, Ansichtsknöpfe; DESIGN.md §8); PAUSE, NOT-HALT, Halten-Knöpfe und Jog behalten ihre Größe.
 - **Leertaste** pausiert nur, **solange sich etwas bewegt**; im Stillstand behält sie ihre
   Bedeutung für die Schaltfläche mit dem Fokus (sonst wäre die Tastaturbedienung der Halteknöpfe weg).
 - **Esc** pausiert nicht von selbst, sondern fragt; der Job läuft weiter, bis bestätigt ist (PAUSE
@@ -206,22 +208,12 @@ Die fünf Schritte lesen ihren Zustand aus der **einen** Startklar-Liste (`lib/r
 - **Drehachse A**: nur vorbereitet – die Statusleiste zeigt A, und das Jog-Feld bekommt A−/A+
   (Schritte in Grad, ohne Dauerlauf und ohne Grenzen), sobald das Maschinenprofil eine Drehachse
   hat. Mehr nicht.
-- **Das CAM-Bild trägt Bedienelemente** (Stufe 2 „Gesten“ des CAM-Umbaus, `docs/cam-umbau-entscheidungen.md`): vier Ansichtsknöpfe – Hand, Vergrößern, Verkleinern,
-  Einpassen – als Symbolknöpfe **ohne sichtbares Wort** über dem Tisch, rechts oben als Spalte und rechts unten als Reihe, wo das Bild höchstens 264 px hoch ist (am
-  Maschinenbildschirm bei „halb“ ist es 774 × 185 px). Das weicht von zwei Sätzen des Guides ab: DESIGN.md §4 „im Zeichnen/CAM nur das CAM“ (Einpassen blieb dort, steht
-  jetzt im Cluster; der Kopf der Bühne hat im CAM nur noch Großbild) und §7 „Icons immer mit Label“ – die erste gebaute Nutzung der noch offenen Ausnahme, **vom
-  Betreiber nicht bestätigt**; lehnt er sie ab, ist hier zuerst eine Beschriftung nachzuziehen (die Hinweiszeile und der Schalter „Beschriftungen zeigen“ der Entscheidung
-  sind noch nicht gebaut). Der Name steht als Beschriftung für Screenreader und als `title` – sichtbar nur beim Hovern am Rechner, am Touchscreen nennt nichts die Knöpfe sichtbar, was auch §8 „Keine Information nur per Hover“ verletzt (Merkliste `cam-view4`). Die Bühne fragt dafür `place === CAM` und nicht `shellParts` (der Test
-  `test/shell.test.ts` hält dieses Objekt, die Stufe 3 formt es um).
-- **Einpassen reserviert keinen Platz für die Ansichtsknöpfe.** `render/draw.ts` `fitViewport` lässt 32 px an den Seiten, oben den Platz der Legende (64 px bei einer und zwei Zeilen, bei drei der Kasten selbst: 88 px – seit Stufe 3.1, vorher fest 64) und 32 px unten; der Streifen der
-  Spalte ist 56 px breit (64 px am Maschinenbildschirm), der der Reihe 64 px hoch. Eine Zeichnung, die an der Breite hängt, kann mit ihrem rechten Rand 24–32 px unter der
-  Spalte liegen, und am Maschinenbildschirm liegen die unteren 32 px des Randes unter der Reihe. Gemessen ist das für **eine** Zeichnung von 130 × 110 mm: an den vier
-  Fenstergrößen (1280 × 720, 1138 × 712, 820 × 1180, 800 × 600) deckt nichts etwas zu (die Zeichnung endet 126–337 px vom rechten Rand). Der Ort dafür sind die Einsätze
-  für Einpassen und `tableBox`, die die Entscheidungen bei der festen Auswahlleiste nennen (Stufe 3); nicht gebaut, geführt als Merkliste `cam-view2`.
+- **Symbolknöpfe ohne sichtbares Wort im CAM** (Stufe 2 „Gesten“ begann es mit den vier Ansichtsknöpfen – Hand, Vergrößern, Verkleinern, Einpassen, rechts oben als Spalte, rechts unten als Reihe, wo das Bild höchstens 264 px hoch ist –, Stufe 3.2 hat es auf die Werkzeugspalte, die Reihen des Eigenschaftenfensters, die Symbole der oberen Leiste und den schmalen Streifen ausgeweitet; DESIGN.md §7). Das ist die Ausnahme von „Icons immer mit Label“, **vom Betreiber nicht bestätigt**. Jeder dieser Knöpfe hat seinen Namen als Beschriftung und `title`; die Werkzeugspalte, die Reihen des Fensters und zwei Knöpfe der Hinweiszeile zeigen ihn außerdem beim langen Drücken (500 ms), Spalte und Reihen mit „Beschriftungen zeigen“ als Wort daneben. **Für die vier Ansichtsknöpfe, die obere Leiste und den schmalen Streifen bleibt der Name nur ein `title` – am Touchscreen nirgends sichtbar –, und das verletzt DESIGN.md §8 „Keine Information nur per Hover“** (Merkliste `cam-lm9`, `cam-view1`, `cam-view4`). Der Satz des Schalters „Beschriftungen zeigen“ sagt mehr, als der Schalter tut (`cam-lm8`). Die Bühne fragt dafür `place === CAM` und nicht `shellParts` allein (der Test `test/shell.test.ts` hält dieses Objekt; es hat seit Stufe 3.2 das Teil `chrome`).
+- **Einpassen reserviert keinen Platz für die Ansichtsknöpfe** (Merkliste `cam-view2`). `render/draw.ts` `fitViewport` lässt 32 px an den Seiten, oben den Platz der Legende (64 px bei einer und zwei Zeilen, bei drei der Kasten selbst: 88 px – seit Stufe 3.1) und 32 px unten. Seit Stufe 3.2 liegen Spalte, obere Leiste und Streifen angedockt und verdecken das Bild nicht; offen ist allein die Spalte der vier Knöpfe, die weiter über dem Bild liegt. Die Messung an **einer** Zeichnung von 130 × 110 mm (nichts war verdeckt) stammt von vor dem Layout M, auch die Größen 800 × 600 darin, und wurde nicht wiederholt.
 - **Ein Finger auf leerer Fläche zieht im CAM einen Rahmen** (DESIGN.md §5 und §8, „Zeichnen/CAM – der Tisch“): die Voreinstellung für jedes Gerät, je Gerät umstellbar
   (Einstellungen → Maschine → „Ein Finger auf leerer Fläche“: Rahmen ziehen | Ansicht schieben, nie synchronisiert). Im Serienablauf zieht er keinen Rahmen, sondern schiebt die Ansicht (der Weg dorthin lässt die Auswahl los; die Hand ist dort zu und wirkungslos). Die Schalter „Mehrfach“ und „Rahmen“ und ihre
-  Hinweise entfallen; unter der Reihe der Betriebsarten steht immer ein Satz zum Rahmen (`FrameHint`). Am Touchscreen gibt es danach keinen Tipp, der ein einzelnes Teil
-  zur Auswahl hinzufügt (Häkchen der Liste, „Alles auswählen“, „Auswahl umkehren“ bleiben; Merkliste `cam-sel16`). Das Gesetz „Gesten sind nie die einzige
+  Hinweise entfallen; der Satz zum Rahmen steht in der Hinweiszeile des Streifens (seit Stufe 3.2; vorher unter der Reihe der Betriebsarten, `FrameHint`). Am Touchscreen gibt es danach keinen Tipp, der ein einzelnes Teil
+  zur Auswahl hinzufügt (Häkchen der Liste im Fenster „Teile“, „Alles auswählen“ und „Auswahl umkehren“ im Fenster „Eigenschaften“ bleiben; Merkliste `cam-sel16`). Das Gesetz „Gesten sind nie die einzige
   Bedienmöglichkeit“ (§8) bleibt erfüllt: Zoomen, Schieben und Einpassen haben die Knöpfe, der Rahmen die Häkchen der Liste.
 - **Die Legende des Tisches und die Fertige Kontur** (Stufe 3.1 des CAM-Umbaus, DESIGN.md §5 „die Linien des Tisches“ und §7 „Linien auf dem Tisch“, Merkliste `cam-ux32`, `cam-sim5`): im CAM nennt die Legende die gezeichnete Linie, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen und die
   Fertige Kontur – das Teil, wie der Fräser es stehen lässt, als dünne Phantomlinie zusätzlich zur gezeichneten und nur dort, wo sie abweicht –, mit einem Programm die Farben der Fräsbahn. Job, Einrichten und Fräsen haben die Legende von früher (die Schrift ist dort jetzt 14 statt 13 px, wie DESIGN.md §7 sie verlangt).
@@ -475,6 +467,8 @@ Was der erste Abend an der echten Maschine (Pi 192.168.0.198 → Jackpot 192.168
 
 ## Umbau des CAM-Panels: Auswahl zuerst (Stufen 0–4, erledigt)
 
+*(Stand 2.12.2026: Dieser Abschnitt beschreibt das Panel neben dem Bild, das es seit Stufe 3.2 des CAM-Umbaus nicht mehr gibt. Weg sind das Panel, der angeheftete Kopf, die Aufdeck-Regeln (`revealDecision`, `useCamReveal`, `tableReveal`, `lib/pointers.ts`), `--cam-pinned` am Kopf des CAM und die gehaltene Zeile der Liste; die Leiste ist die obere Leiste, die Karte und die Liste sind Fenster. Wo was jetzt liegt: der nächste Abschnitt. Der Text bleibt als Geschichte und als Quelle der Messungen stehen; die Stellen, die ein Blatt oder 800 × 600 nennen, sind überholt.)*
+
 Anlass waren zwei Sätze des Betreibers: Wer im CAM ein gezeichnetes Teil anklickt, muss im Menü rechts so lange scrollen, bis das
 Feld zum Bearbeiten wieder zu sehen ist – und es ist nicht eindeutig, welche Eingabe die Bearbeitungstiefe festlegt. Entschieden
 wurde nach drei Entwürfen und drei Gutachten (ohne die Layout-Freigabe des Betreibers, s. u.): ein scrollendes Panel, keine Seitenwechsel, kein Eingriff in die Bühne (im CAM
@@ -521,12 +515,52 @@ nicht er. Er hat es noch nicht beurteilt; sein erster Blick am iPad (Merkliste c
 will, ändert sich. Was nicht gebaut ist, steht mit Grund in der Merkliste (`docs/merkliste.md`, Gruppe
 „Umbau des CAM-Panels: nicht gebaut“).
 
+*(Stand 2.12.2026: Das Layout M des CAM-Umbaus ist die Wahl des Betreibers (Entscheidung 7 der Entscheidungsdatei), also kein Layout ohne seine Freigabe mehr. Was er nicht beantwortet hat – das Panel im CAM „zu“ mit Fenstern auf Wunsch, die Ausnahme „Symbole ohne Wort“, 44 px nur im CAM –, steht als Annahme in `docs/cam-umbau-entscheidungen.md`, „Stufe 3.2 – gebaut“, und in DESIGN.md.)*
+
+## Umbau des CAM-Layouts: Layout M (Stufe 3.2 des CAM-Umbaus, gebaut)
+
+Das Zeichnen/CAM hat kein Panel neben dem Bild und keine Aktionsleiste mehr (nur der Serienablauf behält sein Panel). Um den Tisch liegen angedockt, als Zeilen und Spalte eines Rasters, die **Werkzeugspalte** (links), die **obere Leiste** und der **Streifen** (unten); Teile, Eigenschaften und Probleme sind **Fenster** über dem Bild. Die Entscheidungen, die Annahmen (einzeln änderbar) und was ungeprüft ist: `docs/cam-umbau-entscheidungen.md`, „Stufe 3.2 – gebaut“. Wie es aussieht und wo die Maße liegen: DESIGN.md §4 und §5. Code: `components/cam/*` (`CamStage`, `CamTools`, `CamTopBar`, `CamStrip`, `CamHint`, `CamDrawers`, `PartsDrawer`, `PropsWindow`, `ProblemsWindow`, `PartOptions`, `DrawingProps`, `PropFields`), `ui/float.tsx`, `ui/name-hint.tsx`, `ui/prop-row.tsx`, `lib/longPress.ts`, `lib/camHint.ts`, die Stile `camchrome.css`, `cambar.css`, `camtools.css`, `camprops.css`, `float.css`.
+
+**Wo die alten Karten des Panels jetzt liegen** (alt → neu):
+
+| Bisher (das Panel der Stufen 1–2 „Gesten“) | Jetzt (Layout M) |
+|---|---|
+| Kopf: Zurück, Auswahlleiste (Art, Tiefe), Rückgängig, Wiederholen | **Obere Leiste** (eine Zeile, in jedem Zustand gleich hoch); dazu Größe, Fräser, Kopie, Löschen und das „…“ zum Eigenschaftenfenster |
+| „1 · Zeichnen“: die Kacheln Rechteck, Kreis, Langloch, Text, Datei | **Werkzeugspalte** links (ein Tipp legt die Form sofort auf den Tisch) |
+| „Weitere Grundformen“ (die Falte) | Flyout „Weitere Formen“ der Spalte (Ellipse, Stern, Zahnrad, Spirale) |
+| Modus „Messen“ (Chip) | „Messen“, ein Schalter der Spalte; das Messergebnis steht in der Hinweiszeile |
+| Der Satz zum Rahmen (`FrameHint`), die Notizen zur zuletzt geöffneten Datei | **Hinweiszeile** im Streifen (die Notizen 8 s, die Einzelheiten im Fenster Probleme) |
+| Karte der Auswahl: Name, Maße, Duplizieren, Löschen, Alles auswählen, Auswahl umkehren, Gruppieren, Drehen und Spiegeln, Ausrichten und Verteilen, Verschachteln, Raster, Farbe, Eintauchen, Reihenfolge | **Fenster Eigenschaften, Reiter „Teil“**: Zeilen „Name links, Wert rechts“ und Reihen von Symbolknöpfen; Größe, Kopie und Löschen zusätzlich in der oberen Leiste |
+| Die Wahlen der Zeile: Seite, Haltestege, Richtung, Ecken, Werkzeug | Fenster Eigenschaften, Reiter „Teil“, **Optionen** (`PartOptions`) – nur bei **einer** gewählten Gruppe |
+| „Fangen und Abstände“ (die Falte) | Streifen: „Fangen“ (Schalter); Menü „Anzeigen“: „Abstände zeigen“ und „Beschriftungen zeigen“ |
+| „2 · Wie wird gefräst?“, die Liste der Teile | **Fenster Teile** (die Zeilen sind nur eingehängt, solange es offen ist); „Zeichnung leeren“ und „Alle einblenden“ darin |
+| Werkzeug der Zeichnung, Standardtiefen, Erweitert, Farbgruppen, Serie, „Von beiden Seiten fräsen“, Projekt öffnen und speichern, „Als .nc speichern“ | Fenster Eigenschaften, **Reiter „Zeichnung“** |
+| „3 · Ansehen und übergeben“: Probleme, Unterschiede, Werkzeughinweise, Hinweise zur Zweiseitenarbeit, die Notizen zur Datei | **Fenster Probleme** (die Zahl steht am Knopf „Probleme“ im Streifen) |
+| „Zeichnung auf den Tisch legen“ und der Satz „Auf dem Tisch liegt …“ | Hinweiszeile (ein Zustand mit Knopf; er bleibt, bis die Zeichnung auf dem Tisch liegt); der volle Satz im Fenster Probleme |
+| „G-Code erzeugen“ (Knopf am Fuß der Karte) | **Streifen, rechtes Ende** (ein Tipp, gesperrt mit Grund) |
+| „Großbild“ im Kopf der Bühne | nur im Serienablauf; die Suche „Großbild“ führt aus dem CAM nach Einrichten |
+| – (neu) „Beschriftungen zeigen“ | Einstellungen → Maschine und das Menü „Anzeigen“ |
+
+**Abweichungen vom Guide in diesem Umbau** (DESIGN.md beschreibt das Layout M selbst; hier steht, was der Guide für die Umsetzung offen sagt oder wo sie hinter ihm bleibt):
+
+- **Der Name eines Symbolknopfs ist nicht überall ohne Hover zu lesen** (DESIGN.md §7/§8; Abweichungen oben, Merkliste `cam-lm9`).
+- **„Beschriftungen zeigen“ reicht nur bis zur Werkzeugspalte und den Reihen des Eigenschaftenfensters**, und mit ihm fällt das freie Bild am Tablet unter die 55 % der Abnahme (54,3 % bei 1138 × 712; Merkliste `cam-lm8`).
+- **Ein offenes Fenster liegt über der Legende** (Absicht der Umsetzung; DESIGN.md §4 nennt die gemessenen Zahlen; Merkliste `cam-lm6`).
+- **Die Hinweiszeile nennt Funktionen nach dem Gebrauch**, nicht beim Hovern oder Fokussieren (Merkliste `cam-lm12`); sie ist eine Zeile, nicht zwei.
+- **„G-Code erzeugen“ ist ein Tipp**, kein Halten und kein Dock – wie der Knopf der Karte es war.
+- **Kein Werkzeug „Auswählen“, kein Nullpunkt-Chip, kein Zeichnen durch Ziehen** (`cam-lm1`, `cam-lm2`, `cam-lm3`); **kein einzeiliger Kopf** der Statusleiste (Entscheidung 10 war nur für 800 × 600 begründet, Entscheidung 11 streicht den Bildschirm): die Statusleiste ist überall gleich.
+
+**Abnahme für das Layout M** (DESIGN.md §11; im Browser gemessen auf privaten Fassungen in Chromium ohne GPU, an `e2e/camchrome.spec.ts`, `bar`, `depth`, `camflow`, `viewcluster`, `legend` und den CAM-Fällen von `control`, `steps`, `series`, `areas`, `usability`; Stand am Ende von Phase 3b, Gates der Stufe: GATE-PENDING): Ziele 44 px und 8 px Abstand in Spalte, Leiste, Streifen und Fenstern bei 1138 × 712, 1280 × 720 und 820 × 1180; PAUSE und NOT-HALT unverändert, 24 px auseinander, bei offener Spalte, Leiste, Streifen und jedem Fenster frei; das Bild ändert beim Wählen und beim Öffnen eines Fensters weder Größe noch Lage und ist mit Beschriftungen aus 61 % (Tablet, Desktop) bzw. 66 % (hochkant) des Fensters; ein Fenster zugleich, kein Dialog, die Suche öffnet es ohne Klick und ohne Fokus; die Stufen der oberen Leiste und des Streifens fünf Breiten lang (1280 / 1138 / 1024 / 820 / 700) ohne Überlappung und mit gleicher Höhe. **Nicht geprüft:** ein echtes iPad, Safari, ein Windows-Rechner, eine GPU, das lange Drücken ohne Chromium, die englischen Texte und das helle Thema in diesen Breiten (nicht in e2e-Fällen), die Specs `arrange`, `tabs`, `hide`, `colors`, `toolpath-options`, `tools`, `select`, `snap`, `measure`, `frame`, `onefinger`, `drawlayers`, `camperf`, `raster`, `shapes`, `fonts`, `nest`, `find`, `flip` und `ipad` zum Zeitpunkt der Messungen; ein Fall der Spec war absichtlich rot (der Reiter des Eigenschaftenfensters beginnt oben – ein echter Fehler, danach in `PropsWindow` behoben, die Spec seither nicht neu gelaufen).
+
+**Was offen ist** (Merkliste, Gruppe „Layout M (Stufe 3.2): nicht gebaut oder offen“, `cam-lm1` bis `cam-lm12`): das Werkzeug „Auswählen“, der Nullpunkt-Chip (Stufe 4), das Zeichnen durch Ziehen, die Legende im Menü „Anzeigen“, mehrere DXF-Dateien auf einmal, Fenster über der Legende, die Werkzeugspalte unter etwa 520 px Fensterhöhe, die Reichweite von „Beschriftungen zeigen“, der Name ohne Hover, ein Durchgang am echten iPad, Fenster offen oder als Spalte, die Hinweiszeile beim Hovern.
+
 ## Abnahme je Bildschirm (DESIGN.md §11)
 
 Jeder Bildschirm wurde bei 1280 × 800 und 800 × 600 (dazu iPad quer 1180 × 820 und Telefon
 390 × 780, einmal im hellen Theme) gegen die Liste „Abnahme je Screen“ geprüft – an den Bildern und
 durch die Tests in `apps/control/e2e` (`areas.spec.ts`, `steps.spec.ts`, `control.spec.ts`,
 `ipad.spec.ts`, `usability.spec.ts`, für das CAM-Panel `camflow.spec.ts`).
+*(Stand 2.12.2026: Den Bildschirm 800 × 600 gibt es nicht – Entscheidung 11; die Prüfungen unten sind die von damals. Seither gilt für die Prüfung 1280, 1138 und 820 px hochkant, und für das Zeichnen/CAM der Abschnitt „Umbau des CAM-Layouts“ mit seiner Abnahme.)*
 
 Die Kriterien:
 
@@ -535,8 +569,8 @@ Die Kriterien:
 3. **Rückmeldung** – nach §6.2 (jede Aktion zeigt ihr Ergebnis, gesperrte Schaltflächen sagen
    warum), Meldungen nach §6.3
 4. **Tokens** – nur Tokens und vorhandene Komponenten
-5. **Touch/Typo** – Ziele ≥ 48 px (56 px am Maschinen-Touchscreen), Typografie nach §7; geprüft bei
-   1280 und 800 px
+5. **Touch/Typo** – Ziele ≥ 48 px (mit dem Finger unter 1024 px 56 px; im Zeichnen/CAM 44 px), Typografie nach §7;
+   geprüft bei 1280 und 800 px (damals; seither 1280, 1138 und 820 px hochkant)
 6. **Taste** – Tastenkürzel für die Hauptaktion
 7. **Bewegung** – keine Bewegung ohne ausdrückliche Bestätigung
 
@@ -557,6 +591,7 @@ Die Kriterien:
 | Konsole (Experten) | ◐ (a)    | ✓          | ✓             | ✓        | ✓            | ✓       | ◐ (h)      |
 | Meldungszentrum    | ◐ (b)    | ✓          | ◐ (i)         | ✓        | ✓            | ✓       | ✓          |
 | Telefon (< 600 px) | ◐ (b)    | ✓          | ✓             | ✓        | ✓            | ✓       | ✓          |
+| Zeichnen/CAM (Layout M) | ✓ | ✓          | ◐ (j)         | ◐ (d)    | ◐ (k)        | ◐ (g)   | –          |
 
 Die Abweichungen und ihr Grund:
 
@@ -574,7 +609,7 @@ Die Abweichungen und ihr Grund:
 - **(d) Bilder mit eigenen Farbwerten:** Tisch, Kamera und 3D zeichnen auf Canvas/WebGL und können
   `oklch`/`color-mix` nicht lesen; sie nehmen die festen `--stage-*`-Farben je Theme (neben den
   Tokens in `theme.css`). Schwarz hinter dem Kamerabild und Weiß auf NOT-HALT stehen als Wert da.
-- **(e) 800 × 600:** alle Ziele sind dort 56 px, die Schrift 16 px. Aber die Höhe reicht nicht für
+- **(e) 800 × 600** *(Stand vor Entscheidung 11: den Bildschirm gibt es nicht; der Code für schmale Fenster bleibt für das iPad hochkant)*: alle Ziele sind dort 56 px, die Schrift 16 px. Aber die Höhe reicht nicht für
   Bild und Feld zugleich: in der Stellung „halb“ zeigt das Bild nur sich selbst, das Feld zwei bis
   drei Zeilen; „Größer“ gibt dem Feld die Fläche, „Zuklappen“ dem Bild. Auf Start laufen die
   Karten dort als rollende Seite. Die Positionsziffern der Statusleiste sind unter 1280 px 22 px
@@ -590,6 +625,8 @@ Die Abweichungen und ihr Grund:
   das Feld.
 - **(i) Meldungen der App teilen sich Ursache · Auswirkung · Maßnahme je Gruppe**; die kritische
   Meldung pulsiert nicht (Alarme werden nie animiert).
+- **(j) Zeichnen/CAM, Rückmeldung:** gesperrte Knöpfe (Rückgängig, Wiederholen, „G-Code erzeugen“, das Zurücksetzen der Tiefe) sagen auf Antippen, warum – im Browser per Berührung zuletzt am Panel gemessen (Merkliste `cam-ux18`), an der neuen Leiste und am Streifen nicht erneut (`e2e/ipad.spec.ts` war zum Zeitpunkt dieser Zeile nicht auf Layout M umgeschrieben).
+- **(k) Zeichnen/CAM, Touch/Typo:** Ziele 44 px statt 48 und 56; der Name eines Symbolknopfs ist nicht überall ohne Hover zu lesen; mit „Beschriftungen zeigen“ bleiben am Tablet 54,3 % Bild; an keinem echten iPad erprobt (Abschnitt „Umbau des CAM-Layouts“, Merkliste `cam-lm8` bis `cam-lm10`). **Die ganze Zeile „Zeichnen/CAM (Layout M)“ ist von der Umsetzung ausgefüllt, nicht unabhängig geprüft:** ✓ bei 1 und 2 heißt, die Elemente sind da („G-Code erzeugen“ unten rechts im Streifen; der leere Zustand, die Hinweise, das Fenster Probleme), nicht, dass jemand sie am Bildschirm abgenommen hat.
 
 ### Usability-Ziele (§11), gemessen
 
@@ -597,7 +634,7 @@ Die Abweichungen und ihr Grund:
 | --------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
 | Bekannter Job von Start bis „Fräsen starten“                          | ≤ 8             | **6 Interaktionen** (`e2e/usability.spec.ts`)                                           |
 | Pause                                                                 | 1               | **1** (PAUSE oben rechts, oder die Leertaste)                                           |
-| Teil im CAM auf dem Tisch antippen: Art, Tiefe und Maße in Reichweite | 0 Scroll-Gesten | **0** – von vornherein, nicht beobachtet: die Hand scrollt nie und tippt nur auf Ziele, die vorher in Reichweite gemessen sind (`e2e/camflow.spec.ts`: 3 Tipps und 1 Taste – Strg+A –, dabei Tiefe 9 und Breite 55 getippt; die getippten Ziffern zählen nicht mit) |
+| Teil im CAM auf dem Tisch antippen: Art, Tiefe und Maße in Reichweite | 0 Scroll-Gesten | **0** – von vornherein, nicht beobachtet: die Hand scrollt nie und tippt nur auf Ziele, die vorher in Reichweite gemessen sind (`e2e/camflow.spec.ts`; **seit Layout M neu gemessen:** über das Eigenschaftenfenster 4 Tipps und 1 Taste – Strg+A –, „…“ und dann die Breite; über das Breitenfeld der oberen Leiste 2 Tipps und 1 Taste, ohne Fenster; Art und Tiefe stehen immer in der oberen Leiste; die getippten Ziffern zählen nicht mit. Davor, am Panel: 3 Tipps und 1 Taste) |
 
 Der Weg mit sechs Interaktionen: _Zuletzt verwendet_ auf Start → Karte des Jobs → ③ Einrichten →
 „X/Y wiederherstellen“ (Halten) → ⑤ Fräsen → „Fräsen starten“ (Halten). Gezählt ist jeder Tipp und

@@ -1,13 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  camDom,
   camRoot,
+  camScroller,
+  closeDrawers,
   drawShape,
   drawThreePlates,
+  field,
   inReach,
   openApp,
+  openCam,
+  openParts,
+  openProblems,
+  openProperties,
   partKind,
+  programAsFound,
   restingTable,
+  selectNoParts,
   TARGET_MIN,
 } from './helpers';
 
@@ -16,17 +26,23 @@ import {
  * tabs kept off the corners ("Ecken meiden"), the way a pocket is entered (ramp, helix, straight), peck drilling,
  * the shorter route and the order of the cuts by hand – and a project file that an older app wrote, which is cut
  * exactly as before. What is not cut as asked is a note ("Gefräst, aber anders als gewünscht"), never a fault.
+ *
+ * LAYOUT M (Stage 3.2): the options of a part (the tabs' panel, "Eintauchen", "Bohren in Stufen", "Reihenfolge") are in the PROPERTIES window, tab
+ * "Teil"; the drawing's own switches ("Erweitert": the corners, the shorter route) and its cutter are on the tab "Zeichnung"; the order badges are in the
+ * rows of the PARTS window (mounted only while it is open); the notes "Gefräst, aber anders als gewünscht" and the red list are in the PROBLEMS
+ * window. One window at a time. The program is read with `programAsFound` (the window and its tab stay as they were).
+ *
+ * Void and DELETED with Layout M (decision 11: no 800 × 600 screen, no sheet in the CAM): "a wish the library cannot keep, on the machine screen (800 × 600), in
+ * the sheet at its largest" and "the same on the machine screen" of the options. REWRITTEN in the new form: "the options move nothing under the finger" –
+ * the kind is changed in the bar (its boxes are the same before and after each kind, and now NO row of the parts window changes its height with the kind:
+ * the rows are lean), the tabs panel keeps its blocks as tall in both modes in the window, the first number of the order moves no row of the parts window.
  */
 
 const fixture = (name: string) =>
   readFileSync(new URL(`../test/fixtures/${name}`, import.meta.url), 'utf8');
 
-/** The program of the drawing as the workspace saves it. */
-async function program(page: Page) {
-  const download = page.waitForEvent('download');
-  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
-  return readFileSync(await (await download).path(), 'utf8');
-}
+/** The program of the drawing as the workspace saves it (the windows stay as they were: the next locator is where it was) */
+const program = (page: Page) => programAsFound(page);
 
 /** The sites of tabs the table draws: per part its places (the same data the tests of the tabs read). */
 const marks = async (page: Page): Promise<{ sites: { x: number; y: number }[] }[]> =>
@@ -102,35 +118,57 @@ function bottoms(text: string) {
 /** Opens the drawing workspace. */
 async function drawing(page: Page) {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  return camRoot(page);
+  return openCam(page);
 }
 
+/** The properties window on its tab "Teil" (the options of the part) */
+const partTab = (page: Page) => openProperties(page, 'part');
+/** The drawing's own switches and values, tab "Zeichnung": the fold "Erweitert" */
+const advanced = async (page: Page) =>
+  (await openProperties(page, 'drawing')).getByTestId('cam-advanced');
+
 /** The flat 6 mm cutter of the workshop's list (the first of the list is a flat 8 mm one): the numbers below are its. */
-const flat6 = (cam: Locator) => cam.locator('[data-find="cam-tool"] select').selectOption('t3');
+const flat6 = async (page: Page) =>
+  (await openProperties(page, 'drawing'))
+    .locator('[data-find="cam-tool"] select')
+    .selectOption('t3');
 
-const setKind = async (cam: Locator, n: number, kind: string) =>
-  (await partKind(cam, n)).selectOption({ label: kind });
+const setKind = async (page: Page, n: number, kind: string) =>
+  (await partKind(camRoot(page), n)).selectOption({ label: kind });
 
-/** Opens a fold of the card of the selection by its heading, if it is closed. */
+/** Opens a fold of the properties window by its heading, if it is closed. */
 async function unfold(fold: Locator, title: string) {
   const head = fold.getByRole('button', { name: title, exact: true });
   if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
 }
 
+/** The rows of the parts window (opened for it) */
+async function rowsOf(page: Page) {
+  await openParts(page);
+  return camRoot(page).getByTestId('cam-contours').getByRole('listitem');
+}
+const heightsOf = async (page: Page) =>
+  (await rowsOf(page)).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+/** The order badges of the rows (the parts window is opened for them) */
+const badgesOf = async (page: Page) => {
+  await openParts(page);
+  return camRoot(page).getByTestId('cam-order-badge');
+};
+
 test('tabs off the corners: the marks on the table are the places the program lifts at – on and off, and by hand nothing moves', async ({
   page,
 }) => {
-  const cam = await drawing(page);
+  await drawing(page);
   // A 100 × 60 plate cut outside with three tabs of 6 mm: the middle one would stand on the corner (100, 60)
   await drawShape(page, 'Rechteck');
-  await flat6(cam);
+  await flat6(page);
   // one pass: the cutter is up at the height of the tabs (z −4) only where it goes over a tab
-  await unfold(cam.getByTestId('cam-advanced'), 'Erweitert');
-  await cam.getByRole('textbox', { name: 'Zustellung je Durchgang (mm)', exact: true }).fill('6');
+  await unfold(await advanced(page), 'Erweitert');
+  await (await field(page, 'Zustellung je Durchgang (mm)')).fill('6');
   await restingTable(page);
-  await cam.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
-  const panel = cam.getByTestId('cam-tabs');
+  const win = await partTab(page);
+  await win.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
+  const panel = win.getByTestId('cam-tabs');
   await panel.getByRole('textbox', { name: /^Anzahl/ }).fill('3');
   const avoid = panel.getByRole('checkbox', { name: 'Stege von Teil 1: Ecken meiden' });
   // the drawing's default for a new drawing: on
@@ -156,7 +194,7 @@ test('tabs off the corners: the marks on the table are the places the program li
   const off = lifts(await program(page));
   expect(off.filter((l) => l[0] === 103 && l[3]! > 60.5)).toHaveLength(1);
   expect(off).not.toContainEqual([103, 48, 103, 60]);
-  // the part's own choice is marked, and the box is 48 px high
+  // the part's own choice is marked, and the box is a full target high
   expect(
     (await avoid.locator('xpath=ancestor::label').boundingBox())!.height,
   ).toBeGreaterThanOrEqual(TARGET_MIN);
@@ -182,42 +220,43 @@ test('tabs off the corners: the marks on the table are the places the program li
 test('the default of the drawing, under "Erweitert": tabs off the corners and a shorter route are on for a new drawing', async ({
   page,
 }) => {
-  const cam = await drawing(page);
+  await drawing(page);
   await drawShape(page, 'Rechteck');
-  const fold = cam.getByTestId('cam-advanced');
+  const fold = await advanced(page);
   await unfold(fold, 'Erweitert');
   const corners = fold.getByTestId('cam-avoid-default');
   const route = fold.getByTestId('cam-route');
   await expect(corners).toBeChecked();
   await expect(route).toBeChecked();
-  // 48 px targets
+  // full targets
   for (const box of [corners, route]) {
     expect(
       (await box.locator('xpath=ancestor::label').boundingBox())!.height,
     ).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   // the default of the drawing is what a part without a choice of its own does
-  await cam.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
-  await corners.uncheck();
+  await (await partTab(page)).getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
+  await (await advanced(page)).getByTestId('cam-avoid-default').uncheck();
   await expect(
-    cam.getByTestId('cam-tabs').getByRole('checkbox', { name: 'Stege von Teil 1: Ecken meiden' }),
+    (await partTab(page))
+      .getByTestId('cam-tabs')
+      .getByRole('checkbox', { name: 'Stege von Teil 1: Ecken meiden' }),
   ).not.toBeChecked();
 });
 
 test('how a pocket is entered: ramp as ever, a helix, straight down – and a helix that does not fit is a note, not a fault', async ({
   page,
 }) => {
-  const cam = await drawing(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawing(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
-  await flat6(cam);
-  await setKind(cam, 1, 'Tasche');
-  const fold = arrange.getByTestId('cam-path');
+  await flat6(page);
+  await setKind(page, 1, 'Tasche');
+  const fold = (await partTab(page)).getByTestId('cam-path');
   await unfold(fold, 'Eintauchen');
   const ramp = await program(page);
   expect(ramp).not.toMatch(/^G[23]\b/m);
   await expect(fold.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
-  // every way is a target of 48 px
+  // every way is a full target
   for (const entry of ['ramp', 'helix', 'plunge']) {
     expect(
       (await fold.getByTestId(`cam-entry-${entry}`).boundingBox())!.height,
@@ -250,18 +289,19 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
   await fold.getByTestId('cam-entry-ramp').click();
   expect(await program(page)).toBe(ramp);
 
-  // A pocket too small for the helix is cut – entered by ramp – and says so as a note below, not as "not cut"
+  // A pocket too small for the helix is cut – entered by ramp – and says so as a note, not as "not cut"
   await fold.getByTestId('cam-entry-helix').click();
-  await arrange.getByLabel('Breite (mm)', { exact: true }).fill('10');
-  await arrange.getByLabel('Höhe (mm)', { exact: true }).fill('10');
-  const differences = cam.getByTestId('cam-differences');
+  await (await field(page, 'Breite (mm)')).fill('10');
+  await (await field(page, 'Höhe (mm)')).fill('10');
+  const problems = await openProblems(page);
+  const differences = problems.getByTestId('cam-differences');
   await expect(differences).toBeVisible();
   await expect(differences).toContainText('Gefräst, aber anders als gewünscht');
   const note = differences.getByTestId('cam-difference');
   await expect(note).toHaveCount(1);
   await expect(note).toHaveAttribute('data-code', 'helix-too-big');
   await expect(note).toContainText('Helix passt nicht in die Tasche');
-  await expect(cam.getByTestId('cam-problems')).toHaveCount(0);
+  await expect(problems.getByTestId('cam-problems')).toHaveCount(0);
   // the note is not the colour of a fault: the edge is the warning's, never the destructive red
   const edges = await note.evaluate((el) => {
     const probe = document.createElement('span');
@@ -282,12 +322,11 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
 test('peck drilling: one go until there is a step, then in steps – and a hole larger than the cutter says so as a note', async ({
   page,
 }) => {
-  const cam = await drawing(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawing(page);
   await drawShape(page, 'Kreis', { 'Durchmesser (mm)': '6' });
-  await flat6(cam);
-  await setKind(cam, 1, 'Bohren');
-  const fold = arrange.getByTestId('cam-path');
+  await flat6(page);
+  await setKind(page, 1, 'Bohren');
+  const fold = (await partTab(page)).getByTestId('cam-path');
   await unfold(fold, 'Bohren in Stufen');
   const straight = await program(page);
   const plunges = (text: string) => text.split('\n').filter((l) => /^(G1 )?Z-\d/.test(l)).length;
@@ -308,24 +347,25 @@ test('peck drilling: one go until there is a step, then in steps – and a hole 
   await retract.fill('1');
   const breaking = await program(page);
   expect(breaking).not.toBe(pecked);
-  // the fields are targets of 48 px
-  for (const field of [peck, retract]) {
-    expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  // the fields are full targets
+  for (const f of [peck, retract]) {
+    expect((await f.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await peck.fill('');
   expect(await program(page)).toBe(straight);
 
   // A hole larger than the cutter is bored, not pecked: cut, and said as a note
   await peck.fill('2');
-  await arrange.getByLabel('Durchmesser (mm)', { exact: true }).fill('20');
-  const differences = cam.getByTestId('cam-differences');
+  await (await field(page, 'Durchmesser (mm)')).fill('20');
+  const problems = await openProblems(page);
+  const differences = problems.getByTestId('cam-differences');
   await expect(differences).toBeVisible();
   await expect(differences.getByTestId('cam-difference')).toHaveAttribute(
     'data-code',
     'peck-not-possible',
   );
   await expect(differences).toContainText('Bohren in Stufen geht hier nicht');
-  await expect(cam.getByTestId('cam-problems')).toHaveCount(0);
+  await expect(problems.getByTestId('cam-problems')).toHaveCount(0);
 });
 
 /** Six holes whose nearest-first order is far from the shortest one, drawn by hand (centres in work coordinates). */
@@ -347,20 +387,19 @@ async function drawHoles(page: Page) {
       'X Mitte (mm)': String(x),
       'Y Mitte (mm)': String(y),
     });
-    if (first) await flat6(cam);
+    if (first) await flat6(page);
     first = false;
   }
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  await expect(rows).toHaveCount(HOLES.length);
-  for (let n = 1; n <= HOLES.length; n++) await setKind(cam, n, 'Bohren');
+  await expect(await rowsOf(page)).toHaveCount(HOLES.length);
+  for (let n = 1; n <= HOLES.length; n++) await setKind(page, n, 'Bohren');
   return cam;
 }
 
 test('"Fahrwege kürzen": on for a new drawing, never more travel than without – and a drawing without it is as it was', async ({
   page,
 }) => {
-  const cam = await drawHoles(page);
-  const fold = cam.getByTestId('cam-advanced');
+  await drawHoles(page);
+  const fold = await advanced(page);
   await unfold(fold, 'Erweitert');
   const route = fold.getByTestId('cam-route');
   await expect(route).toBeChecked();
@@ -381,32 +420,29 @@ test('the order of the cuts by hand: where a part comes, earlier and later, auto
   page,
 }) => {
   const cam = await drawHoles(page);
-  const arrange = cam.getByTestId('cam-arrange');
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  const still = await heights();
+  const still = await heightsOf(page);
   const unchanged = async (what: string) => {
     await page.waitForTimeout(200);
-    const now = await heights();
+    const now = await heightsOf(page);
     for (const [i, h] of now.entries()) {
       expect(Math.abs(h - still[i]!), `${what}: row ${i + 1}`).toBeLessThan(0.5);
     }
   };
   // Nothing selected: nothing to say of the order
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
-  await expect(cam.getByTestId('cam-order')).toHaveCount(0);
-  await expect(cam.getByTestId('cam-order-badge')).toHaveCount(0);
+  await selectNoParts(page);
+  await expect((await partTab(page)).getByTestId('cam-order')).toHaveCount(0);
+  await expect(await badgesOf(page)).toHaveCount(0);
 
   // One part selected: "Schnitt n von 6 (Bohrungen)", read from the program that was made
   await cam.getByRole('button', { name: /^3\. / }).click();
-  const fold = arrange.getByTestId('cam-order');
+  const fold = (await partTab(page)).getByTestId('cam-order');
   await unfold(fold, 'Reihenfolge');
   const place = fold.getByTestId('cam-order-place');
   await expect(place).toContainText(/Schnitt \d von 6 \(Bohrungen\)/);
   const was = Number(/Schnitt (\d)/.exec((await place.textContent())!)![1]);
   // the hint says what never changes
   await expect(fold).toContainText('immer erst die Bohrungen');
-  // every way is a target of 48 px
+  // every way is a full target
   for (const id of ['earlier', 'later', 'auto']) {
     expect(
       (await fold.getByTestId(`cam-order-${id}`).boundingBox())!.height,
@@ -419,33 +455,32 @@ test('the order of the cuts by hand: where a part comes, earlier and later, auto
   const later = fold.getByTestId('cam-order-later');
   await later.click();
   await expect(place).toContainText(`Schnitt ${was + 1} von 6`);
-  await expect(cam.getByTestId('cam-order-badge')).toHaveCount(6);
+  await expect(await badgesOf(page)).toHaveCount(6);
   await unchanged('one place later: the numbers appear');
   const moved = await program(page);
   expect(moved).not.toBe(automatic);
   // the program holds the same cuts in another order
   expect(bottoms(moved).sort()).toEqual(bottoms(automatic).sort());
-  await fold.getByTestId('cam-order-earlier').click();
+  await (await partTab(page)).getByTestId('cam-order').getByTestId('cam-order-earlier').click();
   await expect(place).toContainText(`Schnitt ${was} von 6`);
   await unchanged('and back one place');
   // Automatic: this part has no number any more (the others keep theirs)
-  await fold.getByTestId('cam-order-auto').click();
-  await expect(cam.getByTestId('cam-order-badge')).toHaveCount(5);
+  await (await partTab(page)).getByTestId('cam-order').getByTestId('cam-order-auto').click();
+  await expect(await badgesOf(page)).toHaveCount(5);
   await unchanged('one part automatic');
   // a gap in the numbers is no wish for a later place: the five read as they are cut – 1 … 5, and no "Wunsch"
-  await expect(cam.getByTestId('cam-order-badge').filter({ hasText: 'Wunsch' })).toHaveCount(0);
-  const read = (await cam.getByTestId('cam-order-badge').allTextContents()).map((x) =>
-    Number(/^Nr\. (\d+)/.exec(x)![1]),
-  );
+  const badges = await badgesOf(page);
+  await expect(badges.filter({ hasText: 'Wunsch' })).toHaveCount(0);
+  const read = (await badges.allTextContents()).map((x) => Number(/^Nr\. (\d+)/.exec(x)![1]));
   expect(read.sort()).toEqual([1, 2, 3, 4, 5]);
   // Reset: every number away
-  await fold.getByTestId('cam-order-reset').click();
-  await expect(cam.getByTestId('cam-order-badge')).toHaveCount(0);
+  await (await partTab(page)).getByTestId('cam-order').getByTestId('cam-order-reset').click();
+  await expect(await badgesOf(page)).toHaveCount(0);
   await unchanged('every number gone');
   expect(await program(page)).toBe(automatic);
   // undo brings the numbers back in one step each
   await cam.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(cam.getByTestId('cam-order-badge')).toHaveCount(5);
+  await expect(await badgesOf(page)).toHaveCount(5);
   await unchanged('undo');
 });
 
@@ -453,7 +488,10 @@ test('the order of the cuts by hand: where a part comes, earlier and later, auto
  * A wish the library cannot keep, in the rows of the list: the badge says where the part is cut and what was asked for, it
  * fits the head of its row beside the eye (the name gives way), and no row changes its height.
  */
-async function overriddenWish(page: Page, cam: Locator) {
+test('a wish the library cannot keep reads as it is cut – "Nr. 2 (Wunsch 1)" – a second tap is no step, and no row changes its height', async ({
+  page,
+}) => {
+  const cam = await drawing(page);
   // an outer plate and one inside it, both cut round: whatever is wished, the inner one is cut first
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '100',
@@ -467,21 +505,20 @@ async function overriddenWish(page: Page, cam: Locator) {
     'X links (mm)': '30',
     'Y unten (mm)': '30',
   });
-  await setKind(cam, 1, 'Außen');
-  await setKind(cam, 2, 'Außen');
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  await setKind(page, 1, 'Außen');
+  await setKind(page, 2, 'Außen');
+  await openParts(page);
   await cam.getByRole('button', { name: /^1\. / }).click();
-  const fold = cam.getByTestId('cam-arrange').getByTestId('cam-order');
+  const fold = (await partTab(page)).getByTestId('cam-order');
   await unfold(fold, 'Reihenfolge');
   await expect(fold.getByTestId('cam-order-place')).toContainText(
     'Schnitt 2 von 2 (Außenkonturen)',
   );
-  const still = await heights();
+  const still = await heightsOf(page);
   const lying = await program(page);
-  await fold.getByTestId('cam-order-earlier').click();
+  await (await partTab(page)).getByTestId('cam-order').getByTestId('cam-order-earlier').click();
   // the badge says where each is cut and what was asked for – the outer plate asked for the first place and is cut second
-  const badges = cam.getByTestId('cam-order-badge');
+  const badges = await badgesOf(page);
   await expect(badges).toHaveCount(2);
   await expect(badges.nth(0)).toContainText('Nr. 2 (Wunsch 1)');
   await expect(badges.nth(1)).toContainText('Nr. 1 (Wunsch 2)');
@@ -489,14 +526,18 @@ async function overriddenWish(page: Page, cam: Locator) {
     'title',
     'Wird als Nr. 2 gefräst; gewünscht war der Platz 1.',
   );
-  // the program is the one of before, and the card says why in a note, not a fault
+  // the program is the one of before, and the problems window says why in a note, not a fault
   expect(await program(page)).toBe(lying);
-  await expect(cam.getByTestId('cam-difference')).toHaveAttribute('data-code', 'order-overridden');
+  await expect((await openProblems(page)).getByTestId('cam-difference')).toHaveAttribute(
+    'data-code',
+    'order-overridden',
+  );
   await page.waitForTimeout(200);
-  for (const [i, h] of (await heights()).entries()) {
+  for (const [i, h] of (await heightsOf(page)).entries()) {
     expect(Math.abs(h - still[i]!), `row ${i + 1}`).toBeLessThan(0.5);
   }
   // the longer badge fits its row: it stands between the name and the eye, inside the head, and the name keeps room
+  const rows = await rowsOf(page);
   for (let n = 0; n < 2; n++) {
     const row = rows.nth(n);
     const head = (await row.locator('.cam-head').boundingBox())!;
@@ -509,26 +550,12 @@ async function overriddenWish(page: Page, cam: Locator) {
     expect(name.width, `name ${n + 1}`).toBeGreaterThan(40);
   }
   // the same tap again writes the numbers that are there: nothing – so one "Rückgängig" takes the first tap back
-  await fold.getByTestId('cam-order-earlier').click();
-  await fold.getByTestId('cam-order-earlier').click();
+  const earlier = async () =>
+    (await partTab(page)).getByTestId('cam-order').getByTestId('cam-order-earlier').click();
+  await earlier();
+  await earlier();
   await cam.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(badges).toHaveCount(0);
-}
-
-test('a wish the library cannot keep reads as it is cut – "Nr. 2 (Wunsch 1)" – a second tap is no step, and no row changes its height', async ({
-  page,
-}) => {
-  await overriddenWish(page, await drawing(page));
-});
-
-test('a wish the library cannot keep, on the machine screen (800 × 600), in the sheet at its largest', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 800, height: 600 });
-  const cam = await drawing(page);
-  await page.locator('[data-slot="sheet-larger"]').click();
-  await expect(page.locator('[data-slot="sheet"]')).toHaveAttribute('data-level', 'full');
-  await overriddenWish(page, cam);
+  await expect(await badgesOf(page)).toHaveCount(0);
 });
 
 test('an older project file is cut exactly as it was: the program is the one the older app made, byte for byte', async ({
@@ -537,9 +564,9 @@ test('an older project file is cut exactly as it was: the program is the one the
   const cam = await drawing(page);
   // The session starts with the new defaults: tabs off the corners, a shorter route
   await drawShape(page, 'Rechteck');
-  await unfold(cam.getByTestId('cam-advanced'), 'Erweitert');
-  await expect(cam.getByTestId('cam-route')).toBeChecked();
-  await expect(cam.getByTestId('cam-avoid-default')).toBeChecked();
+  await unfold(await advanced(page), 'Erweitert');
+  await expect((await advanced(page)).getByTestId('cam-route')).toBeChecked();
+  await expect((await advanced(page)).getByTestId('cam-avoid-default')).toBeChecked();
   // A file that has neither key
   const file = JSON.parse(fixture('oldSingle.lowrider.json'));
   expect(file.settings).not.toHaveProperty('routeShort');
@@ -548,16 +575,16 @@ test('an older project file is cut exactly as it was: the program is the one the
     mimeType: 'application/json',
     buffer: Buffer.from(fixture('oldSingle.lowrider.json')),
   });
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).not.toHaveCount(1);
+  await expect(await rowsOf(page)).not.toHaveCount(1);
   expect((await program(page)).trimEnd()).toBe(fixture('oldSingle.nc').trimEnd());
   // what the file does not say is off, not what the session had
-  await unfold(cam.getByTestId('cam-advanced'), 'Erweitert');
-  await expect(cam.getByTestId('cam-route')).not.toBeChecked();
-  await expect(cam.getByTestId('cam-avoid-default')).not.toBeChecked();
+  await unfold(await advanced(page), 'Erweitert');
+  await expect((await advanced(page)).getByTestId('cam-route')).not.toBeChecked();
+  await expect((await advanced(page)).getByTestId('cam-avoid-default')).not.toBeChecked();
 });
 
 /**
- * A control in the middle of the panel (its own scroll only), measured where it stands – a locator's click would scroll
+ * A control in the middle of the window (its own scroll only), measured where it stands – a locator's click would scroll
  * once more by itself after the place was taken.
  */
 async function centred(control: Locator) {
@@ -571,27 +598,34 @@ async function centred(control: Locator) {
   return (await control.boundingBox())!;
 }
 
-/** Where a row stands on the screen: the box that takes it into the selection is always there. */
-const rowTop = async (cam: Locator, n: number) =>
-  (await cam
+/** Where a row of the parts window stands on the screen: the box that takes it into the selection is always there. */
+const rowTop = async (page: Page, n: number) => {
+  await openParts(page);
+  return (await camRoot(page)
     .getByTestId('cam-pick')
     .nth(n - 1)
     .boundingBox())!.y;
+};
 
 /**
- * What the new options do to the card above the list and to the panel of a part's tabs must not take a control from
- * under the finger: the kind is changed in the bar, which never moves; the tabs panel and the order are measured with a mouse
- * click at a point worked out before it – a locator's click would scroll to the control again after the place was taken.
- * Chromium's scroll anchoring is off: the page must hold the row itself.
+ * What the new options do must not take a control from under the finger: the kind is changed in the bar, which never moves (and no row
+ * of the parts window changes its height with it – the rows are lean); the tabs panel keeps its blocks as tall in both modes in the
+ * properties window; the first number of the order moves no row of the parts window. Measured with a mouse click at a point worked out before
+ * it – a locator's click would scroll to the control again after the place was taken. Chromium's scroll anchoring is off: the page must
+ * hold what it holds itself.
  */
-async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Locator) {
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  // Row 3 selected alone; its kind is changed in the bar at the top of the panel (the finger is there): the panel of a
-  // pocket, of a hole, then none comes and goes in the card above the list. What the finger is on – the bar and its two
-  // controls – stays exactly where it is, and no OTHER row changes its height (the row of the part whose kind changes can
-  // gain or lose its tab, direction and corner controls; the rows below the card move with it: that is below the finger,
-  // not under it)
-  await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
+test('the options move nothing under the finger: kind, the tabs panel, the first number of the order', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
+  const cam = await drawThreePlates(page);
+  const container = camScroller(page);
+  // Row 3 selected alone; its kind is changed in the bar at the top (the finger is there): the options of a pocket, of a hole,
+  // then none come and go in the properties window. What the finger is on – the bar and its two controls – stays exactly where it
+  // is, and no row of the parts window changes its height: the rows are lean, the kind is a word in the summary
+  await selectNoParts(page);
+  await openParts(page);
   await cam.getByRole('button', { name: /^3\. / }).click();
   const kind = await partKind(cam, 3);
   const barBoxes = () =>
@@ -606,25 +640,28 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
         depth: r(el.querySelector('input')),
       };
     });
-  const heightsNow = () =>
-    rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   const barBefore = await barBoxes();
-  const rowHeights = await heightsNow();
+  const rowHeights = await heightsOf(page);
   for (const label of ['Tasche', 'Bohren', 'Außen']) {
     await kind.selectOption({ label });
     await page.waitForTimeout(250);
     expect(await barBoxes(), `kind ${label}: the bar and its controls`).toEqual(barBefore);
-    await expect(cam.getByTestId('cam-path')).toHaveCount(label === 'Außen' ? 0 : 1);
-    // (the row's options differ with the kind – tabs for a cut-out, none for a pocket – so only the rows that kept their
-    // kind are held to their height)
-    const now = await heightsNow();
-    expect(now[0], `kind ${label}: row 1`).toBe(rowHeights[0]);
+    await expect((await partTab(page)).getByTestId('cam-path')).toHaveCount(
+      label === 'Außen' ? 0 : 1,
+    );
+    const now = await heightsOf(page);
+    for (const [i, h] of now.entries()) {
+      expect(Math.abs(h - rowHeights[i]!), `kind ${label}: row ${i + 1}`).toBeLessThan(0.5);
+    }
   }
 
   // The panel of row 1's tabs: the box of the corners and its hint are there in both modes, as tall in one as in the
   // other (the way between automatic and by hand must not add or take a block of its own below the fields)
-  await cam.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
-  const panel = cam.getByTestId('cam-tabs');
+  await openParts(page);
+  await cam.getByRole('button', { name: /^1\. / }).click();
+  const win = await partTab(page);
+  await win.getByRole('button', { name: 'Stege von Teil 1 einstellen' }).click();
+  const panel = win.getByTestId('cam-tabs');
   await expect(panel).toBeVisible();
   const avoid = panel.getByTestId('cam-tabs-avoid');
   const close = panel.getByTestId('cam-tabs-close');
@@ -654,53 +691,35 @@ async function optionsStayUnderTheFinger(page: Page, cam: Locator, container: Lo
   await close.click();
   await expect(panel).toHaveCount(0);
 
-  // The order: the first number makes no card taller and no row different; every control of the panel is in reach
+  // The order: the first number makes no row of the list different; every control of the panel is in reach
   for (const n of [1, 2, 3]) await (await partKind(cam, n)).selectOption({ label: 'Tasche' });
-  await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await openParts(page);
   await cam.getByRole('button', { name: /^2\. / }).click();
-  const fold = cam.getByTestId('cam-arrange').getByTestId('cam-order');
+  const fold = (await partTab(page)).getByTestId('cam-order');
   await unfold(fold, 'Reihenfolge');
   await expect(fold.getByTestId('cam-order-place')).toContainText('Schnitt 2 von 3 (Taschen)');
-  const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  const rowsBefore = await heights();
-  const tops = [await rowTop(cam, 1), await rowTop(cam, 2), await rowTop(cam, 3)];
-  const later = fold.getByTestId('cam-order-later');
+  const rowsBefore = await heightsOf(page);
+  const tops = [await rowTop(page, 1), await rowTop(page, 2), await rowTop(page, 3)];
+  const orderFold = (await partTab(page)).getByTestId('cam-order');
+  const later = orderFold.getByTestId('cam-order-later');
   // (the way back to "no number" is closed while no part has one: its wrapper takes the tap and says why)
-  for (const control of [later, fold.getByTestId('cam-order-earlier')]) {
+  for (const control of [later, orderFold.getByTestId('cam-order-earlier')]) {
     await centred(control);
     const reach = await inReach(page, control, container);
     expect(reach.reached, 'a touch at its middle reaches it').toBe(true);
     expect(reach.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   }
-  const before = await rowTop(cam, 1);
   await tap(later);
-  await expect(cam.getByTestId('cam-order-badge')).toHaveCount(3);
-  // the card above the list is as tall as it was – rows 1–3 stand where they stood, none changed its height
-  expect(Math.abs((await rowTop(cam, 1)) - before), 'the first number: row 1').toBeLessThan(1.5);
-  const now = await heights();
+  await expect(await badgesOf(page)).toHaveCount(3);
+  // the list is as it was – rows 1–3 stand where they stood, none changed its height
+  for (const [i, top] of tops.entries()) {
+    expect(
+      Math.abs((await rowTop(page, i + 1)) - top),
+      `the first number: row ${i + 1}`,
+    ).toBeLessThan(1.5);
+  }
+  const now = await heightsOf(page);
   for (const [i, h] of now.entries())
     expect(Math.abs(h - rowsBefore[i]!), `row ${i + 1}`).toBeLessThan(0.5);
-  expect(tops).toHaveLength(3);
-}
-
-test('the options move nothing under the finger: kind, the tabs panel, the first number of the order', async ({
-  page,
-}) => {
-  await openApp(page);
-  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1100 });
-  const cam = await drawThreePlates(page);
-  await optionsStayUnderTheFinger(page, cam, page.locator('.panel-body'));
-});
-
-test('the same on the machine screen (800 × 600), in the sheet at its largest', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 800, height: 600 });
-  await openApp(page);
-  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const cam = await drawThreePlates(page);
-  await page.locator('[data-slot="sheet-larger"]').click();
-  await expect(page.locator('[data-slot="sheet"]')).toHaveAttribute('data-level', 'full');
-  await optionsStayUnderTheFinger(page, cam, page.locator('.panel-body'));
+  await closeDrawers(page);
 });

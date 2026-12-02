@@ -1,13 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camDom,
+  clearSelection,
+  closeDrawers,
   drawShape,
   drawThreePlates,
   onStage,
   openApp,
+  openParts,
+  openProperties,
+  pickRow,
   restingTable,
   tableSpot,
   tableWork,
   TARGET_MIN,
+  tool,
 } from './helpers';
 
 /**
@@ -15,7 +22,12 @@ import {
  * again; the points snap to corners, edge middles and circle centres and can be dragged; nothing is selected,
  * changed or remembered. Three plates by hand (x from, y from, x to, y to):
  *   A: 0 0 40 20      B: 100 40 130 70      C: 60 100 110 110
- * The table says what it measures in `data-drawing-measure` (JSON), the card in `cam-measure-result`.
+ * The table says what it measures in `data-drawing-measure` (JSON), the hint line under the picture in `cam-measure-result`.
+ *
+ * Layout M (Stage 3.2): "Messen" is a TOOL of the column (a button with `aria-pressed`, not a chip with a checkbox), the result
+ * – the sentence "Punkt A steht …", then distance, ΔX, ΔY and angle and the way to clear them – is read in the HINT LINE of the
+ * strip, and a window over the table takes the taps that land on it, so each gesture starts with the windows put away. The
+ * modes that end one another (Messen, the Hand, "Stege setzen") go through the windows where the tabs are put by hand.
  */
 
 const table = (page: Page) => page.getByTestId('table-view');
@@ -44,14 +56,16 @@ async function setup(page: Page, circle = false) {
       'Y Mitte (mm)': '60',
     });
   }
-  const arrange = cam.getByTestId('cam-arrange');
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
   const g = await restingTable(page);
-  const mode = arrange.getByRole('checkbox', { name: 'Messen', exact: true });
+  // the hint line says the measurement; the mode is the column's tool
+  const hint = camDom(page).hint;
+  const mode = tool(page, 'Messen');
   /** A tap as a hand makes it – not a double tap, which would fit the view – with keys held as given */
   const tap = async (x: number, y: number, keys: string[] = []) => {
+    await closeDrawers(page);
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
     await page.waitForTimeout(400);
@@ -59,7 +73,7 @@ async function setup(page: Page, circle = false) {
     await page.mouse.click(at.x, at.y);
     for (const key of [...keys].reverse()) await page.keyboard.up(key);
   };
-  return { cam, arrange, g, mode, tap };
+  return { cam, hint, g, mode, tap };
 }
 
 const close = (value: number | undefined, want: number, digits = 1) =>
@@ -68,15 +82,17 @@ const close = (value: number | undefined, want: number, digits = 1) =>
 test('taps set A and B on corners, read distance, ΔX, ΔY and angle – a third tap starts again; nothing is selected', async ({
   page,
 }) => {
-  const { cam, arrange, mode, tap } = await setup(page);
-  const result = arrange.getByTestId('cam-measure-result');
-  await expect(mode).not.toBeChecked();
+  const { hint, mode, tap } = await setup(page);
+  const result = hint.getByTestId('cam-measure-result');
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
   await expect(result).toHaveCount(0);
   // Off: no attribute
   expect(await measured(page)).toBeNull();
 
-  await mode.check();
-  await expect(arrange.getByTestId('cam-measure-hint')).toBeVisible();
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await expect(hint).toHaveAttribute('data-kind', 'measure');
+  await expect(hint.getByTestId('cam-measure-hint')).toBeVisible();
   // A: a tap near the corner 0 0 of the first plate – on its line, where a tap would select it – snaps to it
   await tap(1, 1);
   await expect.poll(() => measured(page)).toMatchObject({ a: { x: 0, y: 0 }, b: null });
@@ -90,11 +106,12 @@ test('taps set A and B on corners, read distance, ΔX, ΔY and angle – a third
   expect([m.dx, m.dy]).toEqual([130, 70]);
   // Counter-clockwise from the X axis, y up: atan2(70, 130)
   close(m.angle, (Math.atan2(70, 130) * 180) / Math.PI, 3);
-  // The card says the same, in the app's format
-  await expect(arrange.getByTestId('cam-measure-distance')).toHaveText('147,65 mm');
-  await expect(arrange.getByTestId('cam-measure-dx')).toHaveText('+130,00 mm');
-  await expect(arrange.getByTestId('cam-measure-dy')).toHaveText('+70,00 mm');
-  await expect(arrange.getByTestId('cam-measure-angle')).toHaveText('28,3°');
+  // The hint line says the same, in the app's format
+  await expect(hint).toHaveAttribute('data-kind', 'measured');
+  await expect(hint.getByTestId('cam-measure-distance')).toHaveText('147,65 mm');
+  await expect(hint.getByTestId('cam-measure-dx')).toHaveText('+130,00 mm');
+  await expect(hint.getByTestId('cam-measure-dy')).toHaveText('+70,00 mm');
+  await expect(hint.getByTestId('cam-measure-angle')).toHaveText('28,3°');
   // A tap measures and selects nothing; the drawing is as it was
   expect(await selected(page)).toBeNull();
 
@@ -107,31 +124,33 @@ test('taps set A and B on corners, read distance, ΔX, ΔY and angle – a third
   expect(Math.abs(again.a.x - 30) + Math.abs(again.a.y - 60)).toBeGreaterThan(0);
   await expect(result).toContainText('Punkt A steht');
 
-  // "Messung löschen": the points go, the mode stays; a 48 px target
+  // "Messung löschen": the points go, the mode stays; a 44 px target (the chrome's)
   const clear = result.getByRole('button', { name: 'Messung löschen' });
-  expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  const box = (await clear.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  expect(box.width).toBeGreaterThanOrEqual(TARGET_MIN);
   await clear.click();
   expect(await measured(page)).toBeNull();
-  await expect(mode).toBeChecked();
-  await expect(arrange.getByTestId('cam-measure-hint')).toBeVisible();
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await expect(hint.getByTestId('cam-measure-hint')).toBeVisible();
   // Switched off, the points go with the mode
   await tap(1, 1);
   await expect.poll(() => measured(page)).not.toBeNull();
-  await mode.uncheck();
+  await mode.click();
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
   expect(await measured(page)).toBeNull();
   await expect(result).toHaveCount(0);
-  // The row of the list still has its three parts
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(3);
+  await expect(hint).not.toHaveAttribute('data-kind', 'measured');
+  // The list still has its three parts (it is mounted while its window is open: look at the rows, not at a count of a list that
+  // is not there)
+  await expect((await openParts(page)).getByRole('listitem')).toHaveCount(3);
 });
 
 test('snaps to edge middles and circle centres – and to nothing where nothing is clear', async ({
   page,
 }) => {
-  const { tap } = await setup(page, true);
-  await page
-    .getByTestId('cam-arrange')
-    .getByRole('checkbox', { name: 'Messen', exact: true })
-    .check();
+  const { tap, mode } = await setup(page, true);
+  await mode.click();
   // The middle of the first plate's top edge (20 20): a tap beside it
   await tap(21, 21);
   await expect.poll(async () => (await measured(page))?.a).toEqual({ x: 20, y: 20 });
@@ -152,13 +171,13 @@ test('snaps to edge middles and circle centres – and to nothing where nothing 
 test('a point is taken by its handle and follows the finger, snapping – Alt leaves it free', async ({
   page,
 }) => {
-  const { arrange, g, mode, tap } = await setup(page, true);
-  await mode.check();
+  const { hint, g, mode, tap } = await setup(page, true);
+  await mode.click();
   await tap(31, 61); // A on the hole's centre
   await tap(80, 85); // B on a free spot
   await expect.poll(async () => (await measured(page))?.b).not.toBeNull();
   const b0 = (await measured(page))!.b!;
-  const result = arrange.getByTestId('cam-measure-result');
+  const result = hint.getByTestId('cam-measure-result');
 
   /** Takes the handle at a work point, carries it to another and lets go */
   const drag = async (
@@ -166,6 +185,7 @@ test('a point is taken by its handle and follows the finger, snapping – Alt le
     to: { x: number; y: number },
     keys: string[] = [],
   ) => {
+    await closeDrawers(page);
     const start = await tableSpot(page, from);
     const end = await tableSpot(page, to);
     await page.mouse.move(start.x, start.y);
@@ -185,7 +205,7 @@ test('a point is taken by its handle and follows the finger, snapping – Alt le
   expect(m.a).toEqual({ x: 30, y: 60 });
   expect([m.dx, m.dy]).toEqual([70, -20]);
   close(m.angle, (Math.atan2(-20, 70) * 180) / Math.PI, 3);
-  await expect(arrange.getByTestId('cam-measure-dy')).toHaveText('−20,00 mm');
+  await expect(hint.getByTestId('cam-measure-dy')).toHaveText('−20,00 mm');
   // The view did not move and nothing was selected by it
   expect(await selected(page)).toBeNull();
   expect(Math.abs((await restingTable(page)).scale - g.scale)).toBeLessThan(1e-9);
@@ -202,8 +222,8 @@ test('a point is taken by its handle and follows the finger, snapping – Alt le
 test('a tap close to A is B – a line shorter than a finger is measured by tapping, and both stay when a point is tapped again', async ({
   page,
 }) => {
-  const { arrange, mode, tap } = await setup(page);
-  await mode.check();
+  const { hint, mode, tap } = await setup(page);
+  await mode.click();
   // A on the lower left corner of the third plate; B 4 mm to the right and 2 up – inside the finger's reach of A,
   // outside the reach of a snap (12 px: 3.5 mm here) of A and of the middle of the plate's left edge (60 105)
   await tap(61, 101);
@@ -215,7 +235,7 @@ test('a tap close to A is B – a line shorter than a finger is measured by tapp
   close(m.b!.x, 64, 0);
   close(m.b!.y, 102, 0);
   close(m.distance, Math.hypot(m.b!.x - 60, m.b!.y - 100), 3);
-  await expect(arrange.getByTestId('cam-measure-distance')).toContainText('mm');
+  await expect(hint.getByTestId('cam-measure-distance')).toContainText('mm');
   // With both there, a tap on one of them leaves things as they are (it is no way to a third point)
   const again = await tableSpot(page, { x: m.b!.x, y: m.b!.y });
   await page.waitForTimeout(400);
@@ -227,8 +247,8 @@ test('a tap close to A is B – a line shorter than a finger is measured by tapp
 test('a double click is a double tap – never two points: the first tap is taken back and the view answers', async ({
   page,
 }) => {
-  const { arrange, mode, tap } = await setup(page);
-  await mode.check();
+  const { hint, mode, tap } = await setup(page);
+  await mode.click();
   await tap(1, 1);
   await tap(131, 71);
   await expect.poll(async () => (await measured(page))?.b).toEqual({ x: 130, y: 70 });
@@ -262,7 +282,7 @@ test('a double click is a double tap – never two points: the first tap is take
   expect(await measured(page)).toEqual(pair);
 
   // With A alone and a double tap beside it – inside a finger's reach, where one tap would be B: A alone stays
-  await arrange.getByRole('button', { name: 'Messung löschen' }).click();
+  await hint.getByRole('button', { name: 'Messung löschen' }).click();
   await tap(61, 101);
   await expect.poll(async () => (await measured(page))?.a).toEqual({ x: 60, y: 100 });
   await double(64, 102);
@@ -282,7 +302,7 @@ test('a double tap whose first tap was a finger on a point – and whose second 
   page,
 }) => {
   const { mode, tap } = await setup(page);
-  await mode.check();
+  await mode.click();
   await tap(61, 101);
   await expect.poll(async () => (await measured(page))?.a).toEqual({ x: 60, y: 100 });
   const whole = await restingTable(page);
@@ -303,32 +323,40 @@ test('a double tap whose first tap was a finger on a point – and whose second 
 test('the modes that give a tap or a drag another meaning end one another: Messen, the Hand and putting tabs by hand', async ({
   page,
 }) => {
-  const { cam, arrange, mode, tap } = await setup(page);
+  const { hint, mode, tap } = await setup(page);
   const hand = page.getByTestId('view-cluster').getByRole('button', { name: 'Hand', exact: true });
-  const place = cam.getByTestId('cam-tabs').getByRole('button', { name: 'Stege setzen' });
   const placing = () => table(page).getAttribute('data-drawing-placing');
+  // the tabs are put by hand in the panel of a part's tabs: the properties window, the tab "Teil", for the part selected alone
+  const place = () =>
+    camDom(page).propsDrawer.getByTestId('cam-tabs').getByRole('button', { name: 'Stege setzen' });
+  const measuring = async (on: boolean) =>
+    expect(mode).toHaveAttribute('aria-pressed', on ? 'true' : 'false');
 
   // The Hand ends measuring – and takes its points away
-  await mode.check();
+  await mode.click();
+  await measuring(true);
   await tap(1, 1);
   await expect.poll(() => measured(page)).not.toBeNull();
   await expect(hand).toHaveAttribute('aria-pressed', 'false');
   await hand.click();
   await expect(hand).toHaveAttribute('aria-pressed', 'true');
-  await expect(mode).not.toBeChecked();
+  await measuring(false);
   expect(await measured(page)).toBeNull();
-  await expect(arrange.getByTestId('cam-measure-hint')).toHaveCount(0);
-  await expect(arrange.getByTestId('cam-measure-result')).toHaveCount(0);
+  await expect(hint.getByTestId('cam-measure-hint')).toHaveCount(0);
+  await expect(hint.getByTestId('cam-measure-result')).toHaveCount(0);
+  await expect(hint).not.toHaveAttribute('data-kind', /^measure/);
   // Measuring ends the Hand, and starts without the points of before
-  await mode.check();
+  await mode.click();
+  await measuring(true);
   await expect(hand).toHaveAttribute('aria-pressed', 'false');
   expect(await measured(page)).toBeNull();
-  await expect(arrange.getByTestId('cam-measure-hint')).toBeVisible();
+  await expect(hint.getByTestId('cam-measure-hint')).toBeVisible();
   // (it measures: the hand is off, a tap sets A again)
   await tap(1, 1);
   await expect.poll(async () => (await measured(page))?.a).toEqual({ x: 0, y: 0 });
 
   // Measuring does not stop the view from panning – and draws no frame: a drag beside the points moves the view…
+  await closeDrawers(page);
   const before = (await restingTable(page)).originX;
   const from = await tableSpot(page, { x: 30, y: 60 });
   await page.mouse.move(from.x, from.y);
@@ -349,27 +377,32 @@ test('the modes that give a tap or a drag another meaning end one another: Messe
   await expect.poll(async () => (await tableGeometry(page)).originX).toBeGreaterThan(panned + 15);
   expect(await selected(page)).toBeNull();
 
-  // Putting tabs by hand ends measuring – the points go with it
-  await cam.getByTestId('cam-tabs-open').first().click();
-  await cam.getByTestId('cam-tabs').getByRole('button', { name: 'Von Hand' }).click();
-  await expect(mode).toBeChecked();
+  // Putting tabs by hand ends measuring – the points go with it. (A part is taken up by the name of its row – a tap on the table
+  // selects nothing while measuring – and its tabs are opened in the properties window; measuring goes on through all of that.)
+  await pickRow(page, 1);
+  const win = await openProperties(page, 'part');
+  await win.getByTestId('cam-tabs-open').click();
+  await win.getByTestId('cam-tabs').getByRole('button', { name: 'Von Hand' }).click();
+  await measuring(true);
   expect(await measured(page)).not.toBeNull();
-  await place.click();
-  await expect(place).toHaveAttribute('aria-pressed', 'true');
+  await place().click();
+  await expect(place()).toHaveAttribute('aria-pressed', 'true');
   expect(await placing()).toBe('1');
-  await expect(mode).not.toBeChecked();
+  await measuring(false);
   expect(await measured(page)).toBeNull();
-  // …and measuring ends putting tabs by hand
-  await mode.check();
-  await expect(place).toHaveAttribute('aria-pressed', 'false');
+  // …and measuring ends putting tabs by hand (the window stays open beside the column: its button says so)
+  await mode.click();
+  await expect(place()).toHaveAttribute('aria-pressed', 'false');
   expect(await placing()).toBeNull();
-  await expect(mode).toBeChecked();
+  await measuring(true);
   await tap(1, 1);
   await expect.poll(() => measured(page)).not.toBeNull();
 
   // The control for the drags above: with Messen off the same drag from the same spot draws a frame
-  await mode.uncheck();
+  await mode.click();
+  await measuring(false);
   expect(await measured(page)).toBeNull();
+  await closeDrawers(page);
   const start = await tableSpot(page, { x: 30, y: 60 });
   const origin = (await restingTable(page)).originX;
   await page.mouse.move(start.x, start.y);

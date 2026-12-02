@@ -1,13 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camDom,
   camRoot,
+  clearSelection,
+  closeDrawers,
   drawThreePlates,
+  frameSentence,
   onStage,
+  field,
   openApp,
+  openParts,
+  pickRow,
+  pressInProperties,
   rested,
   restingTable,
+  rowBox,
+  selectEverything,
+  selectionCaption,
+  setEye,
+  setField,
   tableGeometry,
   tableSpot,
+  tickedRows,
+  tool,
 } from './helpers';
 
 /**
@@ -20,6 +35,12 @@ import {
  *    says so (`lowrider-control.oneFinger` = "view"), moves the view and only Shift/Ctrl draws the frame;
  *  - with nothing drawn, in the series flow, while measuring or putting tabs the view pans (no frame there).
  * On touch there is no tap that adds: the boxes of the list's rows, "Alles auswählen" and "Auswahl umkehren" do.
+ *
+ * Layout M (Stage 3.2): there is no panel beside the picture. The list of the parts and its boxes are in the parts window,
+ * "Alles auswählen"/"Auswahl umkehren"/"Auswahl aufheben" and the card's count ("3 Teile") are in the properties window, the
+ * sentence of the frame is the hint line under the picture and "Messen" is a tool of the column – and a window over the table
+ * takes the taps that land on it, so every gesture here starts from a table with the windows put away (`spot` does that). The
+ * cases of the machine's 800 × 600 screen and of the panel's cards are void (decision 11: no such screen; no card to measure).
  * Three plates by hand (x from, y from, x to, y to):
  *   A: 0 0 40 20      B: 100 40 130 70      C: 60 100 110 110
  * The table shows the box of what is selected in `data-drawing-selected` and the frame in `data-drawing-marquee`.
@@ -73,11 +94,12 @@ async function clearOfSelection(page: Page, at: Spot) {
 async function setup(page: Page) {
   await openApp(page);
   const cam = await drawThreePlates(page);
-  const arrange = cam.getByTestId('cam-arrange');
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
   const spot = async (x: number, y: number) => {
+    // a window over the table would take the press: the table is looked at with the windows put away
+    await closeDrawers(page);
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
     return at;
@@ -90,7 +112,7 @@ async function setup(page: Page) {
     await page.mouse.click(at.x, at.y);
     for (const key of [...keys].reverse()) await page.keyboard.up(key);
   };
-  return { cam, arrange, spot, click };
+  return { cam, spot, click };
 }
 
 /** A drag from one place of the page to another with the mouse held down meanwhile (`release` false: it stays down) */
@@ -147,15 +169,18 @@ function followed(moved: number, dx: number, length: number, steps: number) {
 test('Shift or Ctrl and a tap take a part in or out of the selection – there is no switch for it', async ({
   page,
 }) => {
-  const { cam, arrange, click } = await setup(page);
+  const { click } = await setup(page);
 
-  // The switches "Mehrfach" and "Rahmen" are gone: the card has the one chip "Messen" and the sentence that says the way
-  await expect(arrange.getByTestId('cam-modes').locator('.cam-chip')).toHaveCount(1);
-  await expect(arrange.getByRole('checkbox', { name: 'Messen', exact: true })).toBeVisible();
+  // The switches "Mehrfach" and "Rahmen" are gone: "Messen" is the one mode, a tool of the column – a switch with a state, not
+  // a checkbox – and the hint line under the picture says the way
+  await expect(tool(page, 'Messen')).toHaveAttribute('aria-pressed', 'false');
   await expect(
     page.getByRole('checkbox', { name: /Mehrfachauswahl|Rahmen aufziehen/ }),
   ).toHaveCount(0);
-  await expect(arrange.getByTestId('cam-frame-hint')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Mehrfachauswahl|Rahmen aufziehen/ })).toHaveCount(
+    0,
+  );
+  await expect(await frameSentence(page)).toContainText('Ziehen auf leerer Fläche zeichnet');
   for (const gone of ['cam-multi-hint', 'cam-marquee-hint', 'cam-multi', 'cam-marquee']) {
     await expect(page.getByTestId(gone), gone).toHaveCount(0);
   }
@@ -168,7 +193,7 @@ test('Shift or Ctrl and a tap take a part in or out of the selection – there i
   await expect.poll(() => selectedBox(page)).toEqual(AB);
   await click(85, 105, ['Shift']);
   await expect.poll(() => selectedBox(page)).toEqual(ALL);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('3 Teile');
+  expect(await selectionCaption(page)).toContain('3 Teile');
   // Ctrl lets go of one that is in – on the line (a press on a selected part: lifted on the spot it is a tap) as well as
   // inside it (a press that starts a frame: the tap it ends in)
   await click(20, 0, ['Control']);
@@ -186,25 +211,17 @@ test('Shift or Ctrl and a tap take a part in or out of the selection – there i
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
   // None of it made a frame or turned a switch on
   await expect(table(page)).not.toHaveAttribute('data-drawing-marquee');
-  await expect(arrange.getByTestId('cam-frame-hint')).toBeVisible();
+  await expect(camDom(page).hint).toHaveAttribute('data-kind', 'frame');
   // The list agrees with the table
   await click(20, 10);
   await click(100, 55, ['Shift']);
-  for (const [n, on] of [
-    [1, true],
-    [2, true],
-    [3, false],
-  ] as const) {
-    await expect(cam.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` })).toBeChecked({
-      checked: on,
-    });
-  }
+  expect(await tickedRows(page)).toEqual([1, 2]);
 });
 
 test('a press on a part of the selection carries the whole selection – with Shift held too; lifted on the spot with Shift it takes the part out', async ({
   page,
 }) => {
-  const { arrange, spot, click } = await setup(page);
+  const { spot, click } = await setup(page);
   await click(20, 10);
   await click(100, 55, ['Shift']);
   await expect.poll(() => selectedBox(page)).toEqual(AB);
@@ -223,10 +240,11 @@ test('a press on a part of the selection carries the whole selection – with Sh
   expect(first[0]!).toBeGreaterThan(5);
   expect(first[2]! - first[0]!).toBeCloseTo(130, 1);
   expect(first[3]! - first[1]!).toBeCloseTo(70, 1);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  expect(await selectionCaption(page)).toContain('2 Teile');
 
   // With Shift held as it comes down, the same press is still a move – not a frame that adds: no frame is drawn, both
   // plates go (the left side of B lies 30 mm left of the right side of the box, halfway up its height)
+  await closeDrawers(page);
   const b = await tableSpot(page, { x: first[2]! - 30, y: first[3]! - 15 });
   expect(await onStage(page, b)).toBe(true);
   await page.waitForTimeout(400);
@@ -241,7 +259,7 @@ test('a press on a part of the selection carries the whole selection – with Sh
   expect(first[0]! - second[0]!).toBeGreaterThan(5);
   expect(second[2]! - second[0]!).toBeCloseTo(130, 1);
   expect(second[3]! - second[1]!).toBeCloseTo(70, 1);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  expect(await selectionCaption(page)).toContain('2 Teile');
 
   // Each drag is one step: undo twice brings them both back, first to where the first drag left them
   const undo = camRoot(page).getByRole('button', { name: 'Rückgängig' });
@@ -302,7 +320,7 @@ test('the key sheet lists the taps and drags with a key held – rows of the poi
 test('a frame across the table takes what it touches on release – nothing moves, nothing needs a switch', async ({
   page,
 }) => {
-  const { cam, spot, click } = await setup(page);
+  const { spot, click } = await setup(page);
   const view = await restingTable(page);
 
   // From beside the plates, over A and the corner of B: while the button is down the frame is drawn and nothing is
@@ -318,7 +336,7 @@ test('a frame across the table takes what it touches on release – nothing move
   await page.mouse.up();
   await expect.poll(() => selectedBox(page)).toEqual(AB);
   await expect(table(page)).not.toHaveAttribute('data-drawing-marquee');
-  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  expect(await selectionCaption(page)).toContain('2 Teile');
   // The view and the plates stayed where they were
   expect(await tableGeometry(page)).toEqual(view);
 
@@ -349,7 +367,7 @@ test('a frame across the table takes what it touches on release – nothing move
   // on A's line must not carry C. (C is selected by the name of its row, not by a tap on the table: a tap that lands within
   // reach of C's line would itself be taken for a press on the selection if that rule broke, and the case would end there
   // instead of at the frame.)
-  await cam.getByRole('button', { name: /^3\. / }).click();
+  await pickRow(page, 3);
   await expect.poll(() => selectedBox(page)).toEqual(C);
   const line = await spot(20, 0);
   await clearOfSelection(page, line);
@@ -369,7 +387,7 @@ test('a frame across the table takes what it touches on release – nothing move
     [3, C],
     [1, A],
   ] as const) {
-    await cam.getByRole('button', { name: new RegExp(`^${n}\\. `) }).click();
+    await pickRow(page, n);
     await expect.poll(() => selectedBox(page)).toEqual(box);
   }
   // …and so is the view
@@ -383,19 +401,21 @@ test('a frame across the table takes what it touches on release – nothing move
 });
 
 test('a frame takes no hidden part and no registration hole', async ({ page }) => {
-  const { cam, arrange, spot } = await setup(page);
+  const { spot } = await setup(page);
   // plate B hidden: the frame over all of it takes the other two
-  await cam.getByRole('button', { name: 'Teil 2 ausblenden' }).click();
+  await setEye(page, 2, true);
   await restingTable(page);
   await frame(page, spot, [-8, -8], [135, 115]);
   await expect.poll(() => selectedBox(page)).toEqual(AC);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  expect(await selectionCaption(page)).toContain('2 Teile');
 
   // two registration holes are not taken either – and the frame does reach them: "everything" is the parts with their
   // holes, so its box says where the holes lie and the frame is drawn well beyond it
-  await cam.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
+  // (the two sides are the drawing's, the tab "Zeichnung" of the properties window)
+  await (await field(page, 'Von beiden Seiten fräsen')).check();
+  await closeDrawers(page);
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
+  await selectEverything(page);
   const everything = await selectedBox(page);
   expect(
     everything[0]! < AC[0]! ||
@@ -404,7 +424,7 @@ test('a frame takes no hidden part and no registration hole', async ({ page }) =
       everything[3]! > AC[3]!,
     `the holes lie beyond the parts' box: ${everything}`,
   ).toBe(true);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
   // (from the upper left to the lower right: the upper right corner of the picture is where the buttons of the view lie)
   await frame(
@@ -414,7 +434,7 @@ test('a frame takes no hidden part and no registration hole', async ({ page }) =
     [everything[2]! + 6, everything[1]! - 6],
   );
   await expect.poll(() => selectedBox(page)).toEqual(AC);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  expect(await selectionCaption(page)).toContain('2 Teile');
   await expect(table(page)).not.toHaveAttribute('data-drawing-marquee');
 });
 
@@ -422,8 +442,8 @@ test('with the device setting "Ansicht schieben" a drag on empty table moves the
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('lowrider-control.oneFinger', '"view"'));
-  const { arrange, spot, click } = await setup(page);
-  await expect(arrange.getByTestId('cam-frame-hint')).toContainText(
+  const { spot, click } = await setup(page);
+  await expect(await frameSentence(page)).toContainText(
     'Ein Finger auf leerer Fläche schiebt die Ansicht',
   );
 
@@ -459,7 +479,7 @@ test('with the device setting "Ansicht schieben" a drag on empty table moves the
 test('with nothing drawn a drag on the table moves the view – the frame of a drawing with parts is its control', async ({
   page,
 }) => {
-  const { cam, arrange, spot } = await setup(page);
+  const { spot } = await setup(page);
   // the control: with parts on the table the same drag draws a frame
   const start = await spot(40, 40);
   await page.mouse.move(start.x, start.y);
@@ -486,11 +506,16 @@ test('with nothing drawn a drag on the table moves the view – the frame of a d
   expect(slid.scale).toBe(parts.scale);
   await expect(table(page)).not.toHaveAttribute('data-drawing-marquee');
 
-  await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
-  await expect(cam.getByTestId('cam-contours')).toHaveCount(0);
-  // the cards that talk of a frame are gone with the parts – a drag must not draw one that nothing explains
-  await expect(page.getByTestId('cam-frame-hint')).toHaveCount(0);
-  await expect(arrange).toHaveCount(0);
+  await openParts(page);
+  await camDom(page).partsDrawer.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  // (the list is mounted only while its window is open: look at the window, not at a count of rows that is vacuous when closed)
+  await expect(camDom(page).partsDrawer).toContainText('Noch nichts gezeichnet');
+  await closeDrawers(page);
+  // the sentence that talks of a frame is gone with the parts – a drag must not draw one that nothing explains: the hint line
+  // says what the tools do, and the bar has nothing to edit
+  await expect(camDom(page).hint).toHaveAttribute('data-kind', 'empty');
+  await expect(camDom(page).hint).not.toContainText('Rahmen');
+  await expect(camDom(page).bar).toHaveAttribute('data-state', 'empty');
 
   // a drag pans: no frame is drawn, the view goes with the mouse – with Shift held too
   for (const keys of [[], ['Shift']] as Keys[]) {
@@ -529,20 +554,18 @@ test('with nothing drawn a drag on the table moves the view – the frame of a d
 test('on touch the list adds: its boxes, "Alles auswählen" and "Auswahl umkehren" – a tap never does, it selects alone', async ({
   page,
 }) => {
-  const { cam, arrange, click } = await setup(page);
-  const tick = (n: number) => cam.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
-  const all = arrange.getByRole('button', { name: 'Alles auswählen', exact: true });
-  const invert = arrange.getByRole('button', { name: 'Auswahl umkehren', exact: true });
+  const { click } = await setup(page);
+  // the boxes of the list are in the parts window, "Alles auswählen" and "Auswahl umkehren" in the properties window; a tap on
+  // the table (`click`) puts the windows away first
+  const tick = async (n: number) => (await rowBox(page, n)).click();
 
   // The box of every row takes its part in or out, with no key and no switch
-  await tick(1).click();
+  await tick(1);
   await expect.poll(() => selectedBox(page)).toEqual(A);
-  await tick(2).click();
+  await tick(2);
   await expect.poll(() => selectedBox(page)).toEqual(AB);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
-  await expect(tick(1)).toBeChecked();
-  await expect(tick(2)).toBeChecked();
-  await expect(tick(3)).not.toBeChecked();
+  expect(await selectionCaption(page)).toContain('2 Teile');
+  expect(await tickedRows(page)).toEqual([1, 2]);
 
   // A plain tap on a part of the selection – on its line, or inside it – leaves the set as it is
   await click(20, 0);
@@ -554,26 +577,24 @@ test('on touch the list adds: its boxes, "Alles auswählen" and "Auswahl umkehre
   // A plain tap on a part that is not in it takes the selection to that part alone: a tap never adds
   await click(85, 105);
   await expect.poll(() => selectedBox(page)).toEqual(C);
-  await expect(arrange.getByTestId('cam-selected')).not.toContainText('2 Teile');
-  await expect(tick(3)).toBeChecked();
-  await expect(tick(1)).not.toBeChecked();
-  await expect(tick(2)).not.toBeChecked();
+  expect(await selectionCaption(page)).not.toContain('2 Teile');
+  expect(await tickedRows(page)).toEqual([3]);
 
   // The boxes add to it, and take out again
-  await tick(1).click();
+  await tick(1);
   await expect.poll(() => selectedBox(page)).toEqual(AC);
-  await tick(3).click();
+  await tick(3);
   await expect.poll(() => selectedBox(page)).toEqual(A);
 
   // "Alles auswählen" and "Auswahl umkehren": everything; the rest of what is selected; the whole of it again
-  await all.click();
+  await pressInProperties(page, 'Alles auswählen');
   await expect.poll(() => selectedBox(page)).toEqual(ALL);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('3 Teile');
-  await tick(1).click();
+  expect(await selectionCaption(page)).toContain('3 Teile');
+  await tick(1);
   await expect.poll(() => selectedBox(page)).toEqual(BC);
-  await invert.click();
+  await pressInProperties(page, 'Auswahl umkehren');
   await expect.poll(() => selectedBox(page)).toEqual(A);
-  await invert.click();
+  await pressInProperties(page, 'Auswahl umkehren');
   await expect.poll(() => selectedBox(page)).toEqual(BC);
 
   // The table agrees with the list: nothing of it drew a frame

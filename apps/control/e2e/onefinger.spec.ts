@@ -1,9 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
-import { camRoot, drawShape, goTo, openApp } from './helpers';
+import {
+  camDom,
+  clearSelection,
+  drawShape,
+  frameSentence,
+  goTo,
+  openApp,
+  openCam,
+  TARGET_MIN,
+  tool,
+} from './helpers';
 
 // Stage 2, the part that is no gesture: the device setting "Ein Finger auf leerer Fläche" (Einstellungen → Maschine), the
 // sentence that took the place of the chips "Mehrfach" and "Rahmen", the quick search to both and the key sheet. What a
 // finger does on the table is `e2e/select.spec.ts`, `e2e/ipad.spec.ts` and the specs of the gesture layer.
+//
+// Layout M (Stage 3.2): the sentence is the HINT LINE of the strip under the picture (`cam-frame-hint`, one line of one target's
+// height, `data-kind="frame"` while it says what a drag does; it is there with nothing drawn as well – then it says what the
+// tools do). The old guarantee "the sentence is the same box with and without a selection, nothing below it moves for the
+// setting" is measured on that line; "nothing is cut off sideways" became "the line lies inside the strip and its tooltip holds
+// the whole sentence" (a text is cut with an ellipsis there, by design). VOID and deleted: the case of the machine's
+// 800 × 600 sheet at its largest (decision 11: there is no such screen, and no sheet in the CAM) and the chip row of the card.
 
 const KEY = 'lowrider-control.oneFinger';
 const palette = (page: Page) => page.getByTestId('find');
@@ -96,26 +113,32 @@ test('the quick search leads to the setting by the words of what a finger does',
   );
 });
 
-test('with nothing drawn the old words of "Mehrfach" and "Rahmen" land on the card of the drawing', async ({
+test('with nothing drawn the old words of "Mehrfach" and "Rahmen" land on the hint line – it is there, saying what the tools do', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  // nothing drawn: no card that picks parts, so no sentence and no switch – the search lands on the card that always is
-  await expect(page.getByTestId('cam-frame-hint')).toHaveCount(0);
+  await openCam(page);
+  // nothing drawn: no part to pick, so the line does not talk of a frame – and it is the place the search lands on
+  const hint = camDom(page).hint;
+  await expect(hint).toHaveAttribute('data-kind', 'empty');
+  await expect(hint).not.toContainText('Rahmen');
   for (const query of ['Mehrfachauswahl', 'Rahmen aufziehen']) {
     await find(page, query, 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
-    await landed(page, 'cam-draw');
-    await expect(page.locator('[data-find~="cam-draw"]')).not.toHaveClass(/found/);
+    await landed(page, 'cam-frame');
+    // (each outline fades before the next search, or an earlier one would stand for the later)
+    await expect(page.locator('[data-find~="cam-frame"]')).not.toHaveClass(/found/);
   }
+  // nothing was drawn or switched by going there
+  await expect(hint).toHaveAttribute('data-kind', 'empty');
+  await expect(tool(page, 'Messen')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('"Mehrere Teile wählen / Rahmen" is a sentence, not a switch: always there with parts, in the words of the setting', async ({
   page,
 }, info) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
+  const cam = camDom(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -123,67 +146,60 @@ test('"Mehrere Teile wählen / Rahmen" is a sentence, not a switch: always there
     'X links (mm)': '100',
     'Y unten (mm)': '40',
   });
-  const hint = cam.getByTestId('cam-frame-hint');
-  const arrange = cam.getByTestId('cam-arrange');
+  const hint = await frameSentence(page);
   // the keys are said only where a keyboard is likely: a mouse is there on the desktop, the tablet is touch only – and a
   // key pressed since says it anywhere (nothing has been pressed yet: the fields were filled, not typed into)
   const keys = hint.locator('.kbd-hint');
   await expect(keys).toHaveText('Umschalt/Strg fügt hinzu.');
   if (info.project.name === 'desktop') await expect(keys).toBeVisible();
   else await expect(keys).toBeHidden();
-  // the switches "Mehrfach" and "Rahmen" are gone: Messen is the one chip of the row
-  await expect(arrange.getByTestId('cam-modes').locator('.cam-chip')).toHaveCount(1);
+  // the switches "Mehrfach" and "Rahmen" are gone: "Messen" is a tool of the column, a button with a state
   await expect(
     page.getByRole('checkbox', { name: /Mehrfachauswahl|Rahmen aufziehen/ }),
   ).toHaveCount(0);
+  await expect(tool(page, 'Messen')).toHaveAttribute('aria-pressed', 'false');
   const measure = async () => {
     const h = (await hint.boundingBox())!;
-    const chip = (await arrange.locator('.cam-chip').boundingBox())!;
+    const strip = (await cam.strip.boundingBox())!;
     return {
+      x: Math.round(h.x),
+      y: Math.round(h.y),
       h: Math.round(h.height),
-      width: Math.round(h.width),
-      below: h.y >= chip.y + chip.height,
+      inside: h.x >= strip.x - 0.5 && h.x + h.width <= strip.x + strip.width + 0.5,
     };
   };
   // with a part selected …
-  await expect(hint).toBeVisible();
   await expect(hint).toContainText(
     'Mehrere Teile wählen / Rahmen. Ziehen auf leerer Fläche zeichnet einen Rahmen.',
   );
   const selected = await measure();
-  expect(selected.below).toBe(true);
+  expect(selected.inside).toBe(true);
+  // one line of one target's height – a text that is too long is cut, not wrapped (its tooltip holds the whole)
+  expect(selected.h).toBeGreaterThanOrEqual(TARGET_MIN);
+  await expect(hint).toHaveAttribute(
+    'title',
+    /^Mehrere Teile wählen \/ Rahmen\. Ziehen auf leerer Fläche zeichnet einen Rahmen\./,
+  );
   // … and with nothing selected: the same sentence, the same box
-  await cam.getByRole('button', { name: 'Auswahl aufheben' }).click();
-  await expect(hint).toBeVisible();
-  const none = await measure();
-  expect(none.h).toBe(selected.h);
+  await clearSelection(page);
+  await expect(hint).toHaveAttribute('data-kind', 'frame');
+  expect(await measure()).toEqual(selected);
   // the search leads to it (outlined, on screen), switching nothing on the way
   await find(page, 'rahmen aufziehen', 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
   await landed(page, 'cam-frame');
-  // the device setting changes the words – the sentence never claims a frame that a drag does not draw – and it is the
-  // same box in the same place: nothing below it moves for the change
-  // (the chip's place in the card, not on the screen: the search scrolled the panel)
-  const inCard = async () =>
-    Math.round(
-      (await arrange.locator('.cam-chip').boundingBox())!.y - (await arrange.boundingBox())!.y,
-    );
-  const chipBefore = await inCard();
+  // the device setting changes the words – the sentence never claims a frame that a drag does not draw – and it is the same
+  // box in the same place: nothing moves for the change
   await goTo(page, 'Einstellungen', 'Maschine');
   await page.getByRole('button', { name: 'Ansicht schieben' }).click();
   await goTo(page, 'CAM');
-  await expect(hint).toBeVisible();
+  await expect(hint).toHaveAttribute('data-kind', 'frame');
   await expect(hint).toContainText(
     'Ein Finger auf leerer Fläche schiebt die Ansicht (Einstellungen → Maschine).',
   );
   await expect(hint).not.toContainText('Ziehen auf leerer Fläche zeichnet');
   await expect(keys).toHaveText('Umschalt/Strg + Ziehen zeichnet einen Rahmen.');
-  expect(await inCard()).toBe(chipBefore);
-  // it fits the panel at every width: nothing cut off sideways
-  const box = (await hint.boundingBox())!;
-  const panel = (await page.locator('.panel-body').boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(panel.x);
-  expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
-  expect(await hint.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(hint).toHaveAttribute('title', /Ein Finger auf leerer Fläche schiebt die Ansicht/);
+  expect(await measure()).toEqual(selected);
 });
 
 test('the key sheet lists the mouse as well: the middle button and the wheel for the view, a drag on empty table for a frame', async ({
@@ -201,36 +217,4 @@ test('the key sheet lists the mouse as well: the middle button and the wheel for
   await expect(row('Teil in die Auswahl nehmen oder herausnehmen')).toContainText('Umschalt');
   await expect(row('Rahmen aufziehen, der zur Auswahl hinzufügt')).toContainText('Strg');
   await expect(sheet).not.toContainText('Mehrfachauswahl');
-});
-
-test.describe('the machine’s own screen, 800 × 600', () => {
-  test.use({ viewport: { width: 800, height: 600 } });
-
-  for (const how of ['frame', 'view'] as const) {
-    test(`the sentence fits the sheet at its largest – one finger: ${how}: inside the panel, two lines at most`, async ({
-      page,
-    }, info) => {
-      test.skip(info.project.name !== 'tablet', 'the sheet is the touch layout');
-      await page.addInitScript(
-        ([key, value]) => localStorage.setItem(key!, JSON.stringify(value)),
-        [KEY, how],
-      );
-      await openApp(page);
-      await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-      await page.locator('[data-slot="sheet-larger"]').click();
-      await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
-      const hint = page.getByTestId('cam-frame-hint');
-      await expect(hint).toBeVisible();
-      await expect(hint).toContainText(
-        how === 'frame' ? 'zeichnet einen Rahmen.' : 'schiebt die Ansicht',
-      );
-      const box = (await hint.boundingBox())!;
-      const panel = (await page.locator('.panel-body').boundingBox())!;
-      const line = await hint.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
-      expect(box.x).toBeGreaterThanOrEqual(panel.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
-      expect(Math.round(box.height / line)).toBeLessThanOrEqual(2);
-      expect(await hint.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    });
-  }
 });

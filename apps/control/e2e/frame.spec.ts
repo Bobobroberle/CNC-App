@@ -1,12 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camRoot,
+  clearSelection,
+  closeDrawers,
   drawThreePlates,
+  field,
   onStage,
   openApp,
+  pickRow,
   restingTable,
+  selectEverything,
+  setEye,
   tableGeometry,
   tableSpot,
   tableWork,
+  tickedRows,
+  tool,
 } from './helpers';
 
 /**
@@ -28,8 +37,15 @@ import {
  * selected, which does move something – so a case cannot pass because the gesture never reached the table.
  *
  * Three plates by hand (work mm, x from, y from, x to, y to):  A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110.
- * At the fitted view the table shows about 3.4 px per mm: A (20 mm high) and C (10 mm) are SMALL in the sense of
- * `lookAt` – a selected one takes a press anywhere in its frame –, B (30 mm = 103 px) is not.
+ * At the fitted view the table shows SCALE px per mm (it is read, not carried over: the picture is wider and taller than it was
+ * beside a panel – the cases assert that A (20 mm high) and C (10 mm) are SMALL in the sense of `lookAt`, a selected one takes
+ * a press anywhere in its frame, and that B (30 mm) is not).
+ *
+ * Layout M (Stage 3.2): there is no panel beside the picture. The rows of the list (which plates are selected, as the list says
+ * it) are in the parts window, "Alles auswählen"/"Auswahl aufheben" in the properties window, the eyes in the parts window and
+ * "Messen" is a tool of the column – and a window over the table takes the taps that land on it, so every spot is taken with the
+ * windows put away (`spot`) and the list is read only where no mouse button is down (opening a window is a click: while a frame
+ * is held the box of the selection stands for it). The Hand is a button of the view cluster over the table, as it was.
  */
 
 type Spot = { x: number; y: number };
@@ -130,11 +146,12 @@ async function setup(page: Page, aids = true) {
   }
   await openApp(page);
   const cam = await drawThreePlates(page);
-  const arrange = cam.getByTestId('cam-arrange');
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
   const spot = async (x: number, y: number): Promise<Spot> => {
+    // a window over the table would take the press
+    await closeDrawers(page);
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
     return at;
@@ -146,29 +163,20 @@ async function setup(page: Page, aids = true) {
     await page.mouse.click(at.x, at.y);
     for (const key of [...keys].reverse()) await page.keyboard.up(key);
   };
-  const row = (n: number) => cam.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
-  /** The numbers of the rows that are ticked */
-  const ticked = async () => {
-    const on: number[] = [];
-    for (const n of [1, 2, 3]) {
-      if ((await row(n).getAttribute('aria-checked')) === 'true') on.push(n);
-    }
-    return on;
-  };
+  /** The numbers of the rows that are ticked – read through the parts window, so never while a mouse button is down */
+  const ticked = () => tickedRows(page);
   const boxes = async () => {
     const found: Box[] = [];
     for (const n of [1, 2, 3]) {
       // (the name of the row that is the one selected lets go of it: that plate is read as it stands)
       const now = await ticked();
-      if (now.length !== 1 || now[0] !== n) {
-        await cam.getByRole('button', { name: new RegExp(`^${n}\\. `) }).click();
-      }
+      if (now.length !== 1 || now[0] !== n) await pickRow(page, n);
       await expect.poll(async () => (await ticked()).join()).toBe(String(n));
       found.push((await selectedBox(page))!);
     }
     return found;
   };
-  return { cam, arrange, spot, click, row, ticked, boxes };
+  return { cam, spot, click, ticked, boxes };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 
@@ -243,11 +251,22 @@ const moved = (b: Box, dx: number, dy: number): Box => [b[0] + dx, b[1] + dy, b[
 
 /**
  * A part goes by the way the finger went beyond the tap slop (it is carried from where the finger left the slop), rounded to
- * the grid: the shift on one axis, in work mm, lies between what the mouse travelled minus the slop and what it travelled.
- * `px` is the mouse's way along that axis of the WORK plane (up is positive).
+ * the grid: the shift on one axis, in work mm, lies between what the mouse travelled minus what it lost to the slop and what
+ * it travelled. `px` is the mouse's way along that axis of the WORK plane (up is positive); the drag is `steps` moves of
+ * `length` px in all, so the finger leaves the slop at the first move whose distance is beyond it – at the end of move
+ * `⌊slop / (length / steps)⌋ + 1` – and what is lost is that share of the way (the old bound, "the slop and one pixel", was
+ * only right while one move was shorter than the slop: it passed the 10 moves of 60 px at 3.4 px/mm by the luck of the
+ * grid's rounding and failed at 3.13: 17 mm of 17.27).
  */
-function expectShift(shift: number, px: number, scale: number, what: string) {
-  const lo = (Math.abs(px) - MOUSE_SLOP - 1) / scale - STEP_MM / 2;
+function expectShift(
+  shift: number,
+  px: number,
+  scale: number,
+  what: string,
+  { steps, length }: { steps: number; length: number },
+) {
+  const lostShare = (Math.floor(MOUSE_SLOP / (length / steps)) + 1) / steps;
+  const lo = (Math.abs(px) * (1 - lostShare) - 1) / scale - STEP_MM / 2;
   const hi = Math.abs(px) / scale + STEP_MM / 2;
   expect(Math.sign(shift), `${what}: ${shift} goes the way the mouse went`).toBe(Math.sign(px));
   expect(Math.abs(shift), `${what}: ${shift} of ${px / scale} mm`).toBeGreaterThanOrEqual(
@@ -310,7 +329,6 @@ test('a press on the line of a part that is NOT selected draws a frame: the pres
   expect(JSON.parse(now.hits!).length, 'it would take one group: C').toBe(1);
   // nothing was selected by the press or by the drag so far, nothing is being dragged: no snapping, no gaps
   expect(await selectedBox(page), 'the selection is still A').toEqual(A);
-  expect(await s.ticked()).toEqual([1]);
   expect(now.snap, 'no part is dragged: no guides').toBeNull();
   expect(now.gaps, 'no part is dragged: no gaps').toBeNull();
   await letGo(page);
@@ -364,26 +382,26 @@ test('a press on the line of a SELECTED part takes hold: a drag moves ALL that i
   await expect.poll(async () => (await selectedBox(page))![0]).toBeGreaterThan(10);
   const movedA = (await selectedBox(page))!;
   const [ax, ay] = shiftOf(movedA, A);
-  expectShift(ax, 60, scale, 'A in x');
-  expectShift(ay, 40, scale, 'A in y');
+  expectShift(ax, 60, scale, 'A in x', { steps: 10, length: Math.hypot(60, 40) });
+  expectShift(ay, 40, scale, 'A in y', { steps: 10, length: Math.hypot(60, 40) });
   // a size is kept: it was moved, not resized
   near(movedA[2] - movedA[0], 40, 0.01, 'A is as wide as it was');
   near(movedA[3] - movedA[1], 20, 0.01, 'A is as high as it was');
   expect(await s.ticked()).toEqual([1]);
   expect(await live(page)).toEqual(noLive);
   // B and C did not move with it
-  await s.cam.getByRole('button', { name: /^2\. / }).click();
+  await pickRow(page, 2);
   expect(await selectedBox(page)).toEqual(B);
-  await s.cam.getByRole('button', { name: /^3\. / }).click();
+  await pickRow(page, 3);
   expect(await selectedBox(page)).toEqual(C);
   // one step of undo brings A back
-  await s.cam.getByRole('button', { name: 'Rückgängig' }).click();
+  await camRoot(page).getByRole('button', { name: 'Rückgängig' }).click();
   // (and the selection that stood when the drag began, A, is back with it)
   await expect.poll(() => selectedBox(page)).toEqual(A);
   expect(await s.ticked()).toEqual([1]);
 
   // everything selected: a press on the line of ONE plate – C's right side – carries all three by the same vector
-  await s.arrange.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
+  await selectEverything(page);
   await expect.poll(() => selectedBox(page)).toEqual(ALL);
   const side = await s.spot(110, 105);
   await clearOfHandles(page, ALL, { x: 110, y: 105 });
@@ -394,8 +412,8 @@ test('a press on the line of a SELECTED part takes hold: a drag moves ALL that i
   expect(await s.ticked()).toEqual([1, 2, 3]);
   const all = (await selectedBox(page))!;
   const [sx, sy] = shiftOf(all, ALL);
-  expectShift(sx, -50, scale, 'everything in x');
-  expectShift(sy, -30, scale, 'everything in y');
+  expectShift(sx, -50, scale, 'everything in x', { steps: 10, length: Math.hypot(50, 30) });
+  expectShift(sy, -30, scale, 'everything in y', { steps: 10, length: Math.hypot(50, 30) });
   near(all[2] - all[0], 130, 0.01, 'the whole is as wide as it was');
   near(all[3] - all[1], 110, 0.01, 'the whole is as high as it was');
   // each plate went by that same vector, so their distances are what they were
@@ -441,7 +459,7 @@ test('while a frame grows and shrinks over the plates it shows what it takes –
 }) => {
   const s = await setup(page);
   const group = await learnGroups(page, s);
-  await s.arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
 
   // the frame starts below and left of everything and is drawn up and to the right, then back
@@ -470,9 +488,8 @@ test('while a frame grows and shrinks over the plates it shows what it takes –
     // the outline of what it takes is on the picture once there is something to take
     expect(now.outline, `the outline at ${step.to}`).toBe(step.rows.length > 0 ? '1' : '0');
     expect(now.frame).not.toBeNull();
-    // and nothing is selected while the finger is down
+    // and nothing is selected while the finger is down (the box says it: the list is not read with a button down)
     await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
-    expect(await s.ticked()).toEqual([]);
   }
   // lifted with plates 1 and 2 in the frame: what was shown is what is selected, and the view of the frame is gone
   const shown = await hitsOf(page);
@@ -508,7 +525,7 @@ test('a frame started with Shift adds: it shows the groups it touches, the selec
   await expect.poll(() => hitsOf(page)).toEqual(groupsOf([1], group));
   // the hits are what the frame touches – not the plates that are already selected
   await expect.poll(() => countTag(page)).toBe('1 Teil');
-  expect(await s.ticked(), 'nothing changes while the finger is down').toEqual([3]);
+  expect(await selectedBox(page), 'nothing changes while the finger is down').toEqual(C);
   const shown = await hitsOf(page);
   await letGo(page, ['Shift']);
   await expect.poll(async () => (await s.ticked()).join()).toBe('1,3');
@@ -544,10 +561,10 @@ test('a frame never shows a hidden part or a registration hole – and never sel
 }) => {
   const s = await setup(page);
   const group = await learnGroups(page, s);
-  await s.arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
 
   // plate 2 hidden: the frame over everything shows the other two, and "2 Teile"
-  await s.cam.getByRole('button', { name: 'Teil 2 ausblenden' }).click();
+  await setEye(page, 2, true);
   await restingTable(page);
   const start = await s.spot(-8, 120);
   await forgetTexts(page);
@@ -559,7 +576,7 @@ test('a frame never shows a hidden part or a registration hole – and never sel
   await expect.poll(async () => (await s.ticked()).join()).toBe('1,3');
 
   // a frame over the place of the hidden plate alone takes nothing
-  await s.arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await forgetTexts(page);
   await drag(page, await s.spot(95, 35), await s.spot(135, 75), { release: false });
   await expect.poll(() => hitsOf(page)).toEqual([]);
@@ -571,12 +588,14 @@ test('a frame never shows a hidden part or a registration hole – and never sel
 
   // two registration holes: "everything" reaches them (its box is wider than the plates'); a frame over them alone takes
   // nothing, and one over everything takes only plates
-  await s.cam.getByRole('button', { name: 'Teil 2 einblenden' }).click();
-  await s.cam.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
+  await setEye(page, 2, false);
+  // (the two sides are the drawing's: the tab "Zeichnung" of the properties window)
+  await (await field(page, 'Von beiden Seiten fräsen')).check();
+  await closeDrawers(page);
   await restingTable(page);
-  await s.arrange.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
+  await selectEverything(page);
   const everything = (await selectedBox(page))!;
-  await s.arrange.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   const grown =
     everything[0] < ALL[0] - 0.5 ||
     everything[1] < ALL[1] - 0.5 ||
@@ -997,22 +1016,36 @@ test('the pointer says what a press would take: a frame, a move only over a sele
   expect(await shapeAt(page, corner), 'a handle of the selected part').toMatch(/-resize$/);
 
   // B is not small (a side of 30 mm is above four reaches of a handle): inside it a press is a frame, on its line a move, at its
-  // corner a size – the three places the middle button and the hand are measured at above
-  const scale = (await tableGeometry(page)).scale;
+  // corner a size – the three places the middle button and the hand are measured at above. At the FITTED view of this picture
+  // B is about 94 px – a small part, which a press takes anywhere in its frame (it was 103 px beside a panel) – so the view is
+  // zoomed in once by the button of the cluster for this block (and fitted again after it): the guarantee, measured where it holds
+  const fitted = await restingTable(page);
+  await cluster(page).getByRole('button', { name: 'Vergrößern', exact: true }).click();
+  await expect
+    .poll(async () => (await tableGeometry(page)).scale)
+    .toBeGreaterThan(fitted.scale * 1.4);
+  const scale = (await restingTable(page)).scale;
   expect(30 * scale, 'B is not a small part at this view').toBeGreaterThanOrEqual(4 * REACH_PX);
   await s.click(115, 55);
   await expect.poll(() => selectedBox(page)).toEqual(B);
   expect(await shapeAt(page, await s.spot(115, 55)), 'inside the selected part B').toBe(
     'crosshair',
   );
-  expect(await shapeAt(page, bLine), 'on the line of the selected part B').toBe('move');
+  expect(await shapeAt(page, await s.spot(100, 47.5)), 'on the line of the selected part B').toBe(
+    'move',
+  );
   expect(
     await shapeAt(page, await s.spot(100, 40)),
     'at the corner of the selected part B',
   ).toMatch(/-resize$/);
+  // back to the fitted view for the rest (every spot above was taken at it)
+  await cluster(page).getByRole('button', { name: 'Einpassen', exact: true }).click();
+  await expect.poll(async () => (await tableGeometry(page)).scale).toBeCloseTo(fitted.scale, 2);
+  near((await restingTable(page)).originX, fitted.originX, 1, 'the fit again (x)');
+  near((await restingTable(page)).originY, fitted.originY, 1, 'the fit again (y)');
 
   // everything selected: "move" is the lines of the plates, not the room between them inside the box of the selection
-  await s.arrange.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
+  await selectEverything(page);
   await expect.poll(() => selectedBox(page)).toEqual(ALL);
   await clearOfHandles(page, ALL, { x: 10, y: 20 });
   await clearOfHandles(page, ALL, { x: 100, y: 47.5 });
@@ -1054,14 +1087,15 @@ test('the pointer says what a press would take: a frame, a move only over a sele
   expect(await cursor(page), 'let go over the selected line: move again').toBe('move');
 
   // measuring: a crosshair wherever the pointer is, also over a selected line
-  const measure = s.arrange.getByRole('checkbox', { name: 'Messen', exact: true });
+  // (a tool of the column, a switch with a state: `aria-pressed`)
+  const measure = tool(page, 'Messen');
   await measure.click();
-  await expect(measure).toBeChecked();
+  await expect(measure).toHaveAttribute('aria-pressed', 'true');
   const lineNow = await s.spot(10, 20);
   expect(await shapeAt(page, lineNow), 'measuring over a selected line').toBe('crosshair');
   expect(await shapeAt(page, await s.spot(70, 60)), 'measuring over empty table').toBe('crosshair');
   await measure.click();
-  await expect(measure).not.toBeChecked();
+  await expect(measure).toHaveAttribute('aria-pressed', 'false');
   expect(await shapeAt(page, await s.spot(10, 20)), 'not measuring any more: move').toBe('move');
 });
 

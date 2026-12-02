@@ -47,7 +47,7 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   Ansichten _Fräsen_ (Start, Fortschritt, Overrides, Pause, Fortsetzen; hier öffnet der Reiter) und
   _Prüfen_ (Startklar-Liste, _Werkzeuge des Jobs_, Simulation, Verfahrweg-Prüfung, Hinweise zum
   G-Code) · **Service** (_Diagnose_ · _Meldungen_ · _Historie_ · _Kalibrieren_) · **Einstellungen**
-  (_Verbindung_ · _Maschine_ mit **Darstellung: dunkel oder hell** · _Kamera_ · _Experte_, der nur
+  (_Verbindung_ · _Maschine_ mit **Darstellung: dunkel oder hell**, _Ein Finger auf leerer Fläche_ und _Beschriftungen zeigen_ (das Wort neben den Symbolen der Werkzeugspalte und des Eigenschaftenfensters im CAM; je Gerät, ab Werk aus) · _Kamera_ · _Experte_, der nur
   mit Expertenfunktionen erscheint). Job, Einrichten und Fräsen zeigen ihren Zustand ✓ ⚠ ✕ ○ aus der
   einen Startklar-Liste (ein Punkt zählt dort, wo man ihn behebt; Fräsen zeigt zusätzlich ✕, sobald
   irgendein Punkt den Start sperrt); CAM, Service und Einstellungen zeigen keinen. Der Start in
@@ -55,8 +55,10 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   (Werkzeugwechsel, Einzelschritt, zwischen zwei Teilen), zeigt Fräsen die Ansicht _Fräsen_, bis es
   weitergeht. Bis 1100 px behält nur der aktuelle Reiter sein Wort (die anderen bleiben für Vorleser
   benannt).
-- **Im CAM sind nur das CAM, die Zeile der Reiter und die Statusleiste zu sehen**: keine
-  Aktionsleiste, kein Jog-Knopf, keine Bühnenwerkzeuge (_Großbild_ bleibt im Kopf der Bühne, _Einpassen_ steht bei den vier Ansichtsknöpfen über dem Bild). Alarm,
+- **Im CAM sind die Zeile der Reiter, die Statusleiste und das CAM mit seinen eigenen Leisten zu sehen**
+  (Werkzeugspalte links, obere Leiste, Streifen unten, Fenster auf Wunsch – Abschnitt „CAM“): keine
+  Aktionsleiste, kein Jog-Knopf, keine Bühnenwerkzeuge und kein Bedienfeld neben dem Bild (_Großbild_ gibt es dort nur im
+  Serienablauf, _Einpassen_ steht bei den vier Ansichtsknöpfen über dem Bild). Alarm,
   Werkzeugwechsel-Karte und die kritische Meldung bleiben auch dort.
 - Im **Menü** (rechts in der Zeile; mit offenem Bereich trägt der Knopf dessen Namen):
   _Werkzeugliste_ und _Konsole_ (nur mit Expertenfunktionen), siehe Abschnitt „Menü“. Was eine Liste
@@ -87,14 +89,14 @@ _Service_ und _Einstellungen_ –, danach das Menü, der Simulator und die App a
   (_Antasten starten_, _Tastzyklus starten_) und im Werkzeugwechsel _Fortsetzen_ und _Abbrechen_
   sitzen beim Scrollen am unteren Rand des Bedienfelds (beim Werkzeugwechsel unter „Großbild“ am
   unteren Rand des Streifens unter dem Bild), solange ihre Karte im Bild ist – und liegen nur
-  einmal vor, in ihrer Karte. Auf dem Maschinen-Bildschirm (800 × 600) braucht das Blatt dafür die
-  Stellung _ganz_ (_Größer_). _G-Code erzeugen_ im CAM ist bewusst nicht angedockt: ein Tipp, der
-  ein fremdes Programm ersetzt, soll nicht neben dem stehen, was man gerade zeichnet.
+  einmal vor, in ihrer Karte. _G-Code erzeugen_ im CAM ist bewusst nicht angedockt und kein Halten: es
+  steht im Streifen am rechten Ende, weit von der Leiste und der Spalte, an denen man zeichnet, und die Hinweiszeile
+  nennt vorher, welches Programm auf dem Tisch liegt und dass die Zeichnung es ersetzt.
 - Breiten: ab 1024 px (quer) Bild links und Bedienfeld rechts (zwischen 1024 und 1279 px schmaler);
   von 600 bis 1023 px und hochkant ab 600 px liegt das Bedienfeld als Blatt unten in drei Stellungen
   – zugeklappt, halb (so beginnt es: das Bild bleibt frei darüber) und ganz –, bewegt nur mit
   beschrifteten Tasten im Griff (_Zuklappen_ · _Aufklappen_ · _Kleiner_ · _Größer_; je Bereich
-  gemerkt, nicht solange etwas gehalten wird); Ziele 48 px, mit dem Finger bis 1023 px 56 px; unter 600 px (Telefon) nur Überwachung (eingerichtet und gestartet wird dort nicht) ohne Reiter und Aktionsleiste: der Job mit Fortschritt groß,
+  gemerkt, nicht solange etwas gehalten wird; im CAM gibt es kein Blatt: dort gilt ab 600 px ein Layout aus Spalte, Leiste, Streifen und Fenstern über dem Bild); Ziele 48 px, mit dem Finger bis 1023 px 56 px, im CAM 44 px; unter 600 px (Telefon) nur Überwachung (eingerichtet und gestartet wird dort nicht) ohne Reiter und Aktionsleiste: der Job mit Fortschritt groß,
   Restzeit, aktuelle Operation, „pausiert“, Position, das Bild (das Kamerabild, wo eine Kamera
   läuft), die wartende Meldung, _Job abbrechen …_ mit Rückfrage, ohne Verbindung außerdem _Verbinden_ (nur mit eingetragener Adresse) – und oben PAUSE und NOT-HALT.
 - **Zahlen** tippt man mit Finger oder Stift in ein eigenes Zahlenfeld (±, Komma, Einheit); steht schon
@@ -266,7 +268,7 @@ _Zeichnen / DXF_ hier; siehe Abschnitt „CAM“), die Abläufe **Wenden**, **In
 
 _CAM_ (der Reiter; lang „Zeichnen/CAM“) – ein einfaches CAM wie Estlcam: zeichnen oder DXF/SVG
 laden, das Teil auf dem Tisch-Bild zurechtrücken, den G-Code daraus machen lassen. Im CAM ist nur
-das CAM zu sehen.
+das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3.2 des CAM-Umbaus, „Layout M“).
 
 - _Hinein und zurück:_ der Reiter _CAM_, der Knopf _Zeichnen / DXF_ auf der Programmkarte im Job
   (ohne Programm neben _Beispiel laden_, mit Programm neben _Andere Datei öffnen_), der Knopf
@@ -275,25 +277,35 @@ das CAM zu sehen.
   laufender Job wird dabei nie abgenommen. Die Zeichnung bleibt stehen, wenn man die Reiter
   wechselt; _Zurück zum Job_ (oben links) führt in den Job.
 - _Was der Bereich zeigt:_ nur das CAM (siehe „Oberfläche im Überblick“): den Tisch mit der
-  Zeichnung und ihre Karten im Panel. Dazu fehlen hier die Laufleiste eines laufenden Jobs, die
+  Zeichnung mit der Werkzeugspalte, der oberen Leiste, dem Streifen und den Fenstern. Dazu fehlen hier die Laufleiste eines laufenden Jobs, die
   Programmkarte, die Kamera-Einblendung und die Ablauf-Karten (Wenden, Abschnitte, Vorrichtung – sie
   stehen in Job, Einrichten und Fräsen). Die Bühne zeigt nur den Tisch, ohne den Umschalter Tisch ·
   Kamera · 3D und ohne _Folgen_ und Joystick; Tipp-Werkzeuge und Spannmittel greift der Finger dort
   nicht, getippte Punkte und Messlinien der Bühnenwerkzeuge werden nicht gezeichnet. Wird von hier
   das Jog-Feld verlangt (etwa über die Suche), öffnet es sich über Einrichten.
-- _Die Zeichnung in drei kurzen Schritten_ – drei Karten von oben nach unten; die Zeichnung liegt
-  dabei auf dem Tisch und lässt sich dort wie in einem Zeichenprogramm anfassen. Oben stehen neben
-  _Zurück zum Job_ die Knöpfe _Rückgängig_ und _Wiederholen_ (als Symbole).
-  - _1 · Zeichnen_ – **ein Tipp** auf _Rechteck_, _Kreis_, _Langloch_ oder _Text_ legt
+- _Aufbau des Bereichs (Layout M):_ kein Bedienfeld neben dem Bild; das Bild ist, was die angedockten
+  Leisten übrig lassen (mit „Beschriftungen zeigen“ aus am Tablet 1138 × 712 rund 61 % des Fensters, hochkant 66 %; gemessen). **Links die
+  Werkzeugspalte** (Rechteck, Kreis, Langloch, Text, Datei, Weitere Formen, Messen – nur Symbole; ein langes Drücken
+  zeigt den Namen). **Oben eine Leiste** in einer Zeile: Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“,
+  Rückgängig, Wiederholen (was bei einem schmalen Fenster nicht passt, lässt sie weg; es steht im Fenster _Eigenschaften_). **Unten der
+  Streifen**: Hinweiszeile, _Fangen_, _Anzeigen_, _Probleme_ (mit der Zahl), _Teile_ und rechts _G-Code erzeugen_. **Fenster** über dem Bild,
+  eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. Wo die
+  Karten des früheren Panels jetzt liegen, steht in [umbau-guide.md](docs/umbau-guide.md), „Umbau des CAM-Layouts“; die Maße und die
+  Regeln in DESIGN.md §4, §5 und §7. Wo der Text unten „Karte“, „Panel“ oder „Zeile“ sagt, ist das jeweilige dieser Elemente gemeint.
+- _Die Zeichnung in drei kurzen Schritten_ – früher drei Karten von oben nach unten, jetzt: **1 · Zeichnen** die
+  Werkzeugspalte, **2 · Wie wird gefräst?** die obere Leiste und die Fenster _Teile_ und _Eigenschaften_, **3 · Ansehen und
+  übergeben** der Streifen und das Fenster _Probleme_; die Zeichnung liegt dabei auf dem Tisch und lässt sich dort wie in einem
+  Zeichenprogramm anfassen. In der oberen Leiste stehen neben _Zurück zum Job_ die Symbole _Rückgängig_ und _Wiederholen_.
+  - _1 · Zeichnen_ (die Werkzeugspalte) – **ein Tipp** auf _Rechteck_, _Kreis_, _Langloch_ oder _Text_ legt
     die Form sofort auf das Tisch-Bild: in üblicher Größe, ausgewählt, dort wo man hinsieht (das
     erste Teil mit der Ecke auf dem Nullpunkt, jedes weitere mitten in das gewählte Teil, ohne
     Auswahl in die Zeichnung; liegt die Stelle nicht im Bild, in die Bildmitte). Kein Formular
-    vorher. Unter _Weitere Grundformen_ (zugeklappt, bis man sie öffnet) liegen _Ellipse_ (zwei Radien),
+    vorher (kein Ziehen zum Zeichnen). Unter _Weitere Formen_ (ein Menü neben dem Knopf) liegen _Ellipse_ (zwei Radien),
     _Stern_ (3 bis 32 Spitzen, Außen- und Innenradius), _Zahnrad_ (6 bis 80 Zähne) und _Spirale_
     (Windungen, Start- und Endradius): Ellipse, Stern und Zahnrad werden wie jede Außenkontur geschnitten
     (außen, mit Stegen), die Spirale ist eine offene Linie und wird graviert. **Das Zahnrad hat
     Trapezzähne, kein Evolventenprofil** – es fräst sich als Zahnscheibe, Kettenrad oder Knauf, aber zwei
-    davon sind kein Getriebe. Beim Rechteck gibt es unter _Ecken einzeln_ einen Radius für jede der vier
+    davon sind kein Getriebe. Beim Rechteck gibt es im Fenster _Eigenschaften_ unter _Ecken einzeln_ einen Radius für jede der vier
     Ecken (das Feld _Eckenradius_ setzt alle vier gleich und sagt „verschieden“, solange sie es nicht
     sind). _Datei (DXF, SVG)_ lädt ASCII-DXF aus Fusion, LibreCAD … (Linien, Bögen, Kreise,
     Polylinien mit Bögen, Splines, Ellipsen; die Einheit aus `$INSUNITS`, ohne Angabe mm) oder SVG
@@ -303,7 +315,7 @@ das CAM zu sehen.
     Schraffuren), steht danach da, ebenso was nur zum Teil oder womöglich falsch gelesen wurde (ein
     Pfad mit Fehler – gelesen bis zur Stelle –, eine nicht lesbare Verschiebung oder Drehung, eine
     Datei ohne Größe in mm – dann 96 Punkte pro Zoll). Eine Datei, in der nichts zu fräsen ist, und
-    eine unlesbare Datei sagen es auch.
+    eine unlesbare Datei sagen es auch – kurz in der Hinweiszeile, mit Einzelheiten im Fenster _Probleme_.
     - **Auf dem Tisch:** Das gewählte Teil hat Griffe – Ecken und Seiten ändern die Größe (Rechteck
       Breite/Höhe, Kreis den Durchmesser, Langloch Länge/Breite, Ellipse ihre Radien, Stern, Zahnrad und
       Spirale gleichmäßig – am Ende ihres Maßbereichs (Radius 0,25 bis 2500 mm) hören sie auf zu wachsen
@@ -314,29 +326,25 @@ das CAM zu sehen.
       Linie, ein Text an seinem Rahmen) oder ein Griff lässt sich fassen, und ein gewähltes Teil nimmt alles Gewählte mit. Alles andere – leere Fläche, das Innere
       einer Form, die Linie eines nicht gewählten Teils – zieht beim Ziehen einen Rahmen (Punkt „Mehrere Teile“); ein zweiter Finger lässt das Gegriffene oder den
       Rahmen los.
-      Hat ein Tipp oder ein Rahmen auf dem Tisch eine andere Auswahl hinterlassen, scrollt das Panel von selbst einmal so, dass der Name
-      der Karte der Auswahl und ihre erste Zeile mit Zahlen zu sehen sind – nicht, solange ein Finger auf dem Panel liegt oder
-      etwas gehalten wird; ein Tipp auf den Namen oder den Haken einer Zeile der Liste scrollt nie (die Zeile bleibt unter dem
-      Finger, die Karte steht dann oberhalb). Art und Tiefe des Teils stehen in der _Auswahlleiste_ ganz oben im Panel, immer im
-      Bild. Gemessen im Browser-Test (`e2e/camflow.spec.ts`: Tablet 1138 × 712, Desktop 1280 × 720, das Blatt 800 × 600; dasselbe
-      mit Touch-Emulation im letzten Fall von `e2e/ipad.spec.ts`, iPad quer 1180 × 820): ein Tipp auf ein Teil auf dem Tisch, danach Art, Tiefe und die ersten Maße in Reichweite, eine
-      Tiefe und eine Breite getippt – die Hand scrollt dabei nie, und jedes Ziel muss vor dem Tipp in Reichweite sein, sonst scheitert
-      der Test (gemessen ist die Reichweite, nicht eine beobachtete Null an Scroll-Gesten); nicht an einem echten iPad.
-    - **In Zahlen:** Unter den Formen stehen die Werte des gewählten Teils – seine eigenen Maße
+      Art und Tiefe des gewählten Teils stehen in der _oberen Leiste_, immer im Bild: nach einem Tipp auf ein Teil muss nichts
+      gescrollt werden, um sie zu sehen (das Aufdecken des Panels, das es früher gab, ist weg). Gemessen im Browser-Test (`e2e/camflow.spec.ts`: Tablet 1138 × 712, Desktop 1280 × 720): ein Tipp
+      auf ein Teil auf dem Tisch, danach Art, Tiefe und die Größe in Reichweite, eine Tiefe und eine Breite getippt – über das Fenster _Eigenschaften_
+      4 Tipps und 1 Taste („…“, dann die Breite), über das Breitenfeld der oberen Leiste 2 Tipps und 1 Taste; die Hand scrollt dabei nie, und jedes Ziel
+      muss vor dem Tipp in Reichweite sein, sonst scheitert der Test (gemessen ist die Reichweite, nicht eine beobachtete Null an Scroll-Gesten); nicht an einem echten iPad.
+    - **In Zahlen:** Im Fenster _Eigenschaften_ (Reiter _Teil_; das „…“ der oberen Leiste öffnet es, die Größe steht auch in der Leiste) stehen die Werte des gewählten Teils als Zeilen „Name links, Wert rechts“ – seine eigenen Maße
       (Breite, Höhe, Eckenradius, Durchmesser, Länge, bei einem Lochraster aus einer alten Zeichnung
       Löcher quer/hoch mit Lochabstand, Text und
       Schrifthöhe …), Lage (X links und Y unten, bei Kreis und Langloch die Mitte) und Winkel. Jede
       Zahl ändert das Bild sofort; gezeichnete Formen und Texte bleiben änderbar, bei einer Datei
-      ändern sich Breite und Höhe zusammen. Daneben _Löschen_, _Duplizieren_, _↺ 90°_ und _↻ 90°_,
-      _Spiegeln ↔_ und _Spiegeln ↕_ und unter _Raster_ Spalten × Reihen – mit _Abstand_ (freier Raum)
+      ändern sich Breite und Höhe zusammen. Darunter Reihen von Symbolknöpfen (der Name steht beim langen Drücken): _Löschen_, _Duplizieren_, _Um 90° nach links_ und _rechts drehen_,
+      _Links und rechts spiegeln_ und _Oben und unten spiegeln_, und unter _Raster_ Spalten × Reihen – mit _Abstand_ (freier Raum)
       oder _Rastermaß_ (von Mitte zu Mitte); was man tippt, erscheint sofort als gestrichelte Vorschau
       auf dem Tisch; höchstens 600 Teile, darüber nennt der Hinweis die Zahlen; _Anwenden_ ist ein
-      Schritt für _Rückgängig_, danach ist nichts ausgewählt; ohne Auswahl bietet die Karte
-      _Alles auswählen_.
+      Schritt für _Rückgängig_, danach ist nichts ausgewählt; ohne Auswahl ist _Alles auswählen_ da.
     - **Mehrere Teile (Rahmen, Ausrichten, Verteilen, Gruppieren):** Ein Zug auf leerer Fläche, in einer Form oder auf der Linie eines nicht gewählten Teils zieht einen
       gestrichelten Rahmen; beim Ziehen zeigt der Tisch den Umriss der Teile, die er beim Loslassen nähme, und über dem Rahmen ihre Zahl („Kein Teil“, „3 Teile“);
       beim Loslassen ersetzen sie die Auswahl (ein Rahmen, der nichts berührt, lässt sie los; mit gehaltener Umschalt-/Strg-Taste am Rechner kommen sie dazu). Die
-      Schalter _Mehrfachauswahl_ und _Rahmen aufziehen_ gibt es nicht mehr. Das Häkchen vor jeder Zeile der Liste nimmt ein Teil in die Auswahl oder heraus – am
+      Schalter _Mehrfachauswahl_ und _Rahmen aufziehen_ gibt es nicht mehr. Das Häkchen vor jeder Zeile der Liste (Fenster _Teile_) nimmt ein Teil in die Auswahl oder heraus – am
       Touchscreen der einzige Weg, ein einzelnes Teil hinzuzufügen; _Alles auswählen_ und _Auswahl umkehren_ stehen bei der Auswahl. Ab zwei Teilen
       richtet _Ausrichten und verteilen_ sie links, waagerecht mittig, rechts, oben, senkrecht mittig oder
       unten an der Auswahl aus (das äußerste Teil bleibt), ab drei verteilt es sie waagerecht oder
@@ -365,25 +373,24 @@ das CAM zu sehen.
       gruppieren. Löcher, die ohne ihre Platte ausgewählt sind (etwa mit einem Rahmen aufgezogen), werden aus
       ihr herausgepackt. Was nicht ausgewählt ist und in keinem Rahmen liegt, bleibt, wo es ist –
       und kann dann unter gepackten Teilen liegen. Ein Teil ohne Platz bleibt liegen und wird mit Namen
-      genannt. Die Antwort steht in der Karte; _Rückgängig_ macht alles in einem Schritt zurück. Bei
+      genannt. Die Antwort steht im Fenster _Eigenschaften_; _Rückgängig_ macht alles in einem Schritt zurück. Bei
       beidseitigen Teilen gehören Vorder- und Rückseite eines Teils vorher in eine Gruppe.
     - **Fangen, Abstände, Messen:** Beim Ziehen rastet ein Teil (oder die ganze Auswahl als ein Kasten) mit
       linker, rechter und mittlerer Kante – und unten, oben, mittig – an der gleichen Linie anderer Teile
       und am Rohteil ein, wenn eines eingegeben ist; die Reichweite sind 8 Bildschirmpunkte, bei jedem Zoom
       gleich. Eine gestrichelte Hilfslinie zeigt, woran es rastet, und verschwindet beim Loslassen; wo
       nichts nahe ist, gilt das Raster wie bisher. Am Rechner schaltet die Alt-Taste (Option) das Einrasten
-      für einen Zug aus; der Schalter _Fangen_ (merkt sich das Gerät) für immer – er steht zusammen mit
-      _Abstände zeigen_ unter dem eingeklappten Eintrag _Fangen und Abstände_. Passlöcher und
+      für einen Zug aus; der Schalter _Fangen_ (merkt sich das Gerät) für immer – er steht im Streifen unten, _Abstände zeigen_ (eigener Schalter) im Menü _Anzeigen_. Passlöcher und
       ausgeblendete Teile sind nie Ziel (auch nicht als Teil der bewegten Auswahl: ein ausgeblendetes
       Teil einer Gruppe rastet nicht und misst nicht), ein Passloch allein rastet nirgends ein. Mit _Abstände zeigen_
-      (eigener Schalter) erscheint beim Ziehen der Abstand zum nächsten Nachbarn auf jeder Seite, wo einer
+      erscheint beim Ziehen der Abstand zum nächsten Nachbarn auf jeder Seite, wo einer
       gegenüberliegt, als Maßlinie mit Zahl („12,3 mm“); sind zwei Abstände gegenüber gleich, tragen
       beide ein „=“ und stehen in der Auswahlfarbe. _Messen_ ist eine Betriebsart der Zeichnung: Ein Tipp
       auf den Tisch setzt Punkt A, der nächste Punkt B, ein dritter beginnt neu; die Punkte rasten an
       Ecken, Kantenmitten und Kreismitten ein (sonst bleiben sie, wo sie gesetzt wurden; Alt-Taste: frei) und
       lassen sich mit dem Finger verschieben; ein Doppeltipp setzt keine zwei Punkte, sondern passt die
-      Ansicht an. Die Karte zeigt Abstand, ΔX, ΔY und Winkel (gegen den
-      Uhrzeigersinn von der X-Achse, Y nach hinten); _Messung löschen_ nimmt die Punkte weg. Messen ändert
+      Ansicht an. Die Hinweiszeile zeigt Abstand, ΔX, ΔY und Winkel (gegen den
+      Uhrzeigersinn von der X-Achse, Y nach hinten); das Symbol _Messung löschen_ daneben nimmt die Punkte weg. Messen ändert
       nichts an der Zeichnung, wählt nichts aus und ist kein Schritt für _Rückgängig_. Noch nicht:
       Fangen beim Ändern der Größe oder Drehen mit den Griffen, Abstände zum Rohteilrand.
     - **Rückgängig / Wiederholen** (100 Schritte; Änderungen an einem Feld hintereinander sind ein
@@ -396,8 +403,8 @@ das CAM zu sehen.
       von dort nach Einrichten); `E`, `?` und die Suche gelten weiter.
     - **Text:** Einlinien-Schrift mit ÄÖÜß, Ziffern und Satzzeichen, mehrere Zeilen; die Schrifthöhe
       ist die der Großbuchstaben, die Strichbreite kommt vom Werkzeug (V-Fräser oder dünner
-      Schaftfräser). Ist ein Text gewählt, steht oben in der Karte der Auswahl (über den Schaltern)
-      der Block _Schrift_: die Worte, die _Schriftart_ und die _Schrifthöhe_. Vier Einlinien-Schriften
+      Schaftfräser). Ist ein Text gewählt, steht oben im Fenster _Eigenschaften_ (Reiter _Teil_, über den Schaltern)
+      der Block _Schrift_ (ein Tipp auf _Text_ öffnet das Fenster dafür): die Worte, die _Schriftart_ und die _Schrifthöhe_. Vier Einlinien-Schriften
       stehen zur Wahl, **je Text**: _Standard_ (die eigene der App), _Einfach_ und _Schreibschrift_
       (aus den Hershey-Schriften, die Buchstaben so, wie sie in den Daten stehen; ß × „ ° € Ø ø und die
       Akzente leiht sich die Schrift bei der Standardschrift, die Gedankenstriche schreibt sie als
@@ -414,11 +421,12 @@ das CAM zu sehen.
       dort, dass nichts zu fräsen wäre und welcher Text weiter gefräst wird. In keiner der vier
       Schriften: § © ® ™ µ ¿ ¡ ´ Æ æ Œ œ Ł ł Ð ð Þ þ, Griechisch und Kyrillisch. Die Hinweise und Lizenztexte der drei
       fremden Schriften stehen in der App unter _Einstellungen → Maschine → Schriften und Lizenzen_.
-  - _2 · Wie wird gefräst?_ – die Liste der Teile: jede Zeile sagt in Worten, wie ihr Teil gefräst wird
+  - _2 · Wie wird gefräst?_ – das Fenster _Teile_ (die Liste der Teile) und die obere Leiste: jede Zeile der Liste sagt in Worten, wie ihr Teil gefräst wird
     (_Außen · 6 mm tief_, _Linie gravieren · 1 mm tief_, _Nicht fräsen_), und hat den Haken zum Auswählen, den
-    Namen, das Auge, die Wahlen, die das Teil hat (Haltestege, Laufrichtung, Werkzeug …) und ein × zum Entfernen.
-    **Art und Tiefe stehen in der _Auswahlleiste_** ganz oben im Panel, im angehefteten Kopf: Sie bleibt, so weit
-    man auch scrollt, immer gleich hoch und gilt für das gewählte Teil – oder für alle gewählten Teile auf einmal
+    Namen, das Auge, die Marke der Reihenfolge und die Farbmarke; die Wahlen, die das Teil hat (Haltestege, Laufrichtung, Werkzeug …), stehen
+    als _Optionen_ im Fenster _Eigenschaften_ (nur bei **einem** gewählten Teil bzw. einer Gruppe).
+    **Art und Tiefe stehen in der oberen Leiste** (die _Auswahlleiste_): Sie ist in jedem Zustand eine Zeile gleicher Höhe
+    und gilt für das gewählte Teil – oder für alle gewählten Teile auf einmal
     (ein Schritt für _Rückgängig_; Passlöcher sind ausgenommen, ein Teil mit _Nicht fräsen_ bekommt keine Tiefe, und für
     eine Gravur neben Fräsungen ist die Tiefe nur zu lesen: _verschieden_, eine Zahl für beides wäre mehrdeutig). Links die
     _Bearbeitung_ – _Außen_, _Innen_, _Linie gravieren_, _Tasche_, _Bohren_ oder _Nicht fräsen_ (Bohren: passend zum
@@ -431,10 +439,8 @@ das CAM zu sehen.
     Eine eigene Tiefe wird auf 0,01 … 500 mm gehalten. Wo das Feld gesperrt ist (_Nicht fräsen_, Gravur neben Fräsungen), steht
     neben ihm ein kurzes Wort dafür (_nicht gefräst_, _nur lesbar_), und der Grund erscheint beim Antippen.
     Ist nichts gewählt, sagt die Leiste, womit die Zeichnung fräst (_Standard der Zeichnung: Frästiefe 6 mm …_), bei
-    einer leeren Zeichnung, dass noch nichts gezeichnet ist. Im Blatt am unteren Rand ab 700 px Breite (der Maschinen-Bildschirm
-    800 × 600, ein iPad hochkant) liegt die Leiste in der Zeile des Kopfes – Zurück-Pfeil, Leiste, Rückgängig, Wiederholen –, so
-    dass Art und Tiefe schon bei „halb“ zu bedienen sind; schmaler (und unter 800 px Höhe bei „halb“) steht der Kopf in
-    zwei Zeilen und scrollt dort mit. Für das eine gewählte Teil gibt die Karte der Auswahl, wo es gilt, drei weitere
+    einer leeren Zeichnung, dass noch nichts gezeichnet ist. Was in einem schmalen Fenster nicht neben Art und Tiefe passt, lässt die Leiste weg (zuerst
+    den Fräser, dann Kopie und Löschen, dann das Wort „Tiefe“ zugunsten des Buchstabens „T“, dann die Größe): es steht im Fenster _Eigenschaften_. Für das eine gewählte Teil gibt das Fenster, wo es gilt, drei weitere
     Wahlen (alle eingeklappt, bis man sie braucht): bei einer _Tasche_ das _Eintauchen_ – _Rampe_ (wie
     immer), _Helix_ (mit der Lochbreite; passt sie mit Schlichtzugabe nicht in die Tasche, wird mit der
     Rampe eingetaucht und ein Hinweis unter _Ansehen und übergeben_ sagt es: „Gefräst, aber anders als
@@ -445,8 +451,8 @@ das CAM zu sehen.
     Bohrungen, dann Taschen, Gravuren, Innenkonturen und zuletzt die Außenkonturen und was in einer Kontur
     liegt vor ihr bleiben immer. Weitere Wahl nur, wo sie gilt: _Haltestege_ (bei Außen und Innen; an festen
     Stellen der gezeichneten Kontur, Schruppen und Schlichten heben an denselben Stellen; mit dem
-    Häkchen – oder mit _Stege einstellen_ in der Zeile des Teils – erscheint bei diesem Teil ein Feld für
-    seine Stege (es schiebt keine andere Zeile weg und schließt mit _Schließen_): _Anzahl Stege_, _Stegbreite_ und _Steghöhe_
+    Häkchen – oder mit _Stege einstellen_ bei den Optionen des Teils – erscheint bei diesem Teil ein Feld für
+    seine Stege (es schließt mit _Schließen_): _Anzahl Stege_, _Stegbreite_ und _Steghöhe_
     je Teil (die Steghöhe ist das Material, das am Steg stehen bleibt – keine Frästiefe) – leer gilt der Standardwert unter _Erweitert_ – und _Automatisch_ (gleichmäßig verteilt)
     oder _Von Hand_ mit _Stege setzen_: antippen setzt einen Steg auf die Kontur, ziehen verschiebt
     ihn entlang der Kontur, einen Steg antippen nimmt ihn weg; _Ecken meiden_ rückt einen gleichmäßig
@@ -456,8 +462,8 @@ das CAM zu sehen.
     sich darüber noch um seinen Durchmesser), die Ecken
     – _Ecken rund_, _Ecken frei (diagonal)_ (Dogbone) oder _Ecken frei (längs)_ (T-Bone), damit ein
     eckiges Teil hineinpasst; nur bei Konturen mit Innenecken – und die Seite, _Vorderseite_ oder
-    _Rückseite_ (nur bei beidseitigen Teilen). _Zeichnung leeren_ nimmt alles weg (auch das lässt
-    sich zurücknehmen). Darunter Werkzeug (aus der Werkzeugliste), _Standard-Frästiefe_, _Standard-Gravurtiefe_ (was ein Teil ohne eigene
+    _Rückseite_ (nur bei beidseitigen Teilen). _Zeichnung leeren_ (im Fenster _Teile_) nimmt alles weg (auch das lässt
+    sich zurücknehmen). Im Fenster _Eigenschaften_, Reiter _Zeichnung_: Werkzeug (aus der Werkzeugliste), _Standard-Frästiefe_, _Standard-Gravurtiefe_ (was ein Teil ohne eigene
     oder Farb-Tiefe nimmt) und Vorschub; _Werte aus
     Werkzeug und Material vorschlagen_ braucht das Material aus Job → _Vorbereiten_; unter
     _Erweitert_ Schlichtzugabe (0 = aus; schruppen, dann ein Schlichtgang in voller
@@ -469,23 +475,23 @@ das CAM zu sehen.
     bringt ihre Werte mit, auch für die nächsten Zeichnungen der Sitzung); eine gespeicherte Zeichnung,
     die sie nicht nennt, wird wie bisher gefräst. Jeder Wert
     ändert die Bahn auf dem Tisch sofort. Ein einzelnes Teil kann seine eigene _Laufrichtung_
-    haben (_wie der Job_ · _Gleichlauf_ · _Gegenlauf_, auf der Zeile des Teils bei außen, innen und
+    haben (_wie der Job_ · _Gleichlauf_ · _Gegenlauf_, bei den Optionen des Teils bei außen, innen und
     Tasche; für gebohrte Löcher gibt es die Wahl nicht). Hat das gewählte Werkzeug eigene
     Schnittwerte (_Werkzeugliste_), nimmt _Werte aus Werkzeug und Material vorschlagen_ sie auch ohne Material.
-    Jedes Teil kann sein eigenes **Werkzeug** haben: das Feld _Werkzeug von Teil n_ auf der Zeile (nicht bei
+    Jedes Teil kann sein eigenes **Werkzeug** haben: das Feld _Werkzeug von Teil n_ bei den Optionen des Teils (nicht bei
     _nicht fräsen_; es erscheint, sobald die Werkzeugliste mehr als einen Fräser hat – ein Messtaster zählt
     nicht). _Wie die Zeichnung_ ist die Voreinstellung und nimmt das Werkzeug aus dem Feld darüber. Ein
     V-Fräser, Kugelfräser, Fasenfräser oder Bohrer lässt sich nur für Gravur und Bohren wählen – die Bahnen
     rechnen jeden Fräser als Zylinder seines Durchmessers, was für die Linie einer Gravur und ein Loch stimmt
     und für eine Kontur oder Tasche nicht; für die stehen sie ausgegraut, mit dem Grund im Namen. Ein Werkzeug,
     das es in der Liste nicht mehr gibt oder das als Messtaster markiert ist, wird nicht gefräst: das Teil
-    nimmt das Werkzeug der Zeichnung, und die Karte _3 · Ansehen und übergeben_ sagt es.
+    nimmt das Werkzeug der Zeichnung, und das Fenster _Probleme_ sagt es.
     **Farbgruppen:** Teile, die gleich gefräst werden, bekommen eine Farbe – **A Orange, B Limette, C Türkis,
-    D Rosa** (mehr sind unter den Farben der Oberfläche nicht auseinanderzuhalten). Das Feld _Farbe_ steht in
-    der Karte der Auswahl und gilt für alle gewählten Teile in einem Schritt (ein Passloch bekommt keine); auf
-    der Zeile des Teils steht eine kleine Marke mit dem Buchstaben, auf dem Tisch-Bild der Umriss in der Farbe und
+    D Rosa** (mehr sind unter den Farben der Oberfläche nicht auseinanderzuhalten). Das Feld _Farbe_ steht im
+    Fenster _Eigenschaften_ (Reiter _Teil_) und gilt für alle gewählten Teile in einem Schritt (ein Passloch bekommt keine); in
+    der Zeile der Liste steht eine kleine Marke mit dem Buchstaben, auf dem Tisch-Bild der Umriss in der Farbe und
     der Buchstabe am Teil – der Buchstabe sagt die Farbe, die Farbe stimmt nur zu. Was eine Farbe einstellt, steht
-    in der Karte _Farbgruppen_ unter der Liste (zugeklappt, bis man sie öffnet; sie zeigt nur Farben, die ein Teil
+    in der Falte _Farbgruppen_ (Fenster _Eigenschaften_, Reiter _Zeichnung_; zugeklappt, bis man sie öffnet; sie zeigt nur Farben, die ein Teil
     trägt): _Frästiefe_, _Gravurtiefe_, _Laufrichtung_, _Werkzeug_ und unter _Mehr Optionen_ die Vorgaben der Haltestege
     (_Anzahl Stege_, _Stegbreite_, _Steghöhe_). Leere Felder gelten wie in der Zeichnung; was ein Teil selbst eingestellt hat
     (eigene Tiefe, Laufrichtung, Werkzeug, Stege), geht vor der Farbe. Eine Farbe stellt **nicht** die Art der Bearbeitung,
@@ -494,11 +500,11 @@ das CAM zu sehen.
     Teile der Farbe nehmen das Werkzeug der Zeichnung, die Karte sagt es); beidseitiges Fräsen und die Serie lehnen ein
     anderes Werkzeug ab. Eine Farbe, die kein Teil mehr trägt, verliert ihre Werte (_Rückgängig_ bringt sie mit dem
     Teil zurück); in der Projektdatei stehen Farben und ihre Werte (Version 2, sobald eine Farbe vergeben ist).
-  - _3 · Ansehen und übergeben_ – die Bahnen stehen schon auf dem Tisch-Bild und werden bei jeder
+  - _3 · Ansehen und übergeben_ (der Streifen unten und das Fenster _Probleme_) – die Bahnen stehen schon auf dem Tisch-Bild und werden bei jeder
     Änderung neu gemacht. Reihenfolge: Bohrungen, Taschen und Gravuren, Ausschnitte, die Außenkontur
     jedes Teils zuletzt – was in einer Kontur liegt, vor ihr; dazwischen kurze Wege. Was nicht geht
     (Werkzeug zu groß, Kontur offen, Bohren nur bei Kreisen ab Werkzeugdurchmesser) und was die
-    beiden Seiten einander tun, steht hier in Klartext. _G-Code erzeugen_ legt das Programm auf den
+    beiden Seiten einander tun, steht im Fenster _Probleme_ in Klartext (die Zahl steht am Knopf _Probleme_). _G-Code erzeugen_ (rechts im Streifen, ein Tipp) legt das Programm auf den
     Tisch und führt in den Job (Ansicht _Vorbereiten_); geprüft und gefräst wird dann wie jeder Job:
     Startklar-Liste und Simulation in Fräsen → _Prüfen_, Start in _Fräsen_. Gesperrt ist der Knopf,
     solange nichts zu fräsen ist, ein Job läuft oder ein Hinweis zu den zwei Seiten ihn sperrt
@@ -508,7 +514,7 @@ das CAM zu sehen.
     (`(T4 D=3 …)`), `T… M6` vor dem ersten Schnitt und an jedem Wechsel, davor Spindel aus und Z oben, danach
     die Drehzahl des neuen Werkzeugs. Jedes Werkzeug fräst mit den eigenen Schnittwerten aus der
     Werkzeugliste, die das Werkzeug der Zeichnung ausgenommen (das nimmt die Werte der Zeichnung); hat
-    ein Werkzeug keine, nimmt es die der Zeichnung, und die Karte sagt es. Die Karte nennt die Werkzeuge in
+    ein Werkzeug keine, nimmt es die der Zeichnung, und das Fenster sagt es. Das Fenster nennt die Werkzeuge in
     der Reihenfolge, in der das Programm sie braucht. Die Reihenfolge der Arten bleibt; innerhalb einer Art
     kommt zuerst, was das eingespannte Werkzeug fräst. Von der SD-Karte läuft es Teil für Teil (der Job
     trennt an `M6`); der Start eines Teils nach einem Wechsel fragt vorher, ob die Länge des neuen Werkzeugs
@@ -516,12 +522,12 @@ das CAM zu sehen.
     (gegen das Werkzeug, mit dem zuletzt gestartet wurde); beim Streamen hält der Job an jedem Wechsel. Mit
     **einem** Werkzeug ist das Programm das von früher, Zeichen für Zeichen. Kein Programm entsteht aus
     einer Werkzeugliste, in der eine T-Nummer zweimal vorkommt oder keine ganze Zahl ab 1 ist, oder aus der
-    das Werkzeug der Zeichnung fehlt, wenn es neben anderen gefräst wird: die Karte sagt warum, und das
+    das Werkzeug der Zeichnung fehlt, wenn es neben anderen gefräst wird: das Fenster _Probleme_ sagt warum, und das
     Programm auf dem Tisch bleibt nur, wo ein Job läuft. **Von beiden Seiten fräsen** und die **Serie** fräsen
-    nur mit dem Werkzeug der Zeichnung; hat ein Teil ein eigenes, sagt die Karte es, und es entsteht
+    nur mit dem Werkzeug der Zeichnung; hat ein Teil ein eigenes, sagt das Fenster _Probleme_ es, und es entsteht
     kein Programm bzw. die Serie öffnet nicht. _Projekt speichern_ schreibt die Zeichnung (Formen, wie jedes
     Teil geschnitten wird, die zwei Seiten, die Schnitteinstellungen – kein Programm) als Datei
-    `*.lowrider.json`; _Projekt öffnen …_ (unter den Formen) liest sie wieder ein, ersetzt die
+    `*.lowrider.json` (_Projekt speichern_ und _Projekt öffnen …_ stehen im Fenster _Eigenschaften_, Reiter _Zeichnung_); _Projekt öffnen …_ liest sie wieder ein, ersetzt die
     Zeichnung in einem Schritt, den _Rückgängig_ zurücknimmt, und lädt nie selbst ein Programm. Eine
     Datei, die sich nicht lesen lässt, wird mit dem Grund abgelehnt, ohne etwas zu öffnen. Nennt ein Teil
     ein eigenes Werkzeug oder trägt ein Teil eine Farbe (oder setzt die Farbtabelle etwas), ist die Datei
@@ -546,8 +552,7 @@ das CAM zu sehen.
   Tipp auf _Zeichnung auf den Tisch legen_ es ersetzt; hat sich die Zeichnung während des Jobs nicht
   geändert, folgt das Programm den Änderungen wie gewohnt.
 
-- **Von beiden Seiten fräsen** ist ein Häkchen in der Karte _2 · Wie wird gefräst?_ (unter der Liste
-  der Teile). Mit ihm bekommt jedes Teil mit einer Bearbeitung _Vorderseite_ oder _Rückseite_;
+- **Von beiden Seiten fräsen** ist ein Häkchen im Fenster _Eigenschaften_, Reiter _Zeichnung_. Mit ihm bekommt jedes Teil mit einer Bearbeitung _Vorderseite_ oder _Rückseite_;
   gezeichnet wird alles so, wie es von vorn aussieht (die Rückseite liegt gestrichelt auf dem
   Tisch-Bild), gespiegelt wird beim Fräsen von selbst: Die Rückseite ist die gespiegelte Zeichnung,
   neu geschnitten – nie eine gespiegelte Bahn –, darum bleiben Gleich-/Gegenlauf und Haltestege, wie
@@ -569,12 +574,12 @@ das CAM zu sehen.
   Ablauf **Wenden** (Karte in Job, Einrichten und Fräsen; siehe Abschnitt „Abläufe über mehrere
   Bereiche“).
 
-- **Serie: auf Rohlinge verteilen** (Karte _Viele gleiche Teile?_ unter _3 · Ansehen und übergeben_)
+- **Serie: auf Rohlinge verteilen** (Karte _Viele gleiche Teile?_ im Fenster _Eigenschaften_, Reiter _Zeichnung_)
   bringt die Zeichnung als Motiv auf viele Rohlinge, die verstreut auf dem Tisch liegen –
   Untersetzer, Schlüsselanhänger, Brettchen –, ohne jeden einzeln auszurichten. Der Knopf _Serie:
   auf Rohlinge verteilen_ braucht ein Motiv mit einer Bearbeitung und ist bei _Von beiden Seiten
   fräsen_ aus; gefunden wird mit der eingerichteten Kamera, erzeugt nur bei bestehender Verbindung.
-  Ein kurzer Ablauf anstelle der Karten der Zeichnung, mit _Zur Zeichnung_ zurück:
+  Ein kurzer Ablauf anstelle der Leisten und Fenster der Zeichnung (das Panel neben dem Bild und _Großbild_ gibt es nur hier), mit _Zur Zeichnung_ zurück:
   1. _Rohlinge finden_ – _Auf dem Tisch-Bild suchen_, wie es ist, oder nach _Tisch scannen (halten)_
      (danach _Tisch neu scannen (halten)_; der Bereich steht unter _Bereich ändern_, mit
      Zeitschätzung). Die Rohlinge liegen mit etwas Abstand, alle gleich dick, mit Doppelklebeband
@@ -1433,7 +1438,7 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
 - Vom Pi ausgeliefert und in Safari über _Teilen → Zum Home-Bildschirm_ abgelegt, startet die
   Steuerung im Vollbild mit eigenem Symbol (Symbol, Manifest und Startbilder liegen als Dateien
   neben der Seite; aus `file://` läuft die App wie bisher, nur ohne Symbol).
-- Fingergesten auf der Bühne (schieben, mit zwei Fingern zoomen, Doppeltipp passt ein; im CAM zieht ein Finger auf leerer Fläche einen Rahmen, s. o.); seitliches
+- Fingergesten auf der Bühne (schieben, mit zwei Fingern zoomen, Doppeltipp passt ein; im CAM zieht ein Finger auf leerer Fläche einen Rahmen, s. o.; ein langes Drücken auf einem Symbol der Werkzeugspalte zeigt seinen Namen, [ipad.md](docs/ipad.md)); seitliches
   Wischen auf dem Bedienfeld wechselt die Ansicht des Bereichs (etwa _Vorbereiten_ ↔ _Extras_ im Job
   – die Bereiche selbst wechseln nur in der Reiterzeile); _Großbild_ für die Bühne über die ganze
   Breite (ein Reiter in der Leiste holt das Bedienfeld zurück). **Keine Geste bewegt die Maschine**;
@@ -1463,7 +1468,7 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
 
 Die Oberfläche folgt [coss ui](https://coss.com/ui) (Komponenten zum Kopieren auf Base UI, gestaltet
 mit Tailwind CSS): Die Bausteine liegen als eigener Quelltext in `apps/control/src/ui/`, das Thema in
-`apps/control/src/styles/theme.css`, alles auf Fingergröße (≥ 48 px) gebracht. Die App bleibt **eine
+`apps/control/src/styles/theme.css`, alles auf Fingergröße (≥ 48 px, im CAM 44 px) gebracht. Die App bleibt **eine
 HTML-Datei ohne Netzbedarf** – auch die Schrift (Inter) und die Daten der Einlinien-Schriften mit
 ihren Lizenztexten stecken darin, nichts wird zur Laufzeit nachgeladen. Herkunft und Lizenzen:
 [THIRD-PARTY.md](THIRD-PARTY.md).

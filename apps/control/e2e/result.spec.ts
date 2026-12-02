@@ -2,15 +2,20 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   camCard,
   camRoot,
+  closeDrawers,
   drawShape,
+  field,
   onStage,
   openApp,
+  openParts,
   partKind,
   rested,
   restingTable,
   seedTools,
+  setEye,
   tableGeometry,
   tableSpot,
+  tool,
 } from './helpers';
 
 /**
@@ -21,6 +26,11 @@ import {
  *
  * The numbers are hand-checked ones: a 40 × 30 pocket with the 6 mm cutter has an arc of radius 3 round each of the centres
  * (3,3), (37,3), (37,27), (3,27) – 2 π r = 18.85 mm of line in all.
+ *
+ * Layout M (Stage 3.2): the drawing's cutter is the "Werkzeug" of the properties window's tab Zeichnung, a part's own cutter the
+ * "Werkzeug von Teil n" of its tab Teil, the eye and the rows are in the parts window (mounted while it is open), "Messen" is a tool
+ * of the column – and a window over the table takes the taps that land on it, so every gesture starts with the windows put away.
+ * What the table draws (its pixels, the data, the legend) is the same as before: that is what these cases measure.
  */
 
 const table = (page: Page) => page.getByTestId('table-view');
@@ -47,9 +57,11 @@ const legendIds = (page: Page) =>
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-legend')));
 const legendText = (page: Page) =>
   page.getByTestId('stage-legend').locator('li[data-legend="result"]');
-/** The drawing's own cutter: T1 8 mm, T3 6 mm … */
-const cutter = (page: Page, id: string) =>
-  cam(page).locator('[data-find="cam-tool"] select').selectOption(id);
+/** The drawing's own cutter: T1 8 mm, T3 6 mm … (chosen in the properties window, which is put away again) */
+async function cutter(page: Page, id: string) {
+  await (await field(page, 'Werkzeug')).selectOption(id);
+  await closeDrawers(page);
+}
 
 async function openCam(page: Page) {
   await openApp(page);
@@ -115,9 +127,10 @@ for (const theme of ['dark', 'light'] as const) {
       };
       const clear = (p: { x: number; y: number }) =>
         Math.min(Math.abs(p.x - corner.x), Math.abs(p.y - corner.y)) * g.scale;
-      const inDash = [5, 27, 49, 71]
-        .map((s) => s)
-        .find((s) => s < arcPx - 5 && clear(along(s)) >= 6);
+      // (the middle of each dash is the best place; where the picture is so large that the arc is only 46 px long, no dash middle
+      // that lies on the arc is clear of the edges, so every place at least 3 px inside a dash is looked at, the dash middles first)
+      const dashPlaces = [0, 1, 2, 3].flatMap((k) => [5, 3, 4, 6, 7, 8, 9].map((o) => k * 22 + o));
+      const inDash = [...new Set(dashPlaces)].find((s) => s < arcPx - 5 && clear(along(s)) >= 6);
       expect(
         inDash,
         `a place of the arc in a dash, clear of the edges (the arc is ${arcPx} px long)`,
@@ -196,10 +209,10 @@ test('no line where the cutter does not leave one: a hidden part, a drill, a bal
   await (await partKind(cam(page), 1)).selectOption('pocket');
   await expect.poll(() => lines(page)).not.toBeNull();
   // hidden with the eye: not cut, no line
-  await cam(page).getByTestId('cam-eye').first().click();
+  await setEye(page, 1, true);
   await expect.poll(() => lines(page)).toBeNull();
   await expect(legendText(page)).toHaveCount(0);
-  await cam(page).getByTestId('cam-eye').first().click();
+  await setEye(page, 1, false);
   await expect.poll(() => lines(page)).not.toBeNull();
 });
 
@@ -221,7 +234,9 @@ test('the legend names the line: one cutter in its words, several in other words
   });
   await (await partKind(cam(page), 2)).selectOption('pocket');
   await expect(legendText(page)).toHaveText('Fertige Kontur (Fräser Ø 6 mm)');
-  await cam(page).getByRole('combobox', { name: 'Werkzeug von Teil 2' }).selectOption('t1');
+  // (a part's own cutter is in the tab "Teil" of the properties window, for the part selected alone)
+  await (await field(page, 'Werkzeug von Teil 2')).selectOption('t1');
+  await closeDrawers(page);
   await expect(legendText(page)).toHaveText('Fertige Kontur (Radius je Fräser)');
   await expect.poll(async () => (await lines(page))?.map((l) => l.d).sort()).toEqual([6, 8]);
 });
@@ -243,6 +258,7 @@ test('a drag works nothing out: the part that is held has no line until the fing
   const before = (await lines(page))!;
   const [first, second] = before as [Line, Line];
   // part 1 is taken on its bottom line and carried: it is tapped first (a press draws a frame), then pressed
+  await closeDrawers(page);
   const tap = await tableSpot(page, { x: 10, y: 0 });
   expect(await onStage(page, tap)).toBe(true);
   await page.mouse.click(tap.x, tap.y);
@@ -290,6 +306,7 @@ test('a pocket whose island is carried has no line until the finger lets go: the
   const g = await restingTable(page);
   const [pocketLine] = (await lines(page))! as [Line];
   // the island is tapped first, then pressed on its bottom line clear of its handles, and carried
+  await closeDrawers(page);
   const tap = await tableSpot(page, { x: 40, y: 18 });
   expect(await onStage(page, tap)).toBe(true);
   await page.mouse.click(tap.x, tap.y);
@@ -368,7 +385,8 @@ async function openPlates(page: Page) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(plates())),
   });
-  await expect(cam(page).getByTestId('cam-contours').getByRole('listitem')).toHaveCount(3);
+  await expect((await openParts(page)).getByRole('listitem')).toHaveCount(3);
+  await closeDrawers(page);
   // every plate has its line – the premise: a relief reaches past the drawn walls
   await expect.poll(async () => (await lines(page))?.length).toBe(3);
   const g = await restingTable(page);
@@ -396,6 +414,7 @@ test('snapping, the gaps and the measure still go by the drawn size, with the li
   // the same numbers as `e2e/snap.spec.ts` has for these plates (there they are plain outlines): A is carried to x = 60
   const threshold = 8 / g.scale;
   const off = Math.min(0.8 * threshold, 1.4);
+  await closeDrawers(page);
   const grip = await tableSpot(page, { x: 10, y: 0 });
   expect(await onStage(page, grip)).toBe(true);
   await page.mouse.click(grip.x, grip.y);
@@ -420,9 +439,10 @@ test('the measure lands on the corner of the drawn part – not on the line of a
   page,
 }) => {
   await openPlates(page);
-  const arrange = cam(page).getByTestId('cam-arrange');
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
-  await arrange.getByRole('checkbox', { name: 'Messen', exact: true }).check();
+  // (a tool of the column: a button with a state)
+  await tool(page, 'Messen').click();
+  await expect(tool(page, 'Messen')).toHaveAttribute('aria-pressed', 'true');
   const measured = async () => {
     const text = await table(page).getAttribute('data-drawing-measure');
     return text === null ? null : (JSON.parse(text) as { a: unknown; b: unknown });
@@ -479,7 +499,8 @@ test('many parts: the lines are made in slices after the edit – the table says
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ ...plates(), name: 'zahnraeder', items })),
   });
-  await expect(cam(page).getByTestId('cam-contours').getByRole('listitem')).toHaveCount(120);
+  await expect((await openParts(page)).getByRole('listitem')).toHaveCount(120);
+  await closeDrawers(page);
   await expect.poll(async () => (await lines(page))?.length, { timeout: 30_000 }).toBe(120);
   await expect(table(page)).not.toHaveAttribute('data-result-pending');
   expect(

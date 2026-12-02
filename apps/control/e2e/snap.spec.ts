@@ -1,14 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  camDom,
   camRoot,
+  clearSelection,
+  closeDrawers,
   drawShape,
   drawThreePlates,
   goTo,
   moreOptions,
   onStage,
   openApp,
+  openCam,
   rested,
   restingTable,
+  selectEverything,
+  stripButton,
   tableSpot,
   TARGET_MIN,
 } from './helpers';
@@ -29,6 +35,10 @@ import {
  * from the corner: clear of the handles of a part that is selected (a corner and the middle of the side – a handle is
  * taken before the part itself, within 24 px of it, a little less inside a small frame). The one case with a 20 mm part
  * takes it in the middle of its frame, where a small selected part (under 96 px on the screen) takes hold anywhere.
+ *
+ * Layout M (Stage 3.2): "Fangen" is a button of the strip under the picture (`aria-pressed`), "Abstände zeigen" a box in the menu
+ * "Anzeigen" next to it, "Alles auswählen"/"Auswahl aufheben" are in the properties window – and a window or the menu over the
+ * table takes the taps that land on it, so each gesture starts with them put away.
  */
 
 const SNAP_PX = 8;
@@ -68,7 +78,7 @@ async function setup(page: Page) {
   await openApp(page);
   const cam = await drawThreePlates(page);
   await restingTable(page);
-  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await clearSelection(page);
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected');
   const g = await restingTable(page);
   // The threshold in mm at this zoom; the grid is 1 mm here (below 12 px/mm), so a line that is 0.8 of the
@@ -91,6 +101,7 @@ async function tapSelect(
   box: number[],
   keys: string[] = [],
 ) {
+  await closeDrawers(page);
   const spot = await tableSpot(page, work);
   expect(await onStage(page, spot), 'the tap is on the stage').toBe(true);
   for (const key of keys) await page.keyboard.down(key);
@@ -108,6 +119,7 @@ async function carry(page: Page, work: { x: number; y: number }, keys: string[] 
     'data-drawing-selected',
     /\d/,
   );
+  await closeDrawers(page);
   const from = await tableSpot(page, work);
   expect(await onStage(page, from), 'the grip is on the stage').toBe(true);
   await page.mouse.move(from.x, from.y);
@@ -213,29 +225,41 @@ test('Alt turns snapping off for a drag – held when it starts or while it goes
   near(await rested(page, () => selectedBox(page)), [60, 30, 100, 50]);
 });
 
-test('"Fangen" and "Abstände zeigen" are switches of the card – on, remembered, and no step of undo', async ({
+test('"Fangen" and "Abstände zeigen" are switches of the strip – on, remembered, and no step of undo', async ({
   page,
 }) => {
   const { cam, g, off } = await setup(page);
-  const arrange = cam.getByTestId('cam-arrange');
-  const snap = arrange.getByRole('checkbox', { name: 'Fangen', exact: true });
-  const spaces = arrange.getByRole('checkbox', { name: 'Abstände zeigen', exact: true });
-  // Folded away at first – both are on, nothing is needed from them – under one line that is a full target
-  const fold = arrange.getByRole('button', { name: 'Fangen und Abstände' });
-  expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
-  await expect(snap).toBeHidden();
-  await expect(spaces).toBeHidden();
-  await fold.click();
-  await expect(snap).toBeChecked();
-  await expect(spaces).toBeChecked();
-  // Each is a 48 px target
-  for (const box of [snap, spaces]) {
-    const row = box.locator('xpath=ancestor::label');
-    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  // "Fangen" is a button of the strip with a state, "Abstände zeigen" a box in the menu "Anzeigen": both are on from the start,
+  // each a full target. The menu lies over the table while it is open – it is put away before the part is taken.
+  const snap = stripButton(page, 'Fangen');
+  const display = stripButton(page, 'Anzeigen');
+  const menu = camDom(page).strip.getByTestId('cam-display');
+  const spaces = menu.getByTestId('cam-gaps');
+  const openMenu = async () => {
+    if ((await display.getAttribute('aria-expanded')) !== 'true') await display.click();
+    await expect(menu).toBeVisible();
+  };
+  const closeMenu = async () => {
+    if ((await display.getAttribute('aria-expanded')) === 'true') await display.click();
+    await expect(menu).toBeHidden();
+  };
+  for (const button of [snap, display]) {
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(box.width).toBeGreaterThanOrEqual(TARGET_MIN);
   }
+  await expect(snap).toHaveAttribute('aria-pressed', 'true');
+  await expect(menu).toBeHidden();
+  await openMenu();
+  await expect(spaces).toBeChecked();
+  expect(
+    (await spaces.locator('xpath=ancestor::label').boundingBox())!.height,
+  ).toBeGreaterThanOrEqual(TARGET_MIN);
+  await closeMenu();
   const undo = cam.getByRole('button', { name: 'Rückgängig', exact: true });
 
-  await snap.uncheck();
+  await snap.click();
+  await expect(snap).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => localStorage.getItem('lowrider-control.dragAids'))).toBe(
     JSON.stringify({ snap: false, gaps: true }),
   );
@@ -251,18 +275,25 @@ test('"Fangen" and "Abstände zeigen" are switches of the card – on, remembere
   near(await rested(page, () => selectedBox(page)), [0, 0, 40, 20]);
 
   // The gaps off, snapping on: the guide shows, the numbers do not
-  await snap.check();
-  await spaces.uncheck();
+  await snap.click();
+  await expect(snap).toHaveAttribute('aria-pressed', 'true');
+  await openMenu();
+  await spaces.click();
+  await expect(spaces).not.toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('lowrider-control.dragAids'))).toBe(
     JSON.stringify({ snap: true, gaps: false }),
   );
+  await closeMenu();
   await tapSelect(page, { x: 10, y: 0 }, A);
   const again = await carry(page, { x: 10, y: 0 });
   await again.to((60 + off) * g.scale, -30 * g.scale);
   await expect.poll(() => guides(page)).not.toBeNull();
   expect(await gaps(page)).toBeNull();
   await again.up();
-  await spaces.check();
+  await openMenu();
+  await spaces.click();
+  await expect(spaces).toBeChecked();
+  await closeMenu();
 });
 
 test('snaps to the stock where one is entered, and to nothing of it where none is', async ({
@@ -305,7 +336,7 @@ test("names two equal gaps on opposite sides, with the number in the app's forma
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  await openCam(page);
   const cam = camRoot(page);
   // L: 0 0 20.5 20 · R: 99.5 0 119.5 20 · M: 60 0 80 20 between them – at x 50 both gaps are 29.5
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '20,5', 'Höhe (mm)': '20' });
@@ -321,12 +352,18 @@ test("names two equal gaps on opposite sides, with the number in the app's forma
     'X links (mm)': '60',
     'Y unten (mm)': '0',
   });
-  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).click();
-  const g = await restingTable(page);
+  await clearSelection(page);
   // The middle part is tapped, then taken in the middle of its frame: it is 20 mm wide, so no place of its line is clear of
   // the reach of its handles (a corner and the middle of each side are 10 mm apart, and inside a small frame a handle
   // reaches a quarter of its short side – 5 mm). A selected part that is small on the screen (under 96 px) takes hold
   // anywhere in its frame, so the middle does; a press at the middle of its bottom side would be that handle's, a resize.
+  // At the fitted view of this picture (wide, and not as tall as a panel's neighbour was) the 20 mm are about 108 px – not
+  // small – so the view is zoomed out once, by the button of the cluster (it stops at the view's own limit: 72 px at the tablet's
+  // 3.6 px/mm, 94 px at the desktop's 4.7): the precondition the case needs, made and then measured.
+  const fitted = await restingTable(page);
+  await camDom(page).cluster.getByRole('button', { name: 'Verkleinern', exact: true }).click();
+  await expect.poll(async () => (await restingTable(page)).scale).toBeLessThan(fitted.scale * 0.9);
+  const g = await restingTable(page);
   expect(20 * g.scale).toBeLessThan(96);
   await tapSelect(page, { x: 70, y: 10 }, [60, 0, 80, 20]);
   const carrying = await carry(page, { x: 70, y: 10 });
@@ -361,10 +398,11 @@ test("names two equal gaps on opposite sides, with the number in the app's forma
 test('a press on the line of a part that is NOT selected draws a frame and moves nothing – the selected part stands, no guide, no gap numbers', async ({
   page,
 }) => {
-  const { cam, g } = await setup(page);
+  const { g } = await setup(page);
   await tapSelect(page, { x: 10, y: 0 }, A);
   // B's bottom line, 10 mm from its corner. B is not selected, and A's frame, handles and line are far away: the press
   // takes hold of nothing – it draws a frame
+  await closeDrawers(page);
   const from = await tableSpot(page, { x: 110, y: 40 });
   expect(await onStage(page, from), 'the press is on the stage').toBe(true);
   await page.mouse.move(from.x, from.y);
@@ -392,7 +430,7 @@ test('a press on the line of a part that is NOT selected draws a frame and moves
   expect(await guides(page)).toBeNull();
   expect(await gaps(page)).toBeNull();
   // Nothing of the drawing changed: the three plates are where they were – the box of all of them is what it was drawn as
-  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Alles auswählen' }).click();
+  await selectEverything(page);
   near(await rested(page, () => selectedBox(page)), [0, 0, 130, 110]);
 });
 

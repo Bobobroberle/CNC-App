@@ -319,3 +319,140 @@ export async function reach(page: Page, control: Locator, container?: Locator) {
   const scroller = camScroller(page, control);
   return inReach(page, control, (await scroller.count()) > 0 ? scroller : camRoot(page));
 }
+
+/* ==========================================================================================================================
+ * Lane W2b (Stage 3.2, phase 3c) – the table and gesture family: what a spec needs to read and change the SELECTION without a
+ * panel beside the picture. The rows of the list and the numbers of a part live in windows over the picture, and a window over
+ * the table takes the taps that land on it – so each of these opens what it needs, does its one thing and puts the windows
+ * away again (`closeDrawers`): the spec's next gesture on the table lands on the table. None of them is called while a finger
+ * (a mouse button) is down: opening a window is a click.
+ * ======================================================================================================================== */
+
+/**
+ * Takes part `n` (1-based, the number in the list) as the ONE part selected by tapping the NAME of its row in the parts window,
+ * and puts the window away. A tap on the name of the row that is the one selected lets go of it (`ItemRow`): start with
+ * another part selected or with none.
+ */
+export async function pickRow(page: Page, n: number): Promise<void> {
+  const list = await openParts(page);
+  await list
+    .getByRole('listitem')
+    .nth(n - 1)
+    .locator('.cam-name')
+    .click();
+  await closeDrawers(page);
+}
+
+/**
+ * The numbers of the rows (1…`count`) whose box is ticked – which is what is selected, as the list says it. Opens the parts
+ * window to read it and puts it away. Not while a mouse button is down.
+ */
+export async function tickedRows(page: Page, count = 3): Promise<number[]> {
+  const list = await openParts(page);
+  const on: number[] = [];
+  for (let n = 1; n <= count; n++) {
+    const box = list.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
+    if ((await box.getAttribute('aria-checked')) === 'true') on.push(n);
+  }
+  await closeDrawers(page);
+  return on;
+}
+
+/** The box of a row of the parts window – to tick or untick by a tap (the window stays open: `closeDrawers` before the table) */
+export async function rowBox(page: Page, n: number): Promise<Locator> {
+  const list = await openParts(page);
+  return list.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` });
+}
+
+/** The eye of row `n` in the parts window, by its name ("Teil n ausblenden" / "Teil n einblenden"); the window is put away */
+export async function setEye(page: Page, n: number, hide: boolean): Promise<void> {
+  const list = await openParts(page);
+  await list
+    .getByRole('button', { name: hide ? `Teil ${n} ausblenden` : `Teil ${n} einblenden` })
+    .click();
+  await closeDrawers(page);
+}
+
+/** Nothing selected, and the windows away: `selectNoParts` and then `closeDrawers` (where nothing is selected, nothing is opened) */
+export async function clearSelection(page: Page): Promise<void> {
+  await selectNoParts(page);
+  await closeDrawers(page);
+}
+
+/** Everything selected by the properties window's "Alles auswählen", and the windows away */
+export async function selectEverything(page: Page): Promise<void> {
+  await selectAllParts(page);
+  await closeDrawers(page);
+}
+
+/**
+ * What the card of the selection says it holds ("3 Teile", "Rechteck …"): `cam-selected` of the properties window's tab Teil.
+ * Opens the window to read it and puts it away. Not while a mouse button is down.
+ */
+export async function selectionCaption(page: Page): Promise<string> {
+  const win = await openProperties(page, 'part');
+  const text = (await win.getByTestId('cam-selected').textContent()) ?? '';
+  await closeDrawers(page);
+  return text;
+}
+
+/** One of the buttons of the properties window's tab Teil ("Alles auswählen", "Auswahl umkehren" …): clicked, the window put away */
+export async function pressInProperties(page: Page, name: string): Promise<void> {
+  const win = await openProperties(page, 'part');
+  await win.getByTestId('cam-arrange').getByRole('button', { name, exact: true }).click();
+  await closeDrawers(page);
+}
+
+/**
+ * The hint line once it says what a tap and a drag on the table do (`data-kind="frame"`): the name of the function used last
+ * ("Rechteck hinzugefügt") stands in front of it for `USED_MS` (4 s) and then fades – so a spec that reads the sentence waits
+ * for it (the default `expect` timeout of 5 s is too close to those 4 s). Returns the hint line.
+ */
+export async function frameSentence(page: Page): Promise<Locator> {
+  const hint = camDom(page).hint;
+  await expect(hint).toHaveAttribute('data-kind', 'frame', { timeout: 10_000 });
+  return hint;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Lane W2a (phase 3c, the panel family of specs) – helpers added after W1a's, general ones, nothing of W1a changed.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Makes sure the problems window is on the screen – the notes of the drawing ("Gefräst, aber anders als gewünscht"
+ * `cam-differences`, the red list `cam-problems`, the tools' sentence `cam-tools-summary`, the other-job sentence) – and
+ * returns it. Idempotent: the strip's "Probleme" toggles, so it is tapped only while the window is away. A window that is
+ * open and the properties window's tab are not changed by anything else.
+ */
+export async function openProblems(page: Page): Promise<Locator> {
+  const win = page.getByTestId('cam-problems-window');
+  if (!(await win.isVisible())) {
+    await stripButton(page, 'Probleme').click();
+    await expect(win).toBeVisible();
+  }
+  return win;
+}
+
+/**
+ * `drawnProgram`, with the windows left as they were found: open or closed – and, where the properties window was open, on the
+ * tab it showed (`drawnProgram` leaves it on "Zeichnung", where the button is). For a spec that works in the tab "Teil" and
+ * reads the program between two steps of it, so that its next locator is in the tab that is shown. Where the parts or the
+ * problems window was open it is open again (the list is mounted anew, as `openParts` mounts it).
+ */
+export async function programAsFound(page: Page): Promise<string> {
+  const props = camDom(page).propsDrawer;
+  const parts = camDom(page).partsDrawer;
+  const problems = page.getByTestId('cam-problems-window');
+  const propsTab: PropsTab | null = (await props.isVisible())
+    ? (await props.getByTestId('cam-props-part').isVisible())
+      ? 'part'
+      : 'drawing'
+    : null;
+  const partsWas = await parts.isVisible();
+  const problemsWas = await problems.isVisible();
+  const text = await drawnProgram(page);
+  if (propsTab !== null) await openProperties(page, propsTab);
+  else if (partsWas) await openParts(page);
+  else if (problemsWas) await openProblems(page);
+  return text;
+}

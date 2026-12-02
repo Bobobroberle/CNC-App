@@ -1,10 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   camRoot,
+  camScroller,
+  closeDrawers,
   drawShape,
   expectReadableHint,
   inReach,
   openApp,
+  openCam,
+  openParts,
+  openProperties,
   rested,
   tableGeometry,
   tableSpot,
@@ -15,6 +20,17 @@ import {
  * "Raster": copies of the selection in columns and rows, with ghosts on the table while the numbers are typed
  * (`data-drawing-preview` tells the plan, the canvas shows it), one step when applied, nothing selected afterwards,
  * and a refusal that names the numbers. A circle of 20 mm is the part: a grid of holes is a circle and a raster.
+ *
+ * LAYOUT M (Stage 3.2): the fold "Raster" – its fields, its count and its refusals, the fixed place of "Anwenden" and "Abbrechen" – is the last fold
+ * of the card of the PROPERTIES window, tab "Teil" (`openProperties`); the rows of the parts are in the PARTS window (`openParts`), mounted while it is
+ * open. One window at a time (a case that needs the list looks at it and goes back to the window of the raster), and a window over the table takes a
+ * wheel turn that lands on it, so `closeDrawers` comes before the wheel: the draft of the raster is a state of the store, the window can be away while
+ * the table is zoomed.
+ *
+ * KEPT: the fixed place of "Anwenden" and "Abbrechen" (0 px over 11 states) – measured in the properties window, relative to the head of the fold.
+ * Void and DELETED with Layout M (decision 11: no 800 × 600 screen, no sheet in the CAM): "on the machine screen (800 × 600): the fields and the button are
+ * in reach in the sheet, and the ghosts show on the picture above it". REWRITTEN in the new form: the fields and the buttons are in reach in the properties
+ * window's scroller, the ghosts show on the picture while the window lies over it, and the buttons keep their place for a refusal in words.
  */
 
 const table = (page: Page) => page.getByTestId('table-view');
@@ -27,12 +43,31 @@ const selectedBox = async (page: Page) =>
 
 async function openDrawing(page: Page) {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
+  await openCam(page);
   await drawShape(page, 'Kreis');
   const cam = camRoot(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  // the card of the selection is in the properties window, which stays open – the raster is its last fold
+  const arrange = (await openProperties(page, 'part')).getByTestId('cam-arrange');
   await expect(arrange.getByTestId('cam-selected')).toContainText('Kreis');
   return { cam, arrange };
+}
+
+/** How many rows the parts window lists (it is opened for it, and the properties window comes back after) */
+async function listed(page: Page, n: number) {
+  await openParts(page);
+  await expect(
+    camRoot(page).getByTestId('cam-contours').getByRole('listitem'),
+  ).toHaveCount(n);
+  await openProperties(page, 'part');
+}
+
+/** Selects part `n` alone by its name in the parts window; the properties window comes back after */
+async function pickPart(page: Page, n: number) {
+  await openParts(page);
+  await camRoot(page)
+    .getByRole('button', { name: new RegExp(`^${n}\\. `) })
+    .click();
+  await openProperties(page, 'part');
 }
 
 /** The pixels of the table picture around a place on the page (a block of 16 × 16 device pixels) */
@@ -71,8 +106,7 @@ test('shows the ghosts while the numbers are typed, in the places the pieces get
   page,
 }) => {
   const { cam, arrange } = await openDrawing(page);
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  await expect(rows).toHaveCount(1);
+  await listed(page, 1);
   const [minX, minY, maxX, maxY] = await rested(page, () => selectedBox(page));
   // Closed: no ghosts
   expect(await preview(page)).toBeNull();
@@ -99,7 +133,7 @@ test('shows the ghosts while the numbers are typed, in the places the pieces get
     });
   // the count and the size stand in the panel; nothing of the drawing is touched
   await expect(arrange.getByTestId('cam-raster-count')).toContainText('6 von höchstens 600 Teilen');
-  await expect(rows).toHaveCount(1);
+  await listed(page, 1);
   expect(await selectedBox(page)).toEqual([minX, minY, maxX, maxY]);
   // the table went out to show the whole raster – the view was fit to the circle alone – and does not leave it
   await expect
@@ -131,10 +165,10 @@ test('shows the ghosts while the numbers are typed, in the places the pieces get
   // The pieces come where the ghosts were: the parts one by one, each at the shift of its ghost
   const offsets = (await preview(page))!.offsets as [number, number][];
   await arrange.getByRole('button', { name: 'Anwenden' }).click();
-  await expect(rows).toHaveCount(8);
+  await listed(page, 8);
   expect(await preview(page)).toBeNull();
   for (let n = 2; n <= 8; n++) {
-    await cam.getByRole('button', { name: new RegExp(`^${n}\\. `) }).click();
+    await pickPart(page, n);
     const [x0, y0, x1, y1] = await rested(page, () => selectedBox(page));
     const [dx, dy] = offsets[n - 2]!;
     expect([x0, y0, x1, y1].map((v) => Math.round(v! * 100) / 100)).toEqual(
@@ -142,7 +176,7 @@ test('shows the ghosts while the numbers are typed, in the places the pieces get
     );
   }
   // …and the original stayed
-  await cam.getByRole('button', { name: /^1\. / }).click();
+  await pickPart(page, 1);
   expect(await rested(page, () => selectedBox(page))).toEqual([minX, minY, maxX, maxY]);
 });
 
@@ -150,28 +184,26 @@ test('is one step of undo, leaves nothing selected, and the ghosts are gone for 
   page,
 }) => {
   const { cam, arrange } = await openDrawing(page);
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
   await arrange.getByRole('button', { name: 'Raster', exact: true }).click();
   await arrange.getByLabel('Spalten').fill('3');
   await arrange.getByLabel('Reihen').fill('3');
   await arrange.getByRole('button', { name: 'Anwenden' }).click();
-  await expect(rows).toHaveCount(9);
+  await listed(page, 9);
   // nothing selected: no box on the table, no ghosts, no Raster panel in the card
   await expect(table(page)).not.toHaveAttribute('data-drawing-selected', /.*/);
   await expect(table(page)).not.toHaveAttribute('data-drawing-preview', /.*/);
   await expect(cam.getByTestId('cam-raster')).toHaveCount(0);
   // one tap on "Rückgängig" takes all nine pieces back
   await cam.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(rows).toHaveCount(1);
+  await listed(page, 1);
   await cam.getByRole('button', { name: 'Wiederholen' }).click();
-  await expect(rows).toHaveCount(9);
+  await listed(page, 9);
 });
 
 test('refuses more than 600 pieces with the numbers, shows no ghosts for it – the closed button says the same on a tap', async ({
   page,
 }) => {
   const { cam, arrange } = await openDrawing(page);
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
   await arrange.getByRole('button', { name: 'Raster', exact: true }).click();
   await arrange.getByLabel('Spalten').fill('21');
   await arrange.getByLabel('Reihen').fill('30');
@@ -185,7 +217,7 @@ test('refuses more than 600 pieces with the numbers, shows no ghosts for it – 
   const box = (await apply.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expectReadableHint(page, words);
-  await expect(rows).toHaveCount(1);
+  await listed(page, 1);
   // 20 × 30 are 600: the ghosts are there, as outlines (600 copies of a circle are well within what a frame draws)
   await arrange.getByLabel('Spalten').fill('20');
   await expect(arrange.getByTestId('cam-raster-refused')).toHaveCount(0);
@@ -244,10 +276,10 @@ test('closes with "Abbrechen", with its fold and with another selection – the 
   await drawShape(page, 'Rechteck');
   await fold.click();
   await expect.poll(async () => (await preview(page))?.count).toBe(2);
-  await cam.getByRole('button', { name: /^1\. / }).click();
+  await pickPart(page, 1);
   await expect(fold).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(() => preview(page)).toBeNull();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
+  await listed(page, 2);
 });
 
 test('its controls are as large as a finger needs', async ({ page }) => {

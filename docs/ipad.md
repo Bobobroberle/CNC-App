@@ -43,13 +43,15 @@ abgleichen_; das Maschinenprofil über _Profil teilen_.
 | _Großbild_ (über dem Bild) | Bühne über die ganze Breite; ein Reiter in der Leiste holt das Bedienfeld zurück |
 | _Suchen_ (oben, Lupe)      | Schnellsuche: ein Wort tippen, eine Zeile antippen – die App geht zur Stelle     |
 
+Im Zeichnen/CAM gibt es kein Bedienfeld neben dem Bild (nur im Serienablauf) und „Großbild“ nur dort; dort stehen Spalte, Leiste, Streifen und Fenster (s. u.).
+
 **Zeichnung: ein Finger zieht einen Rahmen** (Stufe 2 „Gesten“ des CAM-Umbaus, `cam-umbau-entscheidungen.md` Punkt 1 und 10). Die Schalter „Mehrfach“ und „Rahmen“ gibt es
 nicht mehr. Ein Finger auf leerer Fläche, in einer Fläche oder auf der Linie eines Teils, das nicht gewählt ist, zeichnet einen gestrichelten Rahmen; beim Ziehen
 zeigt der Tisch den Umriss der Teile, die der Rahmen beim Loslassen nähme, und über dem Rahmen ihre Zahl („Kein Teil“, „1 Teil“, „3 Teile“). Beim Loslassen
 ersetzt das die Auswahl; ein Rahmen, der nichts berührt, lässt sie los. Ein zweiter Finger, bevor der Rahmen sich bewegt hat, macht daraus ein Zoomen mit zwei
 Fingern; danach wirft er den Rahmen nur weg – gewählt wird nichts, ebenso bei einer verlorenen Berührung. **Ein Druck wählt nichts**: erst tippen, dann ziehen; auch ein Druck, der 500 ms oder länger auf der Stelle liegt, ist kein Tipp (er wählt nicht und lässt nichts los).
 Nur ein gewähltes Teil (an der Linie, ein Text im Schriftzug, ein kleines Teil überall in seinem Rahmen) oder ein Griff lässt sich fassen; ein gewähltes Teil
-nimmt alles Gewählte mit. Die Ansicht bewegen zwei Finger und die vier Knöpfe am rechten Rand des Bildes (am Maschinenbildschirm bei „halb“ als Reihe unten
+nimmt alles Gewählte mit. Die Ansicht bewegen zwei Finger und die vier Knöpfe am rechten Rand des Bildes (wo das Bild höchstens 264 px hoch ist, ein sehr niedriges Fenster, als Reihe unten
 rechts): **Hand** – dann schiebt ein Finger die Ansicht, ein Tipp wählt weiter aus –, **Vergrößern**, **Verkleinern**, **Einpassen**. Der Doppeltipp passt ein
 und gilt jetzt auf dem ganzen Tisch, auch auf der Linie eines Teils und auf einem Griff (nur nicht auf einem Steg beim Setzen von Stegen von Hand). **Am iPad gibt es keinen Tipp, der ein einzelnes Teil zur Auswahl
 hinzufügt**: dafür die Häkchen der Liste, „Alles auswählen“, „Auswahl umkehren“ und ein Rahmen, der ersetzt (Umschalt/Strg bleibt dem Rechner).
@@ -58,8 +60,17 @@ _Ansicht schieben_ schiebt ein Finger auf leerer Fläche wieder die Ansicht und 
 Mausrad, mittlere Maustaste und die vier Knöpfe zoomen und schieben immer. Die Einstellung gilt nur für dieses Gerät und geht nicht an die anderen Geräte. Beim
 _Messen_ und beim Setzen von Haltestegen von Hand zieht ein Finger keinen Rahmen, sondern schiebt die Ansicht (einen Messpunkt oder einen Steg fasst er trotzdem). Am Rechner schiebt
 die mittlere Maustaste die Ansicht, das Mausrad zoomt; die Leertaste ist PAUSE und schiebt nichts.
-**Geprüft** ist das als Chromium mit Touch-Emulation (echte Berührungen über CDP) und mit der Maus, nicht in Safari auf einem iPad und nicht am Maschinenbildschirm
-(800 × 600 nur nachgestellt). Beim Auto-Scrollen der mittleren Maustaste ist nur geprüft, dass `pointerdown` `defaultPrevented` trägt (Chromium ohne Bildschirm unter Linux zeigt keins, und schickt nach einem abgebrochenen `pointerdown` auch kein `mousedown` mehr); an einem Windows-Rechner ist es weder gesehen noch nicht gesehen.
+**Geprüft** ist das als Chromium mit Touch-Emulation (echte Berührungen über CDP) und mit der Maus, nicht in Safari auf einem iPad. Beim Auto-Scrollen der mittleren Maustaste ist nur geprüft, dass `pointerdown` `defaultPrevented` trägt (Chromium ohne Bildschirm unter Linux zeigt keins, und schickt nach einem abgebrochenen `pointerdown` auch kein `mousedown` mehr); an einem Windows-Rechner ist es weder gesehen noch nicht gesehen.
+
+**Zeichnung mit dem Finger: Spalte, Leiste, Streifen und Fenster** (Layout M, Stufe 3.2 des CAM-Umbaus; wie es angeordnet ist: DESIGN.md §4 und §5). Im Reiter CAM gibt es kein Bedienfeld neben dem Bild:
+
+- **Die Werkzeugspalte links** (Rechteck, Kreis, Langloch, Text, Datei, Weitere Formen, Messen): **ein Tipp legt die Form sofort, gewählt, auf den Tisch** – kein Ziehen zum Zeichnen. Ein Tipp auf _Weitere Formen_ öffnet ein kleines Menü neben dem Knopf (Ellipse, Stern, Zahnrad, Spirale), ein Tipp daneben schließt es; _Messen_ ist ein Schalter. Die Knöpfe haben kein Wort: **ein langes Drücken (500 ms) zeigt den Namen neben dem Knopf und löst nichts aus** (auch der Tipp beim Loslassen nicht); rutscht der Finger ab, setzt ein zweiter auf oder nimmt iPadOS die Berührung, verschwindet der Name ohne Wirkung. Dasselbe gilt für die Reihen von Symbolknöpfen im Eigenschaftenfenster, für _Auswahl aufheben_ und die beiden Symbolknöpfe der Hinweiszeile. **Nicht** für die vier Ansichtsknöpfe, die Symbole der oberen Leiste und die Symbole des schmalen Streifens (am iPad hochkant): ihr Name ist nur Beschriftung für Vorleser und `title` – am Finger nicht zu sehen (DESIGN.md §7, §8; Merkliste `cam-lm9`). Wer die Wörter will, schaltet je Gerät _Einstellungen → Maschine → Beschriftungen zeigen_ ein (auch im Menü _Anzeigen_ des Streifens): dann steht das Wort neben den Knöpfen der Spalte und der Reihen des Fensters; die Spalte wird 168 statt 52 px breit.
+- **Die obere Leiste** (eine Zeile): Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“, Rückgängig, Wiederholen. Was bei einem schmalen Fenster nicht passt (am iPad hochkant bei 820 px: Fräser, Kopie, Löschen, das Wort „Tiefe“), lässt die Leiste weg; es steht im Eigenschaftenfenster, das das „…“ öffnet.
+- **Der Streifen** unten: die Hinweiszeile (eine Zeile; sie nennt eine Funktion nach dem Gebrauch, was ein Modus tut und sonst, was ein Tipp und ein Zug auf dem Tisch tun), _Fangen_, _Anzeigen_, _Probleme_, _Teile_ und rechts _G-Code erzeugen_ (ein Tipp). Am iPad hochkant (820 px) zeigen _Fangen_, _Anzeigen_, _Probleme_ und _Teile_ nur ihr Symbol.
+- **Die Fenster** _Teile_, _Eigenschaften_ und _Probleme_ liegen oben rechts über dem Bild, eins zugleich, mit ✕ zu; sie sind kein Dialog (PAUSE und NOT-HALT bleiben frei, Esc fragt wie überall nach dem Abbruch). Was auf das Fenster trifft, gehört ihm: von seinem Kopf aus zieht kein Rahmen, ein Mausrad darüber zoomt den Tisch nicht (mit Maus und Rad gemessen, **mit dem Finger nicht**). Bei 820 × 1180 verdecken sie den größten Teil der Legende (gemessen mit feinem Zeiger, ein Rechteck gewählt; Merkliste `cam-lm6`).
+- **Ziele:** 44 px in Spalte, Leiste, Streifen und Fenstern (statt der 56 px, die der Rest der App mit dem Finger unter 1024 px hat); PAUSE und NOT-HALT bleiben 56 px.
+
+**Geprüft** ist das in Chromium: das lange Drücken per Berührung über CDP (der Name erscheint, nichts wird hinzugefügt, ein Tipp fügt hinzu, ein zweiter Finger oder ein Abrutschen nimmt den Namen weg: `e2e/camchrome.spec.ts`, Projekt `tablet`) und mit der Maus. **Nicht geprüft:** ein echtes iPad und Safari – ob iPadOS beim langen Drücken ein Menü oder eine Lupe zeigt (`-webkit-touch-callout` steht in `theme.css`, `contextmenu` wird auf der Spalte verhindert: gelesen, nicht gesehen), ob 44 px mit dem Finger reichen, die Fenster mit dem Finger, die Auswahlliste des Systems und der Zahlenblock im Fenster (Merkliste `cam-lm10`).
 
 Ein kurzer Tipp gibt dem gewählten Werkzeug (_Hinfahren_, _Nullpunkt_, _Messen_, _Spannmittel_)
 einen Punkt – nie das Ende eines Schiebens oder Zoomens. Was schon auf dem Bild liegt, lässt sich
@@ -126,10 +137,11 @@ oder später über die native Hülle ([apps/ios](../apps/ios/README.md)).
   `test/gesture.test.ts`), Halten-Register `lib/holds.ts`, Tastatur/Standalone `lib/platform.ts`.
   Was ein Druck auf dem Tisch der Zeichnung nimmt: `lib/camPress.ts` (`pressTakes`, getestet in `test/camPress.test.ts`); die Ansichtsknöpfe: `components/ViewCluster.tsx`,
   `lib/viewControl.ts`; die Geräte-Einstellung: `components/OneFingerCard.tsx`.
+  Das lange Drücken auf einem Symbolknopf: `lib/longPress.ts` (rein, getestet) und `ui/name-hint.tsx` (`SymbolButton`); das Layout im CAM: `components/cam/*`, `styles/camchrome.css`.
 - Schnellsuche: Tabelle `lib/commands.ts`, Vergleich `lib/search.ts`, Tasten `lib/shortcuts.ts`,
   Oberfläche `components/Find.tsx` (eine Zelle im Raster der App, deshalb folgt sie der Tastatur).
 - Touch-Tests: `apps/control/e2e/ipad.spec.ts` (Playwright-Projekt `ipad`, Chromium mit echter
-  Mehrfinger-Eingabe). Safari selbst wird dort nicht getestet. Die Fälle, die die alten Schalter
+  Mehrfinger-Eingabe; **die Fälle, die das Panel des CAM antippen** – die Zeichnung „mit dem Finger“, Schriftart, Farben, Raster, Zahlenblock im Panel –, **sind für das Layout M nicht umgeschrieben und liefen dagegen nicht**, Stand der Messung dieser Zeile; Gates der Stufe 3.2: GATE-PENDING). Safari selbst wird dort nicht getestet. Die Fälle, die die alten Schalter
   „Mehrfach“ und „Rahmen“ antippten oder ein Teil durch Drücken wählten und zugleich schoben, sind für die neuen Gesten umgeschrieben; die ganze Datei lief mit 50 von 50 Fällen im Projekt `ipad`
   auf einem privaten Build der Fassung vor der Korrekturrunde der Stufe 2 (Chromium mit Touch-Emulation), danach lief der ganze e2e-Lauf auf dem endgültigen Baum (878 bestanden, 0 Fehler, 8 projektgebunden übersprungen; Chromium mit Touch-Emulation, kein echtes iPad). Die Fälle
   decken: ein Tipp wählt ein Teil allein (kein Tipp fügt hinzu), die Haken der Liste, „Alles auswählen“ und „Auswahl umkehren“ fügen hinzu, ein Finger auf einem gewählten Teil schiebt alles Gewählte,

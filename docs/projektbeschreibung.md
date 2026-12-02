@@ -6,7 +6,7 @@ Oct 23, 2026 · @Bobo
 
 LowRider Control ist eine Web-Oberfläche für die V1E LowRider v4 mit Jackpot-Board (FluidNC), die den Komfort einer Datron Neo auf eine Hobby-Steuerung bringt: Ist/Soll-Pfadverfolgung live, Simulation vor dem Start, geführte Nullpunkt- und Tastzyklen, Maschinenparameter und FluidNC-Konfiguration an einem Ort. FluidNC bleibt der Motion-Controller; alle Intelligenz läuft im Browser oder auf einem Companion-Rechner neben der Maschine.
 
-Zielgruppe ist zuerst der Betreiber selbst (Tischler, Industriedesigner, Elektrofachkraft), später die V1E-Community. Jede Funktion muss am Bildschirm neben der laufenden Fräse mit Handschuhen bedienbar sein: große Ziele, wenige Modi, kein Menü tiefer als zwei Ebenen.
+Zielgruppe ist zuerst der Betreiber selbst (Tischler, Industriedesigner, Elektrofachkraft), später die V1E-Community. Jede Funktion muss am Bildschirm neben der laufenden Fräse bedienbar sein: große Ziele, wenige Modi, kein Menü tiefer als zwei Ebenen.
 
 ## Zielsystem
 
@@ -96,7 +96,7 @@ Die Oberfläche wird für den Blick aus zwei Metern Entfernung auf ein Tablet ne
 - **Eine Bühne, drei Räume.** Die Live-Ansicht ist immer die Bühne. Daneben genau drei Bereiche: *Fahren* (Jog, Nullpunkte, Tasten), *Job* (Datei, Simulation, Start/Stopp, Override), *Maschine* (Profil, Konfiguration, Werkzeuge). Kein viertes Hauptmenü.
 - **Zustand vor Dekoration.** Maschinenstatus, Position, Vorschub und Abweichung sind immer sichtbar, in großen tabellarischen Ziffern. Farbe bedeutet etwas: grün gefahren, gelb aktuell, rot im Material oder Alarm, sonst neutral.
 - **Dunkel, flach, ruhig.** Anthrazit-Grundton, eine Akzentfarbe (Orange wie V1E), keine Schatten, keine Verläufe, keine Icons ohne Beschriftung. Typografie: eine Systemschrift, drei Größen.
-- **Touch zuerst.** Mindestens 48 px Zielgröße, Dauerjog per Halten, Zoom per Pinch, keine Hover-Zustände als einzige Rückmeldung. Tastatur und Gamepad als Beschleuniger, nie als Voraussetzung.
+- **Touch zuerst.** Mindestens 44 px Zielgröße im Zeichnen/CAM, sonst 48 px (DESIGN.md §8), Dauerjog per Halten, Zoom per Pinch, keine Hover-Zustände als einzige Rückmeldung. Tastatur und Gamepad als Beschleuniger, nie als Voraussetzung.
 - **Assistenten statt Formulare.** Nullpunkt setzen, Werkzeug wechseln, Konfiguration ändern laufen als Schritt-für-Schritt-Dialog mit einer Frage pro Schritt und einer Rückfahrt-Option. Experten erreichen die Rohdaten (G-Code-Konsole, `config.yaml`) über einen zweiten Weg, nie im Hauptpfad.
 - **Gefährliches braucht zwei Gesten.** Start, Homing, Flashen und Konfigurations-Upload sind Bestätigen-Buttons mit Halten oder Zweitklick. Not-Halt ist überall erreichbar, groß, rot, einmal tippen.
 - **Nichts verschwindet.** Jede Aktion erzeugt eine Zeile im Protokoll; Fehlermeldungen nennen Ursache und nächsten Schritt in einem Satz.

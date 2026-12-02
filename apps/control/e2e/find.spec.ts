@@ -1,22 +1,38 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   camCard,
+  camDom,
+  closeDrawers,
   closeJog,
   connect,
+  drawShape,
   goTo,
   installFakeFluidNC,
   openApp,
+  openCam,
   openDemo,
   openJog,
+  openParts,
   partKind,
+  selectEverything,
   restingTable,
   sent,
   stageMode,
   stageTool,
+  stripButton,
+  tool,
 } from './helpers';
 
 // The quick search ("Schnellsuche") and the keys: one field that finds a function by any
 // word for it, leads there and shows it – and never does anything at the machine itself.
+//
+// Layout M (Stage 3.2): the drawing workspace has no panel; what was a card of it is in one of three WINDOWS over the picture –
+// "Teile" (the list), "Eigenschaften" (tabs "Teil" and "Zeichnung") and "Probleme" – or in the top bar, the column of the tools,
+// the hint line or the strip. The search opens a window for its target like a fold is unfolded (`registerFold`: a layout reveal,
+// never a click for the operator, never the focus), brings up the tab that holds the target, and outlines it. The CAM cases of
+// this file walk the table of the entries in the states the chains depend on (nothing drawn, one part, a pocket, two parts) and
+// hold that each lands in the window that holds it, with the tab up, outlined and in view, that nothing was pressed or
+// focused and that nothing reached the machine (`lib/commands.ts` and `test/commands.test.ts` hold the table itself).
 
 const palette = (page: Page) => page.getByTestId('find');
 const input = (page: Page) => page.getByTestId('find-input');
@@ -517,103 +533,282 @@ test('PAUSE: on every screen, one tap holds the feed; Space pauses while somethi
   await expect(pause).toBeInViewport({ ratio: 1 });
 });
 
-test('the arranging entries lead to something that is there: the card of the drawing while nothing is', async ({
+/** The windows of the drawing workspace over the picture, by test id */
+const WINDOWS = ['cam-parts-drawer', 'cam-props-window', 'cam-problems-window'] as const;
+type WindowId = (typeof WINDOWS)[number];
+
+/** One entry of the table walked: what is typed, the title of the top row, the element that is outlined, the window that holds it */
+interface Landing {
+  query: string;
+  title: string;
+  /** The `data-find` the search leads to – the first of the chain that is on the page in this state */
+  anchor: string;
+  /** The window that must be open then (and the only one), where the target lies in one */
+  window?: WindowId;
+  /** The tab of the properties window that must be up */
+  tab?: 'part' | 'drawing';
+}
+
+/** What a press of a control would have changed, as far as the page shows it – nothing may differ after a search */
+async function fingerprint(page: Page) {
+  const dom = camDom(page);
+  const pressed = async (l: Locator) =>
+    (await l.count()) > 0 && (await l.getAttribute('aria-pressed'));
+  return {
+    selected: await page.getByTestId('table-view').getAttribute('data-drawing-selected'),
+    marquee: await page.getByTestId('table-view').getAttribute('data-drawing-marquee'),
+    aids: await page.evaluate(() => localStorage.getItem('lowrider-control.dragAids')),
+    labels: await page.evaluate(() => localStorage.getItem('lowrider-control.camLabels')),
+    hand: await pressed(page.getByTestId('view-hand')),
+    measure: await pressed(tool(page, 'Messen')),
+    snap: await pressed(stripButton(page, 'Fangen')),
+    undo: await dom.root.getByRole('button', { name: 'Rückgängig', exact: true }).isDisabled(),
+    redo: await dom.root.getByRole('button', { name: 'Wiederholen', exact: true }).isDisabled(),
+    tools: await dom.tools.getByRole('button').count(),
+  };
+}
+
+/**
+ * Searches for each entry in turn and holds what a search is: it OPENS the window that holds the target – and only that one –,
+ * brings up the tab, outlines the target and has it on screen and visible; it presses nothing and puts the focus on no control
+ * of the workspace. Each outline is waited out before the next search (it would stand for a later one otherwise).
+ */
+async function walk(page: Page, cases: Landing[]) {
+  const dom = camDom(page);
+  for (const c of cases) {
+    // where the focus is when the search is opened – nowhere (a control this test tapped before has it let go of: a window that was
+    // just put away would leave it on its hidden close button for a frame): the search gives it back there and puts it on no
+    // control of its own
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      (window as unknown as { __focus: Element | null }).__focus = document.activeElement;
+      (window as unknown as { __focusName: string }).__focusName =
+        document.activeElement?.outerHTML.slice(0, 120) ?? 'none';
+    });
+    await find(page, c.query, c.title, 'Zeichnen/CAM');
+    const place = await landed(page, c.anchor);
+    await expect(place, `${c.query}: the target is visible`).toBeVisible();
+    if (c.window) {
+      await expect(page.getByTestId(c.window), `${c.query}: the window is open`).toBeVisible();
+      for (const other of WINDOWS.filter((w) => w !== c.window)) {
+        await expect(page.getByTestId(other), `${c.query}: ${other} is closed`).toBeHidden();
+      }
+      // the target is in that window (or is the window itself)
+      await expect(
+        place.locator(`xpath=ancestor-or-self::*[@data-testid="${c.window}"]`),
+        `${c.query}: the target lies in ${c.window}`,
+      ).toHaveCount(1);
+    }
+    if (c.tab) {
+      const button = dom.propsDrawer.getByRole('button', {
+        name: c.tab === 'part' ? 'Teil' : 'Zeichnung',
+        exact: true,
+      });
+      await expect(button, `${c.query}: the tab is up`).toHaveAttribute('aria-pressed', 'true');
+      await expect(dom.propsDrawer.getByTestId(`cam-props-${c.tab}`)).toBeVisible();
+    }
+    // the focus is where it was: the target did not take it, and neither did anything in the window that was opened for it
+    const stayed = await page.evaluate(
+      () => document.activeElement === (window as unknown as { __focus: Element | null }).__focus,
+    );
+    expect(
+      stayed,
+      `${c.query}: the focus stays where it was (${await page.evaluate(
+        () =>
+          `${(window as unknown as { __focusName: string }).__focusName} → ${document.activeElement?.outerHTML.slice(0, 120)}`,
+      )})`,
+    ).toBe(true);
+    // a menu the search opened for its target (the strip's "Anzeigen", the flyout of the more shapes) is put away again – by a
+    // tap of this test, whose focus is let go of at once (the next search must find it where this test's own tap is not)
+    for (const menu of ['cam-display-button', 'cam-more']) {
+      const trigger = dom.root.getByTestId(menu);
+      if ((await trigger.count()) > 0 && (await trigger.getAttribute('aria-expanded')) === 'true') {
+        await trigger.click();
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      }
+    }
+    await expect(
+      page.locator(`[data-find~="${c.anchor}"]`),
+      `${c.query}: the outline fades`,
+    ).not.toHaveClass(/found/);
+  }
+}
+
+test('the search walks the table with nothing drawn: each entry lands where it is – in its window, the tab up – and the ones of a part end on the sentence', async ({
   page,
 }) => {
-  // about 24.5 s of the 30 s budget, in both projects: the outlines fade before each of its searches
+  // about 40 s of the budget in both projects: the outline fades before each of the searches
   test.slow();
+  await installFakeFluidNC(page);
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  // Nothing drawn: the card that picks parts is not there, so the search lands on the card of the drawing
-  // (each outline fades before the next search, or an earlier one would stand for the later)
-  const faded = (anchor: string) =>
-    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
-  // (the chip "Mehrfachauswahl" is gone: its word finds the ONE entry for several parts, "Mehrere Teile wählen / Rahmen",
-  // whose place is the sentence under the chip – not there with nothing drawn; the two words have a test of their own below)
-  await find(page, 'Mehrfachauswahl', 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  await find(page, 'Alles auswählen', 'Alles auswählen', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  await find(page, 'Gruppieren', 'Gruppieren', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  // The switches of dragging and measuring are in the same card: with nothing drawn the search lands on the drawing
-  await find(page, 'einrasten', 'Fangen', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  await find(page, 'Abstände zeigen', 'Abstände zeigen', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  await find(page, 'messen in der zeichnung', 'Messen', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  // Parts, nothing picked: "Alles auswählen" is its own button, the others lead to the switch beside it
-  const add = page.getByTestId('cam-add');
-  await add.getByRole('button', { name: 'Rechteck', exact: true }).click();
-  await add.getByRole('button', { name: 'Rechteck', exact: true }).click();
-  await page.getByRole('button', { name: 'Auswahl aufheben' }).click();
-  await find(page, 'Alles auswählen', 'Alles auswählen', 'Zeichnen/CAM');
-  await expect(await landed(page, 'cam-select-all')).toBeVisible();
-  await faded('cam-select-all');
-  // (no "Auswahl umkehren" button while nothing is picked: the chain runs on to the sentence of the several parts, which
-  // is there whenever a part is)
-  await find(page, 'Auswahl umkehren', 'Auswahl umkehren', 'Zeichnen/CAM');
-  await landed(page, 'cam-frame');
-  await faded('cam-frame');
-  // With parts the three switches are there themselves – the two that are on stand folded in the card, and the
-  // search unfolds them – and nothing was switched by going there
-  const folded = page.getByRole('button', { name: 'Fangen und Abstände' });
-  await expect(folded).toHaveAttribute('aria-expanded', 'false');
-  for (const [query, title, anchor, name, testId] of [
-    ['einrasten', 'Fangen', 'cam-snap', 'Fangen', 'cam-snap'],
-    ['Abstände zeigen', 'Abstände zeigen', 'cam-gaps', 'Abstände zeigen', 'cam-gaps'],
-    ['messen in der zeichnung', 'Messen', 'cam-measure', 'Messen', 'cam-measure'],
-  ] as const) {
-    // (read where it stands, folded or not: a hidden control has no role to ask for)
-    const before = await page.getByTestId(testId).getAttribute('aria-checked');
-    await find(page, query, title, 'Zeichnen/CAM');
-    await landed(page, anchor);
-    await faded(anchor);
-    await expect(page.getByRole('checkbox', { name, exact: true })).toHaveAttribute(
-      'aria-checked',
-      before!,
-    );
-  }
-  await expect(folded).toHaveAttribute('aria-expanded', 'true');
-  // Everything picked: invert has its button, aligning its panel – nothing was pressed by going there
-  await page.getByRole('button', { name: 'Alles auswählen', exact: true }).click();
-  await find(page, 'Auswahl umkehren', 'Auswahl umkehren', 'Zeichnen/CAM');
-  await landed(page, 'cam-invert');
-  await faded('cam-invert');
-  await find(page, 'linksbündig', 'Ausrichten und verteilen', 'Zeichnen/CAM');
-  await landed(page, 'cam-align');
-  await expect(page.getByTestId('cam-selected')).toContainText('2 Teile');
+  await connect(page);
+  await openCam(page);
+  const before = await fingerprint(page);
+  const sentBefore = await sent(page);
+  await walk(page, [
+    // the entries of a part end on the sentence of the hint line, the stop that is there with nothing drawn
+    { query: 'Mehrfachauswahl', title: 'Mehrere Teile wählen / Rahmen', anchor: 'cam-frame' },
+    { query: 'Alles auswählen', title: 'Alles auswählen', anchor: 'cam-frame' },
+    { query: 'Gruppieren', title: 'Gruppieren', anchor: 'cam-frame' },
+    // the switches and tools of the strip and the column are there with nothing drawn
+    { query: 'einrasten', title: 'Fangen', anchor: 'cam-snap' },
+    { query: 'Abstände zeigen', title: 'Abstände zeigen', anchor: 'cam-gaps' },
+    { query: 'messen in der zeichnung', title: 'Messen', anchor: 'cam-measure' },
+    { query: 'G-Code erzeugen', title: 'G-Code erzeugen', anchor: 'cam-hand-over' },
+    { query: 'ellipse', title: 'Ellipse', anchor: 'shape-ellipse' },
+    // the three windows by their names
+    { query: 'Teile', title: 'Teile', anchor: 'cam-how', window: 'cam-parts-drawer' },
+    { query: 'Probleme', title: 'Probleme', anchor: 'cam-done', window: 'cam-problems-window' },
+    {
+      query: 'Eigenschaften',
+      title: 'Eigenschaften',
+      anchor: 'cam-props',
+      window: 'cam-props-window',
+    },
+    // the drawing's own values: the tab "Zeichnung" is brought up, a folded card unfolded
+    {
+      query: 'standard frästiefe',
+      title: 'Standard-Frästiefe (mm)',
+      anchor: 'cam-default-depth',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+    // (the card of the colours is there where a part is: with nothing drawn the chain ends on the window itself)
+    { query: 'farbgruppen', title: 'Farbgruppen', anchor: 'cam-props', window: 'cam-props-window' },
+    {
+      query: 'ecken meiden',
+      title: 'Ecken meiden',
+      anchor: 'cam-avoid-default',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+    {
+      query: 'fahrwege kürzen',
+      title: 'Fahrwege kürzen',
+      anchor: 'cam-route',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+    {
+      query: 'von beiden seiten',
+      title: 'Von beiden Seiten fräsen',
+      anchor: 'cam-sides',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+    {
+      query: 'projekt speichern',
+      title: 'Projekt speichern',
+      anchor: 'project-save',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+  ]);
+  // nothing was drawn, switched or sent by going to any of them
+  await closeDrawers(page);
+  expect(await fingerprint(page)).toEqual(before);
+  await expect(camDom(page).hint).toHaveAttribute('data-kind', 'empty');
+  expect(await sent(page)).toEqual(sentBefore);
 });
 
-test('the entry for several parts leads to its sentence – the words of the two chips that are gone find it', async ({
+test('the search walks the table with a part: the entries of a part land in the tab "Teil", the list in the window "Teile", and what a part does not have ends on the sentence', async ({
   page,
 }) => {
+  test.slow();
+  await installFakeFluidNC(page);
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const faded = (anchor: string) =>
-    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
-  // Nothing drawn: the sentence is not there, the card of the drawing is where the search lands
-  await find(page, 'Rahmen aufziehen', 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  // A part drawn: both words (the old names of the two switches) lead to the sentence that says how several parts are
-  // taken – there is no switch behind it, and nothing was pressed by going there
-  await page.getByTestId('cam-add').getByRole('button', { name: 'Rechteck', exact: true }).click();
-  for (const query of ['Mehrfachauswahl', 'Rahmen aufziehen']) {
-    await find(page, query, 'Mehrere Teile wählen / Rahmen', 'Zeichnen/CAM');
-    await landed(page, 'cam-frame');
-    await faded('cam-frame');
-  }
-  await expect(page.getByRole('checkbox', { name: 'Mehrfachauswahl' })).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { name: 'Rahmen aufziehen' })).toHaveCount(0);
-  await expect(page.getByTestId('cam-selected')).toContainText('Rechteck');
+  await connect(page);
+  await openCam(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '20' });
+  await closeDrawers(page);
+  const before = await fingerprint(page);
+  const sentBefore = await sent(page);
+  const mine = { window: 'cam-props-window', tab: 'part' } as const;
+  await walk(page, [
+    // the field of the depth is in the bar; the kind too
+    { query: 'bearbeitungstiefe', title: 'Frästiefe', anchor: 'cam-depth' },
+    // the entries of the selection: the window's tab "Teil"
+    { query: 'Alles auswählen', title: 'Alles auswählen', anchor: 'cam-select-all', ...mine },
+    { query: 'Auswahl umkehren', title: 'Auswahl umkehren', anchor: 'cam-invert', ...mine },
+    { query: 'raster', title: 'Raster', anchor: 'cam-raster', ...mine },
+    { query: 'schnittfolge', title: 'Reihenfolge', anchor: 'cam-order', ...mine },
+    { query: 'farbe zuweisen', title: 'Farbe', anchor: 'cam-color', ...mine },
+    { query: 'haltestege', title: 'Haltestege', anchor: 'cam-tabs-open', ...mine },
+    { query: 'ecken einzeln', title: 'Ecken einzeln', anchor: 'cam-radii', ...mine },
+    // a plate has no way in and no hole to drill, and one part cannot be grouped or aligned: the chain ends on the sentence
+    { query: 'eintauchen', title: 'Eintauchen', anchor: 'cam-frame' },
+    { query: 'spanbrechen', title: 'Spanbrechen (mm)', anchor: 'cam-frame' },
+    { query: 'gruppieren', title: 'Gruppieren', anchor: 'cam-frame' },
+    { query: 'linksbündig', title: 'Ausrichten und verteilen', anchor: 'cam-frame' },
+    // the drawing's own values stay on their tab even with a part selected
+    {
+      query: 'standard frästiefe',
+      title: 'Standard-Frästiefe (mm)',
+      anchor: 'cam-default-depth',
+      window: 'cam-props-window',
+      tab: 'drawing',
+    },
+    // the list: its rows exist while its window is open – closed, the search ends on the window and opens it
+    {
+      query: 'ausblenden',
+      title: 'Teil ausblenden',
+      anchor: 'cam-how',
+      window: 'cam-parts-drawer',
+    },
+  ]);
+  await closeDrawers(page);
+  expect(await fingerprint(page)).toEqual(before);
+  expect(await sent(page)).toEqual(sentBefore);
+  // (the one thing that shows: "Raster" was unfolded for the search, which opens its draft – the ghosts of two pieces on the
+  // table, dashed, and nothing made of them: the undo is as closed as it was)
+  await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-preview', /"count":2/);
+  // the part is still there as it was: one row, selected, outside (the search turned nothing)
+  await expect((await openParts(page)).getByRole('listitem')).toHaveCount(1);
+  await closeDrawers(page);
+});
+
+test('the search walks the table with a pocket and with two parts: the way in, the order, grouping, aligning, nesting – each in its window; the eye of a part once the list is open', async ({
+  page,
+}) => {
+  test.slow();
+  await openApp(page);
+  await openCam(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '40', 'Höhe (mm)': '30' });
+  await (await partKind(page, 1)).selectOption({ label: 'Tasche' });
+  const mine = { window: 'cam-props-window', tab: 'part' } as const;
+  await walk(page, [
+    // a pocket selected alone: its way in and the width of the hole are in its tab (the fold unfolds)
+    { query: 'eintauchen', title: 'Eintauchen', anchor: 'cam-path-entry', ...mine },
+    { query: 'helix', title: 'Lochbreite der Helix (mm)', anchor: 'cam-path-entry', ...mine },
+  ]);
+  await expect(page.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
+  // …and a hole: the step of the drilling
+  await (await partKind(page, 1)).selectOption({ label: 'Bohren' });
+  await walk(page, [
+    { query: 'spanbrechen', title: 'Spanbrechen (mm)', anchor: 'cam-path-peck', ...mine },
+  ]);
+  // two parts, both selected: grouping, aligning, nesting (in the fold of aligning)
+  await drawShape(page, 'Rechteck', {
+    'Breite (mm)': '40',
+    'Höhe (mm)': '30',
+    'X links (mm)': '100',
+  });
+  await selectEverything(page);
+  await walk(page, [
+    { query: 'gruppieren', title: 'Gruppieren', anchor: 'cam-group', ...mine },
+    { query: 'linksbündig', title: 'Ausrichten und verteilen', anchor: 'cam-align', ...mine },
+    { query: 'verschachteln', title: 'Verschachteln', anchor: 'cam-nest', ...mine },
+  ]);
+  // with the list open the eye of a part is the target itself – outlined, not pressed (the part stays shown)
+  await openParts(page);
+  const eyes = camDom(page).partsDrawer.getByTestId('cam-eye');
+  await expect(eyes).toHaveCount(2);
+  await find(page, 'ausblenden', 'Teil ausblenden', 'Zeichnen/CAM');
+  await expect(eyes.first()).toHaveClass(/found/);
+  await expect(eyes.first()).toHaveAccessibleName('Teil 1 ausblenden');
+  await expect(
+    camDom(page).partsDrawer.getByRole('button', { name: 'Teil 1 einblenden' }),
+  ).toHaveCount(0);
 });
 
 test('the buttons over the table are found by name – Hand and Vergrößern are outlined, nothing is pressed, no focus moves', async ({
@@ -646,87 +841,13 @@ test('the buttons over the table are found by name – Hand and Vergrößern are
   await expect(hand).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('the toolpath entries lead to something that is there: the cards of the drawing while no part is, the panel of the part when it is', async ({
-  page,
-}) => {
-  await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const faded = (anchor: string) =>
-    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
-  // Nothing drawn: no part has a panel, so the way in, the hole, the step and the order lead to the card of the drawing;
-  // the drawing's own defaults ("Ecken meiden", "Fahrwege kürzen") are in its card of advanced values, which unfolds
-  await find(page, 'ecken meiden', 'Ecken meiden', 'Zeichnen/CAM');
-  await landed(page, 'cam-avoid-default');
-  await faded('cam-avoid-default');
-  await find(page, 'fahrwege kürzen', 'Fahrwege kürzen', 'Zeichnen/CAM');
-  await landed(page, 'cam-route');
-  await faded('cam-route');
-  for (const [query, title] of [
-    ['eintauchen', 'Eintauchen'],
-    ['helix', 'Lochbreite der Helix (mm)'],
-    ['spanbrechen', 'Spanbrechen (mm)'],
-    ['schnittfolge', 'Reihenfolge'],
-  ] as const) {
-    await find(page, query, title, 'Zeichnen/CAM');
-    await landed(page, 'cam-draw');
-    await faded('cam-draw');
-  }
-  // A pocket selected alone: its way in, the width of the hole and the order are in its panels – nothing was pressed
-  const add = page.getByTestId('cam-add');
-  await add.getByRole('button', { name: 'Rechteck', exact: true }).click();
-  await (await partKind(page, 1)).selectOption({ label: 'Tasche' });
-  await find(page, 'eintauchen', 'Eintauchen', 'Zeichnen/CAM');
-  await landed(page, 'cam-path-entry');
-  await expect(page.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
-  await faded('cam-path-entry');
-  await find(page, 'schnittfolge', 'Reihenfolge', 'Zeichnen/CAM');
-  await landed(page, 'cam-order');
-  await faded('cam-order');
-  // …and the step of a hole in the panel of the hole
-  await (await partKind(page, 1)).selectOption({ label: 'Bohren' });
-  await find(page, 'spanbrechen', 'Spanbrechen (mm)', 'Zeichnen/CAM');
-  await landed(page, 'cam-path-peck');
-  // nothing reached the machine or the program by going there
-  await expect(page.getByTestId('cam-entry-ramp')).toHaveCount(0);
-});
-
-test('the colour entries lead to something that is there: the cards of the drawing while no part is, the field and the card of the list when it is', async ({
-  page,
-}) => {
-  await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const faded = (anchor: string) =>
-    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
-  // Nothing drawn: the card of the colours and the choice are not there – the chains end in the cards that always are
-  await find(page, 'farbgruppen', 'Farbgruppen', 'Zeichnen/CAM');
-  await landed(page, 'cam-how');
-  await faded('cam-how');
-  await find(page, 'farbe zuweisen', 'Farbe', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  // A part drawn and selected: the choice of the colour is in the card of the selection, the card of the colours is
-  // folded below the list – the search shows the first and unfolds the second, and gives nothing a colour
-  const add = page.getByTestId('cam-add');
-  await add.getByRole('button', { name: 'Rechteck', exact: true }).click();
-  await find(page, 'farbe zuweisen', 'Farbe', 'Zeichnen/CAM');
-  await landed(page, 'cam-color');
-  await faded('cam-color');
-  await expect(page.getByRole('combobox', { name: 'Farbe', exact: true })).toHaveValue('');
-  const folded = page.getByRole('button', { name: 'Farbgruppen', exact: true });
-  await expect(folded).toHaveAttribute('aria-expanded', 'false');
-  await find(page, 'tiefe je farbe', 'Farbgruppen', 'Zeichnen/CAM');
-  await landed(page, 'cam-colors');
-  await expect(folded).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('cam-color-pill')).toHaveCount(0);
-  await expect(page.getByTestId('cam-colors')).toContainText('Noch keine Farbe vergeben');
-});
-
 test('in the drawing its own keys go on working beside the global ones', async ({ page }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const add = page.getByTestId('cam-add');
-  await add.getByRole('button', { name: 'Rechteck', exact: true }).click();
-  const parts = page.getByTestId('cam-contours').locator('li');
+  await openCam(page);
+  await tool(page, 'Rechteck').click();
+  // (the list of the parts is in a window, mounted while it is open: the window stays open beside the picture for the count – the
+  // keys do not care, no window is a dialog)
+  const parts = (await openParts(page)).locator('li');
   await expect(parts).toHaveCount(1);
   await page.locator('body').click({ position: { x: 2, y: 2 } });
   // Ctrl+D duplicates (the drawing), D alone is a global view key: no key means two things.
@@ -745,10 +866,14 @@ test('in the drawing its own keys go on working beside the global ones', async (
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Escape');
   await expect(parts).toHaveCount(2);
-  // The hint in the card points to the overview where there is a keyboard.
-  await expect(add).toContainText('Tastenkürzel: ? drücken');
+  // The hint that points to the overview where there is a keyboard is in the menu "Anzeigen" of the strip (it stays in the page
+  // while closed).
+  await expect(camDom(page).strip.getByTestId('cam-display')).toContainText(
+    'Tastenkürzel: ? drücken',
+  );
   await page.keyboard.press('Control+z');
   await expect(parts).toHaveCount(1);
+  await closeDrawers(page);
 });
 
 test('key caps show only where a keyboard is likely', async ({ page }, info) => {
@@ -793,7 +918,7 @@ test("a view of the stage asked for by name shows once on arrival and is not kep
   await openDemo(page);
   // From the drawing workspace the entry leads out, to the view asked for …
   await step(page, 'cam').click();
-  await expect(page.getByTestId('cam-draw')).toBeVisible();
+  await expect(camDom(page).tools).toBeVisible();
   await page.getByTestId('find-button').click();
   await input(page).fill('3D');
   await page.keyboard.press('Enter');
@@ -804,29 +929,4 @@ test("a view of the stage asked for by name shows once on arrival and is not kep
   await goTo(page, 'Einrichten');
   await expect(page.getByTestId('tool-strip')).toBeVisible();
   await expect(page.getByTestId('stage-3d')).toHaveCount(0);
-});
-
-test('"Raster" – and the words of the hole grid tile it replaced – lead to the panel of the selection, which they unfold', async ({
-  page,
-}) => {
-  await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const faded = (anchor: string) =>
-    expect(page.locator(`[data-find~="${anchor}"]`)).not.toHaveClass(/found/);
-  // Nothing drawn: no part has a panel, the search lands on the card that always is (and the tile is gone from it)
-  await expect(page.getByTestId('cam-add').getByRole('button', { name: 'Lochraster' })).toHaveCount(
-    0,
-  );
-  await find(page, 'lochraster', 'Raster', 'Zeichnen/CAM');
-  await landed(page, 'cam-draw');
-  await faded('cam-draw');
-  // A part selected: the panel itself, unfolded – and with it the ghosts, which show nothing of the program
-  await page.getByTestId('cam-add').getByRole('button', { name: 'Kreis', exact: true }).click();
-  const fold = page.getByRole('button', { name: 'Raster', exact: true });
-  await expect(fold).toHaveAttribute('aria-expanded', 'false');
-  await find(page, 'raster', 'Raster', 'Zeichnen/CAM');
-  await landed(page, 'cam-raster');
-  await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-preview', /"count":2/);
-  await faded('cam-raster');
 });

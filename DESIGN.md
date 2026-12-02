@@ -5,13 +5,17 @@
 >
 > **Stand:** Der Betreiber hat entschieden, die fünf festen Schritte durch **sechs Bereiche** zu ersetzen (§3.2). Dieser
 > Guide beschreibt das Zielbild; der Umbau läuft in Stufen (`docs/umbau-guide.md`, Abschnitt „Umbau 2“). **Stufen 1 und 2 sind
-> im Code** (sechs Reiter, das CAM als eigener Bereich und dort nur das CAM mit der Statusleiste, keine Kette „Weiter“, keine
-> Taste dafür); **Stufe 3 (angedockte Hauptaktion) ist gebaut** – das Dock sitzt an den Karten, die eine Hauptaktion haben (siehe
+> im Code** (sechs Reiter, das CAM als eigener Bereich, keine Kette „Weiter“, keine Taste dafür; im CAM seit Stufe 3.2 eigene Leisten auf dem Bild statt
+> Aktionsleiste und Panel, §4); **Stufe 3 (angedockte Hauptaktion) ist gebaut** – das Dock sitzt an den Karten, die eine Hauptaktion haben (siehe
 > `docs/umbau-guide.md`).
 >
 > Das CAM wird in Stufen zu einer CAD-artigen Bedienung umgebaut (`docs/cam-umbau-entscheidungen.md`). **Stufe 2 „Gesten“ des CAM-Umbaus ist gebaut:** §4, §5, §7 und §8 sagen, was sich
-> am Tisch des CAM ändert (Rahmen statt der Schalter „Mehrfach“ und „Rahmen“, vier feste Ansichtsknöpfe). Das Layout (Symbolspalte, feste Leiste, Zielgrößen 44/48 px) ist Stufe 3 des CAM-Umbaus und noch nicht hier.
+> am Tisch des CAM ändert (Rahmen statt der Schalter „Mehrfach“ und „Rahmen“, vier feste Ansichtsknöpfe).
 > **Stufe 3.1 des CAM-Umbaus (die Legende des Tisches und die Ergebnislinie „Fertige Kontur“) ist gebaut:** §5 und §7 („Linien auf dem Tisch“) sagen es.
+> **Stufe 3.2 des CAM-Umbaus („Layout M“: Werkzeugspalte, obere Leiste, Streifen, Fenster, Zielgröße 44 px im CAM) ist gebaut:** §0, §3.2, §4, §5, §7, §8, §10 und §11 beschreiben es, wie es gebaut ist.
+> Die Gates dieser Stufe: GATE-PENDING. Zur Freigabe nach §11.3: Layout M ist die Wahl des Betreibers (Entscheidung 7 der Entscheidungsdatei, aus den Entwürfen A, B und C gemischt). **Nicht von ihm
+> bestätigt, Annahmen des Baus** (`docs/cam-umbau-entscheidungen.md`, „Stufe 3.2 – gebaut“): das Panel im CAM zu und Teile, Eigenschaften und Probleme als Fenster auf Wunsch, die Ausnahme „Symbole ohne Wort“ in §7
+> mit ihren Wegen zum Namen, 44 px nur im CAM. Lehnt er eine davon ab, ist sie hier und dort zuerst zu ändern.
 
 ---
 
@@ -19,7 +23,7 @@
 
 - **Maschine:** V1E LowRider v4, Jackpot-Controller mit FluidNC, optional 4. Achse (Drehachse, A).
 - **Companion-Rechner:** Raspberry Pi 4 mit Kamera zur Werkstückerfassung.
-- **Bedienorte:** (1) Touchscreen an der Maschine – Staub, Handschuhe, Licht/Reflexion, Blick schräg oder aus 1–2 m; (2) Desktop-Browser zur Jobvorbereitung; (3) Smartphone nur zur Überwachung.
+- **Bedienorte:** (1) Windows-Rechner mit Maus und Tastatur: Jobvorbereitung, Zeichnen und Bedienen; (2) vielleicht später ein iPad (Finger statt Maus); (3) Smartphone nur zur Überwachung. **Einen Touchscreen an der Maschine gibt es nicht** (Betreiber, 1.12.2026): die Angabe von früher (800 × 600, mit Handschuhen) war eine Annahme dieses Guides, nicht seine. Werkstatt: Licht und Spiegelungen, Blick aus 1–2 m (ebenfalls eine Annahme des Guides, vom Betreiber nicht bestätigt).
 - **Nutzer:** vom Einsteiger bis zum Profi – **eine** Software mit kontextabhängiger Tiefe, keine getrennten Versionen.
 
 ---
@@ -77,7 +81,7 @@ Keine vorgegebenen Schritte: jeder Bereich wird je nach Absicht angewählt. Im B
 | Bereich | Leitfrage | Enthält |
 |---|---|---|
 | **Job** | Was mache ich? | Datei/Programm wählen, Zuletzt verwendet, SD-Karte, Werkstück |
-| **Zeichnen/CAM** | Was zeichne ich? | Das CAM – und nur das (Statusleiste mit PAUSE und NOT-HALT bleibt) |
+| **Zeichnen/CAM** | Was zeichne ich? | Das CAM mit Werkzeugspalte, oberer Leiste und Streifen auf dem Bild; Teile, Eigenschaften und Probleme als Fenster auf Wunsch (Statusleiste mit PAUSE und NOT-HALT bleibt) |
 | **Einrichten & Fahren** | Wo liegt das Werkstück? | Kamerabild, Nullpunkt, Antasten, Ausrichten, Jog |
 | **Fräsen** | Passt es und läuft es gut? | Ansicht *Prüfen* (Startklar-Liste, Simulation, Werkzeuge des Jobs) und Ansicht *Fräsen* (Fortschritt, Overrides, Pause/Abbruch) |
 | **Service** | Was sagt die Maschine? | Diagnose, Meldungen, Historie, Kalibrieren |
@@ -128,14 +132,69 @@ Die klassischen Rollen (Bediener, Einrichter, Service, Admin) sind hier **Aufgab
 
 - **Statusleiste** auf jedem Screen identisch. **PAUSE** (Vorschub halten) oben rechts, nie verdeckt, nie deaktiviert, solange sich etwas bewegt.
 - **Kontext-Panel** einklappbar; die Visualisierung hat Vorrang.
-- **Aktionsleiste:** links sekundär (Jog), rechts die Primäraktion des Bereichs, **wo es eine gibt** („G-Code öffnen“ in Job, „Fräsen starten“/„Fortsetzen“ in Fräsen); Einrichten, Zeichnen/CAM, Service und Einstellungen haben keine. Im **Zeichnen/CAM** gibt es keine Aktionsleiste und keinen Jog-Knopf: dort ist nur das CAM zu sehen. Die Bühne zeigt dort nur den Tisch mit der Zeichnung (Großbild bleibt im Kopf der Bühne, Einpassen steht als einer der vier Ansichtsknöpfe über dem Bild, §5); keine Bühnenwerkzeuge, keine Kamera-Einblendung, keine Laufleiste. PAUSE und NOT-HALT, der Alarm und die kritische Meldung bleiben.
+- **Aktionsleiste:** links sekundär (Jog), rechts die Primäraktion des Bereichs, **wo es eine gibt** („G-Code öffnen“ in Job, „Fräsen starten“/„Fortsetzen“ in Fräsen); Einrichten, Service und Einstellungen haben keine. Im **Zeichnen/CAM** gibt es keine Aktionsleiste, keinen Jog-Knopf und **kein Kontext-Panel neben dem Bild** (nur der Serienablauf hat dort noch eins, mit „Großbild“, das es nur dort gibt). Die Bühne zeigt dort nur den Tisch mit der Zeichnung; keine Bühnenwerkzeuge, keine Kamera-Einblendung, keine Laufleiste. Statt der Aktionsleiste und des Panels liegen **angedockt um das Bild** – Zeilen und Spalte eines Rasters, nichts liegt über dem Bild, kein Griff und kein Einpassen braucht einen Rand dafür – (siehe das zweite Bild unten):
+  - die **Werkzeugspalte** links (Zeichenwerkzeuge als Symbole, §5),
+  - die **obere Leiste**, eine Zeile in jedem Zustand gleich hoch (Zurück · Art und Tiefe des Gewählten · Größe · Fräser · Kopie · Löschen · „…“ · Rückgängig · Wiederholen),
+  - der **Streifen** unten (Hinweiszeile · Fangen · Anzeigen · Probleme · Teile, rechts am Ende die Primäraktion des Bereichs, „G-Code erzeugen“; §1 Prinzip 2 gilt damit auch dort),
+  - die **vier Ansichtsknöpfe** über dem Bild am rechten Rand (§5).
+
+  **Teile, Eigenschaften und Probleme sind Fenster** über dem Bild, oben rechts, klar von den Ansichtsknöpfen: höchstens eins zugleich, mit ✕ zu, kein Dialog (kein Fokusfang, keine Taste gehört ihnen – Esc fragt weiter nach dem Abbruch –, PAUSE und NOT-HALT bleiben frei). Ein Fenster nimmt, was auf es trifft: von seinem Kopf aus zieht kein Rahmen, ein Mausrad darüber zoomt den Tisch nicht. Es liegt über dem Bild **und über der Legende** (`.cam-pic .float-window`, Absicht der Umsetzung); wie viel der Legende es verdeckt, steht unter „Bekannt und nicht geprüft“ am Ende dieses Abschnitts. PAUSE und NOT-HALT, der Alarm und die kritische Meldung bleiben.
+
+Im **Zeichnen/CAM** sieht die Shell so aus (Skizze; Spalte: Rechteck, Kreis, Langloch, Text, Datei, Weitere Formen, Messen – die vier Knöpfe rechts: Hand, Vergrößern, Verkleinern, Einpassen):
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ STATUSLEISTE (wie oben)                                          │
+├──────────────────────────────────────────────────────────────────┤
+│ REITER, „CAM“ markiert                                           │
+├─────┬────────────────────────────────────────────────────────────┤
+│ [ ] │ ‹ │ Art · Tiefe │ Größe │ Fräser │ Kopie │ Löschen │ … │↶ ↷│
+│ ( ) ├────────────────────────────────────────────────────────────┤
+│ (_) │ Legende                            ┌ Fenster ─ x ┐     [H] │
+│ T   │                                    │ Teile oder  │     [+] │
+│ ^   │ BILD (der Tisch)                   │ Eigenschaf- │     [-] │
+│ ... │                                    │ ten oder    │     [E] │
+│ ──  │                                    │ Probleme    │         │
+│ <-> │                                    └─────────────┘         │
+│     ├────────────────────────────────────────────────────────────┤
+│     │ Hinweiszeile   Fangen Anzeigen Probleme Teile [G-Code erz.]│
+└─────┴────────────────────────────────────────────────────────────┘
+```
 
 | Breite | Verhalten |
 |---|---|
 | ≥ 1280 px | Volle Shell |
 | 1024–1279 px | Kontext-Panel schmaler, einklappbar |
-| 600–1023 px (Maschinen-Touch) | Panel als Bottom Sheet, Reiter als Icons + Name des aktuellen |
+| 600–1023 px (iPad hochkant, schmale Fenster) | Panel als Bottom Sheet, Reiter als Icons + Name des aktuellen |
 | < 600 px (Smartphone) | Nur Überwachung: Status, Fortschritt, Kamerabild, Pause, Abbruch |
+
+**Im Zeichnen/CAM gilt von 600 px an ein Layout** (Spalte, obere Leiste, Streifen, Fenster über dem Bild); ein Bottom Sheet gibt es dort nicht, und die Zeilen oben („Panel“, „Kontext-Panel“) gelten dort nur für den Serienablauf. Wo es eng wird, lassen obere Leiste und Streifen Teile weg, nie quetschen sie (eigene Container-Abfragen, nicht die Bildschirmbreite; gemessen, Beschriftungen aus):
+
+| Fensterbreite (Beispiele) | obere Leiste (Breite der Leiste = Fenster − 94 px) | Streifen (Breite = Fenster − 78 px) |
+|---|---|---|
+| 1280 | alles, auch der Fräser (über 1170 px) | Wörter (über 832 px) |
+| 1138 | ohne Fräser (er steht im Fenster Eigenschaften) | Wörter |
+| 1024 | ohne Fräser, Kopie und Löschen (≤ 952 px; beide stehen im Fenster) | Wörter |
+| 820 | dazu das Wort der Tiefe als der Buchstabe „T“ (≤ 848 px; der Name des Feldes bleibt ganz) | nur Symbole (Fangen, Anzeigen, Probleme, Teile); „G-Code erzeugen“ behält sein Wort |
+| 700 | dazu ohne Größe (≤ 713 px; sie steht im Fenster) | nur Symbole |
+
+Quelle: `e2e/camchrome.spec.ts` (fünf Breiten, fünf verschiedene Stufen der Leiste; Wörter oder Symbole des Streifens) und die Kommentare von `styles/cambar.css` und `styles/camchrome.css`. Mit „Beschriftungen zeigen“ ist die Spalte 116 px breiter (168 statt 52 px), die Stufen greifen rechnerisch entsprechend früher.
+
+**Gemessen** (Chromium ohne GPU auf einer privaten Fassung des Arbeitsbaums, ein Rechteck gewählt, alle Fenster zu; 820 × 1180 mit dem Profil „Desktop Chrome“, also feinem Zeiger – nicht mit Berührung; ein Lauf):
+
+| Fenster | Bild | Anteil des Fensters | Spalte | obere Zeile · Streifen |
+|---|---|---|---|---|
+| 1138 × 712 (Tablet) | 1060 × 466 px | 61 % | 52 px breit | je 52 px hoch |
+| 1280 × 720 | 1202 × 467 px | 61 % | 52 px | je 52 px |
+| 820 × 1180 (iPad hochkant) | 742 × 865 px | 66 % | 52 px | je 52 px |
+
+Mit „Beschriftungen zeigen“ (Spalte 168 px) bleiben 54,3 % (1138), 55,0 % (1280) und 56 % (820 hochkant) – **am Tablet unter den 55 %, die `e2e/camchrome.spec.ts` verlangt**; der Fall läuft dort nur mit Beschriftungen aus. Das Bild ändert weder Größe noch Lage, wenn etwas gewählt oder ein Fenster geöffnet wird (dort gemessen).
+
+**Bekannt und nicht geprüft (Layout M, §4):**
+
+- **Ein offenes Fenster verdeckt einen Teil der Legende** (gemessen mit einem gewählten Rechteck, die Legende einzeilig, 601 px breit, von x = 73 an): Eigenschaften (416 px breit) am Tablet 33 px des rechten Endes, Teile und Probleme (384 px) 1 px; am Desktop (1280) nichts; hochkant (820) liegen Teile und Probleme ab x = 355 und Eigenschaften ab x = 323 über der Legende, deren größter Teil dann verdeckt ist. Die Umsetzung hat das so gewollt (das Fenster ist undurchsichtig und liegt über Tisch und Legende); der Betreiber hat es nicht entschieden (Merkliste `cam-lm6`).
+- **Die Werkzeugspalte scrollt nicht:** unter etwa 520 px Fensterhöhe läuft sie über den Rand des Rasters (`e2e/camchrome.spec.ts`: bei 1138 × 500 ist sie 381 px hoch in einer Zelle von 358 px). Ohne den Maschinenbildschirm (Entscheidung 11) ist das eine Grenze, kein Fehler (Merkliste `cam-lm7`).
+- **Gelaufen ist nur Chromium** ohne GPU, mit der Maus und mit Touch-Emulation über CDP; kein iPad, kein Safari, kein Windows-Rechner; die englischen Texte und das helle Thema liefen in keinem e2e-Fall dieser Stufe mit (einzelne Bildschirmfotos ausgenommen) (Merkliste `cam-lm10`).
 
 ---
 
@@ -147,9 +206,16 @@ Die klassischen Rollen (Bediener, Einrichter, Service, Admin) sind hier **Aufgab
 
 **① Job** – Karten mit Bahnvorschau, Name, Werkstückmaßen, geschätzter Laufzeit. „Zuletzt verwendet“ oben, inklusive gemerktem Nullpunkt. Drag & Drop überall, mehrere Dateien gleichzeitig; leerer Zustand = Drop-Zone mit einem Satz Erklärung. Werkstück (Maße, Material) wird hier festgelegt und liefert die Grundlage für empfohlene Schnittwerte.
 
-**Zeichnen/CAM – der Tisch** – Ein Tipp wählt aus. Ein Zug von etwas, das kein gewähltes Teil und kein Griff ist (leere Fläche, das Innere einer Form, die Linie eines nicht gewählten Teils), zieht einen **Rahmen**: beim Ziehen zeigt der Tisch, welche Teile er beim Loslassen nähme, und ihre Zahl; beim Loslassen ersetzt er die Auswahl (Umschalt/Strg am Rechner: er fügt hinzu). Ein Druck wählt nichts – erst tippen, dann ziehen: nur ein gewähltes Teil oder ein Griff lässt sich fassen, und alles Gewählte wandert zusammen. Die Ansicht bewegen zwei Finger, das Mausrad, die mittlere Maustaste und **vier feste Knöpfe über dem Bild: Hand** (ein Finger schiebt die Ansicht, ein Tipp wählt weiter aus), **Vergrößern, Verkleinern, Einpassen**; ein Doppeltipp passt ein. Die Leertaste ist PAUSE und schiebt nichts. Wer den Rahmen am Finger nicht will, stellt je Gerät um: Einstellungen → Maschine → „Ein Finger auf leerer Fläche“ (Rahmen ziehen | Ansicht schieben). Am Touchscreen gibt es keinen Tipp, der ein einzelnes Teil zur Auswahl hinzufügt – dafür die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“. Messen und „Stege setzen“ haben ihre eigenen Regeln (dort zieht ein Finger keinen Rahmen, sondern schiebt die Ansicht).
+**Zeichnen/CAM – der Tisch** – Ein Tipp wählt aus. Ein Zug von etwas, das kein gewähltes Teil und kein Griff ist (leere Fläche, das Innere einer Form, die Linie eines nicht gewählten Teils), zieht einen **Rahmen**: beim Ziehen zeigt der Tisch, welche Teile er beim Loslassen nähme, und ihre Zahl; beim Loslassen ersetzt er die Auswahl (Umschalt/Strg am Rechner: er fügt hinzu). Ein Druck wählt nichts – erst tippen, dann ziehen: nur ein gewähltes Teil oder ein Griff lässt sich fassen, und alles Gewählte wandert zusammen. Die Ansicht bewegen zwei Finger, das Mausrad, die mittlere Maustaste und **vier feste Knöpfe über dem Bild: Hand** (ein Finger schiebt die Ansicht, ein Tipp wählt weiter aus), **Vergrößern, Verkleinern, Einpassen**; ein Doppeltipp passt ein. Die Leertaste ist PAUSE und schiebt nichts. Wer den Rahmen am Finger nicht will, stellt je Gerät um: Einstellungen → Maschine → „Ein Finger auf leerer Fläche“ (Rahmen ziehen | Ansicht schieben). Am Touchscreen gibt es keinen Tipp, der ein einzelnes Teil zur Auswahl hinzufügt – dafür die Häkchen der Liste (im Fenster „Teile“), „Alles auswählen“ und „Auswahl umkehren“ (im Fenster „Eigenschaften“). Messen und „Stege setzen“ haben ihre eigenen Regeln (dort zieht ein Finger keinen Rahmen, sondern schiebt die Ansicht).
 
 **Zeichnen/CAM – die Linien des Tisches** – Die Legende links oben auf dem Bild nennt, was dort eine Linie ist und ein Wort braucht (Muster, Dicke und Farbe: §7, „Linien auf dem Tisch“): die gezeichnete Linie, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen, die Fertige Kontur – und mit einem Programm die Farben der Fräsbahn. Die **Fertige Kontur** ist das Teil, wie der Fräser es stehen lässt (an Innenecken mit dem Radius des Fräsers); sie liegt als eigene dünne Linie **zusätzlich** zur gezeichneten und nur dort, wo sie von ihr abweicht – ein einfaches Rechteck außen hat keine, und dann steht auch kein Wort dafür in der Legende. Fangen, Messen, Abstände, Rahmen und Einpassen bleiben am gezeichneten Maß; die Fertige Kontur kennt keine Stege, keine Gravurbreite und keinen V-, Kugel- oder Fasenfräser. Die Legende nimmt keinen Zeiger: was ein Eintrag sagt, steht in seinem Wort. Eine Ansicht, die der Bediener nicht bewegt hat, wird nach einer Änderung neu eingepasst, wenn ein Teil unter den Kasten der Legende reicht (der Betreiber hat das nicht entschieden: es ist eine sichtbare Änderung gegenüber vorher).
+
+**Zeichnen/CAM – die Leisten und Fenster** (Layout M, Stufe 3.2; die Anordnung steht in §4, die Wege zum Namen eines Symbols in §7):
+
+- **Werkzeugspalte** links, ein Knopf je Werkzeug, 44 px hoch und breit, 8 px Abstand: Rechteck · Kreis · Langloch · Text · Datei (DXF, SVG) · Weitere Formen (ein Flyout neben dem Knopf: Ellipse, Stern, Zahnrad, Spirale) · Messen. **Ein Tipp auf ein Zeichenwerkzeug legt die Form sofort, gewählt und in üblicher Größe, auf den Tisch** – kein Ziehen zum Zeichnen, kein Formular; Größe und Lage folgen an den Griffen und in den Feldern. Ein Tipp auf „Text“ öffnet dazu das Fenster Eigenschaften, in dem die Wörter stehen. „Messen“ ist ein Schalter (Rahmen und gefülltes Symbol, nie nur Farbe). Es gibt **kein Werkzeug „Auswählen“** (ein Tipp wählt immer; ein Modus ohne Wirkung widerspräche Entscheidung 1) und **keinen Nullpunkt-Chip** (Stufe 4); die Hand ist bei den Ansichtsknöpfen.
+- **Obere Leiste**, eine Zeile in jedem Zustand gleich hoch: Zurück zum Job (Symbol) · Art der Bearbeitung und Tiefe des Gewählten (mit dem kurzen Wort daneben: „Standard“, „Farbe A“, „eigener Wert“, „verschieden“, „nicht gefräst“, „nur lesbar“; „Zurücksetzen“) · Größe (B und H; bei Kreis Ø, bei Langloch L und B, bei Ellipse Rx und Ry) · Fräser · Kopie anlegen · Auswahl löschen · „…“ (öffnet das Fenster Eigenschaften, mit Auswahl auf dem Reiter „Teil“, ohne auf „Zeichnung“; ein zweiter Tipp schließt es) · Rückgängig · Wiederholen. Was nicht passt, lässt die Leiste weg, es steht im Fenster Eigenschaften (§4). Was ein Wort braucht (Art, Tiefe, Fräser, Farbe), bleibt ein Feld mit Wort.
+- **Streifen** unten: Hinweiszeile · Fangen (Schalter) · Anzeigen (ein Menü: Abstände zeigen, Beschriftungen zeigen) · Probleme (mit der Zahl, wo es welche gibt – als Ziffer in einer Marke, nie nur Farbe) · Teile · rechts „G-Code erzeugen“. **„G-Code erzeugen“ ist ein Tipp**, wie der Knopf der Karte es war, kein Halten, und gesperrt mit Grund (nichts zu fräsen, ein Job läuft, kein Programm machbar); seine Sicherung ist der Platz am rechten Ende, weit von Leiste und Spalte, und die Hinweiszeile, die nennt, welches Programm auf dem Tisch liegt und dass die Zeichnung es ersetzt. Die Hinweiszeile ist **eine Zeile fester Höhe** (ein Satz wird mit einem Auslassungszeichen gekürzt und steht ganz im `title`) und sagt, in dieser Rangfolge: die Messzahlen beim Messen, sonst den Satz zum Messen; die Hinweise zur zuletzt gelesenen Datei (8 s); dass ein anderes Programm auf dem Tisch liegt oder die Zeichnung weiter ist, mit dem Knopf „Zeichnung auf den Tisch legen“ (ein Zustand, er bleibt); die **zuletzt gebrauchte Funktion** (4 s, etwa „Rechteck hinzugefügt. Griffe ändern die Größe.“, „Fangen an: Teile rasten beim Ziehen an Kanten und Mitten ein.“); was ein Modus tut (Hand, Stege setzen); sonst den Satz, was ein Tipp und ein Zug auf dem Tisch tun (mit nichts gezeichnet: „Links eine Form antippen. Sie liegt sofort auf dem Tisch.“; sonst der Satz zum Rahmen, in den Worten der Geräte-Einstellung „Ein Finger auf leerer Fläche“). **Sie nennt eine Funktion erst nach dem Gebrauch**, nicht beim Hovern oder Fokussieren eines Knopfs, den man nur ansieht.
+- **Fenster** (öffnen und schließen die Knöpfe „Teile“ und „Probleme“ des Streifens und das „…“ der Leiste; ein zweiter Tipp schließt): **Teile** – die Liste mit Häkchen, Name, Auge, dem Wort „Außen · 6 mm tief“, der Marke der Reihenfolge und der Farbmarke, dazu „Zeichnung leeren“ und „Alle einblenden“; die Zeilen sind nur eingehängt, solange das Fenster offen ist. **Eigenschaften** mit zwei Reitern: *Teil* – die Maße als Zeilen (Name links, Wert rechts, ohne farbiges Wertfeld: Farbe bleibt bedeutungstragend), die Optionen des Teils (Seite, Haltestege, Richtung, Ecken, Werkzeug – **nur bei einer gewählten Gruppe**, nicht bei keiner, mehreren oder „allem“ über mehrere Teile), darunter Reihen von Symbolknöpfen (Duplizieren, Löschen, Alles auswählen, Auswahl umkehren, Gruppieren, Drehen und Spiegeln, Ausrichten, Verteilen), die Reihenfolge und das Raster; *Zeichnung* – Werkzeug, Standardtiefen, Erweitert, Farbgruppen, Serie, Projekt, „Als .nc speichern“. **Probleme** – was nicht oder anders gefräst wird, die Hinweise zu den Werkzeugen und zur Datei. Die Reiter des Eigenschaftenfensters bleiben beim Scrollen oben stehen; ein Reiter, der hochkommt, beginnt oben. Die Schnellsuche öffnet das Fenster oder Menü, in dem das Gesuchte liegt, wie sie eine Falte aufklappt – ein Layout-Reveal ohne Klick und ohne Fokus; Ankernamen blieben, die Elemente zogen um.
 
 **② Werkzeuge** – Job-Werkzeuge in Reihenfolge: Typ-Icon, Ø, Schneidenlänge, Status ✓/⚠/✕. Bei Abweichung Alternativvorschlag mit einem Tap übernehmen. „Länge messen“ direkt in der Zeile. Ein als Messtaster markiertes Werkzeug **sperrt den Spindelstart** sichtbar.
 
@@ -234,7 +300,7 @@ Jede Meldung enthält **Bezeichnung · Ursache · Auswirkung · nächste Maßnah
 
 - **Inter** für UI, **JetBrains Mono** für G-Code/Konsole.
 - Zahlen: `tabular-nums`, feste Nachkommastellen, Einheit immer dabei, rechtsbündig, ohne Layoutsprung.
-- Größen: Text 14 px (Desktop) / 16 px (Maschine) · Überschriften 20–24 px · DRO 28–40 px · Run-Kennzahlen 48–72 px.
+- Größen: Text 14 px (Desktop) / 16 px (Finger, iPad) · Überschriften 20–24 px · DRO 28–40 px · Run-Kennzahlen 48–72 px.
 
 ### Linien auf dem Tisch (Zeichnen/CAM)
 
@@ -261,18 +327,21 @@ Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, ü
 
 - 8-px-Raster; großzügige Abstände, klare Gruppierung, wenige Varianten.
 - Radius 8 px (Controls) / 12 px (Karten, Panels); Tiefe über Flächenhelligkeit statt Schatten.
-- Icons: **Lucide**, 24 px, **immer mit Label** – Ausnahmen nur Jog-Pfeile und Play/Pause.
-  - **Erste gebaute Nutzung einer Ausnahme, die der Betreiber nicht bestätigt hat** (Stufe 2 „Gesten“ des CAM-Umbaus): die vier Ansichtsknöpfe über dem CAM-Bild (Hand, Vergrößern, Verkleinern, Einpassen) tragen kein sichtbares Wort. Der Name steht als Beschriftung für Screenreader und als `title` – **sichtbar nur beim Hovern am Rechner; ein langes Drücken zeigt nichts (nicht gebaut), am Touchscreen nennt also nichts die vier Knöpfe sichtbar**, und der Satz des Hand-Knopfs, was er tut, steht ebenfalls nur im `title`. Das weicht auch von §8 ab („Keine Information nur per Hover“); eine Hinweiszeile für Berührung ist die Merkliste `cam-view4` und nicht gebaut. „Gedrückt“ zeigt sich nicht nur an der Farbe (Rahmen und gefülltes Symbol). Vorgesehen war die Ausnahme für die Zeichenwerkzeuge der Stufe 3, mit einer Hinweiszeile und einem Schalter „Beschriftungen zeigen“ (`docs/cam-umbau-entscheidungen.md`, „Offen“) – beides ist noch nicht gebaut. **Nicht als beschlossene Regel lesen:** lehnt der Betreiber die Ausnahme ab, ist an den Ansichtsknöpfen zuerst eine Beschriftung nachzuziehen.
+- Icons: **Lucide**, 24 px, **immer mit Label** – Ausnahmen: Jog-Pfeile, Play/Pause und, **nur im Zeichnen/CAM**, die Symbolknöpfe („Symbole statt Text“ für die Zeichenelemente, Entscheidung 8 des Betreibers): die Werkzeugspalte, die Reihen von Symbolknöpfen im Fenster Eigenschaften, Zurück, „…“, Kopie, Löschen, Rückgängig und Wiederholen der oberen Leiste, die vier Ansichtsknöpfe über dem Bild und, wo der Streifen schmal ist (≤ 832 px, §4), Fangen, Anzeigen, Probleme und Teile. Was ein Wort braucht (Art der Bearbeitung, Tiefe, Fräser, Farbe, „G-Code erzeugen“, Befehle wie „Anwenden“), bleibt ein Feld oder Knopf mit Wort. **Jeder dieser Knöpfe hat seinen Namen als Beschriftung für Hilfetechnik (das Wort, das auch im Beschriftungsmodus daneben steht) und als `title`** – am Rechner beim Hovern. Darüber hinaus nennt sich ein Symbolknopf auf zwei weiteren Wegen, **aber nicht jeder auf jedem**:
+  1. **Langes Drücken** (500 ms, Finger und Maus gleich; dieselbe Zeit wie die Grenze eines Tipps): zeigt den Namen neben dem Knopf (bis 1,5 s nach dem Loslassen) und löst nichts aus – auch der Klick danach nicht. Rutscht der Finger über die Toleranz ab, setzt ein zweiter auf, bricht der Browser die Berührung ab oder verlässt man die App, verschwindet der Name ohne Wirkung. **Es gilt für** die Werkzeugspalte, die Reihen im Fenster Eigenschaften, „Auswahl aufheben“ und die beiden Symbolknöpfe der Hinweiszeile („Messung löschen“, „Zeichnung auf den Tisch legen“). **Nicht für** die vier Ansichtsknöpfe, die Symbole der oberen Leiste, das Symbol-Stadium des Streifens und das ✕ der Fenster.
+  2. **„Beschriftungen zeigen“** (Einstellungen → Maschine, und im Menü „Anzeigen“ des Streifens; je Gerät, nie synchronisiert, **ab Werk aus**): setzt das Wort neben das Symbol – **nur in der Werkzeugspalte und in den Reihen des Fensters Eigenschaften**. Die Spalte wird 168 statt 52 px breit; das freie Bild fällt am Tablet von 61 auf 54,3 % (§4).
+  Die **Hinweiszeile** (§5) ist kein dritter Weg zum Namen eines Knopfs: sie nennt eine Funktion erst nach dem Gebrauch („Rechteck hinzugefügt …“) und was ein Modus tut, nicht den Knopf, den man ansieht. Ein gesperrter Symbolknopf sagt auf Antippen, warum er gesperrt ist (§6.2). „Gedrückt“ zeigt sich nie nur an der Farbe (Rahmen und gefülltes Symbol).
+  - **Stand: nicht bestätigt, und nicht überall erfüllt.** Der Betreiber hat die Ausnahme nicht bestätigt; sie ist die Annahme des Baus (Stufe 2 „Gesten“ nutzte sie zuerst, Stufe 3.2 hat sie ausgeweitet). **Für die vier Ansichtsknöpfe, die Symbole der oberen Leiste und den schmalen Streifen ist der Name nur Beschriftung und `title` – sichtbar nur beim Hovern am Rechner; am Touchscreen nennt dort nichts den Knopf sichtbar, und das verletzt §8 „Keine Information nur per Hover“** (Merkliste `cam-lm9`, `cam-view4`). Lehnt der Betreiber die Ausnahme ab, ist „Beschriftungen zeigen“ ab Werk an (das Bild wird schmaler, §4) – und der Schalter müsste zuerst bis zu den Ansichtsknöpfen, der Leiste und dem Streifen reichen, was er heute nicht tut (Merkliste `cam-lm8`).
 - Animation 150–200 ms, ease-out, rein funktional; `prefers-reduced-motion` respektieren.
 
 ---
 
 ## 8. Touch und Eingabegeräte
 
-- Touch-Ziele ≥ **48 px** (Desktop/Tablet), ≥ **56–64 px** an der Maschine; ≥ 8 px Abstand, kritische Aktionen ≥ 24 px voneinander getrennt.
-- Gesten sind nie die einzige Bedienmöglichkeit – jede Geste hat eine Schaltfläche als Alternative. Am Tisch des CAM haben Zoomen, Schieben und Einpassen die vier Ansichtsknöpfe; der Rahmen hat die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“; das Verschieben eines Teils hat die Lagefelder der Karte.
+- Touch-Ziele ≥ **44 px** in Spalte, Leiste, Streifen, Fenstern und Ansichtsknöpfen des **Zeichnen/CAM** (Maus und Finger; die Größe setzt `.cam-chrome` mit `--cam-target`, und gilt nur dort), ≥ **48 px** im Übrigen der App (mit dem Finger unter 1024 px, etwa am iPad hochkant, 56 px); ≥ 8 px Abstand, kritische Aktionen ≥ 24 px voneinander getrennt. **Was die Maschine bewegt, hält oder nicht rückholbar ist, wird nicht verkleinert:** PAUSE und NOT-HALT bleiben 56 px hoch (gemessen; `e2e/camchrome.spec.ts` prüft es bei offener Spalte, Leiste, Streifen und jedem Fenster), die Halten-Knöpfe und die Jog-Tasten behalten ihre Größe (`e2e/control.spec.ts` hält sie an der Schwelle `SAFETY_MIN` = 47,5 px, getrennt von der Schwelle `TARGET_MIN` = 43,5 px der Leisten). 44 px entspricht der Mindestgröße der Apple-Richtlinien; auf einem echten iPad ist es nicht erprobt.
+- Gesten sind nie die einzige Bedienmöglichkeit – jede Geste hat eine Schaltfläche als Alternative. Am Tisch des CAM haben Zoomen, Schieben und Einpassen die vier Ansichtsknöpfe; der Rahmen hat die Häkchen der Liste, „Alles auswählen“ und „Auswahl umkehren“; das Verschieben eines Teils hat die Lagefelder des Fensters Eigenschaften.
 - Zahleneingabe per eigenem Numpad (±, Komma, Einheit), nie Systemtastatur. Schieber immer mit Wertanzeige und ± Tasten.
-- Keine Information nur per Hover (die Namen der vier Ansichtsknöpfe im CAM verletzen das noch, §7).
+- Keine Information nur per Hover. Im Zeichnen/CAM erfüllen das die Werkzeugspalte und die Reihen des Fensters Eigenschaften (langes Drücken, „Beschriftungen zeigen“, §7) – **nicht** die vier Ansichtsknöpfe, die Symbole der oberen Leiste und der schmale Streifen: deren Name steht nur als Beschriftung und `title`, am Touchscreen also nirgends sichtbar (§7, Merkliste `cam-lm9`). Der Grund eines gesperrten Knopfs erscheint auf Antippen (§6.2).
 - Tastatur, Maus, Gamepad und USB-Handrad laufen über **eine gemeinsame Aktionsschicht** und sind gleichwertig.
 
 | Aktion | Taste |
@@ -296,6 +365,7 @@ Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, ü
 | Mittlere Maustaste ziehen | schiebt die Ansicht |
 | Doppeltipp | passt ein (aus der eingepassten Ansicht: zoomt auf die Stelle), auch auf der Linie eines Teils und auf einem Griff |
 | Knöpfe Hand · + · − · Einpassen | die Ansicht (Hand: ein Finger schiebt, ein Tipp wählt weiter aus) |
+| Langes Drücken (500 ms) auf einen Symbolknopf der Werkzeugspalte, der Reihen im Fenster Eigenschaften oder der Hinweiszeile | zeigt seinen Namen, löst nichts aus (auch der Klick danach nicht); Abrutschen, ein zweiter Finger, ein Abbruch durch den Browser oder das Verlassen der App nehmen den Namen weg. Nicht auf den Ansichtsknöpfen, in der oberen Leiste und im Streifen (§7) |
 | Leertaste | PAUSE – schiebt nie die Ansicht |
 
 ---
@@ -312,7 +382,7 @@ Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, ü
 ## 10. Designsystem
 
 - **Tokens zentral** (CSS-Variablen/Theme-Datei) für Farben, Typografie, Abstände, Größen, Radien. Keine hartkodierten Werte in Komponenten.
-- **Komponenten**, je einmal gebaut und überall genutzt: Button (primär/sekundär/Icon), Input + Numpad, Dropdown, Segment-Control, Schieber, Dialog, Tabelle, Karte/Kachel, Stepper, Tabs, Statusbadge, DRO-Anzeige, Meldung/Toast, Tooltip, Fortschritt, Bottom Sheet.
+- **Komponenten**, je einmal gebaut und überall genutzt: Button (primär/sekundär/Icon), Input + Numpad, Dropdown, Segment-Control, Schieber, Dialog, Tabelle, Karte/Kachel, Stepper, Tabs, Statusbadge, DRO-Anzeige, Meldung/Toast, Tooltip, Fortschritt, Bottom Sheet; für das Zeichnen/CAM dazu der **Symbolknopf mit Namen** (`SymbolButton`: Beschriftung, `title`, langes Drücken), die **Hinweiszeile**, das **Fenster** und das **Flyout** über dem Bild (`FloatWindow`, `Flyout`: kein Dialog) und die **Zeile Name/Wert** mit der **Reihe von Symbolknöpfen** des Eigenschaftenfensters (`PropRow`, `SymbolGrid`).
 - **Interaktionszustände** jeder Komponente: normal, gedrückt, Fokus, ausgewählt, deaktiviert (mit Grund), lädt, Fehler, bestätigt.
 - **UX-Patterns** einheitlich: Workflow-Schritt, Parameter bearbeiten (inkl. §2-Tiefe), Meldung, Bestätigen, Abbrechen/Rückgängig, Feedback.
 
@@ -323,7 +393,7 @@ Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, ü
 1. **Prototyp vor Logik:** UI zuerst gegen eine **simulierte Maschine** (Mock-FluidNC mit Zuständen, Positionen, Alarmen, Verbindungsabbruch). Hardware erst anbinden, wenn die Bedienung stimmt.
 2. **Reihenfolge:** Designsystem-Grundlagen (Tokens + Kernkomponenten) → App-Shell + Statusleiste → Start → ⑤ Fräsen → ③ Einrichten → ① Job → ② Werkzeuge → ④ Prüfen → Jog → Service & Diagnose → Einstellungen.
 3. **Vor jedem Screen:** ASCII-Layout und Elementliste vorlegen, Freigabe abwarten.
-4. **Nach jeder UI-Änderung selbst prüfen:** Screenshots bei 1280 px und 800 px (z. B. Playwright), gegen diesen Guide abgleichen, Abweichungen beheben, dann melden.
+4. **Nach jeder UI-Änderung selbst prüfen:** Screenshots bei 1280 px, 1138 px (Tablet) und 820 px hochkant (iPad; z. B. Playwright, die Fenster 1280 × 720, 1138 × 712 und 820 × 1180), gegen diesen Guide abgleichen, Abweichungen beheben, dann melden. Einen Bildschirm von 800 × 600 gibt es nicht (Entscheidung 11).
 5. **Bei Unklarheit fragen**, statt eine generische Standardlösung zu wählen.
 
 ### Abnahme je Screen
@@ -332,7 +402,11 @@ Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, ü
 - [ ] Zustände leer · lädt · Fehler · Warnung · Erfolg umgesetzt
 - [ ] Rückmeldung nach §6.2, Meldungen nach §6.3
 - [ ] Nur Tokens und vorhandene Komponenten
-- [ ] Touch-Ziele und Typografie nach §7/§8; geprüft bei 1280 und 800 px
+- [ ] Touch-Ziele und Typografie nach §7/§8; geprüft bei 1280, 1138 und 820 px hochkant
+- [ ] Zeichnen/CAM (Layout M): jedes Bedienelement der Spalte, Leiste, des Streifens und der Fenster ≥ 44 px und ≥ 8 px vom nächsten, mit `inReach` gemessen bei 1138 × 712, 1280 × 720 und 820 × 1180; PAUSE und NOT-HALT unverändert und mit jedem offenen Teil frei
+- [ ] Zeichnen/CAM: keine Leiste verdeckt etwas vom Bild (angedockt), das Bild ändert Größe und Lage nicht, wenn etwas gewählt oder ein Fenster geöffnet wird, mit Beschriftungen aus mindestens 55 % des Fensters frei
+- [ ] Zeichnen/CAM: höchstens ein Fenster, kein Dialog, die Suche öffnet es ohne Klick und ohne Fokus; die Hinweiszeile ist eine Zeile fester Höhe und sagt nichts, was nur dort steht
+- [ ] Zeichnen/CAM: „G-Code erzeugen“ am rechten Ende des Streifens, gesperrt mit Grund
 - [ ] Tastenkürzel für die Hauptaktion
 - [ ] Keine Bewegung ohne explizite Bestätigung
 
@@ -344,7 +418,8 @@ Mit einem Programm kommen die Farben der Fräsbahn dazu (Eilgang gestrichelt, ü
 | Verständlichkeit | Jeder Schritt ohne Erklärung beim ersten Versuch lösbar |
 | Orientierung | Auf jedem Screen klar: Wo bin ich, was fehlt, was kommt als Nächstes |
 | Fehlertoleranz | Ungültige Eingaben nicht übernehmbar; jede Einrichtung korrigierbar ohne Neustart des Ablaufs |
-| Ergonomie | Bedienbar mit Handschuhen, lesbar aus 2 m (⑤) bzw. 1 m (übrige Screens) |
+| Ergonomie | Bedienbar mit Maus und mit dem Finger (Ziele ≥ 44 px im CAM, ≥ 48 px sonst), lesbar aus 2 m (⑤) bzw. 1 m (übrige Screens) |
+| Namen ohne Hover | Der Name eines Symbolknopfs ist ohne Hover mit höchstens einer Interaktion zu lesen (langes Drücken, „Beschriftungen zeigen“). **Erfüllt für die Werkzeugspalte und die Reihen im Fenster Eigenschaften; nicht erfüllt** für die Ansichtsknöpfe, die Symbole der oberen Leiste und den schmalen Streifen (§7) |
 
 ---
 

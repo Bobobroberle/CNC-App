@@ -2,13 +2,15 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import {
   boardToWork,
-  camRoot,
+  camDom,
   camScroller,
+  closeDrawers,
   closeJog,
   connect,
   drawShape,
   drawThreePlates,
   expectReadableHint,
+  field,
   goTo,
   inReach,
   installFakeCameraPi,
@@ -17,8 +19,11 @@ import {
   numberIn,
   onStage,
   openApp,
+  openCam,
   openDemo,
   openJog,
+  openParts,
+  openProperties,
   partKind,
   reasonHint,
   rested,
@@ -26,12 +31,18 @@ import {
   SAFETY_MIN,
   seedCamera,
   seedTools,
+  selectNoParts,
+  selectPart,
   sent,
   stageMode,
   stageTool,
+  stripButton,
   tableGeometry,
   tableSpot,
+  tableWork,
   TARGET_MIN,
+  tool,
+  type PropsTab,
 } from './helpers';
 
 /**
@@ -153,6 +164,60 @@ const frameOf = async (page: Page) => {
     hits: text === null ? null : (JSON.parse(text) as number[]),
     outline: await table.getAttribute('data-drawing-marquee-outline'),
   };
+};
+
+/**
+ * The windows of the drawing workspace (the parts, the properties, the problems) lie over the picture and take the touches that
+ * land on them, so a case that reads something in one puts it away before the next finger comes down on the table. What is read
+ * is read where an operator reads it – with the window open –, never from a window that is closed (a closed window is still in the
+ * page, and a check made on it would pass for any text it holds).
+ */
+async function inProperties<T>(
+  page: Page,
+  tab: PropsTab,
+  look: (win: Locator) => Promise<T>,
+): Promise<T> {
+  const win = await openProperties(page, tab);
+  try {
+    return await look(win);
+  } finally {
+    await closeDrawers(page);
+  }
+}
+
+/** The same for the list of the parts (`cam-contours`) in the parts window */
+async function inParts<T>(page: Page, look: (list: Locator) => Promise<T>): Promise<T> {
+  const list = await openParts(page);
+  try {
+    return await look(list);
+  } finally {
+    await closeDrawers(page);
+  }
+}
+
+/** What the card of the properties window calls the selection ("Rechteck 30 × 20 mm", "2 Teile"), read with the window open */
+const cardSays = (page: Page, words: string | RegExp) =>
+  inProperties(page, 'part', (win) => expect(win.getByTestId('cam-selected')).toContainText(words));
+
+/** "Als .nc speichern" of the tab "Zeichnung", pressed with a finger: the program as text; the windows are put away after it */
+const savedProgram = (page: Page) =>
+  inProperties(page, 'drawing', async (win) => {
+    const download = page.waitForEvent('download');
+    await win.getByRole('button', { name: 'Als .nc speichern' }).tap();
+    return readFileSync(await (await download).path(), 'utf8');
+  });
+
+/** Whether something else than the control lies at the middle of its box (the number pad over the field it fills) */
+const coveredAtMiddle = (control: Locator) =>
+  control.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el !== document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  });
+
+/** The deepest Z of a program and every Z it names */
+const depthsOf = (text: string) => {
+  const z = [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  return { deepest: Math.min(...z), z };
 };
 
 test('pinch zooms the table around the fingers, a double tap fits it again', async ({ page }) => {
@@ -656,9 +721,9 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
 }) => {
   // No machine needed: arranging a drawing works at the kitchen table too.
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
   const table = page.getByTestId('table-view');
+  const bar = camDom(page).bar;
   const touch = await Touch.on(page);
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
@@ -684,7 +749,7 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   const outside = await free({ x: 50, y: -12 }, { x: 50, y: 72 }, { x: -12, y: 30 });
   await touch.tap(outside.x, outside.y);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
-  await expect(cam.getByTestId('cam-selected')).toHaveCount(0);
+  await expect(bar).toHaveAttribute('data-state', 'none');
 
   // A finger on the small plate's edge while it is NOT selected takes nothing: a press selects nothing, and a drag
   // from a part that is not selected draws a frame. The plate stays where it is, the view rests.
@@ -694,7 +759,8 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   const grip = await tableSpot(page, { x: 27.5, y: 15 });
   expect(await onStage(page, grip)).toBe(true);
   await touch.start({ id: 1, x: grip.x, y: grip.y });
-  await touch.move([{ id: 1, x: grip.x + 60, y: grip.y + 40 }], 10);
+  // (up and to the right, into the small plate: a frame that only met the line it began on would depend on a float's last bit)
+  await touch.move([{ id: 1, x: grip.x + 60, y: grip.y - 40 }], 10);
   await expect.poll(async () => (await frameOf(page)).hits).toHaveLength(2);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   expect(await tableGeometry(page)).toEqual(view);
@@ -711,7 +777,8 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   // A tap on the edge takes the small plate – alone, and where it was: the frame did not move it
   await touch.tap(grip.x, grip.y);
   await expect.poll(box).toEqual([20, 15, 50, 35]);
-  await expect(cam.getByTestId('cam-selected')).toContainText('Rechteck 30 × 20 mm');
+  await expect(bar).toHaveAttribute('data-numbers', '2');
+  await cardSays(page, 'Rechteck 30 × 20 mm');
   await page.waitForTimeout(400);
   // Now a finger on the edge carries it: the plate goes with the finger, the view rests.
   await touch.start({ id: 1, x: grip.x, y: grip.y });
@@ -732,9 +799,10 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   await page.waitForTimeout(400);
   expect(await box()).toEqual(carried);
   expect(await tableGeometry(page)).toEqual(view);
-  await expect(cam.getByTestId('cam-arrange').getByLabel('X links (mm)')).toHaveValue(
-    String(carried[0]),
-  );
+  await expect(page.getByTestId('cam-top').getByLabel('Breite Kontur 2 (mm)')).toHaveValue('30');
+  await inProperties(page, 'part', async (win) => {
+    await expect(win.getByLabel('X links (mm)', { exact: true })).toHaveValue(String(carried[0]));
+  });
 
   // Inside the large plate, away from every line, two fingers zoom the view as ever (one finger would draw a frame).
   const left = await tableSpot(page, { x: 15, y: 52 });
@@ -754,7 +822,7 @@ test('a part of the drawing follows the finger; a tap beside it lets go, the vie
   const inside = await tableSpot(page, { x: 12, y: 50 });
   expect(await onStage(page, inside)).toBe(true);
   await touch.tap(inside.x, inside.y);
-  await expect(cam.getByTestId('cam-selected')).toContainText('Rechteck 100 × 60 mm');
+  await cardSays(page, 'Rechteck 100 × 60 mm');
   // A touch the system takes away leaves the part where the finger had brought it.
   // Its outline, wherever the zoomed view shows a piece of it.
   // Away from its corners and the middles of its sides: those are its handles now.
@@ -772,14 +840,14 @@ test('the handles of a drawn shape follow the finger; delete and undo are button
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
   const table = page.getByTestId('table-view');
+  const top = page.getByTestId('cam-top');
   const touch = await Touch.on(page);
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
   // One tap on the shape: it lies on the table, selected.
-  await cam.getByTestId('cam-add').getByRole('button', { name: 'Rechteck' }).tap();
+  await tool(page, 'Rechteck').tap();
   await expect.poll(box).toEqual([0, 0, 100, 60]);
   const view = await restingTable(page);
 
@@ -802,12 +870,14 @@ test('the handles of a drawn shape follow the finger; delete and undo are button
   await touch.end();
   await expect(table).not.toHaveAttribute('data-drawing-label');
   await expect.poll(box).toEqual(pulled);
-  await expect(
-    cam.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true }),
-  ).toHaveValue(String(pulled[2]));
-  await expect(cam.getByTestId('cam-selected')).toContainText(
-    `Rechteck ${pulled[2]} × ${pulled[3]} mm`,
-  );
+  // The size is in the top bar the whole time, and in the window's card
+  await expect(top.getByLabel('Breite Kontur 1 (mm)')).toHaveValue(String(pulled[2]));
+  await inProperties(page, 'part', async (win) => {
+    await expect(win.getByLabel('Breite (mm)', { exact: true })).toHaveValue(String(pulled[2]));
+    await expect(win.getByTestId('cam-selected')).toContainText(
+      `Rechteck ${pulled[2]} × ${pulled[3]} mm`,
+    );
+  });
 
   // A touch the system takes away leaves the shape as the finger had made it; it no longer follows.
   await restingTable(page);
@@ -834,19 +904,27 @@ test('the handles of a drawn shape follow the finger; delete and undo are button
   await touch.end();
   expect(await rested(page, box)).toEqual(held);
 
-  // Delete and undo are buttons a finger can hit – no key needed, nothing to confirm.
-  const remove = cam.getByTestId('cam-arrange').getByRole('button', { name: 'Löschen' });
-  const undo = cam.getByRole('button', { name: 'Rückgängig' });
-  for (const button of [remove, undo, cam.getByRole('button', { name: 'Wiederholen' })]) {
+  // Delete and undo are buttons a finger can hit – no key needed, nothing to confirm. They are in the top bar, where they are
+  // whatever window is open; the window's own "Löschen" is a symbol button of the same size.
+  const remove = top.getByRole('button', { name: 'Auswahl löschen' });
+  const undo = top.getByRole('button', { name: 'Rückgängig', exact: true });
+  const redo = top.getByRole('button', { name: 'Wiederholen', exact: true });
+  for (const button of [remove, undo, redo]) {
     const size = (await button.boundingBox())!;
     expect(size.height).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(size.width).toBeGreaterThanOrEqual(TARGET_MIN);
   }
+  await inProperties(page, 'part', async (win) => {
+    const size = (await win.getByRole('button', { name: 'Löschen', exact: true }).boundingBox())!;
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(TARGET_MIN);
+  });
   await remove.tap();
-  await expect(cam.getByTestId('cam-contours')).toHaveCount(0);
+  await openParts(page);
+  await expect(camDom(page).partsDrawer).toContainText('Noch nichts gezeichnet');
+  await closeDrawers(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await undo.tap();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(1);
+  await inParts(page, (list) => expect(list.getByRole('listitem')).toHaveCount(1));
   await expect.poll(box).toEqual(held);
   // Back another step: the size before the second finger's pull.
   await undo.tap();
@@ -858,25 +936,30 @@ test('a registration hole follows the finger and snaps in line with the other on
 }) => {
   // A part for both sides at the kitchen table: no machine needed to place its holes.
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
+  const holes = (win: Locator, words: string) =>
+    expect(win.getByTestId('flip-holes')).toHaveText(words);
   // A 100 × 60 plate; with both sides switched on, two holes Ø 8 appear 18 mm beside it.
   await drawShape(page, 'Rechteck');
-  await cam.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' }).check();
-  await expect(page.getByTestId('flip-holes')).toHaveText('Passlöcher: Ø 8 mm, 136 mm auseinander');
-  // The switch and the two ways of turning are finger-sized.
-  for (const target of [
-    cam.locator('label', { hasText: 'Von beiden Seiten fräsen' }),
-    cam.getByRole('button', { name: /Wie eine Buchseite/ }),
-    cam.getByRole('button', { name: /Über die Vorderkante/ }),
-  ]) {
-    const size = (await target.boundingBox())!;
-    expect(size.height).toBeGreaterThanOrEqual(TARGET_MIN);
-  }
+  await inProperties(page, 'drawing', async (win) => {
+    const both = win.getByRole('checkbox', { name: 'Von beiden Seiten fräsen' });
+    await both.tap();
+    await expect(both).toBeChecked();
+    await holes(win, 'Passlöcher: Ø 8 mm, 136 mm auseinander');
+    // The switch and the two ways of turning are finger-sized.
+    for (const target of [
+      win.locator('label', { hasText: 'Von beiden Seiten fräsen' }),
+      win.getByRole('button', { name: /Wie eine Buchseite/ }),
+      win.getByRole('button', { name: /Über die Vorderkante/ }),
+    ]) {
+      const size = (await target.boundingBox())!;
+      expect(size.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    }
+  });
   await page.waitForTimeout(400);
 
   // A finger that begins on the left hole while it is not selected takes nothing: a press selects nothing, and a
@@ -892,13 +975,15 @@ test('a registration hole follows the finger and snaps in line with the other on
   await touch.end();
   await expect(table).not.toHaveAttribute('data-drawing-marquee');
   await expect(table).not.toHaveAttribute('data-drawing-selected');
-  await expect(page.getByTestId('flip-holes')).toHaveText('Passlöcher: Ø 8 mm, 136 mm auseinander');
+  await inProperties(page, 'drawing', (win) =>
+    holes(win, 'Passlöcher: Ø 8 mm, 136 mm auseinander'),
+  );
   expect(await tableGeometry(page)).toEqual(view);
   await page.waitForTimeout(400);
 
   // A tap on it takes it – alone: the plate is let go. The plate stays, the view rests.
   await touch.tap(hole.x, hole.y);
-  await expect(cam.getByTestId('cam-selected')).toContainText('Passloch 1');
+  await cardSays(page, 'Passloch 1');
   await expect.poll(box).toEqual([-22, 26, -14, 34]);
   await page.waitForTimeout(400);
   // And now a finger on it carries it – a hole is small, so a finger anywhere in its frame takes it.
@@ -916,19 +1001,24 @@ test('a registration hole follows the finger and snaps in line with the other on
   const put = await box();
   expect([put[1], put[3]]).toEqual([26, 34]);
   expect(put[0]).toBe(carried[0]);
-  await expect(cam.getByTestId('cam-arrange')).toContainText(
-    'rastet waagrecht oder senkrecht zum anderen ein',
-  );
-  // A hole is only moved: nothing to turn, mirror or copy.
-  await expect(cam.getByRole('button', { name: 'Duplizieren' })).toBeHidden();
-  await expect(page.getByTestId('flip-holes')).toHaveText(
-    `Passlöcher: Ø 8 mm, ${Math.round(118 - (put[0]! + 4))} mm auseinander`,
+  // The card of the hole says so – and a hole is only moved: nothing to turn, mirror or copy (the window is open for both
+  // looks: with it closed the missing buttons would be missing anyway)
+  await inProperties(page, 'part', async (win) => {
+    await expect(win.getByTestId('cam-arrange')).toContainText(
+      'rastet waagrecht oder senkrecht zum anderen ein',
+    );
+    await expect(win.getByRole('button', { name: 'Duplizieren' })).toBeHidden();
+  });
+  await inProperties(page, 'drawing', (win) =>
+    holes(win, `Passlöcher: Ø 8 mm, ${Math.round(118 - (put[0]! + 4))} mm auseinander`),
   );
 
   // "Neu vorschlagen" puts both back beside the plate.
-  await cam.getByRole('button', { name: 'Neu vorschlagen' }).click();
+  const win = await openProperties(page, 'drawing');
+  await win.getByRole('button', { name: 'Neu vorschlagen' }).tap();
   expect(await box()).toEqual([-22, 26, -14, 34]);
-  await expect(cam.getByRole('button', { name: 'Neu vorschlagen' })).toHaveCount(0);
+  await expect(win.getByRole('button', { name: 'Neu vorschlagen' })).toHaveCount(0);
+  await closeDrawers(page);
 });
 
 test('a sideways swipe on the panel changes the view of the step, not on the stage', async ({
@@ -1396,35 +1486,40 @@ test.describe('upright', () => {
     expect(overflow).toEqual([]);
   });
 
-  test('the drawing workspace: the table only, the sheet down to the bottom edge, no action bar', async ({
+  test('the drawing workspace: the chrome and the table only – no sheet, no panel, no action bar – down to the bottom edge', async ({
     page,
   }) => {
     await openApp(page);
     await page.getByTestId('step-cam').click();
-    await expect(page.getByTestId('cam-draw')).toBeVisible();
+    const dom = camDom(page);
+    await expect(dom.tools).toBeVisible();
     await expect(page.locator('.actionbar')).toHaveCount(0);
     for (const gone of ['jog-toggle', 'tool-strip', 'live-inset']) {
       await expect(page.getByTestId(gone), gone).toHaveCount(0);
     }
     await expect(page.getByRole('group', { name: 'Ansicht der Bühne' })).toHaveCount(0);
-    const [stage, panel] = [
-      (await page.locator('.stage-wrap').boundingBox())!,
-      (await page.locator('.panel').boundingBox())!,
+    // Layout M has no panel and no bottom sheet in the drawing workspace: the windows lie over the picture
+    await expect(page.locator('.panel')).toHaveCount(0);
+    await expect(page.locator('[data-slot="sheet-handle"]')).toHaveCount(0);
+    const [canvas, strip, main] = [
+      (await dom.canvas.boundingBox())!,
+      (await dom.strip.boundingBox())!,
+      (await page.locator('main.main').boundingBox())!,
     ];
-    // The picture above, the sheet below it – and the sheet reaches the bottom edge: no band is left
-    // where the action bar was.
-    expect(stage.y + stage.height).toBeLessThanOrEqual(panel.y);
+    // The picture above the strip, the strip at the bottom edge of the work area – and that reaches the window's: no band is
+    // left where the action bar was
+    expect(canvas.y + canvas.height).toBeLessThanOrEqual(strip.y);
+    expect(Math.abs(strip.y + strip.height - (main.y + main.height))).toBeLessThanOrEqual(2);
     const padding = await page.evaluate(
       () => parseFloat(getComputedStyle(document.querySelector('.app')!).paddingBottom) || 0,
     );
-    expect(1180 - (panel.y + panel.height)).toBeLessThanOrEqual(padding + 1);
+    expect(1180 - (main.y + main.height)).toBeLessThanOrEqual(padding + 1);
+    // The picture is worth looking at, upright
+    expect(canvas.height).toBeGreaterThan(600);
     await expect(page.getByTestId('pause')).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('button', { name: 'NOT-HALT' })).toBeInViewport({ ratio: 1 });
     // The first shape a finger can draw is there: the table is the picture.
-    await page
-      .getByTestId('cam-add')
-      .getByRole('button', { name: 'Rechteck', exact: true })
-      .click();
+    await tool(page, 'Rechteck').tap();
     await expect(page.getByTestId('table-view')).toHaveAttribute('data-drawing-frame', /.+/);
   });
 
@@ -1464,12 +1559,16 @@ test('a series: a finger on a blank leaves it out or takes it in, a finger that 
     .getByRole('button', { name: 'Rohlinge für eine Serie' })
     .click();
   await goTo(page, 'Job');
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
-  await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  const cam = await openCam(page);
+  // (the demo's drawing goes: the list of the parts has the button that empties it)
+  await openParts(page);
+  await camDom(page).partsDrawer.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  await closeDrawers(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '30', 'Höhe (mm)': '12' });
   await (await partKind(cam, 1)).selectOption('on');
-  await page.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' }).click();
+  // the series is entered from the properties window's tab for the drawing as a whole
+  const entry = await openProperties(page, 'drawing');
+  await entry.getByRole('button', { name: 'Serie: auf Rohlinge verteilen' }).click();
   await page.getByRole('button', { name: 'Auf dem Tisch-Bild suchen' }).click();
   await expect(page.getByTestId('series-found')).toHaveText('6 Rohlinge gefunden');
 
@@ -1632,7 +1731,10 @@ test.describe('upright, the quick search', () => {
     await page.getByTestId('find-input').fill('wenden');
     await page.getByTestId('find-list').getByRole('option').first().tap();
     await expect(page.locator('[data-find="cam-sides"]')).toHaveClass(/found/);
-    await expect(page.locator('[data-find="cam-sides"]')).toBeInViewport();
+    // the answer lies in the properties window (the tab of the drawing as a whole), which the search opened – and it is whole in it
+    await expect(camDom(page).propsDrawer).toBeVisible();
+    await expect(page.locator('[data-find="cam-sides"]')).toBeVisible();
+    await expect(page.locator('[data-find="cam-sides"]')).toBeInViewport({ ratio: 1 });
   });
 });
 
@@ -1641,16 +1743,19 @@ test('tabs by hand with a finger: a tap sets one, a drag moves it along the line
 }) => {
   // No machine needed: the tabs belong to the drawing.
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   await drawShape(page, 'Rechteck');
-  const panel = cam.getByTestId('cam-tabs');
-  // The panel opens on demand: one more tap
-  await cam.getByTestId('cam-tabs-open').tap();
+  // The panel of the tabs opens on demand, in the properties window: one more tap – and the window goes away again before
+  // a finger goes to the table (it takes the touches that land on it); putting tabs by hand goes on without it
+  const win = await openProperties(page, 'part');
+  const panel = win.getByTestId('cam-tabs');
+  await win.getByTestId('cam-tabs-open').tap();
   await panel.getByRole('button', { name: 'Von Hand' }).tap();
   await panel.getByRole('button', { name: 'Stege setzen' }).tap();
+  await expect(table).toHaveAttribute('data-drawing-placing', '1');
+  await closeDrawers(page);
   await expect(table).toHaveAttribute('data-drawing-placing', '1');
   await restingTable(page);
   type Site = { x: number; y: number; index: number };
@@ -1703,9 +1808,10 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
 }) => {
   // No machine needed: arranging a drawing works at the kitchen table too.
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
   const table = page.getByTestId('table-view');
+  const bar = camDom(page).bar;
+  const undo = page.getByTestId('cam-top').getByRole('button', { name: 'Rückgängig', exact: true });
   const touch = await Touch.on(page);
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
@@ -1734,17 +1840,21 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   expect(await box()).toEqual([100, 40, 130, 70]);
   await touch.tap(onA.x, onA.y);
   await expect.poll(box).toEqual([0, 0, 40, 20]);
-  await expect(cam.getByTestId('cam-selected')).not.toContainText('2 Teile');
+  await expect(bar).toHaveAttribute('data-count', '1');
   await page.waitForTimeout(400);
 
-  // The list adds: the box in a row is a full target, and a touch on it takes the part into the selection
-  const pick = cam.getByTestId('cam-pick').nth(1);
+  // The list adds: the box in a row of the parts window is a full target, and a touch on it takes the part into the
+  // selection (the window goes away again: it takes the touches that land on it)
+  const list = await openParts(page);
+  const pick = list.getByTestId('cam-pick').nth(1);
   const target = (await pick.boundingBox())!;
   expect(target.height).toBeGreaterThanOrEqual(TARGET_MIN);
   expect(target.width).toBeGreaterThanOrEqual(TARGET_MIN);
   await pick.tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
-  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  await expect(bar).toHaveAttribute('data-count', '2');
+  await closeDrawers(page);
+  await cardSays(page, '2 Teile');
   await page.waitForTimeout(400);
 
   // A tap on a selected part – on its line, or inside its shape – leaves the selection as it is
@@ -1755,7 +1865,7 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   await touch.tap(insideA.x, insideA.y);
   await page.waitForTimeout(300);
   expect(await box()).toEqual([0, 0, 130, 70]);
-  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  await expect(bar).toHaveAttribute('data-count', '2');
   await page.waitForTimeout(400);
 
   // A finger on a selected part carries ALL that is selected, as one: the box keeps its size, the view rests
@@ -1776,16 +1886,20 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   await page.waitForTimeout(400);
   expect(await box()).toEqual(carried);
   // One step of undo puts both back
-  await cam.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+  await undo.tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
 
-  // Aligning is a button, large enough for a finger: the two plates on one left edge – one step
-  const left = cam.getByRole('button', { name: 'Linksbündig ausrichten' });
-  expect((await left.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  // Aligning is a symbol button of the properties window, large enough for a finger: the two plates on one left edge – one
+  // step (the undo of the top bar is under the finger with the window open)
+  const win = await openProperties(page, 'part');
+  const left = win.getByRole('button', { name: 'Linksbündig ausrichten' });
+  const leftBox = (await left.boundingBox())!;
+  expect(Math.min(leftBox.width, leftBox.height)).toBeGreaterThanOrEqual(TARGET_MIN);
   await left.tap();
   await expect.poll(box).toEqual([0, 0, 40, 70]);
-  await cam.getByRole('button', { name: 'Rückgängig' }).tap();
+  await undo.tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
+  await closeDrawers(page);
 
   // A tap beside everything lets go of the selection; "Alles auswählen" and "Auswahl umkehren" are buttons
   // that take the parts again – full targets
@@ -1794,19 +1908,24 @@ test('several parts by finger: a tap takes one part alone – the list takes mor
   await touch.tap(beside.x, beside.y);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await page.waitForTimeout(400);
-  await touch.tap(onA.x, onA.y);
+  // (the spot is worked out again: a part carried up toward the legend's box and put back by the undo leaves the view fitted anew –
+  // the rule of "the legend of the table" – so the place of plate A on the screen is not the one it had at the start)
+  const againA = await spot(10, 20);
+  await touch.tap(againA.x, againA.y);
   await expect.poll(box).toEqual([0, 0, 40, 20]);
-  const arrange = cam.getByTestId('cam-arrange');
+  const arrange = (await openProperties(page, 'part')).getByTestId('cam-arrange');
   const invert = arrange.getByRole('button', { name: 'Auswahl umkehren' });
   const all = arrange.getByRole('button', { name: 'Alles auswählen' });
   for (const button of [invert, all]) {
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
+    const size = (await button.boundingBox())!;
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(TARGET_MIN);
   }
   await invert.tap();
   await expect.poll(box).toEqual([100, 40, 130, 70]);
   await all.tap();
   await expect.poll(box).toEqual([0, 0, 130, 70]);
-  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  await expect(arrange.getByTestId('cam-selected')).toContainText('2 Teile');
+  await expect(bar).toHaveAttribute('data-count', '2');
 });
 
 test('the frame by finger: one finger on empty table draws it and shows what it takes while it is down, it replaces the selection on release; a second finger or a lost touch takes nothing', async ({
@@ -1814,9 +1933,9 @@ test('the frame by finger: one finger on empty table draws it and shows what it 
 }) => {
   // No machine needed: arranging a drawing works at the kitchen table too.
   await openApp(page);
-  const cam = await drawThreePlates(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
+  const bar = camDom(page).bar;
   const touch = await Touch.on(page);
   // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110
   const box = async () =>
@@ -1826,15 +1945,19 @@ test('the frame by finger: one finger on empty table draws it and shows what it 
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
     return at;
   };
-  // Which rows of the list are ticked: the same parts the table says are selected
-  const ticked = async () =>
-    Promise.all(
-      [1, 2, 3].map((n) =>
-        cam.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` }).isChecked(),
+  // Which rows of the list (in the parts window, opened for the look and put away) are ticked: the same parts the table says
+  // are selected
+  const ticked = () =>
+    inParts(page, (list) =>
+      Promise.all(
+        [1, 2, 3].map((n) =>
+          list.getByRole('checkbox', { name: `Kontur ${n} zur Auswahl` }).isChecked(),
+        ),
       ),
     );
   const view = await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await expect(table).not.toHaveAttribute('data-drawing-marquee');
 
@@ -1867,7 +1990,8 @@ test('the frame by finger: one finger on empty table draws it and shows what it 
   await expect.poll(box).toEqual([0, 0, 130, 70]);
   await expect(table).not.toHaveAttribute('data-drawing-marquee');
   await expect(table).not.toHaveAttribute('data-drawing-marquee-hits');
-  await expect(cam.getByTestId('cam-selected')).toContainText('2 Teile');
+  await expect(bar).toHaveAttribute('data-count', '2');
+  await cardSays(page, '2 Teile');
   expect(await ticked()).toEqual([true, true, false]);
   expect(await tableGeometry(page)).toEqual(view);
 
@@ -1882,7 +2006,7 @@ test('the frame by finger: one finger on empty table draws it and shows what it 
   await touch.end();
   await expect.poll(box).toEqual([60, 100, 110, 110]);
   expect(await ticked()).toEqual([false, false, true]);
-  await expect(cam.getByTestId('cam-selected')).not.toContainText('2 Teile');
+  await expect(bar).toHaveAttribute('data-count', '1');
 
   // A frame that touches nothing lets go of the selection
   await page.waitForTimeout(400);
@@ -1966,7 +2090,7 @@ test('the setting "Ein Finger auf leerer Fläche": set to "Ansicht schieben" one
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110
@@ -1978,7 +2102,8 @@ test('the setting "Ein Finger auf leerer Fläche": set to "Ansicht schieben" one
     return at;
   };
   await restingTable(page);
-  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
 
   // The device's own choice, where the operator makes it – and a tap changes it
@@ -1993,6 +2118,8 @@ test('the setting "Ein Finger auf leerer Fläche": set to "Ansicht schieben" one
   await goTo(page, 'CAM');
   const view = await restingTable(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
+  // The hint line under the picture says what one finger does now – it never claims that a drag draws a frame
+  await expect(camDom(page).hint).toContainText('Ein Finger auf leerer Fläche schiebt die Ansicht');
 
   // A tap still selects
   const onA = await spot(10, 20);
@@ -2058,13 +2185,20 @@ test('the eye of a part is a full target, and a hidden part is out of reach of a
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   await restingTable(page);
-  await cam.getByRole('button', { name: 'Teil 2 ausblenden' }).tap();
+  // the eye is in the row of the part, in the parts window
+  const list = await openParts(page);
+  const eye = list.getByRole('button', { name: 'Teil 2 ausblenden' });
+  const eyeBox = (await eye.boundingBox())!;
+  expect(eyeBox.width).toBeGreaterThanOrEqual(TARGET_MIN);
+  expect(eyeBox.height).toBeGreaterThanOrEqual(TARGET_MIN);
+  await eye.tap();
   await expect(table).toHaveAttribute('data-drawing-hidden', '100.0,40.0,130.0,70.0');
-  await cam.getByTestId('cam-arrange').getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await page.waitForTimeout(400);
   // a finger on the hidden plate's line and a tap inside it pick nothing
   const line = await tableSpot(page, { x: 100, y: 55 });
@@ -2078,8 +2212,10 @@ test('the eye of a part is a full target, and a hidden part is out of reach of a
   await page.waitForTimeout(300);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   // shown again: the same tap picks it
-  await cam.getByRole('button', { name: 'Teil 2 einblenden' }).tap();
+  await openParts(page);
+  await camDom(page).partsDrawer.getByRole('button', { name: 'Teil 2 einblenden' }).tap();
   await expect(table).not.toHaveAttribute('data-drawing-hidden');
+  await closeDrawers(page);
   await page.waitForTimeout(400);
   await touch.tap(inside.x, inside.y);
   await expect
@@ -2091,12 +2227,13 @@ test('a part dragged by finger snaps to a line: guide and gaps while the finger 
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
+  const undo = page.getByTestId('cam-top').getByRole('button', { name: 'Rückgängig', exact: true });
   const touch = await Touch.on(page);
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   const view = await restingTable(page);
   // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110. A's left edge 0.8 of the threshold beside C's
@@ -2106,15 +2243,26 @@ test('a part dragged by finger snaps to a line: guide and gaps while the finger 
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
   const snap = async () => table.getAttribute('data-drawing-snap');
-  // The switches are full targets – the two that are on stand folded under one line, itself a full target
-  const fold = arrange.getByRole('button', { name: 'Fangen und Abstände' });
-  expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(TARGET_MIN);
-  await fold.tap();
-  await expect(arrange.getByRole('checkbox', { name: 'Fangen', exact: true })).toBeVisible();
-  for (const name of ['Fangen', 'Abstände zeigen', 'Messen']) {
-    const row = cam.getByText(name, { exact: true }).locator('xpath=ancestor::label');
-    expect((await row.boundingBox())!.height, name).toBeGreaterThanOrEqual(TARGET_MIN);
-  }
+  // The switches are full targets and both are on: "Fangen" is a toggle in the strip, "Abstände zeigen" is in the menu
+  // "Anzeigen" next to it, "Messen" is a tool of the column
+  const full = async (target: Locator, what: string) => {
+    const size = (await target.boundingBox())!;
+    expect(size.height, what).toBeGreaterThanOrEqual(TARGET_MIN);
+    expect(size.width, what).toBeGreaterThanOrEqual(TARGET_MIN);
+  };
+  const snapSwitch = camDom(page).strip.getByTestId('cam-snap');
+  await full(snapSwitch, 'Fangen');
+  await expect(snapSwitch).toHaveAttribute('aria-pressed', 'true');
+  await full(tool(page, 'Messen'), 'Messen');
+  const show = page.getByTestId('cam-display-button');
+  await full(show, 'Anzeigen');
+  await show.tap();
+  const menu = page.getByTestId('cam-display');
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('cam-gaps')).toBeChecked();
+  await full(menu.locator('label', { hasText: 'Abstände zeigen' }), 'Abstände zeigen');
+  await show.tap();
+  await expect(menu).toBeHidden();
   await page.waitForTimeout(400);
   const grip = await tableSpot(page, { x: 10, y: 0 });
   expect(await onStage(page, grip)).toBe(true);
@@ -2148,12 +2296,13 @@ test('a part dragged by finger snaps to a line: guide and gaps while the finger 
   await expect(table).not.toHaveAttribute('data-drawing-gaps');
   expect(await rested(page, box)).toEqual([60, 30, 100, 50]);
   // One step of undo brings it back
-  await cam.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+  await undo.tap();
   await expect.poll(box).toEqual([0, 0, 40, 20]);
 
   // A touch the system takes away leaves nothing of the guides behind
   await page.waitForTimeout(400);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await expect(table).not.toHaveAttribute('data-drawing-selected');
   await touch.tap(grip.x, grip.y);
   await expect.poll(box).toEqual([0, 0, 40, 20]);
@@ -2174,12 +2323,12 @@ test('measuring by finger: taps set A and B on corners, a finger on a point move
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   const view = await restingTable(page);
   const measured = async () => {
     const text = await table.getAttribute('data-drawing-measure');
@@ -2190,8 +2339,9 @@ test('measuring by finger: taps set A and B on corners, a finger on a point move
           b: { x: number; y: number } | null;
         });
   };
-  await cam.getByText('Messen', { exact: true }).tap();
-  await expect(arrange.getByRole('checkbox', { name: 'Messen', exact: true })).toBeChecked();
+  // "Messen" is a tool of the column – a switch that says so (`aria-pressed`) – and the result is read in the hint line
+  await tool(page, 'Messen').tap();
+  await expect(tool(page, 'Messen')).toHaveAttribute('aria-pressed', 'true');
   const spot = async (x: number, y: number) => {
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
@@ -2206,7 +2356,7 @@ test('measuring by finger: taps set A and B on corners, a finger on a point move
   const b = await spot(131, 71);
   await touch.tap(b.x, b.y);
   await expect.poll(async () => (await measured())?.b).toEqual({ x: 130, y: 70 });
-  await expect(arrange.getByTestId('cam-measure-distance')).toHaveText('147,65 mm');
+  await expect(camDom(page).hint.getByTestId('cam-measure-distance')).toHaveText('147,65 mm');
   // Nothing was selected
   await expect(table).not.toHaveAttribute('data-drawing-selected');
 
@@ -2238,18 +2388,18 @@ test('measuring by finger: a double tap fits or zooms the view and takes its fir
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
   const touch = await Touch.on(page);
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   const measured = async () => {
     const text = await table.getAttribute('data-drawing-measure');
     return text === null ? null : (JSON.parse(text) as { a: unknown; b: unknown });
   };
-  await cam.getByText('Messen', { exact: true }).tap();
-  await expect(arrange.getByRole('checkbox', { name: 'Messen', exact: true })).toBeChecked();
+  await tool(page, 'Messen').tap();
+  await expect(tool(page, 'Messen')).toHaveAttribute('aria-pressed', 'true');
   const spot = async (x: number, y: number) => {
     const at = await tableSpot(page, { x, y });
     expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
@@ -2293,12 +2443,11 @@ test('measuring by finger: a double tap fits or zooms the view and takes its fir
   expect(await measured()).toEqual(pair);
 });
 
-test('the further shapes and packing by finger: the fold, the tiles and "Verschachteln" are full targets, a tap acts, one undo takes it back', async ({
+test('the further shapes and packing by finger: the flyout, its tiles and "Verschachteln" are full targets, a tap acts, one undo takes it back', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  await openCam(page);
   const table = page.getByTestId('table-view');
   const box = async () =>
     ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
@@ -2308,20 +2457,22 @@ test('the further shapes and packing by finger: the fold, the tiles and "Verscha
     expect(b.width, what).toBeGreaterThanOrEqual(TARGET_MIN);
   };
 
-  // The tiles are folded away: the fold is a full target, a tap opens it, and so are the four tiles
-  const more = cam
-    .getByTestId('cam-shapes-more')
-    .getByRole('button', { name: 'Weitere Grundformen', exact: true });
-  await tall(more, 'the fold');
+  // The four further shapes are a flyout of the tool column: its button is a full target, a tap opens it beside the column,
+  // and so are the four buttons in it – a choice adds the shape at once and closes the flyout
+  const more = tool(page, 'Weitere Formen');
+  await tall(more, 'the flyout button');
   await more.tap();
-  const add = cam.getByTestId('cam-add');
+  const flyout = page.getByTestId('cam-shapes-more');
+  await expect(flyout).toBeVisible();
   for (const name of ['Ellipse', 'Stern', 'Zahnrad', 'Spirale']) {
-    await tall(add.getByRole('button', { name, exact: true }), name);
+    await tall(flyout.getByRole('button', { name, exact: true }), name);
   }
-  await add.getByRole('button', { name: 'Stern', exact: true }).tap();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(1);
-  await add.getByRole('button', { name: 'Ellipse', exact: true }).tap();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
+  await tool(page, 'Stern').tap();
+  await expect(flyout).toBeHidden();
+  await inParts(page, (list) => expect(list.getByRole('listitem')).toHaveCount(1));
+  await more.tap();
+  await tool(page, 'Ellipse').tap();
+  await inParts(page, (list) => expect(list.getByRole('listitem')).toHaveCount(2));
 
   // The stock is entered in the Job room, as the operator does it
   await goTo(page, 'Job');
@@ -2333,21 +2484,23 @@ test('the further shapes and packing by finger: the fold, the tiles and "Verscha
   await material.getByRole('button', { name: /^Maße übernehmen/ }).tap();
   await page.getByTestId('step-cam').tap();
 
-  // "Verschachteln" is a button for a finger: a tap packs the two shapes onto the stock, one step of undo
-  await cam.getByRole('button', { name: 'Alles auswählen', exact: true }).first().tap();
-  const nest = cam.getByTestId('cam-nest');
+  // "Verschachteln" is a button for a finger, in the properties window: a tap packs the two shapes onto the stock, one step of
+  // undo (the undo of the top bar is not under the window)
+  const win = await openProperties(page, 'part');
+  await win.getByRole('button', { name: 'Alles auswählen', exact: true }).tap();
+  const nest = win.getByTestId('cam-nest');
   await nest.scrollIntoViewIfNeeded();
   await tall(nest, 'Verschachteln');
   await nest.tap();
-  await expect(cam.getByTestId('cam-nest-result')).toContainText('2 Teile verschachtelt.');
+  await expect(win.getByTestId('cam-nest-result')).toContainText('2 Teile verschachtelt.');
   const packed = await box();
   // inside the stock (0…200 × 0…120), at its corner
   expect(packed[0]).toBeGreaterThanOrEqual(-0.1);
   expect(packed[1]).toBeGreaterThanOrEqual(-0.1);
   expect(packed[2]).toBeLessThanOrEqual(200.1);
   expect(packed[3]).toBeLessThanOrEqual(120.1);
-  await cam.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
-  await expect(cam.getByTestId('cam-nest-result')).toHaveCount(0);
+  await page.getByTestId('cam-top').getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+  await expect(win.getByTestId('cam-nest-result')).toHaveCount(0);
   expect(await box()).not.toEqual(packed);
 });
 
@@ -2356,32 +2509,42 @@ test('the cutter of a part: a full target in reach under a finger – a choice m
 }) => {
   await seedTools(page);
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  const cam = await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
   await (await partKind(cam, 2)).selectOption('on');
-  const scroller = camScroller(page);
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  // (the rows of the list lie in the parts window, the part's cutter in the properties window – one window at a time: the rows
+  // are measured with their window open, the choice is made in the other, and the rows are measured again)
+  const heights = () =>
+    inParts(page, (list) =>
+      list
+        .getByRole('listitem')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)),
+    );
+  // the cutter of a part is a field of the properties window for the one part selected: each part's, in reach of a finger
   for (const n of [1, 2]) {
-    const select = cam.getByRole('combobox', { name: `Werkzeug von Teil ${n}` });
+    await selectPart(cam, n);
+    const win = await openProperties(page, 'part');
+    const select = win.getByRole('combobox', { name: `Werkzeug von Teil ${n}` });
     await select.scrollIntoViewIfNeeded();
-    const where = await inReach(page, select, scroller);
+    const where = await inReach(page, select, camScroller(page));
     expect(where.box.height, `part ${n}`).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
   const still = await heights();
-  const select = cam.getByRole('combobox', { name: 'Werkzeug von Teil 2' });
-  await select.selectOption('v1');
+  await selectPart(cam, 2);
+  const win = await openProperties(page, 'part');
+  await win.getByRole('combobox', { name: 'Werkzeug von Teil 2' }).selectOption('v1');
+  // the summary of the tools is in the problems window
+  await stripButton(page, 'Probleme').tap();
   await expect(page.getByTestId('cam-tools-summary')).toContainText(
     '2 Werkzeuge in einem Programm',
   );
-  for (const [i, h] of (await heights()).entries())
-    expect(Math.abs(h - still[i]!)).toBeLessThan(0.5);
-  const download = page.waitForEvent('download');
-  await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
-  const text = readFileSync(await (await download).path(), 'utf8');
+  await closeDrawers(page);
+  const after = await heights();
+  expect(after).toHaveLength(still.length);
+  for (const [i, h] of after.entries()) expect(Math.abs(h - still[i]!)).toBeLessThan(0.5);
+  const text = await savedProgram(page);
   expect(text.split('\n').filter((l) => /^T\d+ M6$/.test(l))).toEqual(['T4 M6', 'T1 M6']);
 });
 
@@ -2389,8 +2552,7 @@ test('the colours: full targets in reach under a finger – a colour gives its p
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  const cam = await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '30',
@@ -2398,33 +2560,41 @@ test('the colours: full targets in reach under a finger – a colour gives its p
     'X links (mm)': '100',
     'Y unten (mm)': '0',
   });
-  const scroller = camScroller(page);
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
+  // (the rows lie in the parts window, the colour in the properties window: the rows are measured with their window open, the
+  // colour is chosen in the other, and the rows are measured again)
   const geometry = () =>
-    rows.evaluateAll((els) =>
-      els.map((e) => {
-        const r = e.getBoundingClientRect();
-        return [r.top, r.height];
-      }),
+    inParts(page, (list) =>
+      list.getByRole('listitem').evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect();
+          return [r.top, r.height];
+        }),
+      ),
     );
-  await cam.getByTestId('cam-contours').getByRole('button', { name: /^1\. / }).tap();
-  const choice = cam
+  await selectPart(cam, 1);
+  const win = await openProperties(page, 'part');
+  const choice = win
     .getByTestId('cam-arrange')
     .getByRole('combobox', { name: 'Farbe', exact: true });
   await choice.scrollIntoViewIfNeeded();
-  let where = await inReach(page, choice, scroller);
+  let where = await inReach(page, choice, camScroller(page));
   expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   const still = await geometry();
+  await openProperties(page, 'part');
   await choice.selectOption('a');
-  await expect(page.getByTestId('cam-color-pill')).toHaveCount(1);
   await page.waitForTimeout(150);
-  for (const [i, [top, height]] of (await geometry()).entries()) {
+  await inParts(page, (list) => expect(list.getByTestId('cam-color-pill')).toHaveCount(1));
+  const after = await geometry();
+  expect(after).toHaveLength(still.length);
+  for (const [i, [top, height]] of after.entries()) {
     expect(Math.abs(top! - still[i]![0]!), `row ${i + 1} top`).toBeLessThan(0.5);
     expect(Math.abs(height! - still[i]![1]!), `row ${i + 1} height`).toBeLessThan(0.5);
   }
-  // The card below the list, opened with a tap: the depth, the direction and the cutter are full targets in reach
-  await cam
+  // The card of the colours, in the tab "Zeichnung" and opened with a tap: the depth, the direction and the cutter are full
+  // targets in reach
+  const drawing = await openProperties(page, 'drawing');
+  await drawing
     .getByTestId('cam-colors')
     .getByRole('button', { name: 'Farbgruppen', exact: true })
     .tap();
@@ -2435,11 +2605,12 @@ test('the colours: full targets in reach under a finger – a colour gives its p
     card.getByRole('combobox', { name: 'Werkzeug von Farbe A', exact: true }),
   ]) {
     await control.scrollIntoViewIfNeeded();
-    where = await inReach(page, control, scroller);
+    where = await inReach(page, control, camScroller(page));
     expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
-  // A finger on the depth gets the app's number pad, which knows the field's name and its unit from the label ("(mm)")
+  // A finger on the depth gets the app's number pad, which knows the field's name and its unit from the label ("(mm)") – and
+  // the pad does not lie over the field it fills
   const depth = card.getByRole('textbox', { name: 'Frästiefe (mm) von Farbe A', exact: true });
   const pad = page.locator('[data-slot="numpad"]');
   await expect(pad).toHaveCount(0);
@@ -2447,16 +2618,14 @@ test('the colours: full targets in reach under a finger – a colour gives its p
   await expect(pad).toBeVisible();
   await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Frästiefe (mm) von Farbe A');
   await expect(pad).toContainText('mm');
+  expect(await coveredAtMiddle(depth), 'the pad covers the field it fills').toBe(false);
   // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
   await page.waitForTimeout(500);
   await pad.locator('[data-key="3"]').tap();
   await expect(depth).toHaveValue('3');
   await pad.locator('[data-slot="numpad-done"]').tap();
   await expect(pad).toHaveCount(0);
-  const download = page.waitForEvent('download');
-  await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
-  const text = readFileSync(await (await download).path(), 'utf8');
-  const z = [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  const { z } = depthsOf(await savedProgram(page));
   // (the coloured plate is cut to 3 mm, the other keeps the drawing's 6)
   expect(z).toContain(-3);
   expect(z).toContain(-6);
@@ -2466,61 +2635,63 @@ test('the face of a text on a finger: the block is full targets, a pick changes 
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  await openCam(page);
   // (`min`: the CAM chrome's TARGET_MIN; what is not in the CAM chrome – the licence folds of Einstellungen – is held to SAFETY_MIN)
   const tall = async (target: Locator, what: string, min = TARGET_MIN) => {
     const b = (await target.boundingBox())!;
     expect(b.height, what).toBeGreaterThanOrEqual(min);
     expect(b.width, what).toBeGreaterThanOrEqual(min);
   };
-  const program = async () => {
-    const download = page.waitForEvent('download');
-    await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
-    return readFileSync(await (await download).path(), 'utf8');
-  };
-  await cam.getByTestId('cam-add').getByRole('button', { name: 'Text', exact: true }).tap();
-  const select = cam.getByLabel('Schriftart', { exact: true });
-  // the words, the face and the height are in reach of a finger without a scroll by hand – the panel brought them in
-  const scroller = camScroller(page);
+  const undo = page.getByTestId('cam-top').getByRole('button', { name: 'Rückgängig', exact: true });
+  await tool(page, 'Text').tap();
+  // the tile puts the text on the table, opens the properties window on the tab of the part and gives the words the keyboard
+  const win = camDom(page).propsDrawer;
+  await expect(win).toBeVisible();
+  const select = win.getByLabel('Schriftart', { exact: true });
+  const words = win.getByTestId('cam-text');
+  const height = win.getByLabel('Schrifthöhe (mm)', { exact: true });
+  await expect(words).toBeFocused();
+  // the words, the face and the height are in reach of a finger without a scroll by hand
   const reached = async (control: Locator, what: string) => {
-    const at = await inReach(page, control, scroller);
+    const at = await inReach(page, control, camScroller(page));
     expect(at.inside && at.reached, `${what}: ${JSON.stringify(at)}`).toBe(true);
   };
-  await reached(cam.getByTestId('cam-text'), 'the words');
+  await reached(words, 'the words');
   await reached(select, 'the face');
-  await reached(cam.getByLabel('Schrifthöhe (mm)', { exact: true }), 'the height');
+  await reached(height, 'the height');
   await tall(select, 'the face');
-  await tall(cam.getByTestId('cam-text'), 'the words');
-  await tall(cam.getByLabel('Schrifthöhe (mm)', { exact: true }), 'the height');
-  const more = cam
+  await tall(words, 'the words');
+  await tall(height, 'the height');
+  const more = win
     .getByTestId('cam-text-more')
     .getByRole('button', { name: 'Schrift: Ausrichtung und Abstände' });
   await tall(more, 'the fold');
   await more.tap();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await expect(cam.getByLabel('Buchstabenabstand (± %)')).toBeVisible();
+  await expect(win.getByLabel('Buchstabenabstand (± %)')).toBeVisible();
   // a tap on the select is a touch on a target that takes it (the system's own picker is not drawn by the browser
   // under test: the pick is made on the select itself)
   await select.tap();
-  const standard = await program();
+  const standard = await savedProgram(page);
+  // (the program is saved on the other tab: the window is put away by it and opened again on the part's tab)
+  await openProperties(page, 'part');
   await select.selectOption({ label: 'Schreibschrift' });
-  const script = await program();
+  const script = await savedProgram(page);
   expect(script).not.toBe(standard);
   // typing what a face lacks: the note is there and the fields stay under the finger
-  const words = cam.getByTestId('cam-text');
-  // (the distance between the fields, not their place on the screen: the panel may scroll)
+  await openProperties(page, 'part');
+  // (the distance between the fields, not their place on the screen: the window may scroll)
   const apart = async () => (await select.boundingBox())!.y - (await words.boundingBox())!.y;
   const gap = await apart();
   await words.fill('A☺');
-  await expect(cam.getByTestId('cam-text-missing')).toContainText('☺');
-  await reached(cam.getByTestId('cam-text-missing'), 'the note');
+  await expect(win.getByTestId('cam-text-missing')).toContainText('☺');
+  await reached(win.getByTestId('cam-text-missing'), 'the note');
   expect(await apart()).toBe(gap);
   await words.fill('Text');
-  await cam.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
-  await cam.getByRole('button', { name: 'Rückgängig', exact: true }).tap();
+  await undo.tap();
+  await undo.tap();
   await expect(select).toHaveValue('standard');
-  expect(await program()).toBe(standard);
+  expect(await savedProgram(page)).toBe(standard);
 
   // the licences, on a finger
   await goTo(page, 'Einstellungen', 'Maschine');
@@ -2537,115 +2708,132 @@ test('the face of a text on a finger: the block is full targets, a pick changes 
   }
 });
 
-test('a finger on a part of the table brings its card into view; a second finger resting on the panel keeps the panel where it is', async ({
+/**
+ * VOID with Layout M (deleted, not ported): "a finger on a part of the table brings its card into view; a second finger resting
+ * on the panel keeps the panel where it is" – the card, the panel that scrolled to it and the rule that decided when it did
+ * (`revealDecision`, R1–R7) are gone; the bar of the selection is pinned in the top bar and the numbers are in a window the
+ * operator opens. What stays of it, for a finger, is the next case: what lies over the table takes the touches that land on it.
+ */
+test('the windows by finger: the strip and the bar open and close them one at a time, and a window takes the touches that land on it – the selection and the view stay', async ({
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
-  // (Safari has no scroll anchoring: what is measured here must hold without it)
-  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const arrange = cam.getByTestId('cam-arrange');
+  await drawThreePlates(page);
   const table = page.getByTestId('table-view');
+  const bar = camDom(page).bar;
   const touch = await Touch.on(page);
-  // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110
+  const box = async () =>
+    ((await table.getAttribute('data-drawing-selected')) ?? '').split(',').map(Number);
+  // Three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110 – the last one drawn is the selected one
   await restingTable(page);
-  const spot = async (x: number, y: number) => {
-    const at = await tableSpot(page, { x, y });
-    expect(await onStage(page, at), `${x},${y} is on the stage`).toBe(true);
-    return at;
-  };
-  const panel = page.locator('.panel-body');
-  const toEnd = () =>
-    panel.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
-  /** The card's name and its first row of numbers – in view means whole inside the panel, below its pinned head */
-  const card = () =>
-    page.evaluate(() => {
-      const box = (el: Element | null) => {
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom };
-      };
-      const body = document.querySelector('.panel-body')!;
-      return {
-        scrollTop: body.scrollTop,
-        head: box(document.querySelector('.workspace-head'))!,
-        room: box(body)!,
-        title: box(document.querySelector('[data-reveal="card"] [data-reveal="title"]')),
-        field: box(
-          document.querySelector('[data-reveal="card"] [data-reveal="fields"] [data-slot="field"]'),
-        ),
-      };
-    });
-  const inView = (m: Awaited<ReturnType<typeof card>>, s: { top: number; bottom: number } | null) =>
-    s !== null && s.top >= m.head.bottom - 0.5 && s.bottom <= m.room.bottom + 0.5;
-  const shown = async () => {
-    const m = await card();
-    return inView(m, m.title) && inView(m, m.field);
-  };
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  const view = await restingTable(page);
+  await expect(bar).toHaveAttribute('data-numbers', '3');
+  const selected = await box();
+  expect(selected).toEqual([60, 100, 110, 110]);
+
+  // The three windows open by finger – the strip's buttons and the bar's "…" – and close by the same button or by their own
+  // close button, which is a full target; one at a time, and each says so as its state
+  const opener = {
+    'cam-parts-drawer': stripButton(page, 'Teile'),
+    'cam-problems-window': stripButton(page, 'Probleme'),
+    'cam-props-window': page.getByTestId('cam-top-props'),
+  } as const;
+  for (const [id, button] of Object.entries(opener)) {
+    const win = page.getByTestId(id);
+    await button.tap();
+    await expect(win).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    for (const other of Object.keys(opener))
+      if (other !== id) await expect(page.getByTestId(other)).toBeHidden();
+    const close = page.getByTestId(`${id}-close`);
+    const size = (await close.boundingBox())!;
+    expect(Math.min(size.width, size.height), `${id}: its close button`).toBeGreaterThanOrEqual(
+      TARGET_MIN,
+    );
+    // the second tap on the button closes it …
+    await button.tap();
+    await expect(win).toBeHidden();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    // … and so does the window's own button
+    await button.tap();
+    await expect(win).toBeVisible();
+    await close.tap();
+    await expect(win).toBeHidden();
+  }
+
+  // With the properties window open a finger on it is a finger on the window: a tap on its head or on its body lets go of
+  // nothing, and a drag across it draws no frame and moves neither the part nor the view – the part stays the selected one
+  await page.getByTestId('cam-top-props').tap();
+  const win = camDom(page).propsDrawer;
+  await expect(win).toBeVisible();
+  const at = (await win.boundingBox())!;
+  const head = { x: at.x + at.width / 2, y: at.y + 24 };
+  const body = { x: at.x + at.width * 0.7, y: at.y + at.height * 0.75 };
+  expect(await onStage(page, head), 'the window head is no stage').toBe(false);
+  expect(await onStage(page, body), 'the window body is no stage').toBe(false);
+  // (a spot of the table under the window's body that lies beyond the drawing: a drag there is a frame once the window is gone)
+  const free = await tableWork(page, body);
+  expect(
+    free.x > 135 || free.x < -5 || free.y > 115 || free.y < -5,
+    `the spot under the window lies beyond the drawing: ${JSON.stringify(free)}`,
+  ).toBe(true);
+  await touch.tap(head.x, head.y);
+  await page.waitForTimeout(400);
+  await touch.tap(body.x, body.y);
+  await page.waitForTimeout(400);
+  expect(await box()).toEqual(selected);
+  await touch.start({ id: 1, x: body.x, y: body.y });
+  await touch.move([{ id: 1, x: body.x - 40, y: body.y - 160 }], 10);
+  expect(await frameOf(page)).toEqual({ frame: '', hits: null, outline: null });
+  await touch.end();
+  await page.waitForTimeout(400);
+  expect(await box()).toEqual(selected);
+  expect(await tableGeometry(page)).toEqual(view);
+  await expect(win).toBeVisible();
+
+  // The control: the same finger, the same places, with the window gone, is a finger on the table – it draws a frame and, on
+  // release, lets go of the selection (the frame touches no part)
+  await page.getByTestId('cam-props-window-close').tap();
+  await expect(win).toBeHidden();
+  expect(await onStage(page, body)).toBe(true);
+  await page.waitForTimeout(400);
+  await touch.start({ id: 1, x: body.x, y: body.y });
+  await touch.move([{ id: 1, x: body.x - 40, y: body.y - 160 }], 10);
+  await expect.poll(async () => (await frameOf(page)).hits).toEqual([]);
+  await touch.end();
   await expect(table).not.toHaveAttribute('data-drawing-selected');
-
-  // One finger on plate A, the panel at the end of its length: the card is brought into view by itself
-  await toEnd();
-  await page.waitForTimeout(200);
-  const a = await spot(20, 10);
-  await touch.tap(a.x, a.y);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
-  await expect.poll(shown).toBe(true);
-
-  // A finger rests on the panel (on a heading, where it presses nothing) and a second one taps plate B on the table:
-  // B is selected, the panel does not move – there is a finger on it
-  await toEnd();
-  await page.waitForTimeout(200);
-  const rest = await centre(page.getByTestId('series-entry').locator('h2'));
-  const end = (await card()).scrollTop;
-  await touch.start({ id: 2, x: rest.x, y: rest.y });
-  await page.waitForTimeout(400);
-  const b = await spot(115, 55);
-  await touch.start({ id: 1, x: b.x, y: b.y });
-  await touch.lift(1);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 30 × 30');
-  await page.waitForTimeout(400);
-  expect((await card()).scrollTop).toBe(end);
-  expect(await shown()).toBe(false);
-
-  // The resting finger is lifted; the next tap on the table shows the card of what it takes
-  await touch.end(2);
-  await page.waitForTimeout(400);
-  const c = await spot(85, 105);
-  await touch.tap(c.x, c.y);
-  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 50 × 10');
-  await expect.poll(shown).toBe(true);
 });
 
 /**
- * The bar of the selection under a finger: kind and depth are full targets in the pinned head, stay in reach however far the
- * panel is scrolled, the number pad that opens on the depth carries the field's own name as its title and leaves the field it
- * fills uncovered, and what is typed on it is what the program is cut with.
+ * The bar of the selection under a finger: kind and depth are full targets in the top bar – they are not in a window, so they stay
+ * in reach whatever window is open and however far it is scrolled –, the number pad that opens on the depth carries the field's own
+ * name as its title and leaves the field it fills uncovered, and what is typed on it is what the program is cut with.
+ * (The same case in the head row of the 800 × 600 sheet is void: there is no such screen and no sheet – decision 11.)
  */
-async function barUnderAFinger(page: Page) {
+test('the bar of the selection: kind and depth in reach under a finger, the number pad names the depth and leaves it uncovered', async ({
+  page,
+}) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
-  const scroller = camScroller(page);
-  const bar = cam.getByTestId('cam-bar');
+  const top = page.getByTestId('cam-top');
+  const bar = camDom(page).bar;
   const kind = bar.getByRole('combobox');
   const depth = bar.getByRole('textbox');
-  // a finger on the name of the first row: the bar is for that part
-  await cam.getByTestId('cam-contours').getByRole('button', { name: /^1\. / }).tap();
+  // a finger on the name of the first row (in the parts window, which goes away again): the bar is for that part
+  await inParts(page, (list) => list.getByRole('button', { name: /^1\. / }).tap());
   await expect(bar).toHaveAttribute('data-numbers', '1');
-  // …far down the panel, where the card and the rows have scrolled away, the bar is still in reach, whole targets
-  await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  // …with the properties window open and scrolled to its end the bar is where it was, whole targets in reach (a window never
+  // holds it, and a window over the table does not cover it)
+  const win = await openProperties(page, 'part');
+  await camScroller(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
   for (const control of [kind, depth]) {
-    const where = await inReach(page, control, scroller);
+    const where = await inReach(page, control, top);
     expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   }
-  const scrolled = await scroller.evaluate((el) => el.scrollTop);
+  const scrolled = await camScroller(page).evaluate((el) => el.scrollTop);
   // A finger on the depth: the pad names the field – the kind of cut, the part, the unit – and the tap scrolls nothing
   const pad = page.locator('[data-slot="numpad"]');
   await expect(pad).toHaveCount(0);
@@ -2654,52 +2842,41 @@ async function barUnderAFinger(page: Page) {
   await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Frästiefe Kontur 1 (mm)');
   await expect(pad).toContainText('mm');
   await expect(depth).toBeFocused();
-  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrolled);
+  expect(await camScroller(page).evaluate((el) => el.scrollTop)).toBe(scrolled);
   // The field it fills is not under the pad: a touch at its middle reaches the field
-  const covered = await depth.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return el !== document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  });
-  expect(covered, 'the pad covers the field it fills').toBe(false);
+  expect(await coveredAtMiddle(depth), 'the pad covers the field it fills').toBe(false);
   // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
   await page.waitForTimeout(500);
   await pad.locator('[data-key="3"]').tap();
   await expect(depth).toHaveValue('3');
   await pad.locator('[data-slot="numpad-done"]').tap();
   await expect(pad).toHaveCount(0);
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
-    'Außen · 3 mm tief',
+  await expect(win).toBeVisible();
+  await inParts(page, (list) =>
+    expect(list.getByRole('listitem').first()).toContainText('Außen · 3 mm tief'),
   );
-  const download = page.waitForEvent('download');
-  await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
-  const text = readFileSync(await (await download).path(), 'utf8');
-  const z = [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  const { z, deepest } = depthsOf(await savedProgram(page));
   // (the plate is cut to 3 mm, the circle keeps the drawing's 6)
   expect(z).toContain(-3);
-  expect(Math.min(...z)).toBe(-6);
+  expect(deepest).toBe(-6);
   // the kind is a native select: one choice is the part's kind, in one step
   await kind.selectOption('pocket');
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
-    'Tasche · 3 mm tief',
+  await inParts(page, (list) =>
+    expect(list.getByRole('listitem').first()).toContainText('Tasche · 3 mm tief'),
   );
-}
-
-test('the bar of the selection: kind and depth in reach under a finger, the number pad names the depth and leaves it uncovered', async ({
-  page,
-}) => {
-  await barUnderAFinger(page);
 });
 
 test('a depth typed on the number pad over an own depth replaces it; C gives the part back to the depth of the drawing', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
-  const bar = cam.getByTestId('cam-bar');
+  const bar = camDom(page).bar;
   const depth = bar.getByRole('textbox');
-  const source = cam.getByTestId('cam-bar-source');
+  const source = bar.getByTestId('cam-bar-source');
+  // (what is on the screen is the short word beside the field; the sentence is what the field's description says)
+  const tag = bar.locator('.cam-bar-tag');
   const pad = page.locator('[data-slot="numpad"]');
   const shown = pad.locator('[data-slot="numpad-value"]');
   const open = async () => {
@@ -2712,22 +2889,19 @@ test('a depth typed on the number pad over an own depth replaces it; C gives the
     await pad.locator('[data-slot="numpad-done"]').tap();
     await expect(pad).toHaveCount(0);
   };
-  const lowest = async () => {
-    const download = page.waitForEvent('download');
-    await cam.getByRole('button', { name: 'Als .nc speichern' }).tap();
-    const text = readFileSync(await (await download).path(), 'utf8');
-    return Math.min(...[...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])));
-  };
+  const lowest = async () => depthsOf(await savedProgram(page)).deepest;
 
   // the part follows the drawing: no text in the field (the 6 is its placeholder), so nothing is selected
   await expect(depth).toHaveValue('');
   await expect(source).toHaveText('Wie die Zeichnung: 6 mm');
+  await expect(tag).toHaveText('Standard');
   await open();
   await expect(shown).not.toHaveAttribute('data-selected');
   await pad.locator('[data-key="8"]').tap();
   await expect(depth).toHaveValue('8');
   await done();
   await expect(source).toHaveText('Eigener Wert · die Zeichnung hat 6 mm');
+  await expect(tag).toHaveText('eigener Wert');
   expect(await lowest()).toBe(-8);
 
   // an own 8 is text: a second tap on the field selects it, the 5 replaces it – an own 5, not 85
@@ -2738,8 +2912,8 @@ test('a depth typed on the number pad over an own depth replaces it; C gives the
   await expect(depth).toHaveValue('5');
   await done();
   await expect(source).toHaveText('Eigener Wert · die Zeichnung hat 6 mm');
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
-    'Außen · 5 mm tief',
+  await inParts(page, (list) =>
+    expect(list.getByRole('listitem').first()).toContainText('Außen · 5 mm tief'),
   );
   expect(await lowest()).toBe(-5);
 
@@ -2749,26 +2923,28 @@ test('a depth typed on the number pad over an own depth replaces it; C gives the
   await expect(depth).toHaveValue('');
   await done();
   await expect(source).toHaveText('Wie die Zeichnung: 6 mm');
+  await expect(tag).toHaveText('Standard');
   expect(await lowest()).toBe(-6);
 });
 
 /**
  * A finger on a SECOND number field while the pad is open: the pad moves to it. (It used to close, because the focus that the pad
  * gives the new field ended the old field's focus first, and that closed the pad the new field was just given – the new field was
- * left with no pad and no system keyboard until a second tap.) No "Übernehmen" in between: the depth is typed, a finger comes
- * down on the width, and the pad is the width's – its text selected, the first key replaces it – while the depth keeps what was
- * typed and is a field with its own input mode again.
+ * left with no pad and no system keyboard until a second tap.) No "Übernehmen" in between: the depth is typed in the top bar, a
+ * finger comes down on the width in the properties window, and the pad is the width's – its text selected, the first key replaces
+ * it – while the depth keeps what was typed and is a field with its own input mode again. The width in the top bar does the same.
  */
 test('a finger on a second number field with the pad open moves the pad to it – the first field keeps what was typed', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
-  const bar = cam.getByTestId('cam-bar');
+  const top = page.getByTestId('cam-top');
+  const bar = camDom(page).bar;
   const depth = bar.getByRole('textbox');
-  const width = cam.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true });
+  const win = await openProperties(page, 'part');
+  const width = win.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true });
   const pad = page.locator('[data-slot="numpad"]');
   const shown = pad.locator('[data-slot="numpad-value"]');
   const label = pad.locator('[data-slot="numpad-label"]');
@@ -2783,13 +2959,14 @@ test('a finger on a second number field with the pad open moves the pad to it �
   await key('7');
   await expect(depth).toHaveValue('7');
 
-  // a finger on the width, the pad still open on the depth
+  // a finger on the window's width, the pad still open on the depth
   await width.tap();
   await expect(pad).toBeVisible();
   await expect(label).toHaveText('Breite (mm)');
   await expect(width).toBeFocused();
   await expect(shown).toHaveText('60');
   await expect(shown).toHaveAttribute('data-selected', 'true');
+  expect(await coveredAtMiddle(width), 'the pad covers the width it fills').toBe(false);
   // the system keyboard stays down for the field the pad serves and is back for the one it left
   await expect(width).toHaveAttribute('inputmode', 'none');
   await expect(depth).toHaveAttribute('inputmode', 'decimal');
@@ -2798,16 +2975,30 @@ test('a finger on a second number field with the pad open moves the pad to it �
   await key('5');
   await expect(width).toHaveValue('45');
   await expect(depth).toHaveValue('7');
+
+  // and on the width in the top bar: the pad moves again, to the field of the bar
+  const barWidth = top.getByLabel('Breite Kontur 1 (mm)');
+  await barWidth.tap();
+  await expect(label).toHaveText('Breite Kontur 1 (mm)');
+  await expect(barWidth).toBeFocused();
+  await expect(shown).toHaveText('45');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  await expect(width).toHaveAttribute('inputmode', 'decimal');
+  await page.waitForTimeout(500);
+  await key('5');
+  await key('0');
+  await expect(barWidth).toHaveValue('50');
+  await expect(width).toHaveValue('50');
   await pad.locator('[data-slot="numpad-done"]').tap();
   await expect(pad).toHaveCount(0);
-  await expect(width).toHaveAttribute('inputmode', 'decimal');
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
-    'Außen · 7 mm tief',
+  await expect(barWidth).toHaveAttribute('inputmode', 'decimal');
+  await inParts(page, (list) =>
+    expect(list.getByRole('listitem').first()).toContainText('Außen · 7 mm tief'),
   );
   const box = ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '')
     .split(',')
     .map(Number) as [number, number, number, number];
-  expect(Math.round((box[2] - box[0]) * 100) / 100).toBe(45);
+  expect(Math.round((box[2] - box[0]) * 100) / 100).toBe(50);
 });
 
 /**
@@ -2818,16 +3009,17 @@ test('the pad shows the number the field kept: 99 tips of a star are 32 on the f
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  await openCam(page);
   await drawShape(page, 'Stern');
-  const tips = cam.getByTestId('cam-arrange').getByLabel('Spitzen', { exact: true });
+  const win = await openProperties(page, 'part');
+  const tips = win.getByTestId('cam-arrange').getByLabel('Spitzen', { exact: true });
   const pad = page.locator('[data-slot="numpad"]');
   const shown = pad.locator('[data-slot="numpad-value"]');
   await expect(tips).toHaveValue('5');
   await tips.tap();
   await expect(pad).toBeVisible();
   await expect(shown).toHaveText('5');
+  expect(await coveredAtMiddle(tips), 'the pad covers the field it fills').toBe(false);
   await page.waitForTimeout(500);
   await pad.locator('[data-key="9"]').tap();
   await expect(tips).toHaveValue('9');
@@ -2835,9 +3027,9 @@ test('the pad shows the number the field kept: 99 tips of a star are 32 on the f
   await pad.locator('[data-key="9"]').tap();
   await expect(tips).toHaveValue('32');
   await expect(shown).toHaveText('32');
-  await expect(cam.getByTestId('cam-contours')).toContainText('Stern mit 32 Spitzen');
   await pad.locator('[data-slot="numpad-done"]').tap();
   await expect(pad).toHaveCount(0);
+  await inParts(page, (list) => expect(list).toContainText('Stern mit 32 Spitzen'));
 });
 
 /**
@@ -2845,24 +3037,26 @@ test('the pad shows the number the field kept: 99 tips of a star are 32 on the f
  * the page (in the page only while it is shown): a disabled button takes no pointer event, so the layer finds it by its box, and
  * a closed field wears a wrapper that takes the tap – a disabled <input> hands its parent no click on touch, which is why the
  * bubble of `Reason` never opened there. Real touches through the DevTools protocol; the hint is whole in the window, covers neither
- * PAUSE nor NOT-HALT, and no number pad opens on a closed field.
+ * PAUSE nor NOT-HALT, and no number pad opens on a closed field. A closed SYMBOL button of the properties window says it the same
+ * way (the distributing needs three parts). The word beside the depth that says the state ("nicht gefräst", "nur lesbar") is on the
+ * screen in the bar at every width. (The head row of the 800 × 600 sheet is void: there is no such screen – decision 11.)
  */
-async function closedUnderAFinger(page: Page) {
+test('a closed button or field says why on a finger: a hint, whole in the window – no number pad on a closed field', async ({
+  page,
+}) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
-  const bar = cam.getByTestId('cam-bar');
+  await openCam(page);
+  const top = page.getByTestId('cam-top');
+  const bar = camDom(page).bar;
   const touch = await Touch.on(page);
   const touchOn = async (control: Locator) => {
     const at = await centre(control);
     await touch.tap(at.x, at.y);
   };
   const pad = page.locator('[data-slot="numpad"]');
-  // (on the machine's screen the bar is in the head's one row: there the word of the state is beside the field, not the sentence)
-  const wideRow = page.viewportSize()!.width < 1024;
   const tag = bar.locator('.cam-bar-tag');
   // nothing drawn: undo is a closed button of no wrapper – found by its box, since the hit test skips it
-  const undo = cam.getByRole('button', { name: 'Rückgängig' });
+  const undo = top.getByRole('button', { name: 'Rückgängig' });
   await expect(undo).toBeDisabled();
   await expect(reasonHint(page)).toHaveCount(0);
   await touchOn(undo);
@@ -2873,7 +3067,7 @@ async function closedUnderAFinger(page: Page) {
   // a part with no depth of its own: the reset of the bar is closed, and says where the number comes from
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
-  await cam.getByTestId('cam-contours').getByRole('button', { name: /^1\. / }).tap();
+  await inParts(page, (list) => list.getByRole('button', { name: /^1\. / }).tap());
   await expect(bar).toHaveAttribute('data-numbers', '1');
   const reset = bar.getByTestId('cam-bar-reset');
   await expect(reset).toBeDisabled();
@@ -2883,77 +3077,67 @@ async function closedUnderAFinger(page: Page) {
   const depth = bar.getByRole('textbox');
   await bar.getByRole('combobox').selectOption('none');
   await expect(depth).toBeDisabled();
-  await expect(bar.locator('.cam-bar-source')).toHaveText(
+  await expect(bar.getByTestId('cam-bar-source')).toHaveText(
     'Nicht fräsen – dieses Teil hat keine Tiefe.',
   );
-  if (wideRow) await expect(tag).toHaveText('nicht gefräst');
+  await expect(tag).toBeVisible();
+  await expect(tag).toHaveText('nicht gefräst');
   await touchOn(bar.locator('.cam-bar-field'));
   await expectReadableHint(page, 'Nicht fräsen – dieses Teil hat keine Tiefe.');
   await expect(pad).toHaveCount(0);
   await expect(depth).not.toBeFocused();
   // an engraving beside a cut: read-only. The long reason, whole
   await bar.getByRole('combobox').selectOption('outside');
-  await cam.getByTestId('cam-contours').getByRole('button', { name: /^2\. / }).tap();
+  await inParts(page, (list) => list.getByRole('button', { name: /^2\. / }).tap());
   await bar.getByRole('combobox').selectOption('on');
-  await cam.getByRole('button', { name: 'Alles auswählen' }).tap();
+  const win = await openProperties(page, 'part');
+  await win.getByRole('button', { name: 'Alles auswählen' }).tap();
   await expect(bar).toHaveAttribute('data-count', '2');
   await expect(depth).toBeDisabled();
-  if (wideRow) await expect(tag).toHaveText('nur lesbar');
+  await expect(tag).toBeVisible();
+  await expect(tag).toHaveText('nur lesbar');
   await touchOn(depth.locator('xpath=ancestor::*[@data-reason][1]'));
   await expectReadableHint(
     page,
     /Gravur und Fräsen haben je eine eigene Standardtiefe.*einzeln auswählen\./,
   );
   await expect(pad).toHaveCount(0);
+  // a closed symbol button of the window says why as well: with two parts the distributing is closed (it needs three)
+  const spread = win.getByRole('button', { name: 'Waagerecht verteilen: gleiche Abstände' });
+  await expect(spread).toBeDisabled();
+  await spread.scrollIntoViewIfNeeded();
+  await touchOn(spread);
+  await expectReadableHint(
+    page,
+    'Zum Verteilen mindestens drei Teile oder Gruppen auswählen – eine Gruppe zählt als eines.',
+  );
   // the hint takes no tap and goes with the next one anywhere else
   await touch.tap(5, 5);
   await expect(reasonHint(page)).toHaveCount(0);
-}
-
-test('a closed button or field says why on a finger: a hint, whole in the window – no number pad on a closed field', async ({
-  page,
-}) => {
-  await closedUnderAFinger(page);
-});
-
-test.describe('the machine screen (800 × 600), touched', () => {
-  test.use({ viewport: { width: 800, height: 600 } });
-  test('the bar in the head row of the sheet: a finger on the depth at the half rest gets the pad, and the field is not under it', async ({
-    page,
-  }) => {
-    await barUnderAFinger(page);
-  });
-  test('a closed button or field says why on a finger in the head row of the sheet – the words of the state stand beside the field', async ({
-    page,
-  }) => {
-    await closedUnderAFinger(page);
-  });
 });
 
 /**
- * The operator's complaint about the drawing workspace as one flow, by finger (the table flow of e2e/camflow.spec.ts with the
- * mouse): a finger on a part of the table, and what the hand needs next – the kind and the depth in the bar, the card's name and
- * its numbers – is in reach with no scroll; the depth and the width are typed on the app's own number pad, a second touch of the
- * depth replaces the number (the pad opens on it selected), and the program is cut to what was typed. Every touch is a real
- * touch through the DevTools protocol and goes to the middle of a control that was measured as in reach before it; the panel
- * is at the end of its length when the hand starts (anchoring off, as Safari has it), a page-level listener counts the wheel
- * turns and the finger drags that reach the page, and the panel's scroll position at the end is the one it came to rest at.
+ * The operator's complaint about the drawing workspace as one flow, by finger (the flows of e2e/camflow.spec.ts with the mouse): a
+ * finger on a part of the table, and what the hand needs next – the kind, the depth and the size, in the top bar – is in reach with
+ * no scroll and no window; the depth and the width are typed on the app's own number pad, a second touch of the depth replaces the
+ * number (the pad opens on it selected), the same width is then typed in the properties window's field, and the program is cut to
+ * what was typed. Every touch is a real touch through the DevTools protocol and goes to the middle of a control that was measured
+ * as in reach before it; a page-level listener counts the wheel turns and the finger drags that reach the page, and the window's
+ * scroll position at the end is the one it opened at. (The card that came into view by itself after a tap on the table, and the
+ * panel at the end of its length the hand started with, are void with Layout M: the numbers are in the bar.)
  */
 test('the drawing by finger: a part on the table, then its depth and its width on the number pad – no scroll gesture, the second touch replaces the number', async ({
   page,
 }) => {
   await openApp(page);
-  const cam = await drawThreePlates(page);
-  await page.addStyleTag({ content: '.panel-body { overflow-anchor: none; }' });
-  const arrange = cam.getByTestId('cam-arrange');
-  const bar = cam.getByTestId('cam-bar');
-  const panel = page.locator('.panel-body');
+  await drawThreePlates(page);
+  const top = page.getByTestId('cam-top');
+  const bar = camDom(page).bar;
   const touch = await Touch.on(page);
   await restingTable(page);
-  await arrange.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+  await selectNoParts(page);
+  await closeDrawers(page);
   await expect(page.getByTestId('table-view')).not.toHaveAttribute('data-drawing-selected');
-  await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await page.waitForTimeout(200);
   await page.evaluate(() => {
     const seen = { wheel: 0, touchmove: 0 };
     (window as unknown as { __scrolled: typeof seen }).__scrolled = seen;
@@ -2968,8 +3152,8 @@ test('the drawing by finger: a part on the table, then its depth and its width o
     });
 
   /** A finger on the middle of a control that has to be in reach – the hand scrolls nothing to get there */
-  const reachAndTouch = async (control: Locator, what: string) => {
-    const where = await inReach(page, control, panel);
+  const reachAndTouch = async (control: Locator, what: string, container: Locator) => {
+    const where = await inReach(page, control, container);
     expect(where.inside && where.reached, `${what} is out of reach: ${JSON.stringify(where)}`).toBe(
       true,
     );
@@ -2977,26 +3161,7 @@ test('the drawing by finger: a part on the table, then its depth and its width o
     await touch.tap(at.x, at.y);
     return where;
   };
-  const scrollTop = () => panel.evaluate((el) => el.scrollTop);
-  const settled = async () => {
-    let last = -1;
-    await expect
-      .poll(async () => {
-        const now = await scrollTop();
-        const same = now === last;
-        last = now;
-        return same;
-      })
-      .toBe(true);
-    return last;
-  };
-  const lowest = async () => {
-    const download = page.waitForEvent('download');
-    await cam.getByRole('button', { name: 'Als .nc speichern' }).dispatchEvent('click');
-    const text = readFileSync(await (await download).path(), 'utf8');
-    const z = [...text.matchAll(/\bZ(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
-    return { deepest: Math.min(...z), z };
-  };
+  const lowest = async () => depthsOf(await savedProgram(page));
 
   // 1 · a finger on plate A of the table (three plates: A 0 0 40 20 · B 100 40 130 70 · C 60 100 110 110)
   const at = await tableSpot(page, { x: 20, y: 10 });
@@ -3004,46 +3169,22 @@ test('the drawing by finger: a part on the table, then its depth and its width o
   expect((await lowest()).deepest).toBe(-6);
   await touch.tap(at.x, at.y);
   await expect(bar).toHaveAttribute('data-numbers', '1');
-  await expect(arrange.getByTestId('cam-selected')).toContainText('Rechteck 40 × 20');
-  // the card is brought into view by itself (its name, and the first row of numbers)
-  const card = () =>
-    page.evaluate(() => {
-      const span = (el: Element | null) => {
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom };
-      };
-      return {
-        head: span(document.querySelector('.workspace-head'))!,
-        room: span(document.querySelector('.panel-body'))!,
-        title: span(document.querySelector('[data-reveal="card"] [data-reveal="title"]')),
-        field: span(
-          document.querySelector('[data-reveal="card"] [data-reveal="fields"] [data-slot="field"]'),
-        ),
-      };
-    });
-  await expect
-    .poll(async () => {
-      const m = await card();
-      const inView = (s: { top: number; bottom: number } | null) =>
-        s !== null && s.top >= m.head.bottom - 0.5 && s.bottom <= m.room.bottom + 0.5;
-      return inView(m.title) && inView(m.field);
-    })
-    .toBe(true);
-  const rest = await settled();
-  // kind and depth: full targets in reach
+  await cardSays(page, 'Rechteck 40 × 20');
+  // kind, depth and size: full targets in the top bar, in reach with nothing open
   const kind = bar.getByRole('combobox');
   const depth = bar.getByRole('textbox');
+  const barWidth = top.getByLabel('Breite Kontur 1 (mm)');
   for (const [name, control] of [
     ['the kind', kind],
     ['the depth', depth],
+    ['the width', barWidth],
   ] as const) {
-    const where = await inReach(page, control, panel);
+    const where = await inReach(page, control, top);
     expect(where.box.height, `${name} is a full target`).toBeGreaterThanOrEqual(TARGET_MIN);
     expect(where.inside && where.reached, `${name} ${JSON.stringify(where)}`).toBe(true);
   }
-  await expect(bar.locator('.cam-bar-who')).toHaveText('Bearbeitung · Teil 1');
-  await expect(cam.getByTestId('cam-bar-source')).toHaveText('Wie die Zeichnung: 6 mm');
+  await expect(bar.getByTestId('cam-bar-source')).toHaveText('Wie die Zeichnung: 6 mm');
+  await expect(bar.locator('.cam-bar-tag')).toHaveText('Standard');
 
   // 2 · a finger on the depth: the pad, 8 – the part is cut to 8 mm
   const pad = page.locator('[data-slot="numpad"]');
@@ -3059,14 +3200,15 @@ test('the drawing by finger: a part on the table, then its depth and its width o
     await expect(pad).toHaveCount(0);
   };
   // (a key tapped while the pad is just opening is ignored: the tap that opened it must not press one)
-  const open = async (control: Locator, what: string) => {
-    await reachAndTouch(control, what);
+  const open = async (control: Locator, what: string, container: Locator) => {
+    await reachAndTouch(control, what, container);
     await expect(pad).toBeVisible();
     await expect(control).toBeFocused();
     await page.waitForTimeout(500);
   };
-  await open(depth, 'the depth');
+  await open(depth, 'the depth', top);
   await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Frästiefe Kontur 1 (mm)');
+  expect(await coveredAtMiddle(depth), 'the pad covers the depth').toBe(false);
   await press('8');
   await expect(depth).toHaveValue('8');
   await done();
@@ -3074,46 +3216,72 @@ test('the drawing by finger: a part on the table, then its depth and its width o
 
   // 3 · a second touch of the depth: the 8 is selected, the 5 replaces it – an own 5, not 85; the program is 6 deep again
   //     (A is 5, B and the plate beyond keep the drawing's 6)
-  await open(depth, 'the depth again');
+  await open(depth, 'the depth again', top);
   await expect(shown).toHaveText('8');
   await expect(shown).toHaveAttribute('data-selected', 'true');
   await press('5');
   await expect(depth).toHaveValue('5');
   await done();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem').first()).toContainText(
-    'Außen · 5 mm tief',
+  await inParts(page, (list) =>
+    expect(list.getByRole('listitem').first()).toContainText('Außen · 5 mm tief'),
   );
   const program = await lowest();
   expect(program.deepest).toBe(-6);
   expect(program.z).toContain(-5);
 
-  // 4 · a finger on the width: the pad opens on the 40 selected, 5 and 5 – the plate is 55 wide
-  const width = arrange.getByLabel('Breite (mm)', { exact: true });
-  await open(width, 'the width');
+  // 4 · a finger on the width in the top bar: the pad opens on the 40 selected, 5 and 5 – the plate is 55 wide
+  const selectedBox = async () =>
+    ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '')
+      .split(',')
+      .map(Number) as [number, number, number, number];
+  const widthOf = async () => {
+    const box = await selectedBox();
+    return Math.round((box[2] - box[0]) * 100) / 100;
+  };
+  await open(barWidth, 'the width', top);
+  await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Breite Kontur 1 (mm)');
   await expect(shown).toHaveText('40');
   await expect(shown).toHaveAttribute('data-selected', 'true');
   await press('5');
   await press('5');
-  await expect(width).toHaveValue('55');
+  await expect(barWidth).toHaveValue('55');
   await done();
-  const box = ((await page.getByTestId('table-view').getAttribute('data-drawing-selected')) ?? '')
-    .split(',')
-    .map(Number) as [number, number, number, number];
-  expect(Math.round((box[2] - box[0]) * 100) / 100).toBe(55);
+  expect(await widthOf()).toBe(55);
 
-  // …and in all of it no wheel turned, no finger dragged, and the panel did not move
+  // 5 · the same number in the properties window: "…" opens it, its width says 55, the pad opens on it selected – 3 and 0
+  await reachAndTouch(page.getByTestId('cam-top-props'), 'the bar’s "…"', top);
+  const win = camDom(page).propsDrawer;
+  await expect(win).toBeVisible();
+  const scroller = camScroller(page);
+  const opened = await scroller.evaluate((el) => el.scrollTop);
+  const width = win.getByTestId('cam-arrange').getByLabel('Breite (mm)', { exact: true });
+  await expect(width).toHaveValue('55');
+  await open(width, 'the window’s width', scroller);
+  await expect(pad.locator('[data-slot="numpad-label"]')).toHaveText('Breite (mm)');
+  await expect(shown).toHaveText('55');
+  await expect(shown).toHaveAttribute('data-selected', 'true');
+  expect(await coveredAtMiddle(width), 'the pad covers the window’s width').toBe(false);
+  await press('3');
+  await press('0');
+  await expect(width).toHaveValue('30');
+  await done();
+  expect(await widthOf()).toBe(30);
+  await expect(barWidth).toHaveValue('30');
+
+  // …and in all of it no wheel turned, no finger dragged, and the window did not move
   expect(await scrolls()).toBe(0);
-  expect(await scrollTop(), 'the panel stayed where it came to rest').toBe(rest);
+  expect(await scroller.evaluate((el) => el.scrollTop), 'the window stayed where it opened').toBe(
+    opened,
+  );
 });
 
 test('the raster by finger: every digit on the pad shows its ghosts at once, a refusal says the numbers, one tap applies it', async ({
   page,
 }) => {
   await openApp(page);
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).tap();
-  const cam = camRoot(page);
+  await openCam(page);
   await drawShape(page, 'Kreis');
-  const arrange = cam.getByTestId('cam-arrange');
+  const arrange = (await openProperties(page, 'part')).getByTestId('cam-arrange');
   const table = page.getByTestId('table-view');
   const preview = async () => {
     const text = await table.getAttribute('data-drawing-preview');
@@ -3134,6 +3302,7 @@ test('the raster by finger: every digit on the pad shows its ghosts at once, a r
   await page.waitForTimeout(150);
   await expect(shown).toHaveText('2');
   await expect(shown).toHaveAttribute('data-selected', 'true');
+  expect(await coveredAtMiddle(columns), 'the pad covers the field it fills').toBe(false);
   await press('3');
   await expect.poll(preview).toMatchObject({ columns: 3, count: 3 });
   // …and a second digit makes 30: the ghosts follow the key, the pad is still open
@@ -3142,8 +3311,10 @@ test('the raster by finger: every digit on the pad shows its ghosts at once, a r
   await expect.poll(preview).toMatchObject({ columns: 30, count: 30 });
   await expect(pad).toBeVisible();
   // the rows: the pad moves to the field; 2 makes 60 pieces, 21 makes 630 – more than there may be
-  await arrange.getByLabel('Reihen').tap();
+  const rows = arrange.getByLabel('Reihen');
+  await rows.tap();
   await expect(shown).toHaveText('1');
+  expect(await coveredAtMiddle(rows), 'the pad covers the field it fills').toBe(false);
   await page.waitForTimeout(150);
   await press('2');
   await expect.poll(preview).toMatchObject({ rows: 2, count: 60 });
@@ -3169,7 +3340,7 @@ test('the raster by finger: every digit on the pad shows its ghosts at once, a r
   await expect.poll(preview).toMatchObject({ rows: 6, count: 180 });
   await apply.scrollIntoViewIfNeeded();
   await apply.tap();
-  await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(180);
+  await inParts(page, (list) => expect(list.getByRole('listitem')).toHaveCount(180));
   await expect(table).not.toHaveAttribute('data-drawing-preview', /.*/);
   await expect(table).not.toHaveAttribute('data-drawing-selected', /.*/);
 });

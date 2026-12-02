@@ -1,51 +1,69 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   boardToWork,
+  camDom,
   camRoot,
   camScroller,
+  closeDrawers,
+  drawnProgram,
   drawShape,
   goTo,
   hold,
   inReach,
   jobView,
   openApp,
+  openCam,
   openDemo,
+  openParts,
+  openProblems,
+  openProperties,
   partDepth,
   partKind,
   seedTools,
+  selectPart,
+  stripButton,
   TARGET_MIN,
 } from './helpers';
 
 /**
- * Several tools in one program, from the drawing: each part of the list has a field for its cutter ("Werkzeug von
- * Teil n"); where parts name more than one cutter the program is one program with a tool change between them (T and
- * M6, the cutters in its header) – and with one cutter it is the program it always was. Read from the program the
- * workspace saves, and – on the simulated machine – from what each cutter really left in the board.
+ * Several tools in one program, from the drawing: each part has a field for its cutter ("Werkzeug von Teil n"); where
+ * parts name more than one cutter the program is one program with a tool change between them (T and M6, the cutters in
+ * its header) – and with one cutter it is the program it always was. Read from the program the workspace saves, and – on
+ * the simulated machine – from what each cutter really left in the board.
+ *
+ * LAYOUT M (Stage 3.2): the cutter field of a part is in the options block of the PROPERTIES window, tab "Teil", for the part (or the one
+ * group) that is selected; the sentence of the tools (`cam-tools-summary`) and the notes (`cam-tool-notes`) are in the PROBLEMS window; the
+ * hand-over is the strip's "G-Code erzeugen", and the sentence that says the demo's program lies on the table with its button is the hint line.
+ *
+ * Void and DELETED with Layout M (decision 11: no 800 × 600 screen, no sheet in the CAM): "the machine screen (800 × 600): the field and the summary
+ * are in reach in the sheet". REWRITTEN in the new form: the field is in reach in the properties window's scroller and the summary in the
+ * problems window's, at the project viewport.
  */
-
-/** The program of the drawing as the workspace saves it. */
-async function drawnProgram(page: Page) {
-  const download = page.waitForEvent('download');
-  await camRoot(page).getByRole('button', { name: 'Als .nc speichern' }).click();
-  return readFileSync(await (await download).path(), 'utf8');
-}
 
 /** The lines of a program that change the cutter */
 const changes = (text: string) => text.split('\n').filter((l) => /^T\d+ M6$/.test(l));
 
-/** The cutter field of a part */
-const field = (cam: Locator, n: number) =>
-  cam.getByRole('combobox', { name: `Werkzeug von Teil ${n}` });
+/** The cutter field of part `n`: the part is the one selected, the properties window shows its options (opened for it) */
+async function cutter(page: Page, n: number): Promise<Locator> {
+  await selectPart(camRoot(page), n);
+  const win = await openProperties(page, 'part');
+  return win.getByRole('combobox', { name: `Werkzeug von Teil ${n}`, exact: true });
+}
+
+/** The sentence of the tools of the program, in the problems window (opened for it); count 0 where there is none */
+async function toolsSummary(page: Page): Promise<Locator> {
+  return (await openProblems(page)).getByTestId('cam-tools-summary');
+}
 
 /** A plate (60 × 40, the outline) and a circle on it engraved along its line: the two parts every case starts from */
 async function drawPlateAndCircle(page: Page) {
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
+  const cam = await openCam(page);
   await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
   await drawShape(page, 'Kreis', { 'X Mitte (mm)': '30', 'Y Mitte (mm)': '20' });
   await (await partKind(cam, 2)).selectOption('on');
+  await expect(await openParts(page)).toBeVisible();
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(2);
+  await closeDrawers(page);
   return cam;
 }
 
@@ -54,13 +72,15 @@ test('a part gets a V-bit: the program has two blocks with their tool changes; b
 }) => {
   await seedTools(page);
   await openApp(page);
-  const cam = await drawPlateAndCircle(page);
-  const rows = cam.getByTestId('cam-contours').getByRole('listitem');
-  const heights = () => rows.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  await drawPlateAndCircle(page);
+  const heights = async () =>
+    (await openParts(page))
+      .getByRole('listitem')
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
 
-  // The field is in the row of every part that is cut, a full target, "wie die Zeichnung" first and chosen
+  // The field is in the options of every part that is cut, a full target, "wie die Zeichnung" first and chosen
   for (const n of [1, 2]) {
-    const select = field(cam, n);
+    const select = await cutter(page, n);
     await expect(select).toBeVisible();
     const box = (await select.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(TARGET_MIN);
@@ -71,16 +91,16 @@ test('a part gets a V-bit: the program has two blocks with their tool changes; b
     );
   }
   // A V-bit is for engraving and drilling: for the outline it is listed, closed, with the reason in its label
-  const vOfOutline = field(cam, 1).locator('option[value="v1"]');
+  const vOfOutline = (await cutter(page, 1)).locator('option[value="v1"]');
   await expect(vOfOutline).toBeDisabled();
   await expect(vOfOutline).toContainText('nur Gravur und Bohren');
-  await expect(field(cam, 2).locator('option[value="v1"]')).toBeEnabled();
+  await expect((await cutter(page, 2)).locator('option[value="v1"]')).toBeEnabled();
   // A closed choice must not fade the field: it is drawn at full strength like any control (DESIGN.md §7: 4.5:1) –
   // a closed <option> is `:disabled` too, and the registry's `has-disabled` took the whole select down to 64 %
   for (const n of [1, 2]) {
-    const fade = await field(cam, n).evaluate(
-      (el) => getComputedStyle(el.closest('[data-slot="select-control"]')!).opacity,
-    );
+    const fade = await (
+      await cutter(page, n)
+    ).evaluate((el) => getComputedStyle(el.closest('[data-slot="select-control"]')!).opacity);
     expect(fade, `part ${n}`).toBe('1');
   }
 
@@ -88,15 +108,16 @@ test('a part gets a V-bit: the program has two blocks with their tool changes; b
   const plain = await drawnProgram(page);
   expect(changes(plain)).toEqual([]);
   expect(plain).not.toMatch(/^\(T\d/m);
-  await expect(page.getByTestId('cam-tools-summary')).toHaveCount(0);
+  await expect(await toolsSummary(page)).toHaveCount(0);
 
   // The V-bit for the engraved circle: the finger's place and the rows stay as they were
   const still = await heights();
-  const before = (await field(cam, 2).boundingBox())!;
-  await field(cam, 2).selectOption('v1');
-  await expect(page.getByTestId('cam-tools-summary')).toBeVisible();
+  const select = await cutter(page, 2);
+  const before = (await select.boundingBox())!;
+  await select.selectOption('v1');
+  await expect(await toolsSummary(page)).toBeVisible();
   await page.waitForTimeout(200);
-  const after = (await field(cam, 2).boundingBox())!;
+  const after = (await (await cutter(page, 2)).boundingBox())!;
   expect(Math.abs(after.y - before.y)).toBeLessThan(1.5);
   for (const [i, h] of (await heights()).entries())
     expect(Math.abs(h - still[i]!)).toBeLessThan(0.5);
@@ -108,17 +129,17 @@ test('a part gets a V-bit: the program has two blocks with their tool changes; b
   expect(two).toContain('(T1 D=8 Schaftfräser 8 mm)');
   expect(two).toContain('S12000 M3');
   expect(two).toMatch(/F600$/m);
-  const summary = page.getByTestId('cam-tools-summary');
+  const summary = await toolsSummary(page);
   await expect(summary).toContainText(
     '2 Werkzeuge in einem Programm: T4 V-Fräser 60° · T1 Schaftfräser 8 mm.',
   );
   await expect(summary).toContainText('Länge neu messen');
   // the V-bit has values of its own: no word of values; the Job room's card of the program says the tools
-  await expect(page.getByTestId('cam-tools-values')).toHaveCount(0);
+  await expect(camDom(page).root.getByTestId('cam-tools-values')).toHaveCount(0);
 
   // Back to the drawing's tool: one block, byte for byte the program of before
-  await field(cam, 2).selectOption('');
-  await expect(page.getByTestId('cam-tools-summary')).toHaveCount(0);
+  await (await cutter(page, 2)).selectOption('');
+  await expect(await toolsSummary(page)).toHaveCount(0);
   expect(await drawnProgram(page)).toBe(plain);
 });
 
@@ -127,9 +148,9 @@ test('a tool list a program cannot be made from: the card says why, no program �
 }) => {
   await seedTools(page);
   await openApp(page);
-  const cam = await drawPlateAndCircle(page);
-  await field(cam, 2).selectOption('v1');
-  await expect(page.getByTestId('cam-tools-summary')).toBeVisible();
+  await drawPlateAndCircle(page);
+  await (await cutter(page, 2)).selectOption('v1');
+  await expect(await toolsSummary(page)).toBeVisible();
   // The tool list of the menu: the V-bit's number is given to a second tool (the library does not forbid it)
   await goTo(page, 'Werkzeugliste');
   const library = page.getByTestId('tool-library');
@@ -140,11 +161,13 @@ test('a tool list a program cannot be made from: the card says why, no program �
   await library.getByLabel('T-Nummer', { exact: true }).fill('4');
   await library.getByRole('button', { name: 'Speichern', exact: true }).click();
   await goTo(page, 'CAM');
-  const notes = page.getByTestId('cam-tool-notes');
+  const notes = (await openProblems(page)).getByTestId('cam-tool-notes');
   await expect(notes).toContainText('Die Nummer T4 haben „V-Fräser 60°“ und „Schaftfräser 6 mm“');
   await expect(notes).toContainText('Es wird kein Programm gemacht');
-  await expect(cam.getByTestId('cam-hand-over')).toBeDisabled();
-  await expect(cam.getByRole('button', { name: 'Als .nc speichern' })).toBeDisabled();
+  await expect(stripButton(page, 'G-Code erzeugen')).toBeDisabled();
+  await expect(
+    (await openProperties(page, 'drawing')).getByRole('button', { name: 'Als .nc speichern' }),
+  ).toBeDisabled();
   // Fixed in the list: the program is made anew by itself – the same one
   await goTo(page, 'Werkzeugliste');
   await library
@@ -154,33 +177,29 @@ test('a tool list a program cannot be made from: the card says why, no program �
   await library.getByLabel('T-Nummer', { exact: true }).fill('3');
   await library.getByRole('button', { name: 'Speichern', exact: true }).click();
   await goTo(page, 'CAM');
-  await expect(page.getByTestId('cam-tool-notes')).toHaveCount(0);
-  await expect(cam.getByTestId('cam-hand-over')).toBeEnabled();
+  await expect((await openProblems(page)).getByTestId('cam-tool-notes')).toHaveCount(0);
+  await expect(camDom(page).strip.getByTestId('cam-hand-over')).toBeEnabled();
   expect(changes(await drawnProgram(page))).toEqual(['T4 M6', 'T1 M6']);
 });
 
-test('the machine screen (800 × 600): the field and the summary are in reach in the sheet', async ({
+test('the field and the summary are in reach – the field in the properties window, the summary in the problems window', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 800, height: 600 });
   await seedTools(page);
   await openApp(page);
-  const cam = await drawPlateAndCircle(page);
-  await page.locator('[data-slot="sheet-larger"]').click();
-  await expect(page.locator('[data-slot="sheet"]')).toHaveAttribute('data-level', 'full');
-  const scroller = camScroller(page);
-  const select = field(cam, 2);
+  await drawPlateAndCircle(page);
+  const select = await cutter(page, 2);
   await select.scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
-  const where = await inReach(page, select, scroller);
+  const where = await inReach(page, select, camScroller(page));
   expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
   expect(where.box.height).toBeGreaterThanOrEqual(TARGET_MIN);
   await select.selectOption('v1');
-  const summary = page.getByTestId('cam-tools-summary');
+  const summary = await toolsSummary(page);
   await summary.scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
-  const said = await inReach(page, summary, scroller);
-  expect(said.inside, JSON.stringify(said)).toBe(true);
+  const said = await inReach(page, summary, camScroller(page, summary));
+  expect(said.inside && said.reached, JSON.stringify(said)).toBe(true);
 });
 
 interface BoardCut {
@@ -229,9 +248,11 @@ test('on the simulated machine the two cutters cut as wide as they are: the engr
   await goTo(page, 'Einstellungen', 'Verbindung');
   await page.getByTestId('simulator-card').getByRole('button', { name: '50×' }).click();
   await goTo(page, 'Job');
-  await page.getByRole('button', { name: 'Zeichnen / DXF' }).click();
-  const cam = camRoot(page);
-  await cam.getByRole('button', { name: 'Zeichnung leeren' }).click();
+  const cam = await openCam(page);
+  // (the drawing is empty when the workspace is opened; where it is not, the parts window has the way to empty it)
+  await openParts(page);
+  const clear = cam.getByRole('button', { name: 'Zeichnung leeren' });
+  if ((await clear.count()) > 0) await clear.click();
   // A 120 × 60 plate at 60/60, cut out 3 mm deep, with a circle Ø 20 on it at 90/90 engraved with the V-bit
   await drawShape(page, 'Rechteck', {
     'Breite (mm)': '120',
@@ -243,13 +264,13 @@ test('on the simulated machine the two cutters cut as wide as they are: the engr
   await (await partKind(cam, 2)).selectOption('on');
   await (await partDepth(cam, 1)).fill('3');
   // (the tool the app made has an id of its own: the field is told by what it says)
-  await field(cam, 2).selectOption({ label: 'T4 V-Fräser 60° (Ø 3,0)' });
-  // The demo's own program lies on the table: the drawing goes there on the tap (and not before)
-  await cam.getByTestId('cam-show-drawing').click();
+  await (await cutter(page, 2)).selectOption({ label: 'T4 V-Fräser 60° (Ø 3,0)' });
+  // The demo's own program lies on the table: the drawing goes there on the tap of the hint line (and not before)
+  await camDom(page).hint.getByTestId('cam-show-drawing').click();
   const program = await drawnProgram(page);
   expect(changes(program)).toEqual(['T4 M6', 'T1 M6']);
 
-  await cam.getByRole('button', { name: 'G-Code erzeugen' }).click();
+  await stripButton(page, 'G-Code erzeugen').click();
   await expect(page.getByTestId('job-name')).toContainText('demo-schild.nc');
   // The job card names the cutters, the first one (the V-bit) first
   await jobView(page, 'Fertigen');
