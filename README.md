@@ -113,7 +113,7 @@ führt zurück zum Tisch. **3D** zeigt den Job mit Materialabtrag zum Prüfen. U
 liegt auf Tisch und Kamera eine Werkzeugleiste (_Hinfahren_, _Nullpunkt_, _Messen_, _Spannmittel_,
 dazu der _Joystick_): ein Tipp auf den Tisch oder aufs Kamerabild gibt denselben Punkt, das Ergebnis
 erscheint am Bildrand. Über dem Bild stehen _Einpassen_ (nicht auf der Kamera; im CAM bei den vier Ansichtsknöpfen), auf dem Tisch
-_Folgen_ und überall _Großbild_ (das Bedienfeld weg; ein Reiter bringt es zurück). Der Werkzeugweg
+_Folgen_ und überall _Großbild_ (das Bedienfeld weg; ein Reiter bringt es zurück) – im CAM gibt es _Folgen_ nicht und _Großbild_ nur im Serienablauf. Der Werkzeugweg
 „im Material“ ist blau – Rot zeigt Störung, Fehler und Sperren (Alarm, NOT-HALT, kritische Meldung,
 Fehler im G-Code, Punkte der Startklar-Liste, die den Start sperren), nie die Fräsbahn. Ein
 laufender Job bleibt in jedem Bereich außer dem CAM mit Fortschritt und Restzeit sichtbar
@@ -358,7 +358,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
       will, stellt unter _Einstellungen → Maschine → Ein Finger auf leerer Fläche_ auf _Ansicht schieben_ um (gilt nur für dieses Gerät). Das Auge vor jeder Zeile blendet ein
       Teil aus: Es wird nicht gefräst (das Programm erwähnt es nicht), steht gestrichelt und blass auf
       dem Tisch, lässt sich dort nicht antippen und fehlt bei _Alles auswählen_ und beim Ausrichten –
-      in der Liste bleibt es, abgeblendet, und lässt sich wieder einblenden (_Alle einblenden_ steht unter
+      in der Liste bleibt es, abgesetzt (gestrichelter Rand ohne Füllung, dazu das Wort „ausgeblendet“), und lässt sich wieder einblenden (_Alle einblenden_ steht unter
       der Liste). Ein Teil in einer Gruppe, die auch sichtbare Teile hat, bleibt Teil der Gruppe und rückt mit.
       Tasten für Gruppieren und Ausrichten gibt es noch nicht.
     - **Verschachteln:** Im Feld _Ausrichten und verteilen_ packt _Verschachteln_ die ausgewählten Teile auf

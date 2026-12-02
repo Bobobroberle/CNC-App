@@ -90,11 +90,14 @@ describe('the tiers of the top bar', () => {
       '.cam-head-undo',
       '.cam-head-redo',
       '.cam-bar-kind {\n    display',
-      '.cam-bar-field',
       '.cam-bar-depth',
       '.cam-bar-reset {\n    display',
     ]) {
       for (const t of tiers) expect(t.body, stays).not.toContain(stays);
+    }
+    // the depth's field is never hidden or cut away by a tier (the narrowest only makes it a little narrower)
+    for (const t of tiers) {
+      expect(t.body).not.toMatch(/\.cam-bar-field[^{]*\{[^}]*display:\s*none/);
     }
   });
 

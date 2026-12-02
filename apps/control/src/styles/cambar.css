@@ -305,10 +305,14 @@
   .cam-bar-kind {
     width: 8rem;
   }
+  .cam-bar-kind [data-slot='select'] {
+    /* 4 px less in front of the words (the glyph keeps its place): "Outside" (58 px in English) still fits */
+    padding-inline-start: 2.125rem;
+  }
 }
 
 /* 715: the size goes too, and what the word "Tiefe" took is given back where a window of 600 px has no more: the kind a little
-   narrower with a slimmer chevron, the depth's field a little narrower (the row then needs 495; a window of 600 px has 506) */
+   narrower with less padding, the depth's field a little narrower (the row then needs 495; a window of 600 px has 506) */
 @container cambar (max-width: 723px) {
   .cam-bar-extras {
     display: none;
@@ -317,7 +321,8 @@
     width: 7.5rem;
   }
   .cam-bar-kind [data-slot='select'] {
-    padding-inline-end: 1.75rem;
+    /* the glyph, the words (the longest of the five kinds that fit – "Tasche" 55 px – need 56) and the chevron */
+    padding-inline: 2.125rem 1.75rem;
   }
   .cam-bar-field [data-slot='input-control'] {
     width: 4rem;

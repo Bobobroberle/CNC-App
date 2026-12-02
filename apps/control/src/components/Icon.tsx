@@ -3,12 +3,8 @@ import {
   AlignCenterVerticalIcon,
   AlignEndHorizontalIcon,
   AlignEndVerticalIcon,
-  AlignHorizontalDistributeCenterIcon,
-  AlignHorizontalSpaceBetweenIcon,
   AlignStartHorizontalIcon,
   AlignStartVerticalIcon,
-  AlignVerticalDistributeCenterIcon,
-  AlignVerticalSpaceBetweenIcon,
   ArrowDownToLineIcon,
   BoxSelectIcon,
   CameraIcon,
@@ -19,8 +15,8 @@ import {
   EllipsisIcon,
   EyeIcon,
   EyeOffIcon,
+  FileDownIcon,
   FileTextIcon,
-  FileUpIcon,
   FlipHorizontal2Icon,
   FlipVertical2Icon,
   GroupIcon,
@@ -90,7 +86,7 @@ const PATHS = {
   star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
   gear: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
   text: 'M5 6h14M12 6v13M9 19h6',
-  file: 'M7 3h7l5 5v13H7zM14 3v5h5M12 18v-6M9.5 14.5L12 12l2.5 2.5',
+  file: 'M7 3h7l5 5v13H7zM14 3v5h5M12 11v6M9.5 14.5L12 17l2.5-2.5',
   undo: 'M8 5L3 10l5 5M3 10h11a5.5 5.5 0 010 11h-3',
   redo: 'M16 5l5 5-5 5M21 10H10a5.5 5.5 0 000 11h3',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6',
@@ -104,10 +100,13 @@ const PATHS = {
   alignTop: 'M3 4h18M6 8h4v12H6zM14 8h4v7h-4z',
   alignMiddle: 'M3 12h18M6 5h4v14H6zM14 8h4v8h-4z',
   alignBottom: 'M3 20h18M6 4h4v12H6zM14 9h4v7h-4z',
-  spreadH: 'M4 3v18M20 3v18M9 7h6v10H9z',
-  centresH: 'M3 12h18M6 8h3v8H6zM15 8h3v8h-3z',
-  spreadV: 'M3 4h18M3 20h18M7 9h10v6H7z',
-  centresV: 'M12 3v18M8 6h8v3H8zM8 15h8v3H8z',
+  // Distribute (the properties window): three boxes of different sizes, so that what is equal is the thing the glyph shows. Equal
+  // GAPS: a measure across each gap, from the edge of one box to the edge of the next. Equal CENTRES: a tick at the middle of
+  // each box on one ruler. Horizontal, then vertical.
+  spreadH: 'M3 5h3v10H3zM10 5h5v10h-5zM19 5h3v10h-3zM6 17v4M10 17v4M6 19h4M15 17v4M19 17v4M15 19h4',
+  centresH: 'M2.5 6h5v8h-5zM10.5 8h3v4h-3zM16 5h6v10h-6zM5 18v4M12 18v4M19 18v4M5 20h14',
+  spreadV: 'M5 3h10v3H5zM5 10h10v5H5zM5 19h10v3H5zM17 6h4M17 10h4M19 6v4M17 15h4M17 19h4M19 15v4',
+  centresV: 'M6 2.5h8v5H6zM8 10.5h4v3H8zM5 16h10v6H5zM18 5h4M18 12h4M18 19h4M20 5v14',
   group: 'M3 5h6v6H3zM15 13h6v6h-6zM6 14v5h5M18 10V5h-5',
   ungroup: 'M3 5h6v6H3zM15 13h6v6h-6z',
   select: 'M4 4h3M10 4h4M17 4h3M4 20h3M10 20h4M17 20h3M4 4v16M20 4v16',
@@ -136,10 +135,16 @@ const PATHS = {
   parts: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   // The actions of the properties window (Layout M): every part of the drawing selected, the selection turned over, a part turned by a
   // quarter or mirrored (Lucide's own signs, below)
+  // Every part selected: a dashed box – the sign of a selection on the table – with a tick inside
   selectAll:
-    'M3 8V5a2 2 0 012-2h3M16 3h3a2 2 0 012 2v3M21 16v3a2 2 0 01-2 2h-3M8 21H5a2 2 0 01-2-2v-3M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13 13h3v3h-3z',
+    'M3 4h4M10 4h4M17 4h4M3 20h4M10 20h4M17 20h4M3 4v3M3 10v3M3 16v4M21 4v3M21 10v3M21 16v4M8 12.5l3 3 5-6',
+  // The selection turned over: the box that was selected (solid) and the one that was not (dashed), and two arrows that swap them –
+  // no mirror, which is two triangles about a line
   invertSelection:
-    'M3 6h8v12H3zM13 9V7a1 1 0 011-1h2M18 6h2a1 1 0 011 1v2M21 15v2a1 1 0 01-1 1h-2M16 18h-2a1 1 0 01-1-1v-2',
+    'M3 2h7v7H3zM14 2h2.5M18.5 2H21M14 2v2.5M14 6.5V9M21 2v2.5M21 6.5V9M14 9h2.5M18.5 9H21M4 14h16M17.5 11.5L20 14l-2.5 2.5M20 19H4M6.5 16.5L4 19l2.5 2.5',
+  // Nothing selected any more: the dashed box with a slash through it – not the cross of the window's own "close"
+  deselect:
+    'M4 4h4M11 4h2M16 4h4M4 20h4M11 20h2M16 20h4M4 4v4M4 11v2M4 16v4M20 4v4M20 11v2M20 16v4M7 17L17 7',
   turnLeft: 'M10 10h8v8h-8zM3 10V4M3 4h6M3 4a9 9 0 019-1',
   turnRight: 'M6 10h8v8H6zM21 10V4M21 4h-6M21 4a9 9 0 00-9-1',
   mirrorX: 'M12 3v18M8 7L3 17h5zM16 7l5 10h-5z',
@@ -169,7 +174,7 @@ const LUCIDE: Partial<Record<IconName, LucideIcon>> = {
   star: StarIcon,
   gear: CogIcon,
   text: TypeIcon,
-  file: FileUpIcon,
+  file: FileDownIcon,
   undo: Undo2Icon,
   redo: Redo2Icon,
   trash: Trash2Icon,
@@ -184,10 +189,6 @@ const LUCIDE: Partial<Record<IconName, LucideIcon>> = {
   alignTop: AlignStartHorizontalIcon,
   alignMiddle: AlignCenterHorizontalIcon,
   alignBottom: AlignEndHorizontalIcon,
-  spreadH: AlignHorizontalSpaceBetweenIcon,
-  centresH: AlignHorizontalDistributeCenterIcon,
-  spreadV: AlignVerticalSpaceBetweenIcon,
-  centresV: AlignVerticalDistributeCenterIcon,
   group: GroupIcon,
   ungroup: UngroupIcon,
   select: BoxSelectIcon,

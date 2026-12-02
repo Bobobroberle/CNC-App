@@ -87,9 +87,9 @@ function ProblemsButton() {
     >
       {/* The room of the count is kept whether it shows or not: the buttons of the strip must not shift under a finger
           when a problem comes (the slot is as wide as the mark of one digit) */}
-      <span className="cam-strip-count-slot" aria-hidden="true">
+      <span className="cam-strip-count-slot">
         {count > 0 ? (
-          <Badge variant="error" className="cam-strip-count">
+          <Badge variant="error" className="cam-strip-count" aria-hidden="true">
             {count}
           </Badge>
         ) : null}

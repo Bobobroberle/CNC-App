@@ -434,7 +434,7 @@ export function CamArrange() {
           name={t('cam.arrange.deselect')}
           onClick={() => cam.select(null)}
         >
-          <Icon name="close" size={22} />
+          <Icon name="deselect" size={22} />
         </SymbolButton>
       </div>
       {/* A text: the words, the face and the height come first – what it needs every time, above the switches */}

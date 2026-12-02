@@ -1,9 +1,12 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import {
+  camCard,
   camDom,
   closeDrawers,
+  connect,
   drawShape,
   inReach,
+  installFakeFluidNC,
   openApp,
   openParts,
   openProperties,
@@ -417,10 +420,102 @@ test('the strip shows words where it has the room and symbols alone where it has
   }
 });
 
+/** A touch at the middle of the control reaches it (nothing lies over it) */
+const reached = (locator: Locator) =>
+  locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return hit !== null && el.contains(hit);
+  });
+
+test('an alarm is a row of the grid between the picture and the strip: the strip, the foot of a window, PAUSE and NOT-HALT stay in reach, there is ONE banner and the toasts leave its words alone', async ({
+  page,
+}) => {
+  await installFakeFluidNC(page);
+  await openApp(page);
+  await connect(page);
+  // (the connection card is where `connect` leaves the page: the tab "CAM" is the way into the drawing)
+  await page.getByTestId('step-cam').click();
+  await expect(camCard(page)).toBeVisible();
+  const dom = camDom(page);
+  await expect(dom.tools).toBeVisible();
+  await tool(page, 'Rechteck').click();
+  await restingTable(page);
+  const pic = page.locator('.cam-pic');
+  const before = await box(pic);
+
+  // the machine goes into an alarm (what a Jackpot is at power-up until it is homed or unlocked)
+  await page.evaluate(() => {
+    const w = window as unknown as { __status: string; __socket: { emit(line: string): void } };
+    w.__status = '<Alarm|MPos:5.000,5.000,-10.000|FS:0,0|WCO:0.000,0.000,0.000>';
+    w.__socket.emit('ALARM:1');
+  });
+  // exactly one banner in the page, and it is in the workspace's grid – not laid over its foot
+  await expect(page.locator('.alarm')).toHaveCount(1);
+  const banner = camCard(page).locator('.alarm');
+  await expect(banner).toBeVisible();
+  await expect(banner).toHaveCSS('position', 'static');
+  const b = await box(banner);
+  const strip = await box(dom.strip);
+  const after = await box(pic);
+  expect(b.y, 'the banner starts under the picture').toBeGreaterThanOrEqual(bottom(after) - 0.5);
+  expect(bottom(b), 'and ends above the strip').toBeLessThanOrEqual(strip.y + 0.5);
+  expect(after.height, 'the picture gave it the room').toBeLessThan(before.height - b.height + 1);
+  expect(after.y, 'and did not move').toBeCloseTo(before.y, 0);
+
+  // the strip: every button is reached at its middle (it was a banner that took the touch)
+  for (const id of [
+    'cam-snap',
+    'cam-display-button',
+    'cam-problems-toggle',
+    'cam-parts-toggle',
+    'cam-hand-over',
+  ]) {
+    expect(await reached(page.getByTestId(id)), `${id} is reached with an alarm showing`).toBe(
+      true,
+    );
+  }
+  // PAUSE and NOT-HALT are where they were, and the banner's own hold is a safety control: 48 px, reached
+  expect(await reached(pause(page))).toBe(true);
+  expect(await reached(estop(page))).toBe(true);
+  const unlock = banner.locator('.hold');
+  expect(
+    (await box(unlock)).height,
+    'the hold of the banner keeps the app’s token',
+  ).toBeGreaterThanOrEqual(SAFETY_MIN);
+  expect(await reached(unlock)).toBe(true);
+
+  // a window is a share of the picture's height: it shrinks with the picture, its foot stays above the banner and is not covered
+  await stripButton(page, 'Teile').click();
+  const win = await box(dom.partsDrawer);
+  expect(bottom(win), 'the window ends inside the picture').toBeLessThanOrEqual(
+    bottom(after) + 0.5,
+  );
+  expect(bottom(win)).toBeLessThanOrEqual(b.y + 0.5);
+  const foot = await dom.partsDrawer.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3);
+    return hit !== null && el.contains(hit);
+  });
+  expect(foot, 'a touch at the foot of the window reaches the window').toBe(true);
+  await closeDrawers(page);
+
+  // the toasts (the alarm's own is one) lie clear of the banner's words
+  await expect(page.getByTestId('toasts').locator('> *').first()).toBeVisible();
+  const toasts = await Promise.all(
+    (await page.getByTestId('toasts').locator('> *').all()).map(box),
+  );
+  for (const [i, toast] of toasts.entries()) {
+    expect(overlaps(toast, b), `toast ${i} does not cover the banner`).toBe(false);
+  }
+});
+
 /* ---------- the top bar's tiers ---------- */
 
 /** Where the row drops things, by the container's own width (the viewport less the column and margins: 94 px) – `cambar.css` */
-const BAR_TIERS = { cutter: 1170, copy: 952, letter: 848, size: 713 };
+const BAR_TIERS = { cutter: 1170, copy: 952, short: 848, size: 723 };
+/** The five widths of the strip, and the narrowest window of the one layout (600 px: 506 px of room, 495 needed) */
+const BAR_WIDTHS = [...STRIP_WIDTHS, 600] as const;
 
 async function barRow(page: Page) {
   return page.evaluate(() => {
@@ -499,7 +594,7 @@ test('the top bar drops what it has no room for, tier by tier – no overlap, no
     // (a state is entered at a width that has room for what it shows: the narrow ones drop the size fields)
     await page.setViewportSize({ width: 1280, height: 800 });
     await enter();
-    for (const width of STRIP_WIDTHS) {
+    for (const width of BAR_WIDTHS) {
       await page.setViewportSize({ width, height: 800 });
       await page.waitForTimeout(100);
       const m = await barRow(page);
@@ -535,17 +630,23 @@ test('the top bar drops what it has no room for, tier by tier – no overlap, no
         expect(await has('cam-bar-duplicate'), `${where}: copy`).toBe(container > BAR_TIERS.copy);
         expect(await has('cam-bar-delete'), `${where}: delete`).toBe(container > BAR_TIERS.copy);
         expect(await has('cam-bar-size'), `${where}: the size`).toBe(container > BAR_TIERS.size);
-        expect(await dom.bar.locator('.cam-bar-dshort').isVisible(), `${where}: the letter`).toBe(
-          container <= BAR_TIERS.letter,
+        // below the tier the short word stands before the field – a WORD (35 px of "Tiefe"), never a bare letter
+        const short = dom.bar.locator('.cam-bar-dshort');
+        expect(await short.isVisible(), `${where}: the short word`).toBe(
+          container <= BAR_TIERS.short,
         );
+        if (container <= BAR_TIERS.short) {
+          await expect(short, `${where}: it is "Tiefe"`).toHaveText('Tiefe');
+          expect((await box(short)).width, `${where}: more than a letter`).toBeGreaterThan(25);
+        }
         expect(await dom.bar.locator('.cam-bar-dword').isVisible(), `${where}: the word`).toBe(
-          container > BAR_TIERS.letter,
+          container > BAR_TIERS.short,
         );
         seenTiers.add(
           [
             container > BAR_TIERS.cutter,
             container > BAR_TIERS.copy,
-            container > BAR_TIERS.letter,
+            container > BAR_TIERS.short,
             container > BAR_TIERS.size,
           ].join(),
         );
