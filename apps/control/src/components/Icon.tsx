@@ -9,6 +9,7 @@ import {
   AlignStartVerticalIcon,
   AlignVerticalDistributeCenterIcon,
   AlignVerticalSpaceBetweenIcon,
+  ArrowDownToLineIcon,
   BoxSelectIcon,
   CameraIcon,
   ChevronLeftIcon,
@@ -22,6 +23,8 @@ import {
   FileUpIcon,
   GroupIcon,
   KeyboardIcon,
+  LayersIcon,
+  MagnetIcon,
   MapPinIcon,
   MoveIcon,
   PlayIcon,
@@ -29,6 +32,7 @@ import {
   RulerIcon,
   ScanIcon,
   SearchIcon,
+  ShapesIcon,
   SlidersHorizontalIcon,
   StarIcon,
   StepForwardIcon,
@@ -38,6 +42,7 @@ import {
   Undo2Icon,
   UngroupIcon,
   Redo2Icon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -73,7 +78,8 @@ const PATHS = {
   slot: 'M8 8h8a4 4 0 010 8H8a4 4 0 010-8z',
   grid: 'M7 5a2 2 0 100 4 2 2 0 000-4zM17 5a2 2 0 100 4 2 2 0 000-4zM7 15a2 2 0 100 4 2 2 0 000-4zM17 15a2 2 0 100 4 2 2 0 000-4z',
   ellipse: 'M12 6c5 0 9 2.7 9 6s-4 6-9 6-9-2.7-9-6 4-6 9-6z',
-  spiral: 'M12 12a2 2 0 112 2 4 4 0 11-4-4 6 6 0 116 6 8 8 0 11-8-8',
+  spiral:
+    'M12 12a1.5 1.5 0 011.5-1.5 3 3 0 013 3 4.5 4.5 0 01-4.5 4.5 6 6 0 01-6-6 7.5 7.5 0 017.5-7.5 9 9 0 019 9',
   nest: 'M3 3h10v8H3zM15 3h6v5h-6zM15 10h6v11h-6zM3 13h10v8H3z',
   star: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
   gear: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
@@ -111,7 +117,14 @@ const PATHS = {
     'M3 3h18v18H3zM8 11V9a1 1 0 011-1h2M13 8h2a1 1 0 011 1v2M16 13v2a1 1 0 01-1 1h-2M11 16H9a1 1 0 01-1-1v-2',
   kindPocket: 'M4 4h16v16H4zM8 9h8M8 12h8M8 15h8',
   kindEngrave: 'M3 16c3-6 6-6 9 0s6 6 9 0',
-  kindDrill: 'M12 5a7 7 0 100 14 7 7 0 000-14zM12 11v2',
+  kindDrill: 'M12 3v9M8.5 8.5L12 12l3.5-3.5M7 17a5 2.5 0 1010 0 5 2.5 0 10-10 0z',
+  // The column of the tools and the strip of the drawing workspace (Layout M): the flyout of the further shapes, the
+  // switch for snapping, the menu of what the picture shows.
+  shapes: 'M8.3 3.6a1 1 0 011.4 0l3.8 6.6H4.5zM14 14h6v6h-6zM7 14a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
+  magnet: 'M6 15V4h4v11a2 2 0 004 0V4h4v11a6 6 0 01-12 0zM6 8h4M14 8h4',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
+  close: 'M6 6l12 12M18 6L6 18',
+  place: 'M12 3v12M7 10l5 5 5-5M4 20h16',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -159,13 +172,42 @@ const LUCIDE: Partial<Record<IconName, LucideIcon>> = {
   group: GroupIcon,
   ungroup: UngroupIcon,
   select: BoxSelectIcon,
+  shapes: ShapesIcon,
+  magnet: MagnetIcon,
+  layers: LayersIcon,
+  close: XIcon,
+  place: ArrowDownToLineIcon,
   eye: EyeIcon,
   eyeOff: EyeOffIcon,
 };
 
-export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+/**
+ * `filled` is the look of a switch that is on, besides its rim: the shape of the symbol takes a soft fill of the text
+ * colour – a state is never the colour alone.
+ */
+export function Icon({
+  name,
+  size = 24,
+  filled = false,
+}: {
+  name: IconName;
+  size?: number;
+  filled?: boolean;
+}) {
   const Lucide = LUCIDE[name];
-  if (Lucide) return <Lucide className="icon" size={size} strokeWidth={1.8} aria-hidden="true" />;
+  const fill = filled ? { fill: 'currentColor', fillOpacity: 0.3 } : {};
+  if (Lucide) {
+    return (
+      <Lucide
+        className="icon"
+        size={size}
+        strokeWidth={1.8}
+        aria-hidden="true"
+        data-filled={filled ? '' : undefined}
+        {...fill}
+      />
+    );
+  }
   return (
     <svg
       className="icon"
@@ -178,6 +220,8 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      data-filled={filled ? '' : undefined}
+      {...fill}
     >
       <path d={PATHS[name]} />
     </svg>

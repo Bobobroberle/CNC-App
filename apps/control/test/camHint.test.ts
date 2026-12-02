@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest';
+import {
+  hintOf,
+  IMPORT_NOTICE_MS,
+  importSaid,
+  nextChange,
+  tableNotice,
+  USED_MS,
+  type HintState,
+  type TableFacts,
+} from '../src/lib/camHint';
+
+const NOW = 100_000;
+const table: TableFacts = {
+  fileName: null,
+  owns: true,
+  visibleParts: true,
+  ahead: false,
+  running: false,
+  noProgram: false,
+};
+const quiet: HintState = {
+  now: NOW,
+  drawn: true,
+  oneFinger: 'frame',
+  measuring: { on: false, a: null, b: null },
+  hand: false,
+  placing: false,
+  importNote: null,
+  used: null,
+  table,
+};
+const hint = (over: Partial<HintState>) => hintOf({ ...quiet, ...over });
+const A = { x: 0, y: 0 };
+const B = { x: 30, y: 40 };
+
+describe("the sentence about the program on the table – what the drawing's card decided before the layout moved", () => {
+  it("says nothing while the drawing's own program lies there, or none does", () => {
+    expect(tableNotice(table)).toBeNull();
+    expect(tableNotice({ ...table, fileName: 'zeichnung.nc', owns: true })).toBeNull();
+    // a program of another job, but nothing in sight to put on the table: nothing to say
+    expect(
+      tableNotice({ ...table, fileName: 'teil.nc', owns: false, visibleParts: false }),
+    ).toBeNull();
+  });
+
+  it('says another program lies there, with the file name, and the whole sentence for the tooltip', () => {
+    const other = tableNotice({ ...table, fileName: 'teil.nc', owns: false });
+    expect(other).toEqual({
+      why: 'other',
+      short: { key: 'camChrome.hint.other', params: { file: 'teil.nc' } },
+      full: { key: 'cam.otherJob', params: { file: 'teil.nc' } },
+      closed: null,
+    });
+    // while a job runs the button is closed – and the whole sentence says the job runs
+    expect(
+      tableNotice({ ...table, fileName: 'teil.nc', owns: false, running: true }),
+    ).toMatchObject({
+      why: 'other',
+      full: { key: 'cam.otherJobRunning' },
+      closed: 'running',
+    });
+  });
+
+  it('says the drawing is ahead of its own program – four sentences, by whether a program lies there and a job runs', () => {
+    const ahead = { ...table, ahead: true };
+    expect(tableNotice({ ...ahead, fileName: 'zeichnung.nc' })).toMatchObject({
+      why: 'behind',
+      short: { key: 'camChrome.hint.behind' },
+      full: { key: 'cam.ahead.done', params: { file: 'zeichnung.nc' } },
+      closed: null,
+    });
+    expect(tableNotice({ ...ahead, fileName: 'zeichnung.nc', running: true })).toMatchObject({
+      full: { key: 'cam.ahead.running' },
+      closed: 'running',
+    });
+    expect(tableNotice({ ...ahead, fileName: null })).toMatchObject({
+      full: { key: 'cam.ahead.empty' },
+    });
+    expect(tableNotice({ ...ahead, fileName: null, running: true })).toMatchObject({
+      full: { key: 'cam.ahead.nothing' },
+    });
+  });
+
+  it('prefers "another program" to "ahead" when both are so, and closes the button for a drawing that makes no program', () => {
+    const both = tableNotice({ ...table, fileName: 'teil.nc', owns: false, ahead: true });
+    expect(both?.why).toBe('other');
+    expect(
+      tableNotice({ ...table, fileName: 'teil.nc', owns: false, noProgram: true })?.closed,
+    ).toBe('noProgram');
+    // a running job is the reason that is named first
+    expect(
+      tableNotice({ ...table, fileName: 'teil.nc', owns: false, noProgram: true, running: true })
+        ?.closed,
+    ).toBe('running');
+  });
+});
+
+describe('what the last file said', () => {
+  it('is the empty file, else what was skipped, else the number of notes, else nothing', () => {
+    expect(importSaid({ empty: true, skipped: { TEXT: 2 }, notes: 3 })).toEqual({
+      key: 'cam.fileEmpty',
+    });
+    expect(importSaid({ empty: false, skipped: { TEXT: 2, HATCH: 1 }, notes: 3 })).toEqual({
+      key: 'cam.skipped',
+      params: { list: '2× TEXT, 1× HATCH' },
+    });
+    expect(importSaid({ empty: false, skipped: {}, notes: 3 })).toEqual({
+      key: 'camChrome.hint.importNotes',
+      params: { n: 3 },
+    });
+    expect(importSaid({ empty: false, skipped: {}, notes: 0 })).toBeNull();
+  });
+});
+
+describe('what the hint line says, in order', () => {
+  it('says what a tap does where nothing is drawn, and the way to a frame where something is – in the words of the device setting', () => {
+    expect(hint({ drawn: false })).toEqual({ kind: 'empty', say: { key: 'camChrome.hint.empty' } });
+    expect(hint({})).toEqual({ kind: 'frame', view: false });
+    expect(hint({ oneFinger: 'view' })).toEqual({ kind: 'frame', view: true });
+  });
+
+  it('says the measurement while measuring – the sentence while no point is set, the numbers from the first point on', () => {
+    expect(hint({ measuring: { on: true, a: null, b: null } })).toEqual({
+      kind: 'measure',
+      say: { key: 'camChrome.hint.measure' },
+    });
+    expect(hint({ measuring: { on: true, a: A, b: null } })).toEqual({
+      kind: 'measured',
+      a: A,
+      b: null,
+    });
+    expect(hint({ measuring: { on: true, a: A, b: B } })).toEqual({ kind: 'measured', a: A, b: B });
+    // points left over while the mode is off say nothing
+    expect(hint({ measuring: { on: false, a: A, b: B } }).kind).toBe('frame');
+  });
+
+  it("puts what is being measured in front of everything, even a fresh file note and the table's sentence", () => {
+    const state: Partial<HintState> = {
+      measuring: { on: true, a: A, b: B },
+      importNote: { key: 'cam.fileEmpty', at: NOW },
+      used: { key: 'camChrome.hint.added', at: NOW },
+      table: { ...table, fileName: 'teil.nc', owns: false },
+    };
+    expect(hint(state).kind).toBe('measured');
+  });
+
+  it('says what the last file said while it is fresh – for IMPORT_NOTICE_MS – and then lets it go', () => {
+    const importNote = { key: 'cam.fileEmpty' as const, at: NOW - IMPORT_NOTICE_MS + 1 };
+    expect(hint({ importNote })).toEqual({ kind: 'import', say: { key: 'cam.fileEmpty' } });
+    expect(hint({ importNote: { ...importNote, at: NOW - IMPORT_NOTICE_MS } }).kind).toBe('frame');
+    // …in front of the table's sentence and the function used last
+    expect(
+      hint({
+        importNote,
+        used: { key: 'camChrome.hint.added', at: NOW },
+        table: { ...table, fileName: 'teil.nc', owns: false },
+      }).kind,
+    ).toBe('import');
+  });
+
+  it("keeps the table's sentence until the state is gone: the function used last does not hide it", () => {
+    const state: Partial<HintState> = {
+      used: { key: 'camChrome.hint.added', params: { name: 'Rechteck' }, at: NOW },
+      table: { ...table, fileName: 'teil.nc', owns: false },
+    };
+    expect(hint(state).kind).toBe('table');
+    expect(hint({ ...state, table }).kind).toBe('used');
+  });
+
+  it('says the function used last for USED_MS, with its words, then fades back to the standing sentence', () => {
+    const used = {
+      key: 'camChrome.hint.added' as const,
+      params: { name: 'Rechteck' },
+      at: NOW - USED_MS + 1,
+    };
+    expect(hint({ used })).toEqual({
+      kind: 'used',
+      say: { key: 'camChrome.hint.added', params: { name: 'Rechteck' } },
+    });
+    expect(hint({ used: { ...used, at: NOW - USED_MS } })).toEqual({ kind: 'frame', view: false });
+  });
+
+  it('says what a drag means in a mode that changes it – the hand, tabs by hand – in front of the standing sentence only', () => {
+    expect(hint({ hand: true })).toEqual({ kind: 'mode', say: { key: 'stage.view.handHint' } });
+    expect(hint({ placing: true })).toEqual({
+      kind: 'mode',
+      say: { key: 'camChrome.hint.placing' },
+    });
+    // both: the hand moves the view, elsewhere than on a tab – the hand's sentence is the first
+    expect(hint({ hand: true, placing: true })).toEqual({
+      kind: 'mode',
+      say: { key: 'stage.view.handHint' },
+    });
+    // a function used last is in front of a mode
+    expect(hint({ hand: true, used: { key: 'camChrome.hint.added', at: NOW } }).kind).toBe('used');
+  });
+});
+
+describe('when the line changes by itself', () => {
+  it('is when the first message that fades is gone – none: null', () => {
+    expect(nextChange(quiet)).toBeNull();
+    expect(nextChange({ ...quiet, used: { key: 'camChrome.hint.added', at: NOW - 1000 } })).toBe(
+      USED_MS - 1000,
+    );
+    expect(nextChange({ ...quiet, importNote: { key: 'cam.fileEmpty', at: NOW - 1000 } })).toBe(
+      IMPORT_NOTICE_MS - 1000,
+    );
+    // the nearer of the two
+    expect(
+      nextChange({
+        ...quiet,
+        used: { key: 'camChrome.hint.added', at: NOW - 1000 },
+        importNote: { key: 'cam.fileEmpty', at: NOW - 1000 },
+      }),
+    ).toBe(USED_MS - 1000);
+  });
+
+  it('has nothing left to wait for once a message is already gone', () => {
+    expect(
+      nextChange({ ...quiet, used: { key: 'camChrome.hint.added', at: NOW - USED_MS } }),
+    ).toBeNull();
+    expect(
+      nextChange({
+        ...quiet,
+        used: { key: 'camChrome.hint.added', at: NOW - USED_MS - 5 },
+        importNote: { key: 'cam.fileEmpty', at: NOW - 10 },
+      }),
+    ).toBe(IMPORT_NOTICE_MS - 10);
+  });
+});

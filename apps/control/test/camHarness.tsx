@@ -23,21 +23,16 @@ import { resetTools, scene } from './camToolsFixtures';
  * closed by what is MOUNTED (a store flag), not by a class – jsdom role queries skip `hidden`, and a drawer that is only
  * hidden by CSS would show here as open and hide nothing.
  *
- * STAGE 3.2, STEP S3.1 (the top bar is out of the panel, the panel is still beside the picture): `CamWorkspace`
- * (`src/components/cam/CamWorkspace.tsx`) is the composition – `CamTopBar` and `CamCard`, without the picture –
- * and `openDrawers` is still a no-op, because there are no drawers yet. WHAT MUST CHANGE AS THE LAYOUT GROWS – the whole
- * list of edits to this file:
- *   1. `CamWorkspace` (the source file, not this one) grows into the composition of the chrome – bar, tool column, strip –
- *      and the drawers, WITHOUT the stage (no TableView, no layout CSS); this file only imports it. Tests that need the
- *      picture mock it as `stageCluster` does.
- *   2. `openDrawers`: set the store flag that opens the drawers (`useUi.camDrawer`, one of `null | 'parts' | 'props' |
- *      'problems'` in the shell plan – one at a time; the tests that read the list of the parts AND the properties at
- *      once need either a value that opens both – e.g. `'all'`, defined for tests only – or a prop of the composition
- *      that mounts both; the shell implementer decides, this function is where it is used). `resetCam` closes them
- *      again (the drawers are "always closed on entering the CAM", so a test starts from the layout's own start state).
- *   3. `resetCam`: also reset what the shell adds to `useUi` (`propsTab`, `labels`) – the keys are in `store/ui.ts`.
- *   4. The tests that still look at the panel's structure (`.workspace-head`, a sticky head: `test/stickyHead.ts`,
- *      `camBarPanel` "in the sticky head of the workspace") are the layout's to rewrite – they are not harness matters.
+ * STAGE 3.2, STEP S3.3 (the panel is gone, the windows are there): `CamWorkspace` (`src/components/cam/CamWorkspace.tsx`)
+ * is the composition – `CamCard` without a picture: the top bar, the column of the tools, the strip and the windows
+ * (parts, properties, problems), which are mounted all the time and `hidden` while closed. A closed window is not seen by
+ * a role query, so a test that reads what lies in one OPENS it first: `openDrawers(which)` sets the store flag
+ * (`useUi.camDrawer`, one window at a time) before the render. `resetCam` closes them again – the layout's own start state.
+ * What is left of the list of edits to this file: the strip's pieces of lane C (the column's tools, the hint line, the
+ * aids) are in the composition as they arrive, nothing here to change for them; a test that wants the picture mocks it as
+ * `stageCluster` does. The tests that still look at the panel's structure (`.workspace-head`, a sticky head:
+ * `test/stickyHead.ts`, `camBarPanel` "in the sticky head of the workspace", the reveal tests) are void with the panel –
+ * they are the test lanes', not harness matters.
  */
 
 /** jsdom has no observers; the segmented controls and the folds want them */
@@ -52,11 +47,26 @@ export function stubObservers() {
   vi.stubGlobal('ResizeObserver', Quiet);
 }
 
+/** What a test can open: a window, or a tab of the properties window */
+export type DrawerOf = 'parts' | 'props' | 'drawing' | 'problems';
+
 /**
- * Opens the drawers of the workspace for a test that reads what lies in them (the properties, the list of the parts).
- * There are none yet – everything is in the panel and always there: a no-op.
+ * Opens a window of the workspace for a test that reads what lies in it – `'parts'` (the list of the parts), `'props'` (the
+ * properties, the tab "Teil": the selection's numbers, arranging, colour, tabs …; the default, so the selection's card is
+ * there), `'drawing'` (the properties on the tab "Zeichnung": the cutter, depths, colours, sides, project) or `'problems'`.
+ * One at a time, as the app has it. Call it BEFORE the render (`renderCam` does for what it is told), so that a store flag is
+ * no update to a mounted tree outside `act`; a window that is open later is opened in `act` by the test itself.
  */
-export function openDrawers() {}
+export function openDrawers(which: DrawerOf = 'props') {
+  const ui = useUi.getState();
+  if (which === 'drawing') {
+    ui.setPropsTab('drawing');
+    ui.setCamDrawer('props');
+  } else {
+    if (which === 'props') ui.setPropsTab('part');
+    ui.setCamDrawer(which);
+  }
+}
 
 /**
  * A clean start for one test: the stores as `scene()` leaves them (a drawing with the 6 mm cutter, the tool list of the
@@ -67,7 +77,7 @@ export function resetCam() {
   stubObservers();
   scene();
   openCam();
-  useUi.setState({ depth: {} });
+  useUi.setState({ depth: {}, camDrawer: null, propsTab: 'part' });
 }
 
 /** The end of one test: the render removed, the tool list as the app has it */
@@ -77,12 +87,13 @@ export function cleanupCam() {
 }
 
 /**
- * Renders the drawing workspace – the composition of the chrome and, opened, the drawers – into the test's document and
- * returns what `render` returns. Does not reset the stores (`resetCam` does); the drawers are opened BEFORE the render, so
- * that a store flag is no update to a mounted tree outside `act`.
+ * Renders the drawing workspace – the composition of the chrome and, opened, the windows – into the test's document and
+ * returns what `render` returns. Does not reset the stores (`resetCam` does). `open` says which window is open (see
+ * `openDrawers`; the properties by default – "Teil"); `null` leaves them all closed. The window is opened BEFORE the render,
+ * so that a store flag is no update to a mounted tree outside `act`.
  */
-export function renderCam(): RenderResult {
+export function renderCam(open: DrawerOf | null = 'props'): RenderResult {
   stubObservers();
-  openDrawers();
+  if (open !== null) openDrawers(open);
   return render(<CamWorkspace />);
 }

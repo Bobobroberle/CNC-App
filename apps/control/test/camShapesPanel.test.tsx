@@ -51,43 +51,8 @@ function scene() {
   openCam();
 }
 
-describe('the further basic shapes in the add card', () => {
-  beforeEach(scene);
-  afterEach(cleanup);
-
-  it('folds the four tiles away under "Weitere Grundformen", and keeps the fold as it was left', () => {
-    render(<CamWorkspace />);
-    const fold = screen.getByTestId('cam-shapes-more');
-    const trigger = fold.querySelector<HTMLElement>('[data-fold-trigger]')!;
-    expect(trigger.textContent).toBe(t('cam.moreShapes'));
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    // closed: the row of tiles has the older ones only
-    expect(screen.queryByRole('button', { name: t('cam.shapes.star') })).toBeNull();
-    for (const shape of ['rect', 'circle', 'slot'] as const) {
-      expect(button(t(`cam.shapes.${shape}`))).not.toBeNull();
-    }
-    // no tile for a grid of holes: "Raster" makes one of any shape (a circle and a raster)
-    expect(screen.queryByRole('button', { name: 'Lochraster' })).toBeNull();
-    fireEvent.click(trigger);
-    expect(useUi.getState().depth.camShapes).toBe('more');
-    for (const shape of ['ellipse', 'star', 'gear', 'spiral'] as const) {
-      expect(button(t(`cam.shapes.${shape}`))).not.toBeNull();
-    }
-    fireEvent.click(trigger);
-    expect(useUi.getState().depth.camShapes).toBe('simple');
-  });
-
-  it('puts a shape on the table with one tap each – selected, at its usual size', () => {
-    useUi.getState().setDepth('camShapes', 'more');
-    render(<CamWorkspace />);
-    for (const shape of ['ellipse', 'star', 'gear', 'spiral'] as const) {
-      fireEvent.click(button(t(`cam.shapes.${shape}`)));
-      expect(items().at(-1)!.sketch).toEqual(START[shape]);
-      expect(cam().selected).toBe(items().at(-1)!.group);
-    }
-    expect(items()).toHaveLength(4);
-  });
-});
+// (the tiles of the further shapes – the fold "Weitere Grundformen", one tap each – are the flyout "Weitere Formen" of the
+// tool column now: `camTools.test.tsx` holds the flyout, the names and the shapes it puts on the table)
 
 describe('the numbers of the further shapes', () => {
   beforeEach(scene);

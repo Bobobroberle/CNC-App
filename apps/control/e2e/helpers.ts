@@ -6,7 +6,7 @@ import {
   type CameraErrorCode,
 } from '../../companion/src/camera';
 import { fakeCamera } from '../../companion/test/cameraRig';
-import { camRoot, openCam, openParts, setField, tool } from './cam';
+import { camRoot, closeDrawers, openCam, openParts, setField, tool } from './cam';
 
 // Helpers shared by the e2e specs: a scripted FluidNC, the way to the stage's controls.
 
@@ -488,16 +488,16 @@ export async function drawShape(
   shape: 'Rechteck' | 'Kreis' | 'Langloch' | 'Ellipse' | 'Stern' | 'Zahnrad' | 'Spirale',
   fields: Record<string, string> = {},
 ) {
-  // "Weitere Grundformen" are folded away in the add card until the fold is opened (once; then it stays)
+  // "Weitere Formen" are the flyout of the tool column: opened by its button (it closes with a choice)
   if (['Ellipse', 'Stern', 'Zahnrad', 'Spirale'].includes(shape)) {
-    const more = camRoot(page).getByTestId('cam-shapes-more').getByRole('button', {
-      name: 'Weitere Grundformen',
-      exact: true,
-    });
-    if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+    const more = camRoot(page).getByTestId('cam-more');
+    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
   }
   await tool(page, shape).click();
   for (const [label, value] of Object.entries(fields)) await setField(page, label, value);
+  // The numbers were typed in the properties window; a window over the table takes the taps that land on it, and the next
+  // thing a spec does is usually a gesture on the table (or it asks for the window again: `openProperties` is idempotent)
+  if (Object.keys(fields).length > 0) await closeDrawers(page);
 }
 
 /** Where to look for a part's controls: the whole page or the drawing workspace. */
@@ -561,7 +561,11 @@ export async function drawThreePlates(page: Page) {
     'X links (mm)': '60',
     'Y unten (mm)': '100',
   });
+  // the list lies in the parts window, which is mounted only while it is open: look at it, and put it away again
+  // (the next thing a spec does is usually a gesture on the table, which a window over the table would take)
+  await expect(await openParts(page)).toBeVisible();
   await expect(cam.getByTestId('cam-contours').getByRole('listitem')).toHaveCount(3);
+  await closeDrawers(page);
   return cam;
 }
 

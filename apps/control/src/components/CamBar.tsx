@@ -1,3 +1,5 @@
+import type { OperationKind } from '@lowrider/cam';
+import { RotateCcwIcon } from 'lucide-react';
 import { useId } from 'react';
 import { t } from '../i18n';
 import {
@@ -8,15 +10,25 @@ import {
   type BarState,
   type BarWord,
 } from '../lib/camBar';
+import {
+  selectedParts,
+  sizeChange,
+  sizeOf,
+  toolOf,
+  type BarSize,
+  type BarTool,
+} from '../lib/camBarFields';
 import { DEPTH_NAME, depthText } from '../lib/camDepth';
+import { formatNumber } from '../lib/format';
 import { COLOR_LIMITS } from '../lib/camGroups';
+import type { CamItem } from '../lib/camItems';
 import { colorLetter } from './CamColors';
 import { useCam } from '../store/cam';
 import { useWorkshop } from '../store/workshop';
 import { NumberField } from './camParts';
+import { Icon, type IconName } from './Icon';
 import { Button } from '../ui/button';
 import { NativeSelect } from '../ui/native-select';
-import type { OperationKind } from '@lowrider/cam';
 
 /**
  * The short word for what the depth is – "Standard", "Farbe A", "eigener Wert", and for the two states where the field
@@ -44,8 +56,139 @@ function Message({ lead, more }: { lead: string; more?: string }) {
   );
 }
 
-/** The bar for the parts of the selection: kind and depth, and where the depth comes from */
-function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
+/** The glyph in front of the kind select: the five kinds of cut, and a neutral one each for "nicht fräsen" and "verschieden" */
+const KIND_GLYPH: Record<OperationKind | 'mixed', IconName> = {
+  outside: 'kindOutside',
+  inside: 'kindInside',
+  pocket: 'kindPocket',
+  on: 'kindEngrave',
+  drill: 'kindDrill',
+  none: 'select',
+  mixed: 'layers',
+};
+
+/**
+ * The size of what is selected: one or two number fields, each with its short word in front (B, H – Ø for a circle – …).
+ * A number typed is what the card of the selection's field with the same name does (`lib/camBarFields.ts`): a measure of the
+ * part's own shape, or the size of the whole selection, evenly. The fields start anew with the next thing selected (`key`).
+ */
+function SizeFields({ size, n }: { size: NonNullable<BarSize>; n: number | null }) {
+  const cam = useCam.getState();
+  const closed = size.mode === 'closed';
+  return (
+    <span
+      className="cam-bar-size"
+      data-testid="cam-bar-size"
+      data-mode={size.mode}
+      title={size.evenly ? t('camChrome.bar.sizeEvenly') : undefined}
+    >
+      {size.fields.map((f) => {
+        const word = t(`camChrome.bar.size.${f.word}`);
+        const name =
+          n === null
+            ? t('camChrome.bar.sizeOfSelection', { word })
+            : t('camChrome.bar.sizeOf', { word, n });
+        return (
+          <span
+            key={`${size.key}${f.word}`}
+            className="cam-bar-field cam-bar-sizef"
+            data-testid={`cam-bar-size-${f.word}`}
+          >
+            <span className="cam-bar-cap" aria-hidden="true" title={name}>
+              {t(`camChrome.bar.sizeShort.${f.word}`)}
+            </span>
+            <NumberField
+              bare
+              label={{ text: name }}
+              value={f.value}
+              min={f.min}
+              placeholder={f.value === undefined ? t('camChrome.bar.sizeVaries') : undefined}
+              disabled={closed}
+              reason={closed ? t('camChrome.bar.sizeHoles') : undefined}
+              onChange={(v) => {
+                const change = sizeChange(f, v);
+                if (!change) return;
+                if (change.via === 'sketch') cam.setSketch(change.id, change.sketch, change.field);
+                else cam.scale(change.k);
+              }}
+            />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/**
+ * The cutter of the selected parts: the part's own, set for all of them at once. The same choices as the field in a part's
+ * options (`PartOptions`): "like the drawing" (or the colour's), every tool of the list that is no probe, a V-bit, ball
+ * cutter or drill only where the cut can be made with it, one that is gone stays named. Closed, with the reason, where no
+ * part is cut.
+ */
+function ToolSelect({ tool, n }: { tool: BarTool; n: number | null }) {
+  const cam = useCam.getState();
+  const name = n === null ? t('camChrome.bar.toolOfSelection') : t('camChrome.bar.toolOf', { n });
+  if (tool.mode === 'closed') {
+    return (
+      <span className="cam-bar-tool" data-testid="cam-bar-tool-box" data-reason={tool.reason}>
+        <NativeSelect className="pointer-events-none" aria-label={name} value="" disabled>
+          <option value="">–</option>
+        </NativeSelect>
+      </span>
+    );
+  }
+  const text = (x: { number: number; name: string }) => `T${x.number} ${x.name}`;
+  const like = tool.like;
+  const likeText = !like.same
+    ? t('camChrome.bar.toolLikeEach')
+    : (() => {
+        const named = like.tool ? text(like.tool) : t('cam.tools.gone', { id: like.toolId });
+        return like.from === 'color'
+          ? t('camChrome.bar.toolLikeColor', { letter: colorLetter(like.letter!), tool: named })
+          : t('camChrome.bar.toolLikeDrawing', { tool: named });
+      })();
+  return (
+    <span className="cam-bar-tool" data-testid="cam-bar-tool-box">
+      <NativeSelect
+        aria-label={name}
+        data-testid="cam-bar-tool"
+        title={likeText}
+        value={tool.value}
+        onChange={(e) =>
+          cam.setItems(tool.ids, {
+            toolId: e.target.value === '' ? undefined : e.target.value,
+          })
+        }
+      >
+        {tool.value === 'mixed' ? (
+          <option value="mixed" disabled>
+            {t('camChrome.bar.toolMixed')}
+          </option>
+        ) : null}
+        <option value="">{likeText}</option>
+        {tool.gone !== null ? (
+          <option value={tool.gone}>{t('cam.tools.gone', { id: tool.gone })}</option>
+        ) : null}
+        {tool.options.map(({ tool: x, fits, enabled }) => (
+          <option key={x.id} value={x.id} disabled={!enabled}>
+            {text(x)} (Ø {formatNumber(x.diameter, 1)}){fits ? '' : ` – ${t('cam.tools.kindOnly')}`}
+          </option>
+        ))}
+      </NativeSelect>
+    </span>
+  );
+}
+
+/** The bar for the parts of the selection: kind, depth and where it comes from, size, cutter, copy, delete */
+function PartsBar({
+  bar,
+  size,
+  tool,
+}: {
+  bar: Extract<BarState, { state: 'parts' }>;
+  size: BarSize;
+  tool: BarTool;
+}) {
   const sourceId = useId();
   const cam = useCam.getState();
   const one = bar.ids.length === 1;
@@ -111,12 +254,18 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
     );
   })();
   const source = depth.mode === 'edit' ? depth.source : depth.reason;
+  const resetName = one
+    ? t('cam.depthResetOf', { word: caption, n })
+    : t('cam.bar.resetOfSelection', { word: caption });
   return (
     <>
       <span className="cam-bar-who" aria-live="polite" title={who}>
         {who}
       </span>
       <span className="cam-bar-kind" data-find="cam-kind" title={who}>
+        <span className="cam-bar-glyph" aria-hidden="true" data-kind={bar.kind}>
+          <Icon name={KIND_GLYPH[bar.kind]} size={20} />
+        </span>
         <NativeSelect
           aria-label={kindName}
           value={bar.kind}
@@ -151,46 +300,82 @@ function PartsBar({ bar }: { bar: Extract<BarState, { state: 'parts' }> }) {
             {tagOf(depth)}
           </span>
         </span>
+        {/* the one letter that stands for the word where the bar is narrow (the word is the field's name, whole) */}
+        <span className="cam-bar-dshort" aria-hidden="true" title={caption}>
+          {t('camChrome.bar.depthShort')}
+        </span>
         {/* (the anchor of the quick search is on the box of the field: the group around it has no box of its own) */}
         <span className="cam-bar-field" data-find="cam-depth">
           {field}
         </span>
       </span>
+      {/* The reset is the word where the bar has room and its icon where it has not – the name stays */}
       <Button
         variant="outline"
         className="cam-bar-reset"
-        aria-label={
-          one
-            ? t('cam.depthResetOf', { word: caption, n })
-            : t('cam.bar.resetOfSelection', { word: caption })
-        }
+        aria-label={resetName}
+        title={resetName}
         data-testid="cam-bar-reset"
         disabled={!reset.enabled}
         reason={reset.reason}
         onClick={() => cam.setItems(bar.ids, { depth: undefined })}
       >
-        {t('cam.depthReset')}
+        <span className="cam-bar-reset-text">{t('cam.depthReset')}</span>
+        <RotateCcwIcon
+          className="cam-bar-reset-icon icon"
+          size={20}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
       </Button>
       <span id={sourceId} className="cam-bar-source" title={source} data-testid="cam-bar-source">
         {source}
       </span>
+      {size ? <SizeFields size={size} n={one ? n : null} /> : null}
+      <ToolSelect tool={tool} n={one ? n : null} />
+      <Button
+        variant="outline"
+        size="icon"
+        className="cam-bar-dup"
+        aria-label={t('camChrome.bar.duplicate')}
+        title={t('camChrome.bar.duplicateHint')}
+        data-testid="cam-bar-duplicate"
+        onClick={() => cam.duplicate()}
+      >
+        <Icon name="copy" size={22} />
+      </Button>
+      <Button
+        variant="outline"
+        size="icon"
+        className="cam-bar-del"
+        aria-label={t('camChrome.bar.delete')}
+        title={t('camChrome.bar.deleteHint')}
+        data-testid="cam-bar-delete"
+        onClick={() => cam.removeSelection()}
+      >
+        <Icon name="trash" size={22} />
+      </Button>
     </>
   );
 }
 
+const NO_ITEMS: readonly CamItem[] = [];
+
 /**
  * The bar of the selection ("Auswahlleiste"): how the selected part – or all the selected parts at once – is cut and how
- * deep, pinned at the top of the drawing's panel in its sticky head. One bar, one place in the page: the style sheet lays
- * it out as the second line of the head in the side column and inside the head's row in a wide sheet, and it is as tall in
- * every state (`--cam-bar-h`), so nothing under it moves with the selection. What it says is `lib/camBar.ts`.
+ * deep, how big it is and with which cutter, a copy and the deletion – in the top row of the drawing workspace, one row of
+ * one target's height in EVERY state (`.cam-bar`, `styles/cambar.css`: nothing under it or beside it moves with the
+ * selection). What it says is `lib/camBar.ts` (kind, depth) and `lib/camBarFields.ts` (size, cutter); where there is not room
+ * for all of it the style sheet drops the least needed first (tiers by the width of the bar's own container).
  */
 export function CamBar() {
   const project = useCam((s) => s.project);
   const selected = useCam((s) => s.selected);
   const settings = useCam((s) => s.settings);
   const tools = useWorkshop((s) => s.tools);
+  const items = project?.items ?? NO_ITEMS;
   const bar = barState(project?.items, selected, project?.colors, settings);
-  const tool = tools.find((x) => x.id === settings.toolId);
+  const drawingTool = tools.find((x) => x.id === settings.toolId);
   return (
     <div
       className="cam-bar"
@@ -202,7 +387,11 @@ export function CamBar() {
       data-numbers={bar.state === 'parts' ? bar.numbers.join(',') : ''}
     >
       {bar.state === 'parts' ? (
-        <PartsBar bar={bar} />
+        <PartsBar
+          bar={bar}
+          size={sizeOf(items, selected)}
+          tool={toolOf(selectedParts(items, selected), tools, project?.colors, settings)}
+        />
       ) : bar.state === 'empty' ? (
         <Message lead={t('cam.bar.empty')} />
       ) : bar.state === 'holes' ? (
@@ -213,8 +402,8 @@ export function CamBar() {
           more={t('cam.bar.defaults', {
             depth: depthText(bar.defaults.depth),
             engrave: depthText(bar.defaults.engraveDepth),
-            tool: tool
-              ? `T${tool.number} ${tool.name}`
+            tool: drawingTool
+              ? `T${drawingTool.number} ${drawingTool.name}`
               : t('cam.tools.gone', { id: bar.defaults.toolId }),
           })}
         />

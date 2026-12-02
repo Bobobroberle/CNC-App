@@ -13,6 +13,7 @@ import { SegmentedControl, SegmentedControlItem } from '../../ui/segmented-contr
 import { AccuracyCheck } from '../AccuracyCheck';
 import { CalibrationWizard } from '../CalibrationWizard';
 import { MeasurementLog } from '../MeasurementLog';
+import { CamLabelsCard } from '../CamLabelsCard';
 import { OneFingerCard } from '../OneFingerCard';
 import { CameraControlsCard } from '../CameraControlsCard';
 import { CameraSetupCard } from '../CameraSetupCard';
@@ -170,6 +171,7 @@ export function SettingsArea() {
           <>
             <AppearanceCard />
             <OneFingerCard />
+            <CamLabelsCard />
             <Section title="machine.profile" find="profile">
               <p>{profile.name}</p>
               {profile.placeholder ? (

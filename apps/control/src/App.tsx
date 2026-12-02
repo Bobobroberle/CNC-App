@@ -13,8 +13,9 @@ import { Monitor } from './components/Monitor';
 import { NavRow } from './components/NavRow';
 import { NumpadLayer } from './components/NumpadLayer';
 import { ConsoleArea, ServiceArea, SettingsArea, ToolListArea } from './components/places/Areas';
+import { CamSeriesPanel } from './components/cam/CamSeriesPanel';
 import { CamStage } from './components/cam/CamStage';
-import { CamStep, JobStep, RunStep, SetupStep } from './components/places/Steps';
+import { JobStep, RunStep, SetupStep } from './components/places/Steps';
 import { ReasonLayer } from './components/ReasonLayer';
 import { RunBar } from './components/RunBar';
 import { Stage } from './components/Stage';
@@ -29,6 +30,7 @@ import { t } from './i18n';
 import { holdCount } from './lib/holds';
 import { useJob } from './store/job';
 import { useCamera } from './store/camera';
+import { useSeries } from './store/series';
 import { cameraCalibrated } from './store/photomap';
 import { openJobFiles } from './store/recent';
 import { useRunView } from './store/runView';
@@ -68,7 +70,7 @@ function PlaceContent({ place }: { place: Place }) {
     case 'job':
       return <JobStep />;
     case 'cam':
-      return <CamStep />;
+      return <CamSeriesPanel />;
     case 'setup':
       return <SetupStep />;
     case 'run':
@@ -181,7 +183,10 @@ export function App() {
   const start = place === 'start';
   // The side areas that are lists get the whole width; the jog panel brings the picture back.
   const wide = useUi((s) => !start && !s.jogOpen && !placeHasStage(place, s.views));
-  const showPanel = (!start || jogOpen) && (!panelHidden || wide);
+  // The drawing workspace has no panel beside its picture: its windows lie over it. Only the series flow keeps one.
+  const seriesOpen = useSeries((s) => s.open);
+  const hasPanel = !shellParts(place).chrome || seriesOpen;
+  const showPanel = hasPanel && (!start || jogOpen) && (!panelHidden || wide);
   const content = <PanelBody place={place} jogOpen={jogOpen} title={title} />;
 
   return (

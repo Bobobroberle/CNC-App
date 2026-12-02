@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { getLocale } from '../lib/format';
-import { pressKey, separatorOf, unitOf, type NumpadKey } from '../lib/numpad';
+import { pressKey, scrollAbovePad, separatorOf, unitOf, type NumpadKey } from '../lib/numpad';
 import { Numpad } from '../ui/numpad';
 
 /** For this long after the finger that opened the pad has lifted, its keys take nothing: that tap may end on one, ms */
@@ -117,9 +117,21 @@ export function NumpadLayer() {
     };
   }, []);
 
-  // The field stays in sight above the pad.
+  // The field stays in sight above the pad: in the box that scrolls it, and – the pad lies over the lower right of the screen –
+  // not under the pad (a field of a window over the picture – `ui/float.tsx`).
   useEffect(() => {
-    if (field) field.scrollIntoView({ block: 'nearest' });
+    if (!field) return;
+    field.scrollIntoView({ block: 'nearest' });
+    const pad = document.querySelector('.numpad-layer');
+    // (only a window over the picture: the places' own panels are as they were)
+    const scroller = field.closest<HTMLElement>('.float-window-body');
+    if (!pad || !scroller) return;
+    // (assigned, not `scrollTo({ behavior: 'instant' })`: an older Safari throws on it)
+    scroller.scrollTop += scrollAbovePad(
+      field.getBoundingClientRect(),
+      pad.getBoundingClientRect(),
+      scroller.getBoundingClientRect(),
+    );
   }, [field]);
 
   // The display shows what the field holds. A field may make something else of a text than was written into it – keep its

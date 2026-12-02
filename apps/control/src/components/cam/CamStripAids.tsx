@@ -1,11 +1,99 @@
+import { t } from '../../i18n';
+import { useCamHint } from '../../store/camHint';
+import { useUi } from '../../store/ui';
+import { useState } from 'react';
+import { Button } from '../../ui/button';
+import { Checkbox } from '../../ui/checkbox';
+import { Flyout } from '../../ui/float';
+import { Label } from '../../ui/label';
+import { Icon } from '../Icon';
+
 /**
- * The two items of the strip that were the card's drag aids: the switch "Fangen" and the menu "Anzeigen" ("Abstände
- * zeigen", "Beschriftungen zeigen"). Lane C builds them; the strip (lane A) places them. Stubs until then.
+ * The two items of the strip under the picture that were the card's drag aids (Layout M; lane A places them):
+ *
+ * **`SnapButton` – "Fangen"**: a switch with its word and a magnet, `aria-pressed`, a rim and a filled magnet while it
+ * is on – never the colour alone. Where a part is dragged on the table its box snaps to the lines of the other parts and of
+ * the stock (`useUi.aids.snap`, this device's choice, no step of the drawing); Alt (Option) turns it off for one drag – a
+ * key of a computer, said in the tooltip. What it does is said in the hint line when it is switched.
+ *
+ * **`ShowMenu` – "Anzeigen"**: a button that opens a small menu upward: "Abstände zeigen" (the room to the neighbours as
+ * dimension lines while a part is dragged, `useUi.aids.gaps`) and "Beschriftungen zeigen" (the words beside the symbol
+ * buttons, `useUi.labels`). The menu stays in the page, hidden, so the quick search finds its switches and opens it.
+ * Its last line is the pointer to the key sheet that the add card carried (`find.shortcuts.hint`, only where a keyboard is).
  */
 export function SnapButton() {
-  return null;
+  const snap = useUi((s) => s.aids.snap);
+  const word = t('cam.arrange.snap');
+  return (
+    <Button
+      variant="outline"
+      pressed={snap}
+      className="cam-strip-switch"
+      data-find="cam-snap"
+      data-testid="cam-snap"
+      title={`${word}: ${t('cam.arrange.snapHint')} ${t('cam.arrange.snapAlt')}`}
+      onClick={() => {
+        useUi.getState().setAids({ snap: !snap });
+        useCamHint.getState().note(snap ? 'camChrome.hint.snapOff' : 'camChrome.hint.snapOn');
+      }}
+    >
+      <Icon name="magnet" size={20} filled={snap} />
+      <span>{word}</span>
+    </Button>
+  );
 }
 
 export function ShowMenu() {
-  return null;
+  const [open, setOpen] = useState(false);
+  const gaps = useUi((s) => s.aids.gaps);
+  const labels = useUi((s) => s.labels);
+  return (
+    <Flyout
+      open={open}
+      onOpenChange={setOpen}
+      side="top"
+      testId="cam-display"
+      label={t('camChrome.tools.displayGroup')}
+      className="cam-display-menu"
+      trigger={({ open: shown, toggle, ref }) => (
+        <Button
+          ref={ref}
+          variant="outline"
+          className="cam-strip-switch"
+          aria-expanded={shown}
+          aria-haspopup="true"
+          data-testid="cam-display-button"
+          onClick={toggle}
+        >
+          <Icon name="layers" size={20} />
+          <span>{t('camChrome.tools.display')}</span>
+        </Button>
+      )}
+    >
+      <Label className="min-h-target gap-3 font-normal" data-find="cam-gaps">
+        <Checkbox
+          checked={gaps}
+          data-testid="cam-gaps"
+          onCheckedChange={(on) => {
+            useUi.getState().setAids({ gaps: on });
+            useCamHint.getState().note(on ? 'camChrome.hint.gapsOn' : 'camChrome.hint.gapsOff');
+          }}
+        />
+        <span>{t('cam.arrange.gaps')}</span>
+      </Label>
+      <Label className="min-h-target gap-3 font-normal">
+        <Checkbox
+          checked={labels}
+          data-testid="cam-labels"
+          onCheckedChange={(on) => {
+            useUi.getState().setLabels(on);
+            useCamHint.getState().note(on ? 'camChrome.hint.labelsOn' : 'camChrome.hint.labelsOff');
+          }}
+        />
+        <span>{t('camChrome.tools.labels')}</span>
+      </Label>
+      {/* Only where there is a keyboard to press them on; the keys themselves are on their sheet. */}
+      <p className="text-muted-foreground text-sm cam-keys">{t('find.shortcuts.hint')}</p>
+    </Flyout>
+  );
 }

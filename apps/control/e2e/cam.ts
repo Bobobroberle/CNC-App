@@ -80,8 +80,8 @@ export function camDom(page: Page): CamDom {
     strip: root.getByTestId('cam-strip'),
     cluster: page.getByTestId('view-cluster'),
     canvas: page.getByTestId('stage-canvas'),
-    propsDrawer: root.getByTestId('cam-arrange'),
-    partsDrawer: root.locator('[data-find="cam-how"]'),
+    propsDrawer: root.getByTestId('cam-props-window'),
+    partsDrawer: root.getByTestId('cam-parts-drawer'),
     hint: root.getByTestId('cam-frame-hint'),
   };
 }
@@ -110,65 +110,104 @@ export async function openCam(page: Page): Promise<Locator> {
 export const tool = (page: Page, name: string): Locator =>
   camDom(page).tools.getByRole('button', { name, exact: true });
 
+/** The tabs of the properties window: the selected part's, or the drawing's as a whole */
+export type PropsTab = 'part' | 'drawing';
+
 /**
- * Makes sure the properties of the selection are on the screen and returns the container that holds them (`cam-arrange`:
- * the measures, arranging, colour, tabs …). Idempotent; a spec that reads or types one of them calls this first and
- * never taps something to find it.
- * LAYOUT M: opens the properties window (tab "Teil" with something selected, else "Zeichnung") where it is closed, waits
- * for it, and returns its body; the window is a layout reveal like unfolding a fold, never a click for the operator's
- * machine.
+ * Makes sure the properties window is on the screen – open, on the tab asked for (`'part'`: the selection's numbers,
+ * arranging, colour, tabs …; `'drawing'`: the cutter, the depths, the colours, the sides, the project; without `tab` the
+ * tab that is up stays) – and returns the window. Idempotent; a spec that reads or types one of the properties calls this
+ * first and never taps something to find it. The window opens by the strip's "Eigenschaften" (the top bar's "…", `cam-more`, once the strip's
+ * door is gone), a layout reveal and no job for the machine.
  */
-export async function openProperties(page: Page): Promise<Locator> {
-  return camDom(page).propsDrawer;
+export async function openProperties(page: Page, tab?: PropsTab): Promise<Locator> {
+  const win = camDom(page).propsDrawer;
+  if (!(await win.isVisible())) {
+    // the strip's temporary door while it is there, else the top bar's "…" (lane B: `cam-more`)
+    const door = camDom(page).strip.getByTestId('cam-props-toggle');
+    await ((await door.count()) > 0 ? door : camDom(page).root.getByTestId('cam-more')).click();
+    await expect(win).toBeVisible();
+  }
+  if (tab !== undefined) {
+    const button = win.getByRole('button', {
+      name: tab === 'part' ? 'Teil' : 'Zeichnung',
+      exact: true,
+    });
+    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+    await expect(win.getByTestId(`cam-props-${tab}`)).toBeVisible();
+  }
+  return win;
 }
 
 /**
  * Makes sure the list of the parts is on the screen and returns the list (`cam-contours`). Idempotent. Needs at least one
- * part for the list to exist.
- * LAYOUT M: opens the parts drawer ("Teile") where it is closed and returns the list in it.
+ * part for the list to exist. The window opens by the strip's "Teile" and stays open until it is closed (`closeDrawers`):
+ * a spec that taps the table afterwards closes it first – a window over the table takes the taps that land on it.
  */
 export async function openParts(page: Page): Promise<Locator> {
-  return camRoot(page).getByTestId('cam-contours');
+  const win = camDom(page).partsDrawer;
+  if (!(await win.isVisible())) {
+    await stripButton(page, 'Teile').click();
+    await expect(win).toBeVisible();
+  }
+  return win.getByTestId('cam-contours');
 }
+
+/** The windows of the workspace over the picture: the parts, the properties, the problems */
+const WINDOWS = ['cam-parts-drawer', 'cam-props-window', 'cam-problems-window'] as const;
 
 /**
  * Closes whatever floats over the picture, so that a tap on the table lands on the table. Call before a gesture on the
- * drawing.
- * LAYOUT M: closes the open window(s); idempotent when none is open.
+ * drawing. Idempotent when none is open.
  */
-export async function closeDrawers(_page: Page): Promise<void> {
-  // nothing floats over the picture today
+export async function closeDrawers(page: Page): Promise<void> {
+  for (const id of WINDOWS) {
+    if (await page.getByTestId(id).isVisible()) {
+      await page.getByTestId(`${id}-close`).click();
+      await expect(page.getByTestId(id)).toBeHidden();
+    }
+  }
 }
 
 /**
- * A field of the workspace by its accessible name – wherever it lives: in the bar first, else among the properties
- * (and today: anywhere in the workspace, where the drawing's own values are in the card "Wie"). Waits for it to exist
- * and returns it as a locator for ONE element; a name taken as a string is matched whole (`exact`), as the specs
- * always did. Use `camDom(page)` locators to check that a field is NOT there – this waits for it.
- * LAYOUT M: the three places are the bar, the properties window (opened by `openProperties`) and the window's other tab.
+ * A field of the workspace by its accessible name – wherever it lives: in the bar first, else in the properties window (on
+ * the tab that holds it – opened for it: both tabs are in the page, so a hidden field is found and then shown), else
+ * anywhere in the workspace (the column of the tools, the strip). Waits for it to exist and returns it as a locator for ONE
+ * element; a name taken as a string is matched whole (`exact`), as the specs always did. Use `camDom(page)` locators to check
+ * that a field is NOT there – this waits for it.
  */
 export async function field(page: Page, label: string | RegExp): Promise<Locator> {
   const dom = camDom(page);
   const exact = typeof label === 'string' ? { exact: true } : {};
-  const found: Locator[] = [];
+  let found: Locator | null = null;
   await expect
     .poll(
       async () => {
-        found.length = 0;
-        const scopes = [dom.bar, await openProperties(page), dom.root];
-        for (const scope of scopes) {
-          const where = scope.getByLabel(label, exact);
-          if ((await where.count()) > 0) {
-            found.push(where);
+        found = null;
+        const inBar = dom.bar.getByLabel(label, exact);
+        if ((await inBar.count()) > 0) {
+          found = inBar;
+          return true;
+        }
+        for (const tab of ['part', 'drawing'] as const) {
+          const there = dom.propsDrawer.getByTestId(`cam-props-${tab}`).getByLabel(label, exact);
+          if ((await there.count()) > 0) {
+            await openProperties(page, tab);
+            found = there;
             return true;
           }
+        }
+        const anywhere = dom.root.getByLabel(label, exact);
+        if ((await anywhere.count()) > 0) {
+          found = anywhere;
+          return true;
         }
         return false;
       },
       { message: `no field named ${String(label)} in the drawing workspace`, timeout: 15_000 },
     )
     .toBe(true);
-  return found[0]!;
+  return found!;
 }
 
 /** Types `value` into the field `label` (see `field`) – replacing what stands there, as `fill` does. */
@@ -177,9 +216,8 @@ export async function setField(page: Page, label: string | RegExp, value: string
 }
 
 /**
- * A button of the strip under the picture by its name: Fangen, Anzeigen, Probleme, Teile, Nullpunkt, G-Code erzeugen.
- * NOT THERE YET: today's workspace has no strip, so this matches nothing (count 0) and no spec uses it.
- * LAYOUT M: the strip's buttons, matched whole.
+ * A button of the strip under the picture by its name: Fangen, Anzeigen, Probleme (the count is its description, not its
+ * name), Teile, Eigenschaften, G-Code erzeugen. Matched whole.
  */
 export const stripButton = (page: Page, name: string): Locator =>
   camDom(page).strip.getByRole('button', { name, exact: true });
@@ -208,13 +246,14 @@ export async function inReach(_page: Page, control: Locator, container: Locator)
 
 /**
  * The box that scrolls what a control of the workspace lies in – the thing a spec measures `inReach` against, whose
- * `scrollTop` it reads or sets. Today the panel's `.panel-body`, found from the control (`of`) or, without one, from the
- * workspace.
- * LAYOUT M: the body of the window (parts, properties) the control lies in – pass `of` for a control in a window; without
- * it the properties window's body. A control in the fixed bar has no scroller above it.
+ * `scrollTop` it reads or sets: the body of the window (`.panel-body`: the parts, the properties, the problems) the control
+ * lies in – pass `of` for a control in a window; without it the properties window's body. A control in the fixed bar has no
+ * scroller above it.
  */
 export const camScroller = (page: Page, of?: Locator): Locator =>
-  (of ?? camCard(page)).locator('xpath=ancestor::*[contains(@class,"panel-body")][1]');
+  of
+    ? of.locator('xpath=ancestor::*[contains(@class,"panel-body")][1]')
+    : camDom(page).propsDrawer.locator('.panel-body');
 
 /**
  * `inReach` with the container found for you: the scroll box the control lies in (`.panel-body`, today's panel and

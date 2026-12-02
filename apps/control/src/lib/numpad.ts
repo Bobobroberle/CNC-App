@@ -74,3 +74,32 @@ export function unitOf(label: string): string | null {
 export function separatorOf(locale: string): ',' | '.' {
   return new Intl.NumberFormat(locale).format(1.5).includes(',') ? ',' : '.';
 }
+
+/** The sides of a box on the screen, as `getBoundingClientRect` gives them */
+export interface Sides {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** The room kept between the pad and a field brought above it, px */
+const PAD_GAP = 8;
+
+/**
+ * How far the box that scrolls (a window's body, a panel) has to move up, in px, so that a field it holds is not under the
+ * number pad: the pad lies over the lower right of the screen, and a field that sits there – in a window over the picture, the
+ * lower half of the panel – would be hidden from the person typing into it. Zero where the field is clear of the pad (to
+ * its left, or wholly above it), where it is below it, and where there is no room: the field is never taken past the top of
+ * its scroller (its first 4 px stay in sight) – a field that cannot be brought above the pad stays where it is.
+ */
+export function scrollAbovePad(field: Sides, pad: Sides, scroller: Sides): number {
+  // beside the pad, not under it
+  if (field.right <= pad.left || field.left >= pad.right) return 0;
+  // below the pad's lower edge: it does not cover the field either (the pad sits at the bottom, this does not happen)
+  if (field.top >= pad.bottom) return 0;
+  const need = field.bottom - (pad.top - PAD_GAP);
+  if (need <= 0) return 0;
+  const room = field.top - (scroller.top + 4);
+  return Math.max(0, Math.min(need, room));
+}

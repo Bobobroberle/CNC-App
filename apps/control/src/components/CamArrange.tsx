@@ -4,10 +4,8 @@ import { t, type MessageKey } from '../i18n';
 import { EDGES, unitsOf, type Axis, type Edge, type Spread } from '../lib/camArrange';
 import { frameAngle, frameSize, selectionFrame } from '../lib/camEdit';
 import { isSelected, itemsBounds, partsOf, type CamItem } from '../lib/camItems';
-import { measurement } from '../lib/camMeasure';
 import { drawn, measures, withMeasure } from '../lib/camMeasures';
 import { defaultNestGap } from '../lib/camNest';
-import { formatNumber, formatSigned } from '../lib/format';
 import { useCam } from '../store/cam';
 import { useCamCutters } from '../store/camTools';
 import { widestCutter } from '../lib/camTools';
@@ -42,213 +40,6 @@ const SPREADS: { axis: Axis; mode: Spread; icon: IconName }[] = [
   { axis: 'v', mode: 'gaps', icon: 'spreadV' },
   { axis: 'v', mode: 'centres', icon: 'centresV' },
 ];
-
-/**
- * A mode of the screen as a chip: the box with its tick (a state is never the colour alone), a short word and the
- * whole row as the 48 px target. The accessible name of the box is the full one – it contains the visible word
- * (WCAG 2.5.3) – and `title` says it to the mouse.
- */
-function ModeChip({
-  find,
-  testId,
-  checked,
-  onChange,
-  word,
-  name,
-}: {
-  find: string;
-  testId: string;
-  checked: boolean;
-  onChange: (on: boolean) => void;
-  word: string;
-  name: string;
-}) {
-  return (
-    <Label className="cam-chip" data-find={find} title={name}>
-      <Checkbox
-        checked={checked}
-        aria-label={name}
-        data-testid={testId}
-        onCheckedChange={onChange}
-      />
-      <span className="cam-chip-word" aria-hidden="true">
-        {word}
-      </span>
-    </Label>
-  );
-}
-
-/**
- * What "Messen" says under the chips: a tap on the table sets the point A, the next one B, a third starts again; the
- * distance, ΔX, ΔY and the angle stand on the picture and here. Nothing is selected, changed or remembered by it. A
- * mode of the screen: it ends the hand tool and putting tabs by hand (they give a tap or a drag another meaning) and
- * they end it.
- */
-function MeasureResult() {
-  const measure = useCam((s) => s.measure);
-  const { a, b } = useCam((s) => s.measured);
-  const result = a && b ? measurement(a, b) : null;
-  return (
-    <>
-      {measure && !a ? (
-        <p className="text-muted-foreground text-sm" data-testid="cam-measure-hint">
-          {t('cam.arrange.measureHint')}
-        </p>
-      ) : null}
-      {measure && a ? (
-        <div className="flex flex-col gap-2" data-testid="cam-measure-result">
-          {result ? (
-            <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
-                <dt className="font-medium">{t('cam.measure.distance')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-distance">
-                  {t('cam.measure.mm', { v: formatNumber(result.distance, 2) })}
-                </dd>
-                <dt className="font-medium">{t('cam.measure.dx')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-dx">
-                  {t('cam.measure.mm', { v: formatSigned(result.dx, 2, true) })}
-                </dd>
-                <dt className="font-medium">{t('cam.measure.dy')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-dy">
-                  {t('cam.measure.mm', { v: formatSigned(result.dy, 2, true) })}
-                </dd>
-                <dt className="font-medium">{t('cam.measure.angle')}</dt>
-                <dd className="font-mono" data-testid="cam-measure-angle">
-                  {t('cam.measure.deg', { v: formatSigned(result.angle, 1) })}
-                </dd>
-              </dl>
-              <p className="text-muted-foreground text-sm">{t('cam.measure.angleNote')}</p>
-            </>
-          ) : (
-            <p className="text-muted-foreground text-sm">{t('cam.measure.onlyA')}</p>
-          )}
-          <Button variant="outline" onClick={() => useCam.getState().clearMeasure()}>
-            {t('cam.measure.clear')}
-          </Button>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/**
- * What selecting several parts is, said in one calm sentence – no switch any more: a tap selects a part, a drag from
- * empty table (or inside a shape, or from a part that is not selected) draws a frame that takes what it touches, and
- * Shift/Ctrl adds on a computer. It is the one thing in this block that is always there (its words follow the device
- * setting `useUi.oneFinger`, which is changed under Einstellungen → Maschine, never under a finger here), so nothing
- * below it moves when a mode comes or goes; the keys are said only where a keyboard is likely (`kbd-hint`).
- * `data-find="cam-frame"` is the place the quick search leads to for "several parts / frame" and the last stop before
- * the card that always is (`cam-draw`) in every chain of the card of the selection.
- */
-function FrameHint() {
-  const how = useUi((s) => s.oneFinger);
-  const view = how === 'view';
-  return (
-    <p className="text-muted-foreground text-sm" data-find="cam-frame" data-testid="cam-frame-hint">
-      <span className="font-medium text-foreground">{t('cam.arrange.frameTitle')}.</span>{' '}
-      {t(view ? 'cam.arrange.frameHintView' : 'cam.arrange.frameHint')}{' '}
-      <span className="kbd-hint">
-        {t(view ? 'cam.arrange.frameKeysView' : 'cam.arrange.frameKeys')}
-      </span>
-    </p>
-  );
-}
-
-/**
- * The mode of the screen that is left as a chip ("Messen") with, under the row – never in it, so no chip moves when a
- * hint comes – the way to several parts (`FrameHint`) and what the mode says when it is on (`MeasureResult`).
- * "Mehrfach" and "Rahmen" are gone: a tap selects, a drag on empty table draws a frame, Shift/Ctrl adds.
- */
-function ModeChips() {
-  const measure = useCam((s) => s.measure);
-  return (
-    <div className="flex flex-col gap-2" data-testid="cam-modes">
-      <div className="cam-modes">
-        <ModeChip
-          find="cam-measure"
-          testId="cam-measure"
-          checked={measure}
-          onChange={(on) => useCam.getState().setMeasure(on)}
-          word={t('cam.arrange.measureShort')}
-          name={t('cam.arrange.measure')}
-        />
-      </div>
-      <FrameHint />
-      <MeasureResult />
-    </div>
-  );
-}
-
-/**
- * "Fangen": while a part is dragged on the table its box snaps to the lines of the other parts and of the stock.
- * On until switched off – this device's choice, no step of the drawing; Alt (Option) turns it off for one drag.
- */
-function SnapSwitch() {
-  const snap = useUi((s) => s.aids.snap);
-  return (
-    <div className="flex flex-col" data-find="cam-snap">
-      <Label className="min-h-target gap-3 font-normal">
-        <Checkbox
-          checked={snap}
-          data-testid="cam-snap"
-          onCheckedChange={(on) => useUi.getState().setAids({ snap: on })}
-        />
-        <span>{t('cam.arrange.snap')}</span>
-      </Label>
-      {snap ? (
-        <>
-          <p className="text-muted-foreground text-sm" data-testid="cam-snap-hint">
-            {t('cam.arrange.snapHint')}
-          </p>
-          {/* Alt is a key of a computer: said only where a keyboard is likely (DESIGN.md §8) */}
-          <p className="kbd-hint text-muted-foreground text-sm" data-testid="cam-snap-alt">
-            {t('cam.arrange.snapAlt')}
-          </p>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-/** "Abstände zeigen": while a part is dragged the room to its neighbours shows as dimension lines. Own switch, on. */
-function GapsSwitch() {
-  const gaps = useUi((s) => s.aids.gaps);
-  return (
-    <div className="flex flex-col" data-find="cam-gaps">
-      <Label className="min-h-target gap-3 font-normal">
-        <Checkbox
-          checked={gaps}
-          data-testid="cam-gaps"
-          onCheckedChange={(on) => useUi.getState().setAids({ gaps: on })}
-        />
-        <span>{t('cam.arrange.gaps')}</span>
-      </Label>
-    </div>
-  );
-}
-
-/**
- * "Fangen" and "Abstände zeigen" together, folded away until they are wanted: both are on from the start, so
- * nothing is needed from them every time – and their switches and words would otherwise stand above the real
- * actions of the card, most of all in the small sheet of the machine's screen (DESIGN.md §2). Closed until it is
- * opened once, then as it was left (`useUi.depth`); the quick search unfolds it for either switch.
- */
-function DragAids() {
-  const open = useUi((s) => s.depth.camAids === 'more');
-  return (
-    <Fold
-      title={t('cam.arrange.aids')}
-      testId="cam-aids"
-      open={open}
-      onOpenChange={(next) => useUi.getState().setDepth('camAids', next ? 'more' : 'simple')}
-    >
-      <div className="contents">
-        <SnapSwitch />
-        <GapsSwitch />
-      </div>
-    </Fold>
-  );
-}
 
 /** What a button with an icon says: the icon, then the word. */
 const withIcon = (icon: IconName, text: string) => (
@@ -577,8 +368,6 @@ export function CamArrange() {
             {t('cam.arrange.all')}
           </Button>
         </div>
-        <ModeChips />
-        <DragAids />
         {/* (only where a part has a place of its own: then every number can be taken away from here too) */}
         <OrderPanel single={null} group={false} place={undefined} />
       </div>
@@ -761,8 +550,6 @@ export function CamArrange() {
           </Button>
         </div>
       ) : null}
-      <ModeChips />
-      <DragAids />
       {/* One choice for the whole selection, always as tall as itself: the rows below the card never move */}
       {!hole ? <ColorSelect /> : null}
       <div className="cam-actions" hidden={hole}>

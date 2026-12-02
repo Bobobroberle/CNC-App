@@ -12,7 +12,6 @@ import { Button } from '../../ui/button';
 import { Card, CardTitle } from '../../ui/card';
 import { AlignCard } from '../AlignCard';
 import { AutolevelCard } from '../AutolevelCard';
-import { CamCard } from '../CamCard';
 import { CameraCard } from '../CameraCard';
 import { DiagnosticsCard, SimulationCards } from '../CheckCards';
 import { CuttingAdvisor } from '../CuttingAdvisor';
@@ -83,22 +82,6 @@ function NoProgram() {
     >
       {t('nav.noProgram')}
     </Notice>
-  );
-}
-
-/**
- * Zeichnen/CAM – what do I draw? The drawing workspace, a place of its own: only the CAM, with the
- * status bar around it – no program card, no bar of a running job, no jog button (`shellParts`).
- * Its picture, the bar of the selection and the keys are `CamStage`'s (over the picture, where the stage is); this is
- * the panel beside it. A drawing that was closed is left by `CamStage`.
- */
-export function CamStep() {
-  const hasDrawing = useCam((s) => s.project !== null);
-  if (!hasDrawing) return null;
-  return (
-    <div className="flex flex-col gap-3 job-room">
-      <CamCard />
-    </div>
   );
 }
 

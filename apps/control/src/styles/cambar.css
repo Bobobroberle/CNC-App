@@ -1,0 +1,278 @@
+/*
+ * The top bar of the drawing workspace (Stage 3, "Layout M": components/cam/CamTopBar.tsx, components/CamBar.tsx): the way
+ * back, the bar of the selection – kind, depth, size, cutter, copy, delete –, the way to the properties window, undo and
+ * redo, in ONE row of one target's height (`--target` is 44 px in the chrome, `camchrome.css`) at every width from 600 px
+ * up and in every state of the bar. The rules of the bar used to be in rooms.css, laid out as the second line of a panel's
+ * head or inside its one row by the room of the panel; the bar is on the picture now and has a container of its own.
+ *
+ * TIERS. Where the row is too narrow the style sheet drops what is least needed, never squeezes it (`display: none`, the
+ * widths of the items are fixed so they never depend on a tool's name or on what is typed), and it keeps the order of the
+ * items:
+ *   - wide (the room of the whole bar):  back · kind · depth (word, short word, field, "Zurücksetzen") · size · cutter ·
+ *     copy · delete · "…" · undo · redo
+ *   - narrower:  the cutter goes (it is in the properties window anyway); the reset is its icon, the name stays
+ *   - narrower still:  copy and delete go too (the properties window has them); the short word under the depth's word goes
+ *   - narrowest:  the size goes (it is on the card of the properties window); the word of the depth goes, its field stays
+ * The thresholds are widths of `.cam-topbar`, the bar's own container (`cambar`), in px: the room the row has between the
+ * edges of the top row, whatever else the top row holds. They are measured, not computed (the comment at each says
+ * what was measured, `test/cambarCss.test.ts` holds the numbers together).
+ *
+ * The rules hold what test/theme.test.ts holds: the words are the plain text colour, no rule fades anything (no opacity),
+ * the one exception is the number in force in a field (its placeholder, the muted colour at full strength), and the
+ * height of the bar is one token set in one rule.
+ */
+
+/* The row's container: the bar asks ITS width. (Over the old panel-head grid of camchrome.css: same class, one more) */
+.cam-chrome .cam-topbar {
+  display: block;
+  container: cambar / inline-size;
+}
+
+.cam-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.cam-topbar-row > [data-slot='button'],
+.cam-bar > [data-slot='button'] {
+  flex: none;
+}
+
+/* Undo and redo stay at the right end of the row, whatever is between them and the rest */
+.cam-head-undo {
+  margin-left: auto;
+}
+
+/* "…" while the properties window is open: the rim of a switched-on button, with its filled icon – never colour alone */
+.cam-head-more[aria-expanded='true'] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+/*
+ * The bar of the selection: one row of a fixed height – `--cam-bar-h`, the one token, set here and nowhere else – in EVERY
+ * state: nothing drawn, nothing selected, one part, several, a part that is not cut … Its items are fixed in width; text
+ * is cut short (the whole sentence is its title), never wrapped into a taller bar. All the words are the plain text colour.
+ */
+.cam-bar {
+  --cam-bar-h: var(--target);
+  box-sizing: border-box;
+  height: var(--cam-bar-h);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  line-height: 1.125rem;
+  color: var(--foreground);
+}
+
+/* With parts selected the bar is as wide as its items, so "…" and the others follow right after it; a message takes the room */
+.cam-bar[data-state='parts'] {
+  flex: 0 1 auto;
+}
+.cam-bar:not([data-state='parts']) {
+  flex: 1 1 0;
+}
+
+/* What the bar is for and where the depth comes from, as sentences: a way for assistive technology (the field is described
+   by them) and the title of what they sit over; there is no room for them on the screen in one row */
+.cam-bar-who,
+.cam-bar-source {
+  display: none;
+}
+
+.cam-bar-kind {
+  position: relative;
+  flex: none;
+  width: 10.5rem;
+}
+
+/* The glyph of the kind in front of the select (the select keeps its own padding for it) */
+.cam-bar-glyph {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 50%;
+  z-index: 1;
+  display: flex;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.cam-bar-kind [data-slot='select'] {
+  padding-inline: 2.375rem 2rem;
+}
+
+/* The depth: the word over the short word for its source, the field, the reset */
+.cam-bar-depth {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* The word of the depth over the short word for where it comes from, beside the field – of one width for every word, so
+   the select beside it is as wide for every kind of cut (the longer words are cut short, whole in their title) */
+.cam-bar-dstack {
+  display: flex;
+  flex-direction: column;
+  width: 7.5rem;
+  min-width: 0;
+}
+
+.cam-bar-dcap {
+  min-width: 0;
+  display: flex;
+  gap: 0.25em;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The word is cut short where there is no room for it, with an ellipsis (whole in the title) – never the unit behind it */
+.cam-bar-dword {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cam-bar-dunit {
+  flex: none;
+}
+
+.cam-bar-tag {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The one-letter word of the depth for the narrow tiers, where the word over the field has no room (the field's name is whole) */
+.cam-bar-dshort {
+  display: none;
+  min-width: 1ch;
+  font-weight: 600;
+}
+
+/* A number field of the bar – the depth's and the size's: the short word in front, the field as narrow as its number */
+.cam-bar-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.cam-bar-field [data-slot='input-control'] {
+  width: 4.5rem;
+}
+
+/* The short word of a size field: B, H, Ø … (its name is the field's label, whole) */
+.cam-bar-cap {
+  min-width: 1ch;
+  font-weight: 600;
+}
+
+/* The number in force, where the field holds none of its own, is the one place that says it where the sentence is not (it
+   is not on the screen here): the muted colour at its full strength – held to 4.5:1 – never the field's usual 72 % of it */
+.cam-bar-field [data-slot='input']::placeholder {
+  color: var(--muted-foreground);
+}
+
+.cam-bar-reset {
+  flex: none;
+  /* the word is long and the bar is narrow: the text size of the bar, a little less padding – the box stays a target */
+  padding-inline: 0.5rem;
+  font-size: var(--text-sm);
+}
+
+/* The reset is the word where the bar has room, its icon where it has not (the name is its label either way) */
+.cam-bar-reset-icon {
+  display: none;
+}
+
+.cam-bar-size {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cam-bar-tool {
+  display: block;
+  flex: none;
+  width: 9rem;
+}
+
+/* A bar that is a message: nothing drawn, nothing selected, only registration holes – over the whole of the bar's place */
+.cam-bar-message {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.cam-bar-lead {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-bar-more {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+/* ---------- tiers (widths of `.cam-topbar`, see the head of this file) ---------- */
+
+/* narrower: the cutter goes, the reset is its icon */
+@container cambar (max-width: 1150px) {
+  .cam-bar-tool {
+    display: none;
+  }
+  .cam-bar-reset {
+    width: var(--target);
+    padding-inline: 0;
+  }
+  .cam-bar-reset-text {
+    display: none;
+  }
+  .cam-bar-reset-icon {
+    display: block;
+  }
+}
+
+/* narrower: copy and delete go */
+@container cambar (max-width: 925px) {
+  .cam-bar-dup,
+  .cam-bar-del {
+    display: none;
+  }
+}
+
+/* narrower: the word of the depth and its short word give way to one letter before the field */
+@container cambar (max-width: 820px) {
+  .cam-bar-dstack {
+    display: none;
+  }
+  .cam-bar-dshort {
+    display: block;
+  }
+}
+
+/* narrowest: the size goes, the kind is narrower */
+@container cambar (max-width: 715px) {
+  .cam-bar-size {
+    display: none;
+  }
+  .cam-bar-kind {
+    width: 8rem;
+  }
+}

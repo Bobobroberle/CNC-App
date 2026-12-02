@@ -69,9 +69,8 @@ describe('the block "Schrift" of a selected text', () => {
     // … and it comes before the switches and the buttons of the selection
     const card = screen.getByTestId('cam-arrange');
     expect(card.firstElementChild!.contains(screen.getByTestId('cam-selected'))).toBe(true);
+    // (Messen and the sentence of the frame are not in the card any more: the column's and the hint line's)
     for (const later of [
-      screen.getByTestId('cam-measure'),
-      screen.getByTestId('cam-frame-hint'),
       screen.getByRole('button', { name: t('cam.arrange.all') }),
       screen.getByRole('button', { name: t('cam.arrange.duplicate') }),
     ]) {

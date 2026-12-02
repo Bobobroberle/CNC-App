@@ -16,8 +16,8 @@
   /* a tool of the column or a row of the strip: one target and a margin */
   --cam-col: calc(var(--target) + 0.5rem);
   --cam-row: calc(var(--target) + 0.5rem);
-  /* the width of the tool column – nothing is in it yet; the column that fills it sets this to `var(--cam-col)` */
-  --cam-tools-w: 0px;
+  /* the width of the tool column: a tool of the column and its margin */
+  --cam-tools-w: var(--cam-col);
 }
 
 /* One grid, three rows and a column: no gap between its areas (the empty ones must take no room) */
@@ -47,8 +47,11 @@
   container: cam-workspace / inline-size;
 }
 
-.cam-tools {
+/* The column of the tools. Not `.cam-tools`: rooms.css names that the old tile group of the add card (a grid of 96 px tiles) */
+.cam-toolcell {
   grid-area: tools;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
@@ -60,9 +63,17 @@
   user-select: none;
 }
 
+/* The strip under the picture: the hint line (it takes what the buttons leave) and the buttons of the work – one row, 8 px apart */
 .cam-strip {
   grid-area: strip;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   min-width: 0;
+  /* one row of one height whatever the hint line says: the picture above it never changes its size with a sentence */
+  height: var(--cam-row);
+  box-sizing: border-box;
+  padding: 0.25rem 0.5rem;
 }
 
 /* Großbild stays at the right end of the row – also where the bar is away (the series flow) */
@@ -71,7 +82,11 @@
   margin-left: auto;
 }
 
-/* The series flow keeps the panel and puts its own cards there: the bar of the selection has nothing to act on */
+/* The series flow keeps the panel and puts its own cards there: the bar of the selection has nothing to act on, and the
+   column and the strip are not there (the picture stays at the same place in the tree) */
+.cam-grid[data-series] {
+  --cam-tools-w: 0px;
+}
 .cam-grid[data-series] .cam-topbar {
   display: none;
 }
@@ -101,4 +116,139 @@
 .panel-body .cam-workspace-head {
   display: none;
   position: static;
+}
+
+/* ---------- the windows over the picture (components/cam/CamDrawers.tsx, ui/float.tsx) ---------- */
+
+/* The stage is a box for the grid: the grid fills it */
+.cam-stage {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * A window lies in the picture's box, at its top right, clear of the view's buttons (a column of one target and its
+ * 0.5rem margin at the right edge: 4.25rem keeps 0.5rem more) and below the top of the picture; as wide as its content
+ * needs and never wider than the picture less that room, as tall as it is and never taller than the picture. Opaque (the
+ * picture is not read through it), over the table and the legend, under nothing of the chrome.
+ */
+.cam-pic .float-window {
+  position: absolute;
+  top: 0.5rem;
+  right: 4.25rem;
+  z-index: 3;
+  width: 26rem;
+  max-width: calc(100% - 5rem);
+  max-height: calc(100% - 1rem);
+}
+.cam-pic .cam-drawer-parts,
+.cam-pic .cam-drawer-problems {
+  width: 24rem;
+}
+
+/* What the window holds is a stack of the cards' contents, as the panel's room was; no scroll margin of the old pinned
+   head applies here (nothing is pinned) – `--cam-pinned` is written 0 for whatever reads it */
+.cam-win-body {
+  --cam-pinned: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* The tabs of the properties stay in reach while the body scrolls, on the window's own ground */
+.float-window .subnav {
+  background: var(--card);
+}
+
+.cam-props-panel,
+.cam-drawing-props,
+.cam-part-options,
+.cam-part-options-of {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.cam-props-panel[hidden] {
+  display: none;
+}
+
+/* A text's fields, as they were in the panel: room for the words, the box can be pulled taller */
+.cam-win-body [data-slot='textarea-control'] textarea {
+  min-height: calc(var(--target) * 1.5);
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* The words under a row's name are a way to select it: a button that looks as the line did */
+button.cam-summary {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  outline: none;
+}
+button.cam-summary:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* A strip button whose window is open: the selection's rim and a bolder word besides the tint – never colour alone */
+.cam-strip-window[data-open] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, var(--popover));
+  font-weight: 700;
+}
+.cam-strip > [data-slot='button'] {
+  flex: none;
+}
+.cam-strip-count {
+  margin-left: 0.25rem;
+}
+
+/*
+ * A narrow picture (an iPad upright: 742 px of strip): the words of the strip do not fit at their size, and the hand-over
+ * is at the right end – it must never be pushed out of the picture. So the buttons give up part of their padding first, and
+ * the temporary door "Eigenschaften" becomes a symbol of one target (its word stays its accessible name). The hint line is
+ * never what gives way: it keeps about 110 px there, whole in its title.
+ */
+.cam-strip-door-icon {
+  display: none;
+}
+@media (max-width: 899px) {
+  .cam-strip > [data-slot='button'],
+  .cam-strip > .flyout-host > [data-slot='button'] {
+    padding-inline: 0.5rem;
+  }
+  .cam-strip-door-word {
+    display: none;
+  }
+  .cam-strip-door-icon {
+    display: block;
+  }
+}
+
+/* The window's text and fields are the operator's to select and type in – the picture's own box takes no text selection
+   (`.cam-pic`), and a field inside it must never inherit that (iOS Safari does not type into one) */
+.cam-pic .float-window {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The tabs of the properties sit flush at the window's top: no padding above them for what scrolls under them to show in */
+.cam-drawer-props .float-window-body {
+  padding-top: 0;
+}
+.cam-drawer-props .subnav {
+  padding-top: 0.75rem;
+}
+
+/* The properties' tabs are pinned at the top of the window's body: what is brought into view – a field the quick search
+   or the number pad scrolls to, a card the search puts at the top – stops below them, not under them */
+.cam-drawer-props .float-window-body :is([data-find], [data-reveal], input, textarea, select) {
+  scroll-margin-top: calc(var(--target) + 0.75rem);
 }

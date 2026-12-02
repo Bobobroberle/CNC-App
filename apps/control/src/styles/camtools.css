@@ -1,0 +1,172 @@
+/*
+ * The tool column, the hint line, the strip's switches and the name of a symbol on a long press (Layout M:
+ * components/cam/CamTools.tsx, CamHint.tsx, CamStripAids.tsx, ui/name-hint.tsx). Imported after `rooms.css` and
+ * `camchrome.css`: the chrome's cells and the grid are `camchrome.css`'s, what lies in them is here.
+ */
+
+/* ---------- the column's width: the cell of the grid is as wide as what is in it ---------- */
+
+/* A column of symbols: one target and a margin (`--cam-col`); with the words beside them, as wide as the widest. The
+   rules ask the grid (`.cam-grid`, the root of the chrome) whether the column is in it. */
+.cam-grid:has(.cam-toolcol) {
+  --cam-tools-w: var(--cam-col);
+}
+.cam-grid:has(.cam-toolcol[data-labels]) {
+  --cam-tools-w: max-content;
+}
+
+.cam-toolcol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  /* 4 px each side of a 44 px target is `--cam-col`; the flyout reaches out to the right over the picture, so the
+     column does not clip (no overflow) */
+  padding: 0.5rem 0.25rem;
+  /* nothing in it is dragged or scrolled: a long press is a press, and the browser keeps its hands off it */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The words of the symbols are 14 px, on one line */
+.cam-toolcol [data-slot='button'] {
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* A switch that is on: a thicker rim besides the filled symbol and the tint – never colour alone */
+.cam-toolcol [data-slot='button'][data-pressed],
+.cam-strip-switch[data-pressed] {
+  border-width: 2px;
+  border-color: var(--primary);
+}
+
+.cam-tool-sep {
+  flex: none;
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--border);
+}
+
+/* With the words: the word beside the symbol, every button as wide as the column */
+.cam-toolcol[data-labels] {
+  align-items: stretch;
+}
+.cam-toolcol[data-labels] .flyout-host {
+  display: flex;
+}
+.cam-toolcol[data-labels] [data-slot='button']:not(.cam-flyout-tool) {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 0.75rem;
+}
+.cam-toolcol[data-labels] .flyout-host > [data-slot='button'] {
+  width: 100%;
+}
+.cam-tool-word {
+  white-space: nowrap;
+}
+
+/* The flyout of the further shapes: a symbol and its word each – a menu has room for words */
+.cam-toolcol .flyout [data-slot='button'] {
+  justify-content: flex-start;
+  padding-inline: 0.75rem;
+}
+
+/* ---------- the hint line: one line, one target high, never another height ---------- */
+
+.cam-hint {
+  /* the cell that takes what the strip's buttons leave; its own width is what the container query below reads */
+  flex: 1 1 0;
+  container: cam-hint / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: var(--target);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+  color: var(--foreground);
+}
+/* The standing sentences are quiet; what the operator is doing, or has to look at, is in the full colour */
+.cam-hint[data-kind='frame'],
+.cam-hint[data-kind='empty'] {
+  color: var(--muted-foreground);
+}
+.cam-hint-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Where the line is too narrow for "Abstand 58,12 mm" and the button, the number comes first and the word goes (it stays
+   for assistive technology): the distance is never the part that is cut */
+@container cam-hint (max-width: 12rem) {
+  .cam-hint-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.cam-hint-measure {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.cam-hint-button {
+  flex: none;
+}
+/* A button with a word that is a symbol where the line is narrow: one target square, the word hidden (the name is the
+   `aria-label`, the tooltip and what a long press shows) – and the word beside the symbol where there is room for both */
+.cam-hint-wordy {
+  width: var(--target);
+  padding-inline: 0;
+}
+.cam-hint-word {
+  display: none;
+  white-space: nowrap;
+}
+@container cam-hint (min-width: 36rem) {
+  .cam-hint-wordy {
+    width: auto;
+    padding-inline: 0.75rem;
+  }
+  .cam-hint-word {
+    display: inline;
+  }
+}
+
+/* ---------- the strip's switches: a word and a symbol, as tall as a target ---------- */
+
+.cam-strip-switch {
+  flex: none;
+}
+.cam-display-menu {
+  min-width: 14rem;
+}
+
+/* ---------- the name of a symbol on a long press: lies over the page for a moment, takes no pointer ---------- */
+
+.name-hint {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1rem));
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}

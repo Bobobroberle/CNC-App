@@ -62,150 +62,24 @@ describe('the arranging tools of the drawing', () => {
     expect(picks()[0]!.closest('label')).not.toBeNull();
   });
 
-  it('says how several parts are chosen in one sentence – no switch – in the empty state and with a selection, in the words of the device setting', () => {
-    const hint = () => screen.getByTestId('cam-frame-hint');
-    const words = (view: boolean) =>
-      [
-        t('cam.arrange.frameTitle') + '.',
-        t(view ? 'cam.arrange.frameHintView' : 'cam.arrange.frameHint'),
-        t(view ? 'cam.arrange.frameKeysView' : 'cam.arrange.frameKeys'),
-      ].join(' ');
+  it("has no chips, no sentence about the frame and no switches of dragging any more – they are the column's, the hint line's and the strip's now", () => {
     render(<CamCard />);
-    // the chips "Mehrfach" and "Rahmen" are gone: Messen is the one mode left in the row
-    const row = screen.getByTestId('cam-modes').firstElementChild!;
-    expect(row.children).toHaveLength(1);
-    expect(screen.queryByRole('checkbox', { name: /Mehrfachauswahl|Rahmen aufziehen/ })).toBeNull();
-    expect(screen.queryByTestId('cam-multi')).toBeNull();
-    expect(screen.queryByTestId('cam-marquee')).toBeNull();
-    // the sentence is always there – the place the quick search leads to – below the row, never in it
-    expect(hint().getAttribute('data-find')).toBe('cam-frame');
-    expect(hint().textContent).toBe(words(false));
-    expect(row.contains(hint())).toBe(false);
-    // the keys are a hint for a keyboard (`kbd-hint`), the rest is for every device
-    expect(hint().querySelector('.kbd-hint')!.textContent).toBe(t('cam.arrange.frameKeys'));
     act(() => cam().select(a));
-    expect(hint().textContent).toBe(words(false));
-    // with the setting that moves the view it does not say that a drag draws a frame – it says where to change that
-    act(() => useUi.getState().setOneFinger('view'));
-    expect(hint().textContent).toBe(words(true));
-    expect(hint().textContent).not.toContain(t('cam.arrange.frameHint'));
-    act(() => cam().select(null));
-    expect(hint().textContent).toBe(words(true));
-    act(() => useUi.getState().setOneFinger('frame'));
-    expect(hint().textContent).toBe(words(false));
-    // nothing about it is a mode of the screen: switching it changes no step of the drawing
-    expect(cam().measure).toBe(false);
-  });
-
-  it('folds "Fangen" and "Abstände zeigen" away at first – on, so nothing is needed from them – and keeps the fold as it was left', () => {
-    useUi.getState().setAids({ snap: true, gaps: true });
-    useUi.getState().setDepth('camAids', 'simple');
-    render(<CamCard />);
-    // One line in the card, closed: the two switches and their words are in the page (the search finds them) but
-    // not shown, and a switch that is on says nothing in the card's flow
-    const fold = screen.getByTestId('cam-aids');
-    const trigger = fold.querySelector<HTMLElement>('[data-fold-trigger]')!;
-    expect(trigger.textContent).toBe(t('cam.arrange.aids'));
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('checkbox', { name: t('cam.arrange.snap') })).toBeNull();
-    fireEvent.click(trigger);
-    expect(useUi.getState().depth.camAids).toBe('more');
-    expect(screen.getByRole('checkbox', { name: t('cam.arrange.snap') })).not.toBeNull();
-    expect(screen.getByRole('checkbox', { name: t('cam.arrange.gaps') })).not.toBeNull();
-    // folded once more: as it was left
-    fireEvent.click(trigger);
-    expect(useUi.getState().depth.camAids).toBe('simple');
-    useUi.getState().setDepth('camAids', 'more');
-  });
-
-  it('switches "Fangen" and "Abstände zeigen" – on at first, remembered for this device, with or without a selection', () => {
-    useUi.getState().setAids({ snap: true, gaps: true });
-    useUi.getState().setDepth('camAids', 'more');
-    render(<CamCard />);
-    const snap = () => screen.getByRole('checkbox', { name: t('cam.arrange.snap') });
-    const gaps = () => screen.getByRole('checkbox', { name: t('cam.arrange.gaps') });
-    expect(snap().getAttribute('aria-checked')).toBe('true');
-    expect(gaps().getAttribute('aria-checked')).toBe('true');
-    // what it does is said while snapping is on – and the way to hold Alt apart, as a hint of the keyboard
-    expect(screen.getByTestId('cam-snap-hint').textContent).toBe(t('cam.arrange.snapHint'));
-    const alt = screen.getByTestId('cam-snap-alt');
-    expect(alt.textContent).toBe(t('cam.arrange.snapAlt'));
-    expect(alt.classList.contains('kbd-hint')).toBe(true);
-    // each is a full target: the label around it is the target
-    expect(snap().closest('label')).not.toBeNull();
-    expect(gaps().closest('label')).not.toBeNull();
-    fireEvent.click(snap());
-    expect(useUi.getState().aids).toEqual({ snap: false, gaps: true });
-    expect(screen.queryByTestId('cam-snap-hint')).toBeNull();
-    expect(screen.queryByTestId('cam-snap-alt')).toBeNull();
-    // no step of the drawing
-    const steps = cam().past.length;
-    act(() => cam().select(a));
-    expect(snap().getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(gaps());
-    expect(useUi.getState().aids).toEqual({ snap: false, gaps: false });
-    expect(cam().past.length).toBe(steps);
-    // and kept: what the browser stored is what the store reads again
-    expect(JSON.parse(localStorage.getItem('lowrider-control.dragAids')!)).toEqual({
-      snap: false,
-      gaps: false,
-    });
-    useUi.getState().setAids({ snap: true, gaps: true });
-  });
-
-  it('switches "Messen", says what to do, and reads the measurement in numbers with a way to clear it', () => {
-    render(<CamCard />);
-    const mode = () => screen.getByRole('checkbox', { name: t('cam.arrange.measure') });
-    expect(mode().getAttribute('aria-checked')).toBe('false');
-    expect(screen.queryByTestId('cam-measure-hint')).toBeNull();
-    expect(screen.queryByTestId('cam-measure-result')).toBeNull();
-    fireEvent.click(mode());
-    expect(cam().measure).toBe(true);
-    expect(screen.getByTestId('cam-measure-hint').textContent).toBe(t('cam.arrange.measureHint'));
-    // A alone: said, with the way to start again
-    act(() => cam().measurePoint({ x: 0, y: 0 }));
-    expect(screen.queryByTestId('cam-measure-hint')).toBeNull();
-    const result = () => screen.getByTestId('cam-measure-result');
-    expect(result().textContent).toContain(t('cam.measure.onlyA'));
-    // both: 30/40 is a 3-4-5 triangle: 50 mm, +30, +40, and 53.1° counter-clockwise
-    act(() => cam().measurePoint({ x: 30, y: 40 }));
-    expect(screen.getByTestId('cam-measure-distance').textContent).toBe('50,00 mm');
-    expect(screen.getByTestId('cam-measure-dx').textContent).toBe('+30,00 mm');
-    expect(screen.getByTestId('cam-measure-dy').textContent).toBe('+40,00 mm');
-    expect(screen.getByTestId('cam-measure-angle').textContent).toBe('53,1°');
-    expect(result().textContent).toContain(t('cam.measure.angleNote'));
-    // the other way, y down: a real minus sign, no plus
-    act(() => cam().moveMeasure('b', { x: -30, y: -40 }));
-    expect(screen.getByTestId('cam-measure-dx').textContent).toBe('−30,00 mm');
-    expect(screen.getByTestId('cam-measure-angle').textContent).toBe('−126,9°');
-    // works with a selection too, and clearing keeps the mode
-    act(() => cam().select(b));
-    expect(screen.getByTestId('cam-measure-distance').textContent).toBe('50,00 mm');
-    fireEvent.click(button(t('cam.measure.clear')));
-    expect(cam().measured).toEqual({ a: null, b: null });
-    expect(cam().measure).toBe(true);
-    expect(screen.getByTestId('cam-measure-hint')).not.toBeNull();
-    // the rows of the list and the drawing are what they were
-    expect(items()).toHaveLength(3);
-    fireEvent.click(mode());
-    expect(cam().measure).toBe(false);
-  });
-
-  it('shows "Messen" as the one chip of the row, and it ends the hand tool and is ended by it', () => {
-    render(<CamCard />);
-    const measure = () => screen.getByRole('checkbox', { name: t('cam.arrange.measure') });
-    expect(measure().getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(measure());
-    expect(cam().measure).toBe(true);
-    expect(measure().getAttribute('aria-checked')).toBe('true');
-    // the hand tool (the button of the view) and the measuring give a drag another meaning each: one ends the other
-    act(() => cam().setHand(true));
-    expect(cam().measure).toBe(false);
-    expect(measure().getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(measure());
-    expect(cam().hand).toBe(false);
-    expect(measure().getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(measure());
+    // what the card of the selection carried before Layout M: the chip "Messen", the sentence, the fold "Fangen und Abstände"
+    const card = screen.getByTestId('cam-arrange');
+    expect(card.querySelector('[data-testid="cam-modes"]')).toBeNull();
+    expect(card.querySelector('[data-testid="cam-frame-hint"]')).toBeNull();
+    expect(card.querySelector('[data-testid="cam-aids"]')).toBeNull();
+    expect(card.querySelector('[data-find="cam-snap"], [data-find="cam-gaps"]')).toBeNull();
+    expect(card.querySelector('[data-find="cam-measure"], [data-find="cam-frame"]')).toBeNull();
+    // …and each has its home: the column (Messen), the hint line (the sentence), the strip (Fangen, Abstände zeigen)
+    expect(
+      screen.getByTestId('cam-add').querySelector('[data-testid="cam-measure"]'),
+    ).not.toBeNull();
+    expect(screen.getByTestId('cam-frame-hint')).not.toBeNull();
+    expect(screen.getByTestId('cam-snap')).not.toBeNull();
+    expect(screen.getByTestId('cam-gaps')).not.toBeNull();
+    // nothing of it is a mode of the screen that was switched by looking at the card
     expect(cam().measure).toBe(false);
   });
 
@@ -486,11 +360,17 @@ describe('the arranging tools of the drawing', () => {
     const first = (id: string, anchors: readonly string[]) =>
       anchors.find((anchor) => document.querySelector(`[data-find~="${anchor}"]`) !== null) ??
       `${id}: nothing`;
-    // an empty drawing: the arranging card is not there at all, the card of the drawing is
+    // an empty drawing: the arranging card is not there at all; what is there is the hint line (the sentence of how to
+    // choose several – it says what a tap on a tool does while nothing is drawn) and, for the three that are switches of
+    // the strip and the column, the switch itself
     cam().close();
     openCam();
     const view = render(<CamCard />);
-    for (const [id, anchors] of chains(ids)) expect(first(id, anchors), id).toBe('cam-draw');
+    for (const [id, anchors] of chains(ids)) {
+      expect(first(id, anchors), id).toBe(
+        id === 'camSnap' || id === 'camGaps' || id === 'camMeasure' ? anchors[0] : 'cam-frame',
+      );
+    }
     view.unmount();
     cleanup();
     // parts, nothing picked: select all is its own button, the rest is at the sentence of how to choose several
