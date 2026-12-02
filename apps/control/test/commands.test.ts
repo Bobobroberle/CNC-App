@@ -793,7 +793,7 @@ describe('finding a function with another word', () => {
     // each window by its name – the strip's "Teile" and "Probleme", the top bar's "…" for the properties – and by the words
     // an operator would use for it, in both languages; the entries lead to the window itself (opened for the search)
     for (const [id, anchor, title] of [
-      ['camParts', 'cam-how', 'Teile'],
+      ['camHow', 'cam-how', 'Teile'],
       ['camProps', 'cam-props', 'Eigenschaften'],
       ['camProblems', 'cam-done', 'Probleme'],
     ] as const) {
@@ -802,8 +802,8 @@ describe('finding a function with another word', () => {
       expect(titleOf(c), id).toBe(title);
       expect(first(title.toLowerCase()), id).toBe(id);
     }
-    expect(first('teileliste')).toBe('camParts');
-    expect(first('parts list')).toBe('camParts');
+    expect(first('teileliste')).toBe('camHow');
+    expect(first('parts list')).toBe('camHow');
     expect(first('parameter')).toBe('camProps');
     expect(first('properties')).toBe('camProps');
     // (the word is the message centre's as well: it comes first there, the problems window right after it)
@@ -896,7 +896,7 @@ describe('finding a function with another word', () => {
     expect(placeOf(commandById('wcs')!)).toBe('Einrichten · Nullpunkte');
     expect(placeOf(commandById('toolLibrary')!)).toBe('Werkzeugliste');
     expect(placeOf(commandById('jogPanel')!)).toBe('Aktionsleiste');
-    expect(titleOf(commandById('camHow')!)).toBe('Wie wird gefräst?');
+    expect(titleOf(commandById('camHow')!)).toBe('Teile');
   });
 
   it('finds nothing for nonsense and not everything for a letter', () => {

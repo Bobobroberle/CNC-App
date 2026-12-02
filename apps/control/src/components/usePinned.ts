@@ -4,11 +4,10 @@ import { useCallback, useRef } from 'react';
 export const PINNED_VAR = '--cam-pinned';
 
 /**
- * What a head pins at the top of its panel: its height where it is `position: sticky` – and nothing where it is not.
- * In a sheet narrower than 700 px at its half rest on a short screen (`shell.css`) the two-line head is `static` and
- * scrolls away with the rest: counting its two lines there (more than the 130 px of the body) would put what is
- * brought into view below the fold. The height is what the page says now, never a number kept from before: the position changes with the
- * container's width and with the sheet's rest, which do not resize the head.
+ * What a head (or the tabs of a window) pins at the top of its panel: its height where it is `position: sticky` – and
+ * nothing where it is not (a short sheet's `.subnav` is `static` at its half rest, `shell.css`: counting it there would put
+ * what is brought into view below the fold). The height is what the page says now, never a number kept from before: the
+ * position changes with the sheet's rest, which does not resize the element.
  */
 function pinnedBy(head: Element | null): number {
   if (!head || getComputedStyle(head).position !== 'sticky') return 0;

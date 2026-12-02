@@ -251,7 +251,9 @@ button.cam-summary:focus-visible {
 }
 
 /* The properties' tabs are pinned at the top of the window's body: what is brought into view – a field the quick search
-   or the number pad scrolls to, a card the search puts at the top – stops below them, not under them */
+   or the number pad scrolls to, a card the search puts at the top – stops below them, not under them. The tabs are 68 px
+   high (measured: 12 px above, a control of a target and 4 px of its track, 8 px below – `--target` + 1.5rem), and the
+   margin leaves 8 px more. (It was a target + 0.75rem: the top of a panel brought into view lay 12 px under the tabs.) */
 .cam-drawer-props .float-window-body :is([data-find], .cam-text-fields, input, textarea, select) {
-  scroll-margin-top: calc(var(--target) + 0.75rem);
+  scroll-margin-top: calc(var(--target) + 2rem);
 }

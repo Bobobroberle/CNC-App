@@ -265,7 +265,10 @@ export const useUi = create<UiStore>((set) => ({
             : s.views,
       panelHidden: false,
       jogOpen: false,
-      camDrawer: null,
+      // A window of the drawing workspace goes with the way out of it. The way that leads to the place the operator is in
+      // already (the quick search going to something of the workspace, the tab "CAM" tapped again) leaves it as it is:
+      // closing it first would unmount the rows of the parts' list and put the search on the window instead of on the row
+      camDrawer: place === 'cam' && s.place === 'cam' ? s.camDrawer : null,
     }));
   },
   setView: (place, view) => set((s) => ({ views: { ...s.views, [place]: view } })),

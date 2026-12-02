@@ -2503,9 +2503,6 @@ export const en: DictionaryShape = {
     title: 'Drawing: {name}',
     back: 'Back to the job',
     advanced: 'Advanced',
-    steps: {
-      how: '2 · How is it cut?',
-    },
     otherJob:
       'The table shows "{file}" right now, not this drawing. That program stays as it is – only the button puts the drawing there. Align an aligned program anew afterwards.',
     otherJobRunning:
@@ -4340,7 +4337,7 @@ export const en: DictionaryShape = {
       camDefaultDepth:
         'default cutting depth, default engraving depth, default depth, depth for all parts, depth of the drawing, how deep to cut, depth, z, bearbeitungstiefe, standard-frästiefe, standard-gravurtiefe',
       camHow:
-        'operation, bearbeitungstiefe, contour, cut out, outside, inside, pocket, pockets, drill, drilling, engrave, depth, cutting depth, feed, how to cut, profile, on the line',
+        'operation, bearbeitungstiefe, contour, cut out, outside, inside, pocket, pockets, drill, drilling, engrave, depth, cutting depth, feed, how to cut, profile, on the line, parts, parts list, list of parts, contours, contour list, objects, items, elements, what is drawn, see all parts, pick parts, order of the parts, teile, teileliste, liste der teile, konturen',
       tabs: 'tabs, holding tabs, hold-bridges, bridges, keep the part in place, so the part does not fly away, tab width, tab height, number of tabs, estlcam, spread automatically, anbindung, haltestege, stege',
       tabsPlace:
         'place tabs, tabs by hand, put tabs, manual tabs, move tabs, delete tabs, tap to add a tab, hold-bridges, place bridges, estlcam, stege setzen',
@@ -4351,8 +4348,6 @@ export const en: DictionaryShape = {
         'advanced, stepdown, step down, plunge, ramp, rpm, allowance, finishing, climb, conventional, stepover, safe height, tab width, tab height',
       bothSides:
         'flip, two sided, two-sided, back side, turn over, both sides, double sided, pins, registration holes, second side, front',
-      camParts:
-        'parts, parts list, list of parts, contours, contour list, objects, items, elements, what is drawn, see all parts, pick parts, order of the parts, teile, teileliste, liste der teile, konturen',
       camProps:
         'properties, property, parameters, settings of a part, part properties, values of the part, options, window, three dots, more, details, size and tool, inspector, attributes, eigenschaften, parameter, teileigenschaften',
       camProblems:

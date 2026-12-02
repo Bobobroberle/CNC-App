@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * The strip's one tier (`src/styles/camchrome.css`, `@container camstrip`): where the strip under the picture is too narrow
+ * The strip's one tier and the height of the top row (`src/styles/camchrome.css`, `@container camstrip`; `cambar.css`): where the strip under the picture is too narrow
  * for the words of Fangen, Anzeigen, Probleme and Teile they become their symbols, so the hint line keeps its room. The
  * threshold is MEASURED, not computed – this test holds it next to the widths it was measured from, so that a change of a
  * button's width or of the threshold that leaves the hint line too narrow in either form fails here.
@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * CONTENT is the strip less its 16 px of padding.
  */
 const WORDS = { snap: 119, display: 132, problems: 105, parts: 68, handOver: 169 } as const;
-/** The count on Probleme: one digit widened the button by 34, two digits are about 8 more */
+/** The count on Probleme: one digit widened the button by 34 (105 → 139), a second digit by 4.4 more – measured – so 42 has 3.6 px to spare */
 const COUNT = 42;
 const GAP = 8;
 /** What the hint line should keep, px – a sentence of the table's notice is cut to this, whole in its title */
@@ -68,5 +68,24 @@ describe('the tier of the strip', () => {
 
   it('leaves the door of the properties window to the top bar: no rule of the strip names it', () => {
     expect(css).not.toMatch(/strip-door/);
+  });
+});
+
+describe('the top row of the chrome', () => {
+  const cambar = readFileSync(join(__dirname, '../src/styles/cambar.css'), 'utf8');
+  const body = (text: string, head: string) => {
+    const i = text.indexOf(head);
+    expect(i, head).toBeGreaterThan(-1);
+    return text.slice(text.indexOf('{', i) + 1, text.indexOf('}', i));
+  };
+
+  it('is one target high in every state – the fields and selects are a target plus their borders and must not make it taller', () => {
+    // The fields and selects of the bar are 46 px (a target of 44 and the two borders of their shell); with parts selected
+    // they made the row 2 px taller than the message of the empty states, and the picture below it moved and shrank by 2 px
+    // with every change between "nothing selected" and "a part" (measured: top row 52 → 54 px, picture top 188.2 → 190.2).
+    expect(body(cambar, '\n.cam-topbar-row {')).toMatch(/height:\s*var\(--target\)/);
+    // the top row itself has a minimum of a target and its margins and no height of its own
+    expect(body(css, '\n.cam-top {')).toMatch(/min-height:\s*var\(--cam-row\)/);
+    expect(body(css, '\n.cam-top {')).not.toMatch(/(?:^|[^-])height:/);
   });
 });

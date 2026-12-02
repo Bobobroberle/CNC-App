@@ -10,6 +10,7 @@ import {
 import { ItemRow, sameRow } from '../src/components/cam/CamRows';
 import { t } from '../src/i18n';
 import { reveal } from '../src/lib/reveal';
+import { runCommand } from '../src/store/find';
 import { useJob } from '../src/store/job';
 import { useUi } from '../src/store/ui';
 import { cleanupCam, openDrawers, renderCam, resetCam } from './camHarness';
@@ -58,7 +59,9 @@ describe('the strip', () => {
   it('has no door to the properties window: that is the top bar\'s "…", and nothing in the strip says Eigenschaften', () => {
     renderCam(null);
     expect(screen.queryByTestId('cam-props-toggle')).toBeNull();
-    expect(within(strip()).queryByRole('button', { name: t('camChrome.windows.props') })).toBeNull();
+    expect(
+      within(strip()).queryByRole('button', { name: t('camChrome.windows.props') }),
+    ).toBeNull();
     expect(strip().querySelector('.cam-strip-door, .cam-strip-door-word')).toBeNull();
     const more = screen.getByTestId('cam-top-props');
     expect(strip().contains(more)).toBe(false);
@@ -79,7 +82,9 @@ describe('the strip', () => {
       expect(w?.textContent, word).toBe(word);
       expect(button.querySelector('svg.icon'), word).not.toBeNull();
       expect(button.querySelector('svg.icon')?.getAttribute('aria-hidden'), word).toBe('true');
-      expect(within(strip()).getByRole('button', { name: new RegExp(`^${word}`) }), word).toBe(button);
+      expect(within(strip()).getByRole('button', { name: new RegExp(`^${word}`) }), word).toBe(
+        button,
+      );
     }
     // the hand-over keeps its words at every width
     expect(screen.getByTestId('cam-hand-over').querySelector('.cam-strip-word')).toBeNull();
@@ -427,6 +432,56 @@ describe('the quick search finds what lies in a closed window', () => {
     await waitFor(() => expect(useUi.getState().camDrawer).toBe('props'));
     expect(useUi.getState().propsTab).toBe('part');
     await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe('a window of the drawing workspace and the way to the place the operator is in', () => {
+  it('stays open when the way leads to the drawing workspace from the drawing workspace – and closes with the way out of it', () => {
+    renderCam('parts');
+    useUi.setState({ place: 'cam' });
+    expect(useUi.getState().camDrawer).toBe('parts');
+    // the quick search goes to the place of what it finds, and the tab "CAM" can be tapped again: both are `go('cam')`
+    act(() => useUi.getState().go('cam'));
+    expect(useUi.getState().camDrawer).toBe('parts');
+    expect(isOpen('cam-parts-drawer')).toBe(true);
+    // leaving closes it, and coming back finds none open
+    act(() => useUi.getState().go('setup'));
+    expect(useUi.getState().camDrawer).toBe(null);
+    act(() => useUi.getState().go('cam'));
+    expect(useUi.getState().camDrawer).toBe(null);
+  });
+
+  it('keeps the rows of the list for the search: the eye is found on its row, not on the window, while the list is open', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    Element.prototype.scrollIntoView = vi.fn();
+    try {
+      renderCam('parts');
+      useUi.setState({ place: 'cam' });
+      expect(within(win('cam-parts-drawer')).getAllByTestId('cam-eye')).toHaveLength(1);
+      runCommand('camHide');
+      await waitFor(() =>
+        expect(
+          win('cam-parts-drawer').querySelector('[data-find~="cam-hide"].found'),
+        ).not.toBeNull(),
+      );
+      expect(win('cam-parts-drawer').classList.contains('found')).toBe(false);
+      // nothing was hidden by it
+      expect(cam().project?.items[0]?.hidden).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+    }
   });
 });
 

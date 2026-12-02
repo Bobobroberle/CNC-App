@@ -312,16 +312,10 @@ export const COMMANDS: readonly Command[] = [
     anchor: ['cam-kind', 'cam-how'],
   }),
   draw('camDefaultDepth', 'cam.depth', 'cam-default-depth'),
-  draw('camHow', 'cam.steps.how', 'cam-how'),
   // The three windows by their names (the strip's "Teile" and "Probleme", the top bar's "…" for the properties): the
-  // window itself, opened for the search – the operator then works in it
-  entry({
-    id: 'camParts',
-    title: 'camChrome.windows.parts',
-    place: 'cam',
-    anchor: 'cam-how',
-    icon: 'select',
-  }),
+  // window itself, opened for the search – the operator then works in it. The list of the parts is `camHow` – the id it had
+  // as the card "Wie wird gefräst?", kept for the quick access and the words of how a part is cut that lead here
+  draw('camHow', 'camChrome.windows.parts', 'cam-how', 'select'),
   entry({
     id: 'camProps',
     title: 'camChrome.windows.props',

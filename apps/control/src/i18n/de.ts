@@ -2541,9 +2541,6 @@ export const de = {
     title: 'Zeichnung: {name}',
     back: 'Zurück zum Job',
     advanced: 'Erweitert',
-    steps: {
-      how: '2 · Wie wird gefräst?',
-    },
     otherJob:
       'Auf dem Tisch liegt gerade „{file}“, nicht diese Zeichnung. Das Programm bleibt, wie es ist – erst der Knopf legt die Zeichnung dorthin. Ein ausgerichtetes Programm danach neu ausrichten.',
     otherJobRunning:
@@ -4417,7 +4414,7 @@ export const de = {
       camDefaultDepth:
         'standard-frästiefe, standard-gravurtiefe, standardtiefe, tiefe für alle teile, bearbeitungstiefe, frästiefe, gravurtiefe, tiefe der zeichnung, wie tief fräsen, tiefe, z, default depth',
       camHow:
-        'operation, bearbeitung, bearbeitungstiefe, kontur, ausschneiden, außen, innen, tasche, taschen, pocket, bohren, drill, gravieren, tiefe, frästiefe, vorschub, wie fräsen, außenkontur, innenkontur, auf der linie',
+        'operation, bearbeitung, bearbeitungstiefe, kontur, ausschneiden, außen, innen, tasche, taschen, pocket, bohren, drill, gravieren, tiefe, frästiefe, vorschub, wie fräsen, außenkontur, innenkontur, auf der linie, teile, teileliste, liste der teile, konturen, kontur liste, objekte, elemente, was ist gezeichnet, alle teile ansehen, teile auswählen, reihenfolge der teile, parts, parts list, list of parts, items, objects, contours',
       tabs: 'haltestege, stege, tabs, anbindung, anbindungen, haltenasen, brücken, bridges, hold-bridges, teil festhalten, damit das teil nicht wegfliegt, stegbreite, steghöhe, anzahl der stege, estlcam, automatisch verteilen',
       tabsPlace:
         'stege setzen, stege von hand, haltestege platzieren, manuell setzen, stege verschieben, stege löschen, stege antippen, tabs manuell, anbindung setzen, estlcam',
@@ -4428,8 +4425,6 @@ export const de = {
         'erweitert, zustellung, eintauchen, rampe, drehzahl, aufmaß, schlichten, gleichlauf, gegenlauf, bahnabstand, sichere höhe, stegbreite, steghöhe, advanced, stepdown, stepover, plunge, climb, rpm',
       bothSides:
         'wenden, zweiseitig, rückseite, umdrehen, flip, beidseitig, beide seiten, doppelseitig, passstifte, passlöcher, zweite seite, two sided, vorderseite',
-      camParts:
-        'teile, teileliste, liste der teile, konturen, kontur liste, objekte, elemente, was ist gezeichnet, alle teile ansehen, teile auswählen, reihenfolge der teile, parts, parts list, list of parts, items, objects, contours',
       camProps:
         'eigenschaften, eigenschaft, parameter, einstellungen teil, teileigenschaften, werte des teils, optionen, fenster, drei punkte, mehr, details, größe und werkzeug, properties, inspector, attributes, settings of a part, window',
       camProblems:

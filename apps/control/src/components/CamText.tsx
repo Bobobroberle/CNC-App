@@ -28,8 +28,8 @@ export function focusNewText() {
 
 /**
  * Brings `el` into the visible part of the panel that scrolls – only where it lies outside it (what is in view does
- * not move) and below the sticky head of the workspace – the rule of the tab panel (`CamTabs`). Nothing in a unit
- * test lies in a panel, and then nothing moves.
+ * not move) and below the sticky tabs of the properties window – the rule of the tab panel (`CamTabs`). Nothing in a
+ * unit test lies in a panel, and then nothing moves.
  */
 function bringIntoView(el: HTMLElement | null) {
   const scroller = el?.closest<HTMLElement>('.panel-body');
@@ -113,7 +113,11 @@ export function TextBlock({ item, sketch }: { item: CamItem; sketch: TextSketch 
   return (
     <div className="flex flex-col gap-2" data-testid="cam-text-block">
       {/* (brought into view it stops below the sticky tabs of the properties window: `.cam-text-fields` has the scroll margin) */}
-      <div ref={fields} className="cam-text-fields flex flex-col gap-2" data-testid="cam-text-fields">
+      <div
+        ref={fields}
+        className="cam-text-fields flex flex-col gap-2"
+        data-testid="cam-text-fields"
+      >
         <h3 className="font-medium text-muted-foreground text-sm">{t('cam.text.block')}</h3>
         <Field>
           <FieldLabel>{t('cam.text.label')}</FieldLabel>
