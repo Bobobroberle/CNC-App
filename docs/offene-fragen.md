@@ -43,7 +43,8 @@ Jackpot 2 / LowRider). Dateiangaben beziehen sich auf `FluidNC/src/`.
 - `M1` (optionaler Halt) wird ignoriert (`GCode.cpp`, „Optional Stop not supported“).
 - `M6` wartet nur, bis der Bewegungspuffer leer ist, und fährt dann **ohne Halt** weiter – außer eine
   Spindel hat einen Werkzeugwechsler (`atc:`) oder ein `m6_macro:` (`Spindles/Spindle.cpp`). Deine
-  Config hat keine Spindel-Sektion, also auch kein Makro.
+  Config hat keine Spindel-Sektion, also auch kein Makro – und der Drehsinn hinter `M3` steht
+  nirgends in den Daten (siehe „Noch offen“, Punkt 14).
 - **Folge für die Jobs 1001/1003/1006:** Der Wechsel T1 → T2 läuft ohne Halt weiter, das Schlichten
   liefe mit dem 8-mm-Schaftfräser statt dem 6-mm-Kugelfräser, ohne Längenkorrektur. Die App
   markiert das als Fehler. Abhilfe: Job pro Werkzeug posten (siehe unten).
@@ -131,6 +132,17 @@ Nur nach eigener Prüfung an der Maschine übernehmen; vorher die aktuelle Datei
 13. **Scan mit Halt: adaptives Warten an der echten Kamera:** Die Wartezeit nach dem Halt richtet sich nach dem Bild selbst
     (Rauschen von Bild zu Bild, die Fahrt im Bild gesehen). Ob eine echte Kamera so rauscht und wie viele Punkte auf dem echten Tisch
     einen Beleg bekommen, ist nur im Simulator gesehen; `docs/scan.md` nennt, was unbekannt bleibt.
+14. **Drehsinn des Fräsmotors bei `M3` (Gleichlauf/Gegenlauf):** Die App nimmt an, dass `M3` den Fräser im
+    Uhrzeigersinn von oben gesehen dreht – der Fräsmotor dreht „rechts“, die Fräser haben Rechtsdrall – und
+    Gleichlauf deshalb das Material, das stehen bleibt, rechts von der Fahrtrichtung hat (Außenkontur im
+    Uhrzeigersinn, Löcher und Ausschnitte gegen den Uhrzeigersinn). Das ist die einzige Annahme, die kein Test
+    zeigen kann: die Config hat keine Spindel-Sektion, und die Korrektur der Fräsrichtung vom 3.12.2026
+    (CLAUDE.md, „The milling direction“) beruht darauf. **Zu bestätigen:** einmal sehen, dass der Fräser bei `M3`
+    im Uhrzeigersinn von oben läuft; läuft er andersherum, heißt jeder Gleichlauf der App in Wahrheit Gegenlauf und
+    umgekehrt. Kommt später ein Spindel-Abschnitt (eine Frequenzumrichter-Spindel), muss `M3` dort im Uhrzeigersinn von
+    oben bedeuten, sonst dreht sich die Bedeutung wieder um. Linkslaufende Fräser und `M4` unterstützt die App nicht
+    (`toGcode` schreibt immer `M3`). Der erste Gleichlauf-Schnitt gehört auf Abfall, mit geringer Tiefe: ein biegsames
+    Portal kann den Fräser in den Schnitt ziehen (Merkliste `cam-dir2`, `cam-dir5`).
 
 ### Test „mehrere Clients“
 

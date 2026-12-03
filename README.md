@@ -473,7 +473,9 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     _Fahrwege kürzen_ (ordnet die Schnitte einer Art so, dass die Eilgänge kürzer werden; nie länger als
     ohne). Die Haken _Standard: Stege meiden Ecken_ und _Fahrwege kürzen_ sind nach dem Start der Anwendung an (eine geöffnete Datei
     bringt ihre Werte mit, auch für die nächsten Zeichnungen der Sitzung); eine gespeicherte Zeichnung,
-    die sie nicht nennt, wird wie bisher gefräst. Jeder Wert
+    die sie nicht nennt, wird wie bisher gefräst. Der Haken _Gleichlauf (sonst Gegenlauf)_ ist dagegen nach dem Start
+    **aus**: ein neues Programm wird im Gegenlauf gefräst, wie jedes bisherige Programm dieser App (siehe
+    _Fräsrichtung_ unten). Jeder Wert
     ändert die Bahn auf dem Tisch sofort. Ein einzelnes Teil kann seine eigene _Laufrichtung_
     haben (_wie der Job_ · _Gleichlauf_ · _Gegenlauf_, bei den Optionen des Teils bei außen, innen und
     Tasche; für gebohrte Löcher gibt es die Wahl nicht). Hat das gewählte Werkzeug eigene
@@ -499,7 +501,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     Werte ändert das Programm nicht. Ein V-Fräser als Werkzeug einer Farbe gilt nur für Gravur und Bohren (andere
     Teile der Farbe nehmen das Werkzeug der Zeichnung, die Karte sagt es); beidseitiges Fräsen und die Serie lehnen ein
     anderes Werkzeug ab. Eine Farbe, die kein Teil mehr trägt, verliert ihre Werte (_Rückgängig_ bringt sie mit dem
-    Teil zurück); in der Projektdatei stehen Farben und ihre Werte (Version 2, sobald eine Farbe vergeben ist).
+    Teil zurück); in der Projektdatei stehen Farben und ihre Werte (Version 3 wie bei jeder Datei; bis zur Korrektur der Fräsrichtung war es Version 2, sobald eine Farbe vergeben war).
   - _3 · Ansehen und übergeben_ (der Streifen unten und das Fenster _Probleme_) – die Bahnen stehen schon auf dem Tisch-Bild und werden bei jeder
     Änderung neu gemacht. Reihenfolge: Bohrungen, Taschen und Gravuren, Ausschnitte, die Außenkontur
     jedes Teils zuletzt – was in einer Kontur liegt, vor ihr; dazwischen kurze Wege. Was nicht geht
@@ -529,11 +531,13 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     Teil geschnitten wird, die zwei Seiten, die Schnitteinstellungen – kein Programm) als Datei
     `*.lowrider.json` (_Projekt speichern_ und _Projekt öffnen …_ stehen im Fenster _Eigenschaften_, Reiter _Zeichnung_); _Projekt öffnen …_ liest sie wieder ein, ersetzt die
     Zeichnung in einem Schritt, den _Rückgängig_ zurücknimmt, und lädt nie selbst ein Programm. Eine
-    Datei, die sich nicht lesen lässt, wird mit dem Grund abgelehnt, ohne etwas zu öffnen. Nennt ein Teil
-    ein eigenes Werkzeug oder trägt ein Teil eine Farbe (oder setzt die Farbtabelle etwas), ist die Datei
-    eine **Version 2** (mit den Durchmessern dieser Werkzeuge, soweit sie zwischen 0,001 und 100 mm liegen –
-    ein größerer Fräser steht nur mit seiner Kennung darin); sonst bleibt sie Version 1, Zeichen für Zeichen
-    wie bisher – eine ältere App lehnt eine Version 2 ab, statt alles mit einem Werkzeug zu fräsen. Ein
+    Datei, die sich nicht lesen lässt, wird mit dem Grund abgelehnt, ohne etwas zu öffnen. Jede Datei, die
+    die App schreibt, ist eine **Version 3** (seit der Korrektur der Fräsrichtung, siehe _Fräsrichtung_; vorher
+    war es Version 1, und Version 2 nur, wo ein Teil ein eigenes Werkzeug nennt oder eine Farbe im Gebrauch ist).
+    Nennt ein Teil ein eigenes Werkzeug, stehen die Durchmesser dieser Werkzeuge darin, soweit sie zwischen
+    0,001 und 100 mm liegen – ein größerer Fräser steht nur mit seiner Kennung darin. Eine ältere App lehnt
+    jede neue Datei ab, statt die Fräsrichtung falsch herum zu lesen und zu fräsen; Dateien der Version 1 und 2
+    liest diese App weiter (mit umgekehrt gelesener Richtung – _Fräsrichtung_). Ein
     Werkzeug, das es in dieser Werkzeugliste
     nicht gibt oder dessen Durchmesser hier ein anderer ist, bleibt gewählt und wird gemeldet.
 
@@ -551,6 +555,40 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   sehen war; wo das Programm des Jobs noch liegt, bleibt es samt Zusammenfassung geladen, bis ein
   Tipp auf _Zeichnung auf den Tisch legen_ es ersetzt; hat sich die Zeichnung während des Jobs nicht
   geändert, folgt das Programm den Änderungen wie gewohnt.
+
+- **Fräsrichtung – Gleichlauf und Gegenlauf** (korrigiert am 3.12.2026). _Was falsch war:_ Der Bediener meldete: „bei Gegenlauf
+  wird eigentlich Gleichlauf gefräst, meine Fräser haben alle Rechtsdrall“ – und das stimmte. Jedes Programm der App
+  startet die Spindel mit `M3`, im Uhrzeigersinn von oben gesehen. Dabei liegt beim Gleichlauf das Material, das stehen
+  bleibt, **rechts** von der Fahrtrichtung des Fräsers; die Bahnen der App legten es nach links: _Gleichlauf_ fräste im
+  Gegenlauf und _Gegenlauf_ im Gleichlauf, bei jeder Art von Schnitt. (Der Drall der Schneiden, „Rechtsdrall“,
+  entscheidet über Auf- oder Abwärtsschnitt, nicht darüber.) _Was jetzt gilt:_ _Gleichlauf_ ist Gleichlauf. Von oben
+  gesehen, Y nach hinten, läuft dabei die Außenkontur eines Teils **im Uhrzeigersinn**, eine Innenkontur, ein Loch und ein
+  Langloch **gegen den Uhrzeigersinn**, die Ringe einer Tasche gegen den Uhrzeigersinn, der Ring um eine Insel im
+  Uhrzeigersinn, ein gebohrtes Loch und der Schraubeneinstieg einer Tasche gegen den Uhrzeigersinn (G3); Gegenlauf ist
+  jeweils das Gegenteil. Eine Gravur auf der Linie und das senkrechte Bohren haben keine Richtung. Die Beschriftungen der
+  Oberfläche haben sich nicht geändert.
+  **Die Voreinstellung ist Gegenlauf:** der Haken _Gleichlauf (sonst Gegenlauf)_ im Fenster _Eigenschaften_, Reiter
+  _Zeichnung_ (unter _Erweitert_), steht nach dem Start **aus**. Das ist physisch, was jedes bisherige Programm dieser
+  App war – ein Programm, das mit den Voreinstellungen entsteht, ist Zeichen für Zeichen dasselbe wie vorher. Gleichlauf
+  schaltet man bewusst ein, für die Zeichnung, für eine Farbe oder für ein einzelnes Teil.
+  **Ältere Projektdateien:** Dateien der Version 1 und 2 öffnet die App mit allen genannten Richtungen (der Zeichnung, eines
+  Teils, einer Farbe) **umgekehrt** gelesen. Das Programm ist genau das, das sie früher gaben; nur das Wort dreht sich zur
+  Wahrheit – wo „Gleichlauf“ stand, steht jetzt „Gegenlauf“. Die App sagt es einmal im Protokoll („Ältere Projektdatei:
+  Gleichlauf und Gegenlauf waren dort vertauscht benannt. Das Programm bleibt, wie es war – die Bezeichnungen stimmen
+  jetzt.“) – eine Zeile nur im Protokoll, keine Meldung und nichts auf dem Bild; eine Datei ohne genannte Richtung sagt nichts.
+  Wieder gespeichert, ist die Datei eine Version 3, die dasselbe mit den richtigen Wörtern sagt. Programme, die schon auf
+  der SD-Karte liegen, sind einfacher G-Code und ändern sich nicht.
+  **Was der Bediener beachten sollte:** (1) Auf einem biegsamen Portal wie dem der LowRider kann ein Gleichlauf-Schnitt
+  „ziehen“: der Fräser wird in den Schnitt gezogen und kann greifen, rattern oder um das Spiel der Riemen nach vorn
+  springen. Den ersten Gleichlauf-Schnitt auf Abfall machen, mit geringer Tiefe. (2) Einmal prüfen, dass der Fräser bei
+  `M3` wirklich im Uhrzeigersinn von oben läuft – die Software kann es nicht sehen (die Konfiguration der Maschine hat
+  keine Spindel-Sektion). Läuft er andersherum, ist _Gleichlauf_ in Wahrheit Gegenlauf und umgekehrt. Linkslaufende
+  Fräser und `M4` unterstützt die App nicht. (3) Mit dem Auge im G-Code-Betrachter: bei Gleichlauf läuft die Außenkontur
+  einer Platte im Uhrzeigersinn (von oben, Y nach hinten), Löcher und Ausschnitte laufen gegen den Uhrzeigersinn.
+  **Bekannte Lücke:** beim Außenschnitt einer Kontur, die sich fast schließt (ein Spalt schmaler als der Fräser, etwa ein
+  C-förmiger Rahmen mit 4-mm-Schlitz und 6-mm-Fräser), läuft die innere Schleife in der anderen Richtung als die äußere – das
+  war auch früher so (Merkliste `cam-dir3`). Ob die Voreinstellung künftig Gleichlauf sein soll, entscheidet der Bediener
+  (`cam-dir5`); das würde jedes Programm mit den Voreinstellungen ändern.
 
 - **Von beiden Seiten fräsen** ist ein Häkchen im Fenster _Eigenschaften_, Reiter _Zeichnung_. Mit ihm bekommt jedes Teil mit einer Bearbeitung _Vorderseite_ oder _Rückseite_;
   gezeichnet wird alles so, wie es von vorn aussieht (die Rückseite liegt gestrichelt auf dem
