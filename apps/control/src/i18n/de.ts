@@ -92,6 +92,7 @@ export const de = {
     },
     // The tool only places the target; the one writer is the card "Nullpunkt setzen" (Einrichten → Nullpunkt)
     zeroInCard: 'Setzen in der Karte „Nullpunkt setzen“.',
+    zeroInCardChoose: 'Setzen in der Karte „Nullpunkt setzen“ – dort „Ziel im Bild“ wählen.',
     zeroToFlow: 'Zur Karte „Nullpunkt setzen“',
     // The card says what ITS hold writes (reference crosshair, cutter or target) with these two ...
     zeroShift: 'Nullpunkt wandert um X {dx} · Y {dy} mm',
@@ -3376,8 +3377,10 @@ export const de = {
       originOff: 'Bezugspunkt der Zeichnung aus: Die Lage der Teile wird nicht angezeigt.',
       // where the parts lie from the zero – the selected parts, else all of them (the drawn size, a hundredth of a millimetre;
       // the numbers come with their sign; the line is two lines of 14 px, what is cut is the end, "mm" – whole in the tooltip)
-      originSelection: 'Auswahl ab Nullpunkt: X {x0} … {x1} · Y {y0} … {y1} mm',
-      originAll: 'Alle Teile ab Nullpunkt: X {x0} … {x1} · Y {y0} … {y1} mm',
+      originSelection:
+        'Auswahl ab Nullpunkt: X\u00A0{x0}\u00A0…\u00A0{x1} · Y\u00A0{y0}\u00A0…\u00A0{y1}\u00A0mm',
+      originAll:
+        'Alle Teile ab Nullpunkt: X\u00A0{x0}\u00A0…\u00A0{x1} · Y\u00A0{y0}\u00A0…\u00A0{y1}\u00A0mm',
       other: 'Auf dem Tisch liegt „{file}“, nicht diese Zeichnung.',
       behind: 'Die Zeichnung ist weiter als das Programm auf dem Tisch.',
       importNote: '1 Hinweis zur Datei – Einzelheiten unter Probleme.',

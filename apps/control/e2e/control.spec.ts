@@ -1235,7 +1235,9 @@ test('sets the zero by tapping the camera picture or the table', async ({ page }
   await overlay.click();
   // Old and new offset stand there before anything is set; the picture only places the target (Stage 4:
   // the card "Nullpunkt setzen" is the one writer, the tool's panel has no hold of its own).
-  await expect(panel).toContainText(/Maschine: X 0,0 → (99,9|100,[01]) · Y 0,0 → (199,9|200,[01])/);
+  await expect(panel).toContainText(
+    /Ziel: Maschine X 0,0 → (99,9|100,[01]) · Y 0,0 → (199,9|200,[01])/,
+  );
   await expect(panel.getByTestId('loupe')).toBeVisible();
   await expect(panel.locator('button.hold')).toHaveCount(0);
   await page.waitForTimeout(200);
@@ -3573,7 +3575,7 @@ test('sets the zero on a tapped corner under the loupe, then aligns the job to a
   // Nothing is set until the button is held; then the grid's origin is the new zero.
   const tile = page.getByTestId('position-tile');
   const position = await tile.textContent();
-  await expect(panel).toContainText(/Maschine: X [\d,]+ → [\d,]+ · Y [\d,]+ → [\d,]+/);
+  await expect(panel).toContainText(/Ziel: Maschine X [\d,]+ → [\d,]+ · Y [\d,]+ → [\d,]+/);
   // The tool has no hold (Stage 4: the picture places the target, the card writes it): the button leads to the card
   await expect(panel.locator('button.hold')).toHaveCount(0);
   await panel.getByTestId('zero-to-flow').click();

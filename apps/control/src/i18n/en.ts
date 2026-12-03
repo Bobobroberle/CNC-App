@@ -87,6 +87,7 @@ export const en: DictionaryShape = {
     },
     // The tool only places the target; the one writer is the card "Set the zero" (Setup → Zero)
     zeroInCard: 'Set it in the card "Set the zero".',
+    zeroInCardChoose: 'Set it in the card "Set the zero" – choose "Target in the picture" there.',
     zeroToFlow: 'Go to the card "Set the zero"',
     // The card says what ITS hold writes (reference crosshair, cutter or target) with these two ...
     zeroShift: 'Zero moves by X {dx} · Y {dy} mm',
@@ -3309,8 +3310,10 @@ export const en: DictionaryShape = {
       labelsOff: 'Labels off: the symbol buttons show only their symbol.',
       originOn: 'Drawing reference point on: this line says where the parts lie from the zero.',
       originOff: 'Drawing reference point off: the position of the parts is not shown.',
-      originSelection: 'Selection from zero: X {x0} … {x1} · Y {y0} … {y1} mm',
-      originAll: 'All parts from zero: X {x0} … {x1} · Y {y0} … {y1} mm',
+      originSelection:
+        'Selection from zero: X\u00A0{x0}\u00A0…\u00A0{x1} · Y\u00A0{y0}\u00A0…\u00A0{y1}\u00A0mm',
+      originAll:
+        'All parts from zero: X\u00A0{x0}\u00A0…\u00A0{x1} · Y\u00A0{y0}\u00A0…\u00A0{y1}\u00A0mm',
       other: 'The table holds “{file}”, not this drawing.',
       behind: 'The drawing is ahead of the program on the table.',
       importNote: '1 note about the file – details under Problems.',

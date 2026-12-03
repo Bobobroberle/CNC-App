@@ -66,10 +66,18 @@ function HandOver() {
   const folded = useUi((s) => s.sheet.setup === 'peek');
   const sheeted = useMediaQuery(SHEET_QUERY);
   const inCard = there && !(sheeted && folded);
+  // The card writes the target only where its choice is "Ziel im Bild"; its default is the crosshair or the cutter, so
+  // right after a tap the line must not read as if the card would write the point just put on the picture (the look
+  // pass after the fix pass: picture and hold seemed to disagree) – it says which choice to make
+  const choosing = useStageTools((s) => s.zeroReference !== 'target');
   if (inCard) {
     return (
-      <p className="text-muted-foreground text-sm" data-testid="zero-in-card">
-        {t('stageTools.zeroInCard')}
+      <p
+        className="text-muted-foreground text-sm"
+        data-testid="zero-in-card"
+        data-choose={choosing}
+      >
+        {t(choosing ? 'stageTools.zeroInCardChoose' : 'stageTools.zeroInCard')}
       </p>
     );
   }

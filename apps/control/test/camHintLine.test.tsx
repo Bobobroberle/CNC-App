@@ -20,6 +20,8 @@ import { cleanupCam, resetCam } from './camHarness';
 
 const cam = () => useCam.getState();
 const line = () => screen.getByTestId('cam-frame-hint');
+/** The line's words with the non-breaking spaces of a number and its unit read as plain ones */
+const spoken = () => (line().textContent ?? '').replaceAll('\u00a0', ' ');
 
 beforeEach(() => {
   resetCam();
@@ -374,7 +376,7 @@ describe('the hint line, where the parts lie from the zero – "Bezugspunkt der 
     aids(true);
     render(<CamHint />);
     expect(line().getAttribute('data-kind')).toBe('origin');
-    expect(line().textContent).toBe('Alle Teile ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
+    expect(spoken()).toBe('Alle Teile ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
     expect(line().textContent).toBe(
       t('camChrome.hint.originAll', { x0: '10', x1: '90', y0: '5', y1: '35' }),
     );
@@ -383,13 +385,13 @@ describe('the hint line, where the parts lie from the zero – "Bezugspunkt der 
     expect(line().getAttribute('aria-live')).toBe('off');
     act(() => cam().select(b!.group));
     expect(line().getAttribute('data-kind')).toBe('origin');
-    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X 60 … 90 · Y 20 … 30 mm');
+    expect(spoken()).toBe('Auswahl ab Nullpunkt: X 60 … 90 · Y 20 … 30 mm');
     act(() => cam().select(a!.group));
-    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X 10 … 50 · Y 5 … 35 mm');
+    expect(spoken()).toBe('Auswahl ab Nullpunkt: X 10 … 50 · Y 5 … 35 mm');
     act(() => cam().select([a!.group, b!.group]));
-    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
+    expect(spoken()).toBe('Auswahl ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
     act(() => cam().select(null));
-    expect(line().textContent).toBe('Alle Teile ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
+    expect(spoken()).toBe('Alle Teile ab Nullpunkt: X 10 … 90 · Y 5 … 35 mm');
   });
 
   it('follows the switch – on and off again – and the drawing: a part moved left of the zero reads with a real minus – and none of it is a step of the drawing', () => {
@@ -403,7 +405,7 @@ describe('the hint line, where the parts lie from the zero – "Bezugspunkt der 
       cam().select(b!.group);
       cam().arrangeBy(new Map([[b!.group, { dx: -70, dy: 0 }]]));
     });
-    expect(line().textContent).toBe('Auswahl ab Nullpunkt: X −10 … 20 · Y 20 … 30 mm');
+    expect(spoken()).toBe('Auswahl ab Nullpunkt: X −10 … 20 · Y 20 … 30 mm');
     expect(line().textContent).toContain('−10');
     aids(false);
     expect(line().getAttribute('data-kind')).toBe('frame');
@@ -453,7 +455,7 @@ describe('the hint line, where the parts lie from the zero – "Bezugspunkt der 
     expect(line().getAttribute('data-kind')).toBe('group');
     aids(true);
     expect(line().getAttribute('data-kind')).toBe('origin');
-    expect(line().textContent).toMatch(/^Auswahl ab Nullpunkt: X 0 … /);
+    expect(spoken()).toMatch(/^Auswahl ab Nullpunkt: X 0 … /);
     aids(false);
     expect(line().getAttribute('data-kind')).toBe('group');
   });
@@ -471,7 +473,26 @@ describe('the hint line, where the parts lie from the zero – "Bezugspunkt der 
     expect(line().getAttribute('data-kind')).toBe('frame');
     // one shown again: the box of that one
     act(() => cam().setHidden(b!.id, false));
-    expect(line().textContent).toBe('Alle Teile ab Nullpunkt: X 60 … 90 · Y 20 … 30 mm');
+    expect(spoken()).toBe('Alle Teile ab Nullpunkt: X 60 … 90 · Y 20 … 30 mm');
+  });
+
+  it('a range and its unit never part: each axis is one unbreakable chunk, so a narrow line breaks only at the dot between X and Y (look pass: "mm" stood alone in line two at 820 px)', () => {
+    for (const lang of ['de', 'en'] as const) {
+      applyLanguage(lang);
+      try {
+        for (const key of ['camChrome.hint.originSelection', 'camChrome.hint.originAll'] as const) {
+          const text = t(key, { x0: '10', x1: '90', y0: '5', y1: '35' });
+          // after the colon only the dot's two spaces are plain: three chunks, "X 10 … 90", "·" and "Y 5 … 35 mm"
+          expect(text.split(': ')[1]!.split(' ')).toEqual([
+            'X\u00a010\u00a0…\u00a090',
+            '·',
+            'Y\u00a05\u00a0…\u00a035\u00a0mm',
+          ]);
+        }
+      } finally {
+        applyLanguage('de');
+      }
+    }
   });
 
   it('is told in English with the words of the language: "Selection from zero" and "All parts from zero"', () => {
@@ -481,9 +502,9 @@ describe('the hint line, where the parts lie from the zero – "Bezugspunkt der 
     applyLanguage('en');
     try {
       render(<CamHint />);
-      expect(line().textContent).toBe('All parts from zero: X 10 … 90 · Y 5 … 35 mm');
+      expect(spoken()).toBe('All parts from zero: X 10 … 90 · Y 5 … 35 mm');
       act(() => cam().select(cam().project!.items[1]!.group));
-      expect(line().textContent).toBe('Selection from zero: X 60 … 90 · Y 20 … 30 mm');
+      expect(spoken()).toBe('Selection from zero: X 60 … 90 · Y 20 … 30 mm');
     } finally {
       cleanup();
       applyLanguage('de');

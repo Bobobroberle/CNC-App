@@ -897,8 +897,9 @@ test('the menu "Anzeigen" has a third row, "Bezugspunkt der Zeichnung": a full t
   // numbers of the box the table itself reports (the line says hundredths, the table's attribute tenths)
   await expect(dom.hint).toHaveAttribute('data-kind', 'origin', { timeout: 8000 });
   const said = async () => {
+    // (a range and its unit are bound with non-breaking spaces, so the line never breaks inside "X 12 … 72" or before "mm")
     const m = /X (−?[\d.,]+) … (−?[\d,.]+) · Y (−?[\d,.]+) … (−?[\d,.]+) mm/.exec(
-      (await dom.hint.textContent()) ?? '',
+      ((await dom.hint.textContent()) ?? '').replaceAll('\u00a0', ' '),
     );
     return m ? m.slice(1).map((s) => Number(s.replace('−', '-').replace(',', '.'))) : null;
   };

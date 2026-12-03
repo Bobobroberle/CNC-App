@@ -172,11 +172,36 @@ describe('the hand-over line, by where the operator is', () => {
     expect(asked).toBe(0);
   });
 
-  it('in the card (Einrichten, view Nullpunkt, the panel in sight) the line says where to set it and there is no button', () => {
+  it('in the card (Einrichten, view Nullpunkt, the panel in sight) the line says where to set it – and which choice writes the target – and there is no button', () => {
     where({ place: 'setup' });
+    // the card's default is the crosshair or the cutter: the line must not read as if the card wrote the tapped point
+    useStageTools.setState({ zeroReference: null });
+    panel();
+    expect(screen.getByTestId('zero-in-card').textContent).toBe(t('stageTools.zeroInCardChoose'));
+    expect(screen.getByTestId('zero-in-card').textContent).toContain(
+      t('zeroFlow.references.target'),
+    );
+    expect(screen.queryByTestId('zero-to-flow')).toBeNull();
+  });
+
+  it('with "Ziel im Bild" already chosen the line only says where – there is nothing left to choose', () => {
+    where({ place: 'setup' });
+    useStageTools.setState({ zeroReference: 'target' });
     panel();
     expect(screen.getByTestId('zero-in-card').textContent).toBe(t('stageTools.zeroInCard'));
-    expect(screen.queryByTestId('zero-to-flow')).toBeNull();
+    expect(screen.getByTestId('zero-in-card').getAttribute('data-choose')).toBe('false');
+  });
+
+  it('the choose line names the card’s own word for the target, in German and in English', () => {
+    expect(t('stageTools.zeroInCardChoose')).toBe(
+      'Setzen in der Karte „Nullpunkt setzen“ – dort „Ziel im Bild“ wählen.',
+    );
+    expect(t('zeroFlow.references.target')).toBe('Ziel im Bild');
+    setDictionary(en);
+    expect(t('stageTools.zeroInCardChoose')).toBe(
+      'Set it in the card "Set the zero" – choose "Target in the picture" there.',
+    );
+    expect(t('zeroFlow.references.target')).toBe('Target in the picture');
   });
 
   it('where the card is NOT what the operator sees – the jog panel over it, "Großbild", another view of Einrichten – the button is back', () => {
