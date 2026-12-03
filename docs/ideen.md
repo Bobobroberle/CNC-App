@@ -131,7 +131,7 @@ entscheidet.
 - Aufräumen, beim Durchgehen für die Suche aufgefallen (nicht umgebaut): Der Nullpunkt hat fünf
   Eingänge (Werkzeug _Nullpunkt_ auf der Bühne, _Fahren → Nullpunkte_, _Job → Vorbereiten →
   Nullpunkt_, Kamera-Fadenkreuz, Bohrung) – einer sollte der Weg sein, die anderen dorthin zeigen.
-  **Zum Teil beantwortet in Stufe 4 des CAM-Umbaus (2.12.2026, Zwischenstand, nicht gegated):** der
+  **Zum Teil beantwortet in Stufe 4 des CAM-Umbaus (2.12.2026, gegated am 3.12.2026 auf 61da92b):** der
   Streit zwischen dem Werkzeug auf der Bühne und der Karte _Nullpunkt setzen_ ist beigelegt – die
   Karte ist die eine Stelle, die einen angetippten Punkt schreibt (das Kamera-Fadenkreuz ist dort
   die Wahl _Fadenkreuz_, dazu _Fräser_ und _Ziel im Bild_), das Werkzeug wählt nur das Ziel und

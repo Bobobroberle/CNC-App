@@ -86,7 +86,9 @@ dieser Stufe (`e2e/zero.spec.ts`, der Touch-Fall „the zero by fingertip …“
 Chromium (Touch über CDP; das Projekt `ipad` 49 von 49) vor der Nachbesserung nach der unabhängigen
 Prüfung und noch einmal danach (E3: `zero.spec.ts` 6 von 6 auf tablet und desktop, `ipad` 49 von 49,
 auf dem Baum vor Checkpoint 4 (61da92b), der die Zeile des Werkzeugs „Setzen in der Karte …“ um die Wahl
-der Karte erweitert hat); der ganze Lauf steht aus (GATE-TBD), ein echtes iPad ebenso.
+der Karte erweitert hat); der ganze e2e-Lauf auf dem Baum mit Checkpoint 4 (3.12.2026, 61da92b) ließ `zero.spec.ts`
+auf tablet und desktop und das Projekt `ipad` (49 von 49 Fällen) noch einmal laufen, alle grün
+(Zahlen: `CLAUDE.md`, „Commands“, Zeile „Gate of Stage 4“); ein echtes iPad steht aus.
 
 Die **Schnellsuche** liegt unter der Kopfzeile, nicht darüber: NOT-HALT bleibt sichtbar und ein
 Tipp. Mit der Bildschirmtastatur schrumpft sie auf den freien Teil, die Treffer bleiben über der
