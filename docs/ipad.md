@@ -84,7 +84,9 @@ Größe). Daneben schiebt derselbe Finger wie immer die Ansicht. In der Lupe des
 verschiebt Ziehen das Ziel fein (12-fach untersetzt). Gesehen am Gerät ist das nicht: die Fälle
 dieser Stufe (`e2e/zero.spec.ts`, der Touch-Fall „the zero by fingertip …“ in `e2e/ipad.spec.ts`) liefen in
 Chromium (Touch über CDP; das Projekt `ipad` 49 von 49) vor der Nachbesserung nach der unabhängigen
-Prüfung und sind seither nur auf Typen geprüft (GATE-TBD), ein echtes iPad ebenso nicht.
+Prüfung und noch einmal danach (E3: `zero.spec.ts` 6 von 6 auf tablet und desktop, `ipad` 49 von 49,
+auf dem Baum vor Checkpoint 4 (61da92b), der die Zeile des Werkzeugs „Setzen in der Karte …“ um die Wahl
+der Karte erweitert hat); der ganze Lauf steht aus (GATE-TBD), ein echtes iPad ebenso.
 
 Die **Schnellsuche** liegt unter der Kopfzeile, nicht darüber: NOT-HALT bleibt sichtbar und ein
 Tipp. Mit der Bildschirmtastatur schrumpft sie auf den freien Teil, die Treffer bleiben über der

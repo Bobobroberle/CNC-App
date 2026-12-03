@@ -289,7 +289,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   zeigt den Namen, auf jedem Symbolknopf der Zeichnung außer dem Auge und dem × der Teileliste und „Großbild“ im Serienablauf). **Oben eine Leiste** in einer Zeile: Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“,
   Rückgängig, Wiederholen (was bei einem schmalen Fenster nicht passt, lässt sie weg; es steht im Fenster _Eigenschaften_ – der Fräser mehrerer Teile zugleich nicht, die Optionen dort gibt es nur bei einer gewählten Gruppe). **Unten der
   Streifen**: Hinweiszeile, _Fangen_, _Anzeigen_, _Probleme_ (mit der Zahl), _Teile_ und rechts _G-Code erzeugen_. **Fenster** über dem Bild,
-  eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. **Der Nullpunkt** steht als beschriftete Marke auf dem Tisch (_Nullpunkt G54_: zwei graue Pfeile mit den Buchstaben X und Y in den Achsfarben; dazu ein Ring _Maschinen-Nullpunkt_, wo er ein eigener Punkt ist – verbunden, referenziert, Nullpunkt verschoben); im Menü _Anzeigen_ steht neben _Abstände zeigen_ und _Beschriftungen zeigen_ der Schalter _Bezugspunkt der Zeichnung_ (ab Werk aus, je Gerät): die Hinweiszeile sagt dann, wo die Teile ab dem Nullpunkt liegen (_Auswahl ab Nullpunkt: X 12 … 62 · Y 5 … 35 mm_) und ersetzt dabei den Satz zur Gruppe und den zum Rahmen. Gesetzt wird der Nullpunkt nur in Einrichten; die Marke und der Schalter sind ein Zwischenstand der Stufe 4 und von den Bau-Lanes am Bildschirm nicht gesehen (GATE-TBD). Wo die
+  eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. **Der Nullpunkt** steht als beschriftete Marke auf dem Tisch (_Nullpunkt G54_: zwei graue Pfeile mit den Buchstaben X und Y in den Achsfarben; dazu ein Ring _Maschinen-Nullpunkt_, wo er ein eigener Punkt ist – verbunden, referenziert, Nullpunkt verschoben); im Menü _Anzeigen_ steht neben _Abstände zeigen_ und _Beschriftungen zeigen_ der Schalter _Bezugspunkt der Zeichnung_ (ab Werk aus, je Gerät): die Hinweiszeile sagt dann, wo die Teile ab dem Nullpunkt liegen (_Auswahl ab Nullpunkt: X 12 … 62 · Y 5 … 35 mm_) und ersetzt dabei den Satz zur Gruppe und den zum Rahmen. Gesetzt wird der Nullpunkt nur in Einrichten; die Marke und der Schalter sind ein Zwischenstand der Stufe 4: die e2e-Lanen haben sie in Chromium laufen lassen und E4 hat sie auf Bildschirmfotos angesehen, an einem echten Gerät nicht (GATE-TBD). Wo die
   Karten des früheren Panels jetzt liegen, steht in [umbau-guide.md](docs/umbau-guide.md), „Umbau des CAM-Layouts“; ein offenes Fenster liegt auch über dem Teil, das gerade bearbeitet wird, und lässt sich nicht verschieben (DESIGN.md §4); die Maße und die
   Regeln in DESIGN.md §4, §5 und §7. Wo der Text unten „Karte“, „Panel“ oder „Zeile“ sagt, ist das jeweilige dieser Elemente gemeint.
 - _Die Zeichnung in drei kurzen Schritten_ – früher drei Karten von oben nach unten, jetzt: **1 · Zeichnen** die
@@ -684,7 +684,11 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   weit er wandert. _Zur Karte „Nullpunkt setzen“_ (Tipp) im Bühnenwerkzeug führt aus den anderen
   Bereichen hierher und schreibt nichts – das Werkzeug im Bild hat keinen eigenen Halten-Knopf mehr,
   und seine Zeilen (wie weit der Nullpunkt wandert, von → nach) beginnen mit „Ziel:“, weil sie für das
-  Ziel sprechen und die Karte für das, was ihr Halten schreibt.
+  Ziel sprechen und die Karte für das, was ihr Halten schreibt. Wo die Karte auf dem Schirm steht,
+  sagt das Werkzeug im Bild „Setzen in der Karte „Nullpunkt setzen““ und – solange die Wahl dort nicht
+  _Ziel im Bild_ ist, nach einem Tipp im Bild also zunächst – „dort „Ziel im Bild“ wählen.“; die
+  Karte folgt dem Tipp nicht, und bei _Fräser_ stehen die Verschiebung des Ziels (im Bild) und die des
+  Fräsers (in der Karte) beide beschriftet nebeneinander.
   - _Nullpunkte dieses Jobs_ (mit geladenem Programm): die letzten fünf Nullpunkte, mit denen der
     Job gestartet oder mit _4 · Nullpunkt setzen_ gesetzt wurde; _X/Y wiederherstellen_ (Halten)
     holt X/Y zurück, Z nicht – es hängt vom Werkzeug ab.
@@ -737,7 +741,9 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   nicht referenziert fährt es relativ, ohne Anheben). _Nullpunkt_ in zwei Schritten – **1 · Ecke:**
   Werkstückecke antippen, in der Lupe ziehen oder mit den Pfeilen (0,1 / 1 mm) fein nachsetzen; **das
   Werkzeug schreibt den Nullpunkt nicht**: in Einrichten steht „Setzen in der Karte „Nullpunkt
-  setzen““ (dort _Ziel im Bild_ und _Nullpunkt aufs Ziel setzen_, Halten), in den anderen Bereichen –
+  setzen““ (dort _Ziel im Bild_ und _Nullpunkt aufs Ziel setzen_, Halten) – und, solange die Karte
+  noch auf _Fadenkreuz_ oder _Fräser_ steht, wie es nach einem Tipp im Bild zunächst ist, dahinter „dort
+  „Ziel im Bild“ wählen.“ –, in den anderen Bereichen –
   und in Einrichten, wo das Blatt des Sheet-Layouts auf seinen Griff eingeklappt ist (Nachbesserung
   der e2e-Lane in Stufe 4, nicht gegated) – führt _Zur Karte „Nullpunkt setzen“_ dorthin (und hebt
   das Blatt); **2 · Kante:** zwei Punkte entlang einer geraden

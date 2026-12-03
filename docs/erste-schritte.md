@@ -199,7 +199,9 @@ weiter (alle 2 s bis 30 s) und verbindet, sobald er antwortet; während eines Jo
       ausgerichteten Job simulieren.
 - [ ] Bühne _Tisch_, Werkzeug _Hinfahren_: auf eine Stelle tippen, _Fräser hierhin_ (halten).
 - [ ] Werkzeug _Nullpunkt_: Werkstückecke antippen, in der Lupe prüfen, _Zur Karte „Nullpunkt setzen“_
-      (das Werkzeug setzt nichts selbst), in der Karte _Nullpunkt aufs Ziel setzen_ (halten); dann _2 · Kante_: zwei Punkte entlang der Kante, _Job danach ausrichten_,
+      (das Werkzeug setzt nichts selbst; steht die Karte schon auf dem Schirm, sagt es stattdessen „Setzen in der Karte
+      „Nullpunkt setzen““ und, solange die Wahl dort nicht _Ziel im Bild_ ist, „dort „Ziel im Bild“ wählen.“), in der
+      Karte _Nullpunkt aufs Ziel setzen_ (halten); dann _2 · Kante_: zwei Punkte entlang der Kante, _Job danach ausrichten_,
       ausgerichteten Job simulieren. Im Kamerabild prüfen, ob der Tipp wirklich auf Ecke und Kante
       einrastet (helles Brett auf dunklerem Tisch) – sonst von Hand in der Lupe nachsetzen.
 - [ ] Werkzeug _Messen_: zwei Löcher mit bekanntem Abstand im Kamerabild antippen, Abstand und
