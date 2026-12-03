@@ -710,7 +710,7 @@ add('ideen', 'Im Werkstattalltag', [
   [
     'k2',
     'Nullpunkt per Fingertipp',
-    'Werkzeug „Nullpunkt“ auf Tisch und Kamera: Ecke antippen, Lupe mit Feinschritten, zwei Punkte an der Kante richten eine schiefe Platte aus.',
+    'Werkzeug „Nullpunkt“ auf Tisch und Kamera: Ecke antippen, Lupe mit Feinschritten, zwei Punkte an der Kante richten eine schiefe Platte aus. Seit Stufe 4 des CAM-Umbaus (2.12.2026) schreibt das Werkzeug den Punkt nicht mehr selbst: es wählt und verfeinert das Ziel, gesetzt wird in der Karte „Nullpunkt setzen“ (Wahl „Ziel im Bild“, ein Halten-Knopf); der Kantenschritt blieb im Werkzeug.',
     'vorhanden',
     { done: true, want: true },
   ],
@@ -863,7 +863,12 @@ add('bed', 'Abläufe', [
     'Werkzeuge, Materialien, SD-Dateien, Makros und $-Einstellungen mit der Schnellsuche finden.',
     'klein',
   ],
-  ['u13', 'Nullpunkt hat fünf Eingänge', 'Einen Weg wählen, die anderen zeigen dorthin.', 'klein'],
+  [
+    'u13',
+    'Nullpunkt hat fünf Eingänge',
+    'Einen Weg wählen, die anderen zeigen dorthin. Teilweise beantwortet in Stufe 4 des CAM-Umbaus (2.12.2026, im Code und in Tests gelesen, nicht im Browser gesehen): ein Punkt wird nur noch an EINER Stelle geschrieben – die Karte „Nullpunkt setzen“ in Einrichten; das Werkzeug „Nullpunkt“ im Bild wählt und verfeinert das Ziel und hat keinen eigenen Halten-Knopf mehr, wo es nicht in Einrichten steht führt „Zum Ablauf Nullpunkt setzen“ dorthin; „Ziel im Bild“ ist die dritte Wahl der Karte. Offen: das Kamera-Fadenkreuz und der Fräser sind weiter zwei Wahlen derselben Karte (gewollt), und die Schreiber „X = 0 … XYZ = 0“, das Übernehmen des Tastzyklus, der Stifte-Knopf des Wendens, die Bohrung und das Wiederherstellen aus dem Verlauf schreiben je in ihrem eigenen Ablauf – jetzt alle als Halten, aber nicht über die Karte. Ob das „einer ist der Weg“ genügt, entscheidet der Bediener (cam-zero14 und cam-zero15 sind Fragen dazu). Darum bleibt der Eintrag offen: nur teilweise beantwortet.',
+    'klein',
+  ],
 ]);
 
 // ───────────────────────── Pi
@@ -1625,7 +1630,7 @@ add('cad', '1 · Kern, in dieser Reihenfolge', [
   [
     'cad-refpoint',
     'Bezugspunkt für Lage, Drehen und Skalieren wählen',
-    'Rang 4 von 13. Ein Neun-Punkt-Wähler an den Lagefeldern sagt, welcher Punkt der Auswahl X/Y meint; derselbe Punkt oder ein Fangpunkt ist Drehpunkt und Fixpunkt beim Skalieren. Heute: X/Y ist die linke untere Ecke (Kreis, Langloch, Ellipse: die Mitte), gedreht wird um die Kastenmitte, skaliert um die linke untere Ecke; rotation(deg, about) und scalingAbout gibt es in der Bibliothek. Geprüft: M, keine Bibliothek. Ein 3×3-Wähler passt nicht in die Auswahlleiste mit fester Höhe; billiger ist eine Auswahlliste mit neun Einträgen. Ein Fangpunkt als Drehpunkt braucht das Antippen eines Punktes auf dem Tisch. (Bereich: Ändern; Größe M, Wert 4 von 5, beides Schätzung)',
+    'Rang 4 von 13. Ein Neun-Punkt-Wähler an den Lagefeldern sagt, welcher Punkt der Auswahl X/Y meint; derselbe Punkt oder ein Fangpunkt ist Drehpunkt und Fixpunkt beim Skalieren. Heute: X/Y ist die linke untere Ecke (Kreis, Langloch, Ellipse: die Mitte), gedreht wird um die Kastenmitte, skaliert um die linke untere Ecke; rotation(deg, about) und scalingAbout gibt es in der Bibliothek. Geprüft: M, keine Bibliothek. Ein 3×3-Wähler passt nicht in die Auswahlleiste mit fester Höhe; billiger ist eine Auswahlliste mit neun Einträgen. Ein Fangpunkt als Drehpunkt braucht das Antippen eines Punktes auf dem Tisch. Name: „Bezugspunkt der Zeichnung“ ist seit Stufe 4 des CAM-Umbaus die Anzeige unter „Anzeigen“ (zeigt, wo die Teile ab dem Nullpunkt liegen) und „Nullpunkt“ gehört dem einen Nullpunkt – für den Punkt eines Teils ein anderes Wort wählen oder „Bezugspunkt des Teils“ schreiben (cam-zero6). (Bereich: Ändern; Größe M, Wert 4 von 5, beides Schätzung)',
     'klein',
   ],
   [
@@ -2250,7 +2255,7 @@ add('cam', 'Komfort', [
   [
     'cam-ux33',
     'Legende: die übrigen Linien des Tisches benennen',
-    'Die Legende der Stufe 3.1 benennt die Linie der Zeichnung, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen und die Fertige Kontur. Unbenannt bleibt, was `drawTable` sonst strichelt oder zieht (im Code gelesen, nicht am Bildschirm abgezählt, und nicht alles davon steht an jedem Ort): die Haltestege, die Wendelinie, die Passmarken einer Zweiseitenarbeit, das Rohteil, der Arbeitsbereich, die Abschnitte, die Geister eines Rasters, die Fanglinien, die Abstandsmaße, die Messlinie, der Rahmen und die Griffe des gewählten Teils. Zwei sehen aus wie benannte: die Haltestege sind im dunklen Thema genau #9aa0a6, die Farbe des Legendenmusters „über Z0“ (`--stage-air`), im hellen `--stage-muted`; die Wendelinie ist ein weißer Strich-Punkt in der Textfarbe, aus der Familie der Phantomlinie der Fertigen Kontur (am Pixel gemessen vom Prüfer). Vorschlag: Einträge „Haltesteg“, „Wendelinie“ und „Passmarke“ mit eigenen Mustern, oder den Stegen eine Farbe, die kein Fräsbahn-Muster trägt. Nicht gebaut.',
+    'Die Legende der Stufe 3.1 benennt die Linie der Zeichnung, die Auswahl, ausgeblendete Teile, die Rückseite, die Farbgruppen und die Fertige Kontur. Unbenannt bleibt, was `drawTable` sonst strichelt oder zieht (im Code gelesen, nicht am Bildschirm abgezählt, und nicht alles davon steht an jedem Ort): die Haltestege, die Wendelinie, die Passmarken einer Zweiseitenarbeit, das Rohteil, der Arbeitsbereich, die Abschnitte, die Geister eines Rasters, die Fanglinien, die Abstandsmaße, die Messlinie, der Rahmen und die Griffe des gewählten Teils. Zwei sehen aus wie benannte: die Haltestege sind im dunklen Thema genau #9aa0a6, die Farbe des Legendenmusters „über Z0“ (`--stage-air`), im hellen `--stage-muted`; die Wendelinie ist ein weißer Strich-Punkt in der Textfarbe, aus der Familie der Phantomlinie der Fertigen Kontur (am Pixel gemessen vom Prüfer). Vorschlag: Einträge „Haltesteg“, „Wendelinie“ und „Passmarke“ mit eigenen Mustern, oder den Stegen eine Farbe, die kein Fräsbahn-Muster trägt. Nicht gebaut. Stufe 4 (2.12.2026): die Nullpunkt-Marke (zwei graue Pfeile mit den Buchstaben X und Y, ein Wort daneben) steht ebenfalls nicht in der Legende – sie nennt sich selbst am Bild, ein Eintrag wäre doppelt (`e2e/zeromark.spec.ts` hält, dass die Legende das Wort „Nullpunkt“ nicht trägt – von Lane A geschrieben und laut dem Kopfkommentar der Spec danach von der e2e-Lane der Nachbesserung auf tablet und desktop gelaufen; von der Doku-Lane nicht gelaufen, im Browser nicht gesehen). Sie löst diesen Eintrag nicht.',
     'klein',
   ],
   [
@@ -2325,7 +2330,7 @@ add('cam', 'Layout M (Stufe 3.2): nicht gebaut oder offen', [
   [
     'cam-lm2',
     'Nullpunkt-Chip im Streifen (Stufe 4)',
-    'Der Entwurf zeigte im Streifen unten einen Chip „Nullpunkt (G54)“. Nicht gebaut: er gehört zur Stufe 4 des CAM-Umbaus (Nullpunkt-Modell: beschriftetes Achsenkreuz auf dem Tisch, „Bezugspunkt der Zeichnung“, Halten statt Tippen; Entscheidung 5). Ein weiterer Knopf im Streifen kostet die Hinweiszeile Breite (am Tablet ist sie bei einem gewählten Rechteck 412 px breit, gemessen auf einer privaten Fassung).',
+    'Der Entwurf zeigte im Streifen unten einen Chip „Nullpunkt (G54)“. Stufe 4 des CAM-Umbaus (2.12.2026) hat ihn nicht gebaut und das als Annahme (32) festgehalten, nicht als Beschluss des Bedieners: der Nullpunkt steht als beschriftete Marke auf dem Tisch, in der Positionsanzeige der Statusleiste („Position (Nullpunkt) G54“) und, wo es um die Teile geht, unter „Anzeigen“ → „Bezugspunkt der Zeichnung“. Offen bleibt, ob der Bediener den Chip trotzdem will – was er zeigen oder tun soll, steht in keinem Dokument; Kosten und Bedingungen in cam-zero3.',
     'gross',
   ],
   [
@@ -2493,6 +2498,136 @@ add('cam', 'Gruppen und mehrere gewählte Teile (Wunsch des Bedieners vom 2.12.2
     'cam-grp11',
     'Die Nummer eines ausgeblendeten Teils in einer ganz ausgeblendeten Gruppe kann beim Einblenden einen anderen Block zerreißen',
     'Ein Blockzug nummeriert die ausgeblendeten Teile der Gruppen eines Rangs mit, jedes als letztes seiner Gruppe hinter ihren gefrästen Teilen. Ein ausgeblendetes Teil, dessen Gruppe in dem Rang kein gefrästes Teil hat (eine ganz ausgeblendete Gruppe, ein einzelnes ausgeblendetes Teil), hat keine Einheit und behält, was es hat – eine alte Nummer oder keine; wird es eingeblendet, kann es zwischen anderen Teilen oder (ohne Nummer) hinter allen nummerierten gefräst werden und einen Block zerreißen, bis ein weiterer Blockzug ihn schließt. Das ist die Regel der Nummer eines einzelnen Teils seit Stufe 2; die Nachbesserung der Stufe 3.3 hat nur den Fall der Gruppe mit gefrästen Teilen behoben. Teile, die aus einem anderen Grund nicht gefräst werden (Fräser zu groß, offene Kontur), werden mit Absicht nicht nummeriert. Sichtbare Folge der Nachbesserung: nummerierte ausgeblendete Teile tragen in der aufgeklappten Gruppe das Abzeichen „Wunsch n“ und zählen bei „n Teile haben einen eigenen Platz“. Aus dem Bericht der Lane F2 gelesen; der Fall ohne gefrästes Teil in der Gruppe ist nicht eigens gemessen. Nicht gebaut.',
+    'klein',
+  ],
+]);
+
+// ───────────────────────── Nullpunkt-Modell (Stufe 4 des CAM-Umbaus)
+add('cam', 'Nullpunkt-Modell (Stufe 4): nicht gebaut oder offen', [
+  [
+    'cam-zero1',
+    'Hinweiszeile: Lage ab dem Maschinen-Nullpunkt',
+    'Die Anzeige „Bezugspunkt der Zeichnung“ sagt, wo die Teile ab dem Nullpunkt liegen; die Zahlen der Zeichnung sind Koordinaten ab dem Nullpunkt, dazu braucht sie keinen Maschinenspeicher (`test/camOrigin.test.ts` liest den Quelltext darauf). Eine zweite Zahl „ab dem Maschinen-Nullpunkt“ bräuchte `wco` aus dem Statusbericht – der enthält das Nullpunkt-Register plus G92 plus Werkzeuglänge (im Code gelesen); wie oft die echte Steuerung ihn sendet, ist nicht geprüft. Nicht gebaut: Lesart 1 der Entscheidung 5 liest keinen Maschinenspeicher. Nicht entworfen, nicht erprobt.',
+    'klein',
+  ],
+  [
+    'cam-zero2',
+    'Maßlinien vom Nullpunkt zur Auswahl auf dem Tisch',
+    'Maßlinien vom Nullpunkt zum Kasten der Auswahl, auf der Zeichenfläche gezeichnet. Eine neue Linie braucht ein Muster, das keine andere hat (`test/drawResult.test.ts` sammelt jeden Strich), eine Farbe, die nichts anderes meint, und einen Eintrag in der Legende (DESIGN.md §7). Nicht gebaut: die Zeile unter „Anzeigen“ → „Bezugspunkt der Zeichnung“ ist die billige Form. Nicht entworfen.',
+    'gross',
+  ],
+  [
+    'cam-zero3',
+    'Streifenknopf „Nullpunkt“: Kosten und Bedingung',
+    'Entscheidung 7 nannte im Streifen einen Eintrag „Nullpunkt“; was er zeigen oder tun soll, steht in keinem Dokument. Stufe 4 (2.12.2026) hat ihn nicht gebaut (Annahme (32), nicht vom Bediener bestätigt). Kosten, aus den Zahlen des Repos gerechnet (nicht gemessen): ein Wortknopf wäre etwa so breit wie „Probleme“ (105–132 px) plus 8 px Abstand; beim Streifen von 946 px (1024 px Fensterbreite, Wortform) nähme er der Hinweiszeile von etwa 250 px auf etwa 120 px – unter die 140 px, die `test/camStripCss.test.ts` festhält –, die Schwelle von 52 rem müsste um etwa 140 px steigen, 946 px fiele in die Symbolform, und die Aussage der `camchrome.spec`, keine der fünf Streifenbreiten liege nahe der Schwelle, und die Summe im Test änderten sich. Das Gleiche zeigen heute die Marke auf dem Tisch, die Positionsanzeige und „Anzeigen“. Offen nur, falls der Bediener den Knopf vermisst. Verwandt: cam-lm2.',
+    'klein',
+  ],
+  [
+    'cam-zero4',
+    'Säulenknopf für „Bezugspunkt der Zeichnung“',
+    'Alternative zur Zeile im Menü „Anzeigen“: ein Knopf neben „Messen“ in der Werkzeugspalte mit derselben Anzeige. Vorteil: ein Tipp, und ein „Werkzeug“ in der Spalte, wie es die Worte der Entscheidung 5 lesen lassen. Nicht gebaut, mit Absicht (Annahme (32)): ein neuer Modus im Speicher mit Ausschlusscode in `setMeasure`, `setHand` und `setPlacing`, ein Zeichen, das es für „Ursprung“ nicht gibt, die Migration von `camchrome.spec` und vier Testdateien, und eine Spalte, die nach der Rechnung der Bestandsaufnahme (nicht gemessen) auf 433 px wüchse; dazu eine reine Anzeige. Die Anzeige, die Hinweisart `origin` und die Texte blieben gleich – nur der Schalter wäre ein anderer. Der Bediener entscheidet.',
+    'klein',
+  ],
+  [
+    'cam-zero5',
+    'Lücken der Lage-Anzeige: ein Schalter, der gerade nichts sagt',
+    'Ist „Bezugspunkt der Zeichnung“ an, steht die Lage in der Hinweiszeile – nach den Sätzen für Messen, Hand, Stege von Hand, eine frische Dateinotiz, ein fremdes Programm auf dem Tisch, die letzte Funktion und „was im Weg steht“. Dann sagt die Zeile die Lage nicht, solange einer von ihnen gilt; bei leerer Zeichnung und bei lauter ausgeblendeten Teilen sagt sie nichts. Und sie ersetzt, solange der Schalter an ist, den Satz der Gruppe („Gruppierung aufheben“) und den Standardsatz zum Rahmen – der Weg aus einer Gruppe steht dann nur im Eigenschaftenfenster. Gelesen im Code und von `camHint`/`camHintLine` gehalten, im Browser nicht gesehen. Denkbar: eine zweite Zeile in der Menüzeile selbst, die Zahlen am Kreuz, oder nichts. Nicht gebaut; offene Frage des Bedieners.',
+    'klein',
+  ],
+  [
+    'cam-zero6',
+    'Das Wort „Bezugspunkt“ ist belegt',
+    '„Bezugspunkt der Zeichnung“ ist seit Stufe 4 der Name der Anzeige unter „Anzeigen“, und „Nullpunkt“ gehört dem einen Nullpunkt. Der Eintrag cad-refpoint der Stufe 5 (der Punkt eines Teils für Lage, Drehen und Skalieren) darf nicht dasselbe Wort tragen: ein anderes Wort wählen oder „Bezugspunkt des Teils“ schreiben, bevor er gebaut wird. Aufgabe, keine Arbeit am Code.',
+    'aufgabe',
+  ],
+  [
+    'cam-zero7',
+    'Lage-Anzeige beim Ziehen von 600 Teilen',
+    'Mit dem Schalter an wird beim Ziehen eines Rasters aus 600 Teilen der Kasten bei jedem Schritt neu gerechnet: der Kasten je Kontur steht in einer WeakMap, die Antwort je `items`-Feld mit der Auswahl, und die Zeile bekommt einen einzigen Text als Wert, sie zeichnet also nur bei neuen Worten. Nur das Zwischenspeichern ist gebaut; was ein Schritt dabei kostet, ist nicht gemessen.',
+    'forschung',
+  ],
+  [
+    'cam-zero8',
+    'Höhe des Menüs „Anzeigen“ mit der dritten Zeile',
+    'Das Menü wächst um eine 44-px-Zeile nach oben. Aus dem CSS gerechnet (nicht gemessen) liegt es bei etwa 190–200 px und passt bei 1138 × 712 in das freie Bild; die Höhe des Bildes und des Menüs wurden nicht gemessen. Der neue Fall in `e2e/camchrome.spec.ts` prüft nur beim Fenster des Projekts, dass das Menü unter dem Oberrand des Bildes bleibt, die Zeilen mindestens 44 px hoch sind, 8 px auseinanderliegen und ein Tipp auf die Mitte jeder Zeile sie trifft – geschrieben, nicht gelaufen. Für die kürzesten Fenster ist nichts bekannt.',
+    'forschung',
+  ],
+  [
+    'cam-zero9',
+    'Nullpunkt-Marke, Halten-Knöpfe und Hinweiszeile: am Bildschirm nicht gesehen',
+    'Stufe 4 ist von den Bau-Lanes und der Doku-Lane in Chromium nicht angesehen und nicht gelaufen worden (die e2e-Lane der Nachbesserung arbeitete parallel; laut dem Kopfkommentar von `e2e/zeromark.spec.ts` lief diese Spec auf tablet und desktop; das Ergebnis der Läufe steht in der Zeile „Gate of Stage 4“ in CLAUDE.md): die Marke im dunklen und im hellen Thema, englisch, mit Berührung und mit „Beschriftungen zeigen“; die Breite der Halten-Knöpfe in der zweispaltigen Reihe des Tastzyklus und im Gitter von „X = 0 …“; die Zeile „Setzen in der Karte“ und der Knopf „Zum Ablauf Nullpunkt setzen“ an einem echten iPad. Die Platzierung der Beschriftung (zuerst rechts neben dem Y-Pfeil, 34 px angehoben, um das Quadrat der Eckenrundung in `e2e/result.spec.ts` zu meiden) ist aus dem Code gedacht, nicht gemessen; die Pixelspecs `rim`, `status`, `legend`, `result`, `raster`, `colors`, `control` und `drawlayers` wurden nach ihren Aufrufstellen auf Risiko gelesen, nicht gemessen. Vor der ersten Fassung für den Bediener nachsehen.',
+    'aufgabe',
+  ],
+  [
+    'cam-zero10',
+    'Das Einpassen kennt die Nullpunkt-Marke nicht',
+    'Das Einpassen hält die Marke nicht im Bild (`fitViewport`, `legendRoom` und `inView` sind unverändert): ein Teil bei X 300 … 500 lässt den Nullpunkt außerhalb, dann steht am Rand ein Chip mit Pfeil und Beschriftung. Die Marke liegt unter der Zeichnung wie das alte Kreuz: ein Teil mit seiner Ecke im Nullpunkt verdeckt die Mitte des Kreuzes, die Griffe liegen darüber. „Verkleinern“ hört bei der Hälfte des eingepassten Maßstabs auf. Denkbar: das Einpassen nimmt den Nullpunkt wahlweise mit. Nicht gebaut, nicht entworfen.',
+    'klein',
+  ],
+  [
+    'cam-zero11',
+    'Das 3D-Bild hat kein Achsenkreuz',
+    'DESIGN.md §7 sagte, die Achsfarben stünden auch im „3D-Achsenkreuz“; `Stage3D` zeichnet keines (im Code gelesen von der Bestandsaufnahme und von der Lane der Marke). Der Satz ist in Stufe 4 berichtigt. Die Marke gilt für jedes Tischbild (CAM, Job, Einrichten, Fräsen „Tisch“); das 3D-Bild, die Übersicht (`MiniMap`) und das Kamerabild (`CameraView`) blieben unverändert. Ein Kreuz im 3D-Bild wäre ein neues Stück in `Stage3D`. Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-zero12',
+    '„X = 0 …“ meldet nicht, wenn die Steuerung G10 L20 ablehnt',
+    '`zero(axes)` in `store/machine.ts` gibt `Promise<void>` zurück; der Halten-Knopf zeigt deshalb „erledigt“, auch wenn die Steuerung G10 L20 ablehnt. `setZeroAt`, das Übernehmen des Tastzyklus, das Wiederherstellen und der Stifte-Knopf des Wendens geben einen Wahrheitswert zurück und zeigen „nicht möglich“. Im Code gelesen (Lane B), nicht gelaufen. Eine Zeile im Speicher: `zero` gibt sein Ergebnis zurück.',
+    'klein',
+  ],
+  [
+    'cam-zero13',
+    '„Längenkorrektur setzen“ bleibt ein Tipp (G43.1)',
+    'Zwei Knöpfe setzen eine Werkzeuglänge mit G43.1 – im Tastzyklus (`ProbeWizard`) und in der Werkzeugliste des Jobs (`JobTools`). Das ist keine Nullpunkt-Zeile; Stufe 4 hat sie bei der Entscheidung 5 gelassen, wie sie sind. Ein falscher Bezug ist ein Crash-Risiko, deshalb ein Kandidat für ein Halten (Bestandsaufnahme der Schreiber, gelesen). Nicht geändert; der Bediener entscheidet, ob „Nullpunkt-Knöpfe“ die Werkzeuglänge einschließt.',
+    'klein',
+  ],
+  [
+    'cam-zero14',
+    'Nullpunkt-Schreiber ohne Sperre: zwischen zwei Teilen und aus einer Bohrung',
+    'Die direkten Schreiber (`setZeroAt`, `zero`, `restoreZero`) haben keine eigene Sperre; die Knöpfe prüfen nur „Leerlauf“. In der Phase `between` eines Mehrwerkzeug-Jobs steht die Maschine im Leerlauf, `jobUnderWay()` ist wahr und die Knöpfe sind frei – die X/Y-Schreiber könnten dort den Nullpunkt verschieben (die Z-Schreiber der Werkzeugwechsel-Karte tun es mit Absicht). `zeroOnHole` in `store/holes.ts` hat kein `programRefused()`, nur die Bereitschaft des Knopfes. Gelesen von der Bestandsaufnahme, nicht gelaufen; Stufe 4 hat daran nichts geändert (Annahme (31)). Offene Frage: sollen X/Y dort schreibbar sein?',
+    'aufgabe',
+  ],
+  [
+    'cam-zero15',
+    'Gespeicherte Nullpunkte: gezeigt wird das gespeicherte System, geschrieben ins aktive',
+    '`ZeroHistoryCard` zeigt das System, mit dem ein Job gefräst wurde, und „X/Y wiederherstellen“ schreibt in das gerade aktive (`G10 L2 P<aktive Nummer>`). Ob das gewollt ist oder ein Überbleibsel, ist nicht entschieden (Bestandsaufnahme, im Code gelesen). Der Knopf ist ein Halten. Im Modell mit einem Nullpunkt wäre zu klären, ob ein anderes System als das aktive überhaupt vorkommen soll – siehe cam-zero16.',
+    'klein',
+  ],
+  [
+    'cam-zero16',
+    'Zwei Nullpunkte: G55–G59 und die Blindstellen von „Nullpunkt gesetzt“',
+    'Das Modell kennt zwei Nullpunkte; die Wahl G54 … G59 (`WcsCard`, ein Tipp, schreibt keine Zahl) bleibt, wie sie war – ob der Bediener G55–G59 weiter will, ist offen; im Modell sind sie Expertensache. Die Marke nennt das aktive System (`parserState.wcs`) nur, solange ein Status da ist. Die Bereitschaft „Nullpunkt“ und die Startbestätigung lesen „alle drei Komponenten von `wco` null“ als „nicht gesetzt“ (im Code gelesen): ein Nullpunkt, der wirklich im Maschinen-Nullpunkt liegt, gilt als nicht gesetzt; nur X/Y gesetzt gilt als gesetzt, die Höhe prüft nichts; G92 oder Werkzeuglänge ≠ 0 bei Register 0 gilt als gesetzt; vor dem ersten WCO-Bericht füllt der Client Nullen; die Prüfung gilt nur für das aktive System. Die Marke sagt den Fall alles-null jetzt in Worten („Nullpunkt G54 = Maschinen-Nullpunkt“), die Bereitschaft blieb. Nicht geändert.',
+    'klein',
+  ],
+  [
+    'cam-zero17',
+    'Die Marke sagt „G54“, auch wenn ein G92 wirkt',
+    'Die Marke steht im Tischbild bei (0, 0) der Arbeitskoordinaten; das ist das Register des aktiven Systems plus G92 (und in Z die Werkzeuglänge), nicht „G54“ allein. Die Beschriftung nennt nur das aktive System (`parserState.wcs`). Wirkt ein G92, ist „G54“ ungenau; `parseOffsets` liefert `g92` und `tlo`, keine Fläche druckt sie (Bestandsaufnahme, gelesen). Nicht gebaut.',
+    'klein',
+  ],
+  [
+    'cam-zero18',
+    '„Setzen in der Karte“ im Sheet-Layout bei „peek“ – im Arbeitsbaum behoben, nach dem Gate abhaken',
+    'Der Satz „Setzen in der Karte „Nullpunkt setzen“.“ stand im Werkzeug „Nullpunkt“ auch dort, wo das Blatt (600–1023 px oder hochkant) auf seinen Griff „peek“ eingeklappt war: die Karte lag dann im Dokument, aber nicht auf dem Schirm, und es gab keinen Knopf dorthin (Lane B las es aus dem Code; laut dem Kommentar des neuen Falls in `e2e/zero.spec.ts` wurde es beim ersten Lauf der Stufe bei 820 × 1180 gemessen – gelesen, von der Doku-Lane nicht gelaufen). Behoben im Arbeitsbaum der Nachbesserung, noch nicht committet und nicht von der Doku-Lane gelaufen: `HandOver` in `ZeroTool.tsx` fragt zusätzlich die Ruhelage des Blattes von Einrichten und `SHEET_QUERY` (jetzt `lib/media.ts`, mit `useMediaQuery`) und zeigt bei „peek“ den Knopf „Zum Ablauf Nullpunkt setzen“, dessen Tipp ein eingeklapptes Blatt auf „half“ hebt; sieben neue Unit-Fälle in `zeroPanel.test.tsx` und ein sechster Fall in `e2e/zero.spec.ts`. Abhaken, sobald der ganze Lauf (Zeile „Gate of Stage 4“ in `CLAUDE.md`) zeigt, dass die Behebung hält.',
+    'klein',
+  ],
+  [
+    'cam-zero19',
+    'Der Verlauf der Nullpunkte liest `wco` sofort nach dem Schreiben',
+    '`rememberZero()` liest `status.wco` gleich nach dem Schreiben; WCO kommt erst mit einem späteren Statusbericht, so kann der Eintrag den vorherigen WCO tragen (im Code gelesen, nicht gelaufen). Das war vor Stufe 4 so; das Schreiben aufs Ziel löst es jetzt ebenfalls aus. Offen, ob ein Eintrag nach dem Bericht nachgezogen werden soll.',
+    'klein',
+  ],
+  [
+    'cam-zero20',
+    'Das Wort „Werkstück“ im Hinweis der Punktzeile',
+    '`status.work` („Werkstück“ / „Work“) ist ein reiner `title` an der Punktzeile (`toolParts.tsx`) und nennt Arbeitskoordinaten; es gehört nicht zu den acht Wörtern der Annahme (29). Kandidat für „Nullpunkt“ / „Zero“ – und, als reiner Hover, eine Abweichung von DESIGN.md §8 („keine Information nur per Hover“). Nicht geändert.',
+    'klein',
+  ],
+  [
+    'cam-zero21',
+    'Die Wahl „Ziel im Bild“ bleibt stehen',
+    'Die Wahl der Karte „Nullpunkt setzen“ bleibt nach dem Schreiben stehen (`useStageTools.zeroReference`): ein neues Ziel springt zurück auf „Ziel im Bild“, und „Fräser“ oder „Fadenkreuz“ von Hand gewählt bleibt ebenso. Gewollt (Lane B), aber niemand hat es bedient; ob es überrascht, ist offen.',
     'klein',
   ],
 ]);

@@ -1,5 +1,5 @@
 import { XIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { AbortDialog } from './components/AbortDialog';
 import { CriticalLayer } from './components/CriticalLayer';
 import { StartConfirm } from './components/StartConfirm';
@@ -28,6 +28,7 @@ import { ToolChangeCard } from './components/ToolChangeCard';
 import { useTabSwipe } from './components/useTabSwipe';
 import { t } from './i18n';
 import { holdCount } from './lib/holds';
+import { SHEET_QUERY, useMediaQuery } from './lib/media';
 import { useJob } from './store/job';
 import { useCamera } from './store/camera';
 import { useMachine } from './store/machine';
@@ -49,22 +50,8 @@ import { DialogLayer } from './ui/dialog';
 import { Button } from './ui/button';
 import { Sheet, type SheetLevel } from './ui/sheet';
 
-/** The machine's touch screen (DESIGN.md §4): the context panel lies as a sheet along the bottom */
-const SHEET = '(max-width: 1023px), (orientation: portrait)';
 /** A phone: watching only */
 const PHONE = '(max-width: 599px)';
-
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const list = matchMedia(query);
-    const update = () => setMatches(list.matches);
-    update();
-    list.addEventListener('change', update);
-    return () => list.removeEventListener('change', update);
-  }, [query]);
-  return matches;
-}
 
 function PlaceContent({ place }: { place: Place }) {
   switch (place) {
@@ -141,7 +128,7 @@ export function App() {
   const panelHidden = useUi((s) => s.panelHidden);
   // (the drawing workspace moves the toasts out of the banner's way while an alarm shows: `camchrome.css`)
   const inAlarm = useMachine((s) => s.alarm !== null || s.status?.state === 'Alarm');
-  const sheet = useMediaQuery(SHEET);
+  const sheet = useMediaQuery(SHEET_QUERY);
   const phone = useMediaQuery(PHONE);
   const title = usePlaceTitle(place, jogOpen);
   const subView = useUi((s) => `${Object.values(s.views).join('|')}|${s.place}`);

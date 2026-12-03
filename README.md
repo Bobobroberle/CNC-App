@@ -289,7 +289,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   zeigt den Namen, auf jedem Symbolknopf der Zeichnung außer dem Auge und dem × der Teileliste und „Großbild“ im Serienablauf). **Oben eine Leiste** in einer Zeile: Zurück, Art und Tiefe des Gewählten, Größe, Fräser, Kopie, Löschen, „…“,
   Rückgängig, Wiederholen (was bei einem schmalen Fenster nicht passt, lässt sie weg; es steht im Fenster _Eigenschaften_ – der Fräser mehrerer Teile zugleich nicht, die Optionen dort gibt es nur bei einer gewählten Gruppe). **Unten der
   Streifen**: Hinweiszeile, _Fangen_, _Anzeigen_, _Probleme_ (mit der Zahl), _Teile_ und rechts _G-Code erzeugen_. **Fenster** über dem Bild,
-  eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. Wo die
+  eins zugleich, mit ✕ zu: _Teile_ (die Liste), _Eigenschaften_ (zwei Reiter, _Teil_ und _Zeichnung_) und _Probleme_. **Der Nullpunkt** steht als beschriftete Marke auf dem Tisch (_Nullpunkt G54_: zwei graue Pfeile mit den Buchstaben X und Y in den Achsfarben; dazu ein Ring _Maschinen-Nullpunkt_, wo er ein eigener Punkt ist – verbunden, referenziert, Nullpunkt verschoben); im Menü _Anzeigen_ steht neben _Abstände zeigen_ und _Beschriftungen zeigen_ der Schalter _Bezugspunkt der Zeichnung_ (ab Werk aus, je Gerät): die Hinweiszeile sagt dann, wo die Teile ab dem Nullpunkt liegen (_Auswahl ab Nullpunkt: X 12 … 62 · Y 5 … 35 mm_) und ersetzt dabei den Satz zur Gruppe und den zum Rahmen. Gesetzt wird der Nullpunkt nur in Einrichten; die Marke und der Schalter sind ein Zwischenstand der Stufe 4 und von den Bau-Lanes am Bildschirm nicht gesehen (GATE-TBD). Wo die
   Karten des früheren Panels jetzt liegen, steht in [umbau-guide.md](docs/umbau-guide.md), „Umbau des CAM-Layouts“; ein offenes Fenster liegt auch über dem Teil, das gerade bearbeitet wird, und lässt sich nicht verschieben (DESIGN.md §4); die Maße und die
   Regeln in DESIGN.md §4, §5 und §7. Wo der Text unten „Karte“, „Panel“ oder „Zeile“ sagt, ist das jeweilige dieser Elemente gemeint.
 - _Die Zeichnung in drei kurzen Schritten_ – früher drei Karten von oben nach unten, jetzt: **1 · Zeichnen** die
@@ -647,7 +647,7 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   mm_ und sperrt an der Grenze, ein gekürzter Jog steht im Protokoll. Vorher begrenzt die App
   nichts.
 - _Schnellaktionen_, jede ein Halten und jede mit ihrem Grund, wenn sie nicht geht: _Gehe zu Null_
-  (X/Y zum Werkstück-Nullpunkt; Z fährt nie hinunter und hebt vorher nur an, wenn _Vorher auf
+  (X/Y zum Nullpunkt; Z fährt nie hinunter und hebt vorher nur an, wenn _Vorher auf
   sichere Höhe anheben_ an und die Maschine referenziert ist), _Parkposition_ (eine gemerkte Stelle
   in Maschinenkoordinaten; braucht die Referenzfahrt, geht erst auf Sicherheitshöhe, dann hin) und
   _Referenzfahrt_ (geht auch aus dem Alarm). Ist eine Werkzeugwechsel-Position gemerkt, kommt als vierte
@@ -668,27 +668,35 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   _Einzelne Achsen und Entsperren_ (Eingänge live: Endschalter X/Y/Z und Tastplatte; _Ref. X_ ·
   _Ref. Y_ · _Ref. Z_ und _Entsperren ($X)_ als Halten; _Pause_ und _Fortsetzen_); _Makros_ (Halten;
   angelegt unter _Einstellungen → Maschine → Makros_).
-- _Nullpunkte_ – **Nullpunkt setzen**, der eine Weg, in vier Schritten (ein Tipp bewegt nie die
-  Maschine): _1 · Ziel im Bild antippen_ (zeigt nur das Ziel; X/Y in Werkstück-Koordinaten auch als
-  Zahl korrigierbar) → _2 · Hinfahren_ (_Kamera hinfahren_ über das Fadenkreuz oder _Fräser
+- _Nullpunkte_ – **Nullpunkt setzen**, der eine Weg und die **eine Stelle, die einen angetippten Punkt
+  schreibt** (ein Tipp bewegt nie die Maschine), in vier Schritten: _1 · Ziel im Bild antippen_
+  (zeigt nur das Ziel; X/Y in Koordinaten des Nullpunkts auch als Zahl korrigierbar) → _2 · Hinfahren_ (_Kamera hinfahren_ über das Fadenkreuz oder _Fräser
   hinfahren_ – die Wahl gibt es nur mit kalibrierter Kamera; Halten; steht Z unter der
   Sicherheitshöhe und _Vorher auf sichere Höhe anheben_ ist aus, muss erst „Der Weg ist frei“
   bestätigt werden) → _3 · Fein korrigieren_ (0,01 / 0,1 / 1 mm oder _Eigener Schritt_; darunter
   steht, wo Fadenkreuz oder Fräser jetzt steht) → _4 · Nullpunkt setzen_ (_Nullpunkt hier setzen_,
   Halten). Gesetzt werden **X/Y**; die Höhe kommt danach aus _Antasten_ oder _Z = 0_.
+  **Dritte Wahl bei _Nullpunkt kommt auf_: _Ziel im Bild_** (nur solange das Bühnenwerkzeug _Nullpunkt_
+  einen Eckpunkt hat): _Hinfahren_, die Hubbox und das Feinschritt-Kreuz entfallen, das Ziel setzt
+  man fein in der Lupe, mit den Pfeilen des Werkzeugs oder mit den Zahlen oben, und der eine
+  Halten-Knopf heißt _Nullpunkt aufs Ziel setzen_ (schreibt nur X und Y des Ziels, die Maschine
+  fährt dabei nicht). Vor dem Halten steht, was geschrieben wird: wo der Nullpunkt hinkommt und wie
+  weit er wandert. _Zum Ablauf Nullpunkt setzen_ (Tipp) im Bühnenwerkzeug führt aus den anderen
+  Bereichen hierher und schreibt nichts – das Werkzeug im Bild hat keinen eigenen Halten-Knopf mehr.
   - _Nullpunkte dieses Jobs_ (mit geladenem Programm): die letzten fünf Nullpunkte, mit denen der
     Job gestartet oder mit _4 · Nullpunkt setzen_ gesetzt wurde; _X/Y wiederherstellen_ (Halten)
     holt X/Y zurück, Z nicht – es hängt vom Werkzeug ab.
   - _Spannmittel_ als Liste (dieselben Zonen wie das Bühnenwerkzeug): _Auf dem Tisch antippen_, je
     Zeile _Maße_ und _Löschen_, eingeklappt _Maße von Hand_ (X/Y zählen ab dem Nullpunkt, die Höhe
     ab Z0).
-  - _Mehr Optionen:_ _Nullpunkt (Werkstück)_ mit _X = 0_ · _Y = 0_ · _Z = 0_ · _XY = 0_ · _XYZ = 0_
-    (ein Tipp: die aktuelle Position wird Nullpunkt des aktiven Systems) und _Koordinatensystem_
+  - _Mehr Optionen:_ _Nullpunkt_ mit _X = 0_ · _Y = 0_ · _Z = 0_ · _XY = 0_ · _XYZ = 0_
+    (Halten: die aktuelle Position wird Nullpunkt des aktiven Systems) und _Koordinatensystem_
     G54–G59 (je Spannposition eins, der Job nutzt das aktive; mit Offset, Werkzeuglängenkorrektur
     und _Neu lesen_). _Alle Parameter:_ _Nullpunkt-Speicher_ – Nullpunkte wiederkehrender
     Aufspannungen mit Name und Foto, _Übernehmen_ und _Löschen_ als Halten.
 - _Antasten:_ Kacheln mit Skizze und Bewegungsrichtung – _Z-Oberfläche_ · _Ecke_ · _Kante_ ·
-  _Bohrungsmitte_ · _Werkzeuglänge_ · _Winkel ausrichten_; jeder Zyklus ist ein Halten.
+  _Bohrungsmitte_ · _Werkzeuglänge_ · _Winkel ausrichten_; jeder Zyklus ist ein Halten, ebenso
+  _Nullpunkt übernehmen_ nach einer Messung (_Messung verwerfen_ bleibt ein Tipp).
   - _Z antasten_ (Tastplatte, Klemme am Fräser; Plattendicke, Suchweg, Vorschub, Rückzug; der
     Kontakt wird live angezeigt): setzt Z sofort und sagt, wie weit der Nullpunkt gewandert ist;
     _Verwerfen: zurück zum bisherigen Z-Nullpunkt_ nimmt es zurück.
@@ -725,9 +733,12 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   nicht in 3D): _Hinfahren_ – Stelle antippen, _Kamera hierhin_ (nur mit kalibrierter Kamera) oder
   _Fräser hierhin_ halten (vorher auf sichere Höhe, wenn referenziert, begrenzt auf den Verfahrweg;
   nicht referenziert fährt es relativ, ohne Anheben). _Nullpunkt_ in zwei Schritten – **1 · Ecke:**
-  Werkstückecke antippen, in der Lupe ziehen oder mit den Pfeilen (0,1 / 1 mm) fein nachsetzen, die
-  App zeigt, um wie viel der Nullpunkt wandert, _Nullpunkt X/Y setzen_ halten (die Maschine fährt
-  dabei nicht; die Marke wird der Nullpunkt); **2 · Kante:** zwei Punkte entlang einer geraden
+  Werkstückecke antippen, in der Lupe ziehen oder mit den Pfeilen (0,1 / 1 mm) fein nachsetzen; **das
+  Werkzeug schreibt den Nullpunkt nicht**: in Einrichten steht „Setzen in der Karte „Nullpunkt
+  setzen““ (dort _Ziel im Bild_ und _Nullpunkt aufs Ziel setzen_, Halten), in den anderen Bereichen –
+  und in Einrichten, wo das Blatt des Sheet-Layouts auf seinen Griff eingeklappt ist (Nachbesserung
+  der Stufe 4 im Arbeitsbaum, nicht gegated) – führt _Zum Ablauf Nullpunkt setzen_ dorthin (und hebt
+  das Blatt); **2 · Kante:** zwei Punkte entlang einer geraden
   Kante, _Job danach ausrichten_ (immer vom Job wie geladen aus, zweimal messen dreht also nicht
   doppelt) – ohne Job merkt _Winkel zum Ausrichten übernehmen_ den Winkel. Im Kamerabild rastet der
   Tipp auf Ecke bzw. Kante des Werkstücks ein, wenn es sich klar vom Tisch abhebt. _Messen_ – zwei
@@ -775,7 +786,7 @@ geprüft; an der echten Maschine ist nichts abgenommen (Prüfpunkte:
   - **Teil wenden:** Bild der Wenderichtung und der Satz, welche Kante wohin kommt (_Wie eine
     Buchseite_ oder _Über die Vorderkante_); Spannmittel lösen, wenden, wieder festspannen. Die
     markierten Spannmittel bleiben auf dem Tisch stehen und werden unter _Fräsen → Prüfen_ gegen die
-    Rückseite geprüft – umgesetzte mit dem Werkzeug _Spannmittel_ nachziehen. Z-Null bleibt, solange
+    Rückseite geprüft – umgesetzte mit dem Werkzeug _Spannmittel_ nachziehen. Der Z-Nullpunkt bleibt, solange
     Fräser und Unterlage dieselben sind. _Teil ist gewendet und fest_ lädt die Rückseite.
   - **Wiederfinden mit der Kamera** (eingerichtet): Die Löcher gehen durchs Material (0,5 mm darüber
     hinaus), das Teil wird etwa an dieselbe Stelle gelegt – ein paar Millimeter oder Grad daneben
@@ -853,7 +864,7 @@ geprüft; an der echten Maschine ist nichts abgenommen (Prüfpunkte:
     übernimmt die App nur die Verschiebung, die Richtung hält der Anschlag; dann genügt ein Marker
     (erwartet: etwa ± 0,1 mm – „und so gerade, wie der Anschlag ist“), und zwei prüfen, ob das Teil
     wirklich anliegt (ab etwa 0,2° Verdrehung sagt die App nein). Beim Schieben ist die Hand bis auf
-    etwa 3 cm genau gefragt – genauer misst die Kamera nach. **Z-Null prüft die App nach dem
+    etwa 3 cm genau gefragt – genauer misst die Kamera nach. **Den Z-Nullpunkt prüft die App nach dem
     Schieben nicht:** liegt das Teil anders auf (durchhängendes Ende), neu setzen.
   - **Der Ablauf:** Die Karte zählt _Abschnitt 1_ → _Schieben_ → _Abschnitt 2_ → … Das Ende jedes
     Abschnitts erkennt die App selbst (bei mehreren Werkzeugen nach dem letzten). Die
@@ -962,7 +973,7 @@ bietet sie auch hier die Pause.
   Alarm), Fehler im G-Code (nach dem Bereinigen, s. u.), ein Verfahrweg, den der Job verlässt, und
   der Stand der Abläufe (Rückseite vor der Vorderseite, Passmarken nicht gefunden, Serie oder
   Vorrichtung verschoben …). Alles andere ist ein Hinweis (⚠), der den Start nicht sperrt: nicht
-  referenziert, Nullpunkt noch im Maschinennullpunkt, Kollision, ein Spannmittel im Weg, Verfahrweg
+  referenziert, Nullpunkt noch im Maschinen-Nullpunkt, Kollision, ein Spannmittel im Weg, Verfahrweg
   im Profil noch ein Platzhalter, Z-Tiefe, Werkzeuge, Drehzahl/Vorschub, Stellen, die FluidNC anders
   ausführt. **Z-Tiefe** wird gegen die Rohteildicke gelesen (_Job → Vorbereiten_, Abschnitt _Rohteil_ der Karte _Material_):
   mehr als 1 mm tiefer als das Rohteil dick ist heißt „in die Opferplatte“. **Drehzahl/Vorschub:**
@@ -1037,7 +1048,7 @@ jetzt läuft.
   des nächsten Teils): Vier Dinge sperren den Start nicht, werden aber nie übergangen. Das Halten
   öffnet dann die Frage statt zu starten; gestartet wird mit einem **zweiten Halten** (_Trotzdem
   starten_; _Zurück, nicht starten_ bricht ab): _Kein Nullpunkt gesetzt_ (der Nullpunkt liegt im
-  Maschinennullpunkt), _Z steht unter der Sicherheitshöhe_ (mehr als 0,5 mm darunter, referenziert,
+  Maschinen-Nullpunkt), _Z steht unter der Sicherheitshöhe_ (mehr als 0,5 mm darunter, referenziert,
   und das Programm fährt zuerst seitlich, statt anzuheben – ein Programm, das zuerst anhebt, ist von
   jeder Höhe aus sicher), _Messtaster als Werkzeug_ (ein Werkzeug des Jobs ist in der
   Werkzeugliste als Messtaster markiert, und das Programm schaltet die Spindel ein) und _Werkzeug

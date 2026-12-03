@@ -131,6 +131,14 @@ entscheidet.
 - Aufräumen, beim Durchgehen für die Suche aufgefallen (nicht umgebaut): Der Nullpunkt hat fünf
   Eingänge (Werkzeug _Nullpunkt_ auf der Bühne, _Fahren → Nullpunkte_, _Job → Vorbereiten →
   Nullpunkt_, Kamera-Fadenkreuz, Bohrung) – einer sollte der Weg sein, die anderen dorthin zeigen.
+  **Zum Teil beantwortet in Stufe 4 des CAM-Umbaus (2.12.2026, Zwischenstand, nicht gegated):** der
+  Streit zwischen dem Werkzeug auf der Bühne und der Karte _Nullpunkt setzen_ ist beigelegt – die
+  Karte ist die eine Stelle, die einen angetippten Punkt schreibt (das Kamera-Fadenkreuz ist dort
+  die Wahl _Fadenkreuz_, dazu _Fräser_ und _Ziel im Bild_), das Werkzeug wählt nur das Ziel und
+  führt zur Karte (`docs/cam-umbau-entscheidungen.md`, Annahme (31)). **Nicht neu geordnet:** die
+  Bohrung und _Zwei Bohrungen_ (`HolePanel`) und _Job → Vorbereiten_; dass die X/Y-Schreiber
+  zwischen zwei Teilen eines Mehrwerkzeug-Jobs frei sind, steht als Frage in der Merkliste
+  (`cam-zero14`).
   _Spannmittel_ gibt es als Werkzeug und als Liste unter _Vorbereiten_ (die Liste könnte in das
   Werkzeug wandern). _Makros_ (Tasten unter _Joggen_) und _Makros bearbeiten_ (Einrichtung) liegen
   weit auseinander. _Kalibrieren_ heißt sowohl der Abschnitt der Maschine als auch der Schritt der

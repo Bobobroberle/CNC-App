@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZeroPanel } from '../src/components/ZeroTool';
 import { t } from '../src/i18n';
 import { useMachine } from '../src/store/machine';
 import { useStageTools } from '../src/store/tools';
 import { useUi } from '../src/store/ui';
+import type { SheetLevel } from '../src/ui/sheet';
 
 /**
  * The panel of the zero tool over the picture places the target and writes NOTHING (Stage 4): it has no hold, and where the
@@ -50,9 +51,13 @@ beforeEach(() => {
     tappedLow: false,
   });
   useMachine.setState({ status: { state: 'Idle', mpos: [0, 0, 0], wco: [100, 50, 0] } as never });
+  useUi.setState({ sheet: {} });
   where();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the zero tool places the target and writes nothing', () => {
   it('has no hold anywhere in its panel – with a target, with none, on the edge step', () => {
@@ -162,5 +167,97 @@ describe('the hand-over line, by where the operator is', () => {
     act(() => where({ place: 'setup', jogOpen: true }));
     expect(screen.getByTestId('zero-to-flow')).toBeTruthy();
     expect(screen.queryByTestId('zero-in-card')).toBeNull();
+  });
+});
+
+/** The layout the panel lies in: `sheet` is the bottom sheet of 600–1023 px and upright, else the panel stands beside the picture */
+const layout = (sheet: boolean) =>
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: sheet,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
+describe('the hand-over line and the folded sheet (measured at 820 × 1180: the card is in the page and not on the screen)', () => {
+  it('sheet layout, Einrichten → Nullpunkt, sheet folded to its handle: the card cannot be seen, so a button leads to it', () => {
+    layout(true);
+    where({ place: 'setup', sheet: { setup: 'peek' } });
+    panel();
+    expect(screen.getByTestId('zero-to-flow')).toBeTruthy();
+    expect(screen.queryByTestId('zero-in-card')).toBeNull();
+  });
+
+  it('sheet layout with the sheet up (half or full – and the default, nothing stored): the line says where to set it', () => {
+    layout(true);
+    const rests: Record<string, SheetLevel>[] = [{ setup: 'half' }, { setup: 'full' }, {}];
+    for (const sheet of rests) {
+      where({ place: 'setup', sheet });
+      const { unmount } = panel();
+      expect(screen.getByTestId('zero-in-card')).toBeTruthy();
+      expect(screen.queryByTestId('zero-to-flow')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('beside the picture (no sheet) a rest stored from a narrow window means nothing: the card is on the screen', () => {
+    layout(false);
+    where({ place: 'setup', sheet: { setup: 'peek' } });
+    panel();
+    expect(screen.getByTestId('zero-in-card')).toBeTruthy();
+    expect(screen.queryByTestId('zero-to-flow')).toBeNull();
+  });
+
+  it('only Einrichten’s own sheet counts: another place’s folded rest does not send the operator away', () => {
+    layout(true);
+    where({ place: 'setup', sheet: { job: 'peek', jog: 'peek', setup: 'half' } });
+    panel();
+    expect(screen.getByTestId('zero-in-card')).toBeTruthy();
+  });
+
+  it('follows the sheet: folding it swaps the line for the button, lifting it swaps it back', () => {
+    layout(true);
+    where({ place: 'setup' });
+    panel();
+    expect(screen.getByTestId('zero-in-card')).toBeTruthy();
+    act(() => useUi.getState().setSheet('setup', 'peek'));
+    expect(screen.getByTestId('zero-to-flow')).toBeTruthy();
+    expect(screen.queryByTestId('zero-in-card')).toBeNull();
+    act(() => useUi.getState().setSheet('setup', 'half'));
+    expect(screen.getByTestId('zero-in-card')).toBeTruthy();
+    expect(screen.queryByTestId('zero-to-flow')).toBeNull();
+  });
+
+  it('a tap on the button lifts the folded sheet – `go` to the view the operator is in changes nothing the shell would notice – and leaves target and reference as for any hand-over', () => {
+    layout(true);
+    where({ place: 'setup', sheet: { setup: 'peek' } });
+    panel();
+    act(() => void fireEvent.click(screen.getByTestId('zero-to-flow')));
+    const ui = useUi.getState();
+    expect(ui.sheet.setup).toBe('half');
+    expect(ui.place).toBe('setup');
+    expect(ui.views.setup).toBe('zero');
+    expect(useStageTools.getState().zeroReference).toBe('target');
+    expect(useStageTools.getState().points).toEqual([TARGET]);
+    // … and the panel, the card now in sight, says where to set it
+    expect(screen.getByTestId('zero-in-card')).toBeTruthy();
+  });
+
+  it('from another place the tap lifts a folded sheet of Einrichten too, and never lowers or moves one that is up', () => {
+    layout(true);
+    where({ place: 'job', sheet: { setup: 'peek' } });
+    panel();
+    act(() => void fireEvent.click(screen.getByTestId('zero-to-flow')));
+    expect(useUi.getState().sheet.setup).toBe('half');
+    cleanup();
+    where({ place: 'job', sheet: { setup: 'full' } });
+    panel();
+    act(() => void fireEvent.click(screen.getByTestId('zero-to-flow')));
+    expect(useUi.getState().sheet.setup).toBe('full');
+    cleanup();
+    where({ place: 'job', sheet: {} });
+    panel();
+    act(() => void fireEvent.click(screen.getByTestId('zero-to-flow')));
+    expect(useUi.getState().sheet.setup).toBeUndefined();
   });
 });

@@ -213,3 +213,48 @@ test('Einrichten → Nullpunkt: "X = 0 … XYZ = 0" (under Mehr Optionen) write 
     await expect.poll(() => sent(page)).toContain(line);
   }
 });
+
+test('the hand-over line follows the card: with the bottom sheet folded to its handle (820 × 1180) a button leads to it, and lifts the sheet', async ({
+  page,
+}) => {
+  // Upright, the panel is a bottom sheet with three rests; at "peek" the card is in the page and not on the screen. Measured on the
+  // first run of Stage 4: the line said "Setzen in der Karte" there, with the card (`zero-flow`) not visible.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await ready(page);
+  await goTo(page, 'Einrichten', 'Nullpunkt');
+  const flow = page.getByTestId('zero-flow');
+  const panel = page.getByTestId('tool-panel');
+  const sheet = page.locator('[data-slot="sheet"]');
+  await flow.getByRole('button', { name: 'Ziel antippen' }).click();
+  await tapTarget(page);
+  await expect(page.getByTestId('zero-target')).toBeVisible();
+
+  // the sheet is up (its "half" rest): the card is in sight and the line says where it writes
+  await expect(sheet).toHaveAttribute('data-level', 'half');
+  await expect(flow).toBeVisible();
+  await expect(panel.getByTestId('zero-in-card')).toBeVisible();
+  await expect(panel.getByTestId('zero-to-flow')).toHaveCount(0);
+
+  // folded to its handle: the card is hidden, so the line is the way to it – a button, a full target
+  await page.locator('[data-slot="sheet-handle"]').click();
+  await expect(sheet).toHaveAttribute('data-level', 'peek');
+  await expect(flow).toBeHidden();
+  await expect(panel.getByTestId('zero-in-card')).toHaveCount(0);
+  const button = panel.getByTestId('zero-to-flow');
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+
+  // a tap lifts the sheet (the view is already the card's – nothing else would), the card is in sight with "Ziel im Bild" offered,
+  // and nothing was written
+  await button.click();
+  await expect(sheet).toHaveAttribute('data-level', 'half');
+  await expect(flow).toBeVisible();
+  await expect(panel.getByTestId('zero-in-card')).toBeVisible();
+  await expect(panel.getByTestId('zero-to-flow')).toHaveCount(0);
+  await expect(
+    flow.getByRole('group', { name: 'Nullpunkt kommt auf' }).getByRole('button', {
+      name: 'Ziel im Bild',
+    }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(await zeroWrites(page)).toEqual([]);
+});

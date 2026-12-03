@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { t } from '../i18n';
 import { skewAngle, type Point } from '../lib/camera';
 import { formatNumber, formatSigned } from '../lib/format';
+import { SHEET_QUERY, useMediaQuery } from '../lib/media';
 import { useJob } from '../store/job';
 import { useMachine } from '../store/machine';
 import { useStageTools, type StagePoint, type ZeroStep } from '../store/tools';
@@ -57,9 +58,14 @@ function DoneLine({ done }: { done: Done }) {
  * writes nothing, and the target stays where it is (the tools' store is global).
  */
 function HandOver() {
-  const inCard = useUi(
+  const there = useUi(
     (s) => s.place === 'setup' && s.views.setup === 'zero' && !s.jogOpen && !s.panelHidden,
   );
+  // Where the panel is a bottom sheet (600–1023 px, upright) and Einrichten's sheet is folded to its handle, the card is
+  // in the page and not on the screen: the line must not send the operator to a card he cannot see
+  const folded = useUi((s) => s.sheet.setup === 'peek');
+  const sheeted = useMediaQuery(SHEET_QUERY);
+  const inCard = there && !(sheeted && folded);
   if (inCard) {
     return (
       <p className="text-muted-foreground text-sm" data-testid="zero-in-card">
@@ -74,7 +80,10 @@ function HandOver() {
       onClick={() => {
         // The target is what the operator came with: the card offers it first (a choice, no write)
         useStageTools.getState().setZeroReference('target');
-        useUi.getState().go('setup', 'zero');
+        const ui = useUi.getState();
+        ui.go('setup', 'zero');
+        // Already in the card's view with the sheet folded, `go` changes nothing the shell notices: bring the sheet up
+        if (ui.sheet.setup === 'peek') ui.setSheet('setup', 'half');
       }}
     >
       {t('stageTools.zeroToFlow')}

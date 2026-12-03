@@ -27,8 +27,11 @@ import {
  * The machine is the e2e's fake FluidNC (`installFakeFluidNC`: `window.__status` is what the next `?` is answered with; a
  * `$H` is answered with the homing message), so the offset, the homing and the system are the test's.
  *
- * WRITTEN BY LANE A, NOT RUN: no Playwright in the lane. The cases follow the helpers of `e2e/legend.spec.ts`,
- * `e2e/status.spec.ts` and `e2e/areas.spec.ts`; a first run may need the pixel tolerances or the number of zoom steps looked at.
+ * Run first by the e2e lane of Stage 4 (tablet and desktop, one worker, a private build): 6 cases each, all green after one repair of
+ * the pixel case – the program of the drawing starts at the zero, so the cutter's marker (`drawToolMark`, a disc of 0.18 alpha in
+ * the text colour and a cross, painted over the table) lies on the inner part of both arrows; there the grey is the token blended
+ * 18 % towards the text colour, which the pixel count accepts as well as the plain token. The placement itself (`placeZeroMark`)
+ * is held by `test/zeroMark.test.ts`, not by a box in the page.
  */
 
 interface ZeroMark {
@@ -210,13 +213,13 @@ test.describe('the zero mark', () => {
           const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
           return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
         };
-        /** Pixels of the box (CSS px from the canvas's corner) within `level` of a colour */
+        /** Pixels of the box (CSS px from the canvas's corner) within `level` of one of the colours */
         const count = (
           x: number,
           y: number,
           w: number,
           h: number,
-          wanted: number[],
+          wanted: number[][],
           level: number,
         ) => {
           const data = ctx.getImageData(
@@ -227,20 +230,27 @@ test.describe('the zero mark', () => {
           ).data;
           let n = 0;
           for (let i = 0; i < data.length; i += 4) {
-            if ([0, 1, 2].every((k) => Math.abs(data[i + k]! - wanted[k]!) <= level)) n++;
+            if (wanted.some((c) => [0, 1, 2].every((k) => Math.abs(data[i + k]! - c[k]!) <= level)))
+              n++;
           }
           return n;
         };
+        // The drawing's program starts at the zero, so the cutter's marker (a disc of 0.18 alpha in the text colour, `drawToolMark`)
+        // lies over the inner part of the arrows: there the grey is the grey blended 18 % towards the text colour (measured on
+        // the tablet project: #9aa0a6 over the table's ground reads 168,173,179 inside the disc – exactly that blend).
+        const muted = token('--stage-muted');
+        const text = token('--stage-text');
+        const under = muted.map((m, k) => Math.round(m + 0.18 * (text[k]! - m)));
         const x = at.x - at.left;
         const y = at.y - at.top;
         return {
           // the X arrow's shaft, 18 px from the zero, 2 px thick (the grey of `--stage-muted`; a line is within 2 levels)
-          shaftX: count(x + 14, y - 3, 8, 6, token('--stage-muted'), 2),
+          shaftX: count(x + 14, y - 3, 8, 6, [muted, under], 3),
           // the Y arrow's shaft 18 px above it
-          shaftY: count(x - 3, y - 22, 6, 8, token('--stage-muted'), 2),
+          shaftY: count(x - 3, y - 22, 6, 8, [muted, under], 3),
           // the letters: a weight-600 14 px glyph is antialiased, so the colour is looked for within 24 levels
-          letterX: count(x + 40, y - 9, 12, 16, token('--stage-axis-x'), 24),
-          letterY: count(x - 6, y - 56, 12, 16, token('--stage-axis-y'), 24),
+          letterX: count(x + 40, y - 9, 12, 16, [token('--stage-axis-x')], 24),
+          letterY: count(x - 6, y - 56, 12, 16, [token('--stage-axis-y')], 24),
         };
       },
       { x: spot.x, left: g.box.x, y: spot.y, top: g.box.y },

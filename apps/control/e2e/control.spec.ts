@@ -3615,7 +3615,8 @@ test('sets the zero on a tapped corner under the loupe, then aligns the job to a
   // One step from the angle to the aligned job.
   await panel.getByRole('button', { name: 'Job danach ausrichten' }).click();
   await expect(page.getByTestId('zero-done')).toContainText(/Job um 1,\d\d° gedreht/);
-  await expect(page.getByText('demo-schild_ausgerichtet.nc').first()).toBeVisible();
+  // (the job's name in the action bar: the test stands in Einrichten now, not in the Job, and at tablet width that chip is not shown – its text is still the loaded job's)
+  await expect(page.getByTestId('job-name')).toContainText('demo-schild_ausgerichtet.nc');
 });
 
 test('on the camera picture the zero snaps to the corner of the board, the edge taps to its edge', async ({

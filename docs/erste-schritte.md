@@ -172,7 +172,7 @@ weiter (alle 2 s bis 30 s) und verbindet, sobald er antwortet; während eines Jo
 - [ ] Marker flach und auf saubere Fläche kleben, nicht über Späne; beim Schieben nicht daran
       hängen bleiben. Für lange gerade Teile eine gerade Latte als Anschlag längs der
       Schieberichtung festspannen und _Das Teil liegt an einem geraden Anschlag_ ankreuzen.
-- [ ] Z-Null nach dem Schieben prüfen, wenn das Teil anders aufliegt (durchhängendes Ende
+- [ ] Z-Nullpunkt nach dem Schieben prüfen, wenn das Teil anders aufliegt (durchhängendes Ende
       unterstützen!): Ein überstehendes Ende, das nach unten zieht, hebt das Teil auf dem Tisch an.
 
 ## 5. Im Material
@@ -188,17 +188,18 @@ weiter (alle 2 s bis 30 s) und verbindet, sobald er antwortet; während eines Jo
       landen; _Fräser hierhin_ – der Fräser muss genau darüber stehen.
 - [ ] Joystick auf der Bühne (in der Werkzeugleiste einschalten): langsam und schnell ziehen,
       loslassen stoppt sofort.
-- [ ] Fadenkreuz mit 0,01 mm auf eine Werkstückecke, _Nullpunkt X/Y = Fadenkreuz_; mit dem Fräser
-      kontrollieren.
-- [ ] Nullpunkt per Tipp aufs Bild; mit dem Fräser kontrollieren.
+- [ ] Fadenkreuz mit 0,01 mm auf eine Werkstückecke, _Nullpunkt hier setzen (Fadenkreuz)_ (halten); mit
+      dem Fräser kontrollieren.
+- [ ] Nullpunkt per Tipp aufs Bild: _Ziel im Bild_ wählen, die Stelle antippen, _Nullpunkt aufs Ziel setzen_
+      (halten); mit dem Fräser kontrollieren.
 - [ ] Versatz automatisch: mit dem Fräser einen kleinen Punkt bohren, _Position der Markierung
       merken_, Kamera grob darüber, _Markierung automatisch finden_.
 - [ ] _Bohrung zentrieren → Nullpunkt X/Y_ an einer Testbohrung; mit dem Fräser kontrollieren.
 - [ ] Zwei Bohrungen: Lage im Job eintragen, beide zentrieren, _Nullpunkt und Drehung übernehmen_,
       ausgerichteten Job simulieren.
 - [ ] Bühne _Tisch_, Werkzeug _Hinfahren_: auf eine Stelle tippen, _Fräser hierhin_ (halten).
-- [ ] Werkzeug _Nullpunkt_: Werkstückecke antippen, in der Lupe prüfen, _Nullpunkt X/Y setzen_
-      (halten); dann _2 · Kante_: zwei Punkte entlang der Kante, _Job danach ausrichten_,
+- [ ] Werkzeug _Nullpunkt_: Werkstückecke antippen, in der Lupe prüfen, _Zum Ablauf Nullpunkt setzen_
+      (das Werkzeug setzt nichts selbst), in der Karte _Nullpunkt aufs Ziel setzen_ (halten); dann _2 · Kante_: zwei Punkte entlang der Kante, _Job danach ausrichten_,
       ausgerichteten Job simulieren. Im Kamerabild prüfen, ob der Tipp wirklich auf Ecke und Kante
       einrastet (helles Brett auf dunklerem Tisch) – sonst von Hand in der Lupe nachsetzen.
 - [ ] Werkzeug _Messen_: zwei Löcher mit bekanntem Abstand im Kamerabild antippen, Abstand und

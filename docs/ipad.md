@@ -74,10 +74,16 @@ die mittlere Maustaste die Ansicht, das Mausrad zoomt; die Leertaste ist PAUSE u
 **Geprüft** ist das in Chromium: das lange Drücken per Berührung über CDP (an der Spalte erscheint der Name, nichts wird hinzugefügt, ein Tipp fügt hinzu, ein zweiter Finger oder ein Abrutschen nimmt den Namen weg; am „…“ der Leiste und an „Teile“ des Streifens erscheint er und nichts öffnet sich: `e2e/camchrome.spec.ts`, Projekt `tablet`) und mit der Maus (auch am Einpassen-Knopf und am ✕ eines Fensters); die übrigen Knöpfe nur in einem jsdom-Test mit einem Zeigerablauf (`test/camLongPress.test.tsx`). **Nicht geprüft:** ein echtes iPad und Safari – ob iPadOS beim langen Drücken ein Menü oder eine Lupe zeigt (`-webkit-touch-callout` steht in `theme.css`, `contextmenu` wird auf der Spalte verhindert: gelesen, nicht gesehen), ob 44 px mit dem Finger reichen, die Fenster mit dem Finger am echten Gerät, die Auswahlliste des Systems und der Zahlenblock im Fenster (Merkliste `cam-lm10`).
 
 Ein kurzer Tipp gibt dem gewählten Werkzeug (_Hinfahren_, _Nullpunkt_, _Messen_, _Spannmittel_)
-einen Punkt – nie das Ende eines Schiebens oder Zoomens. Was schon auf dem Bild liegt, lässt sich
-mit dem Finger nehmen: ein Messpunkt, die Nullpunkt-Marke, eine Spannmittel-Markierung (Fläche
-verschiebt, Ecke ändert die Größe). Daneben schiebt derselbe Finger wie immer die Ansicht. In der
-Lupe des Nullpunkt-Werkzeugs verschiebt Ziehen die Marke fein (12-fach untersetzt).
+einen Punkt – nie das Ende eines Schiebens oder Zoomens. **Das Werkzeug _Nullpunkt_ legt nur das
+Ziel fest** (seit Stufe 4 des CAM-Umbaus): geschrieben wird der Nullpunkt in der Karte „Nullpunkt
+setzen“ mit einem Halten (_Nullpunkt aufs Ziel setzen_, ohne Hinfahren), nicht vom Werkzeug im Bild;
+wo die Karte nicht auf dem Schirm ist, führt ein Tipp auf „Zum Ablauf Nullpunkt setzen“ dorthin und
+schreibt nichts. Was schon auf dem Bild liegt, lässt sich mit dem Finger nehmen: ein Messpunkt, das
+Ziel des Nullpunkt-Werkzeugs, eine Spannmittel-Markierung (Fläche verschiebt, Ecke ändert die
+Größe). Daneben schiebt derselbe Finger wie immer die Ansicht. In der Lupe des Nullpunkt-Werkzeugs
+verschiebt Ziehen das Ziel fein (12-fach untersetzt). Gesehen am Gerät ist das nicht: die Fälle
+dieser Stufe (`e2e/zero.spec.ts`) sind geschrieben und von den Bau-Lanes nicht gelaufen (GATE-TBD),
+ein echtes iPad ebenso nicht.
 
 Die **Schnellsuche** liegt unter der Kopfzeile, nicht darüber: NOT-HALT bleibt sichtbar und ein
 Tipp. Mit der Bildschirmtastatur schrumpft sie auf den freien Teil, die Treffer bleiben über der

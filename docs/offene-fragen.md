@@ -111,7 +111,8 @@ Nur nach eigener Prüfung an der Maschine übernehmen; vorher die aktuelle Datei
    Fehler angenommen (ohne `atc`/`m6_macro` nur Werkzeugnummer)?
 6. **`$G` und `$#`:** Formate `[GC:…]` und `[G54:x,y,z]` / `[TLO:z]` sind aus Grbl übernommen und
    im FluidNC-Quellcode so zu erwarten; an der Maschine gegenprüfen (Anzeige unter
-   _Einrichten → Nullpunkte_).
+   _Einrichten → Nullpunkte_; seit Stufe 4 des CAM-Umbaus nennt auch die Nullpunkt-Marke auf dem
+   Tisch das aktive System aus `$G` – „Nullpunkt G54“ –, ebenfalls zu prüfen).
 7. **`[PRB:…]` vor dem `ok`:** Die Tastzyklen erwarten die Tastmeldung als Antwort auf `G38.2`.
    Bei der ersten Ecke im Protokoll nachsehen.
 8. **`$S`-Ausgabe:** Der Einstellungs-Browser erwartet `$Name=Wert` je Zeile.

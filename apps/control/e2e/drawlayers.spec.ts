@@ -461,8 +461,12 @@ test.describe('the job on the table', () => {
     // (what lies at the edge of the view comes and goes by a few of a hundred)
     expect(near(await done(), finished, 0.03)).toBe(true);
     // zoomed in the layer is drawn again – from all the chunks – and so it is when the view is back: the same green as
-    // the layer that was added to piece by piece
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // the layer that was added to piece by piece. The zoom is about the zero mark's own place: since Stage 4 a zero
+    // that leaves the picture shows an edge chip, painted last over the job (88 % opaque), which hides done-green that
+    // the bitmap holds – a zoom about the middle of the picture lost 5 % of the green to it (3 566 -> 3 332 on
+    // desktop, measured; the baseline and a build without the chip keep it)
+    const zero = await tableSpot(page, { x: 0, y: 0 });
+    await page.mouse.move(zero.x, zero.y);
     await page.mouse.wheel(0, -400);
     await restingTable(page);
     await page.waitForTimeout(700);
