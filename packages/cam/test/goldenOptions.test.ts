@@ -26,7 +26,8 @@ const settings: CutSettings = {
   plungeFeed: 300,
   rampAngle: 10,
   safeZ: 5,
-  climb: true,
+  // Conventional (Gegenlauf): what these committed programs always were. Climb is judged by climbOracle.test.ts.
+  climb: false,
   allowance: 0.3,
 };
 

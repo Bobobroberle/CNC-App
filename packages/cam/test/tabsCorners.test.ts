@@ -327,7 +327,9 @@ describe('the tabs off the corners in a toolpath', () => {
     plungeFeed: 300,
     rampAngle: 90,
     safeZ: 5,
-    climb: true,
+    // Conventional (Gegenlauf): the direction the places below were worked out with – an outline runs
+    // counter-clockwise, an inside cut clockwise
+    climb: false,
   };
   const cutting = (moves: Move[]) => moves.filter((m) => m.feed !== null && m.x !== undefined);
   /** Where the cutter is up at the tabs' height (−4): the end points of the stretches */

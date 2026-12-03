@@ -255,13 +255,14 @@ describe('cutting the mirrored side', () => {
     // The mirror image runs the other way round as drawn …
     expect(Math.sign(signedArea(L.points))).toBe(1);
     expect(Math.sign(signedArea(back.points))).toBe(-1);
-    // … but the cutter goes round both the same way: outside counter-clockwise for climb,
-    // clockwise for conventional, and the reverse inside.
+    // … but the cutter goes round both the same way: the board is turned over, the spindle is not, so the
+    // material that stays is on the same side of the cutter. Climb (it on the right, with a clockwise
+    // spindle): outside clockwise, inside counter-clockwise; conventional the reverse.
     for (const contour of [L, back]) {
-      expect(loopArea(contour, 'outside', true)).toBeGreaterThan(0);
-      expect(loopArea(contour, 'outside', false)).toBeLessThan(0);
-      expect(loopArea(contour, 'inside', true)).toBeLessThan(0);
-      expect(loopArea(contour, 'inside', false)).toBeGreaterThan(0);
+      expect(loopArea(contour, 'outside', true)).toBeLessThan(0);
+      expect(loopArea(contour, 'outside', false)).toBeGreaterThan(0);
+      expect(loopArea(contour, 'inside', true)).toBeGreaterThan(0);
+      expect(loopArea(contour, 'inside', false)).toBeLessThan(0);
     }
     // Pockets and helix-bored holes too.
     const ring = (contour: Contour, climb: boolean) => {
@@ -276,6 +277,8 @@ describe('cutting the mirrored side', () => {
       toolpaths([contour], [{ contour: 0, kind: 'drill' }], s).moves.find((m) => m.arc)!.arc!.cw;
     const hole = circle(20, 20, 20);
     expect(bore(flipContours([hole], { axis: 'x', at: 50 })[0]!)).toBe(bore(hole));
+    // Climb bores counter-clockwise (G3), on the back as on the front
+    expect(bore(hole)).toBe(false);
   });
 
   it('the cut itself is the mirror image: the same places of the part', () => {

@@ -28,7 +28,9 @@ const s: CutSettings = {
   plungeFeed: 300,
   rampAngle: 10,
   safeZ: 5,
-  climb: true,
+  // Conventional (Gegenlauf), the direction the hand-checked numbers below were worked out with: the helix
+  // runs clockwise, G2. Climb (`climb: true`) bores counter-clockwise, G3.
+  climb: false,
 };
 const pocket = rectangle(0, 0, 60, 40);
 const pocketOp: Operation = { contour: 0, kind: 'pocket' };
@@ -103,11 +105,11 @@ describe('helix entry', () => {
     expect(helix.at(-1)).toEqual({ z: 5, feed: null });
   });
 
-  it('turns once a pass where the ramp angle is 90, and the other way for conventional milling', () => {
+  it('turns once a pass where the ramp angle is 90, and the other way for climb milling', () => {
     const steep = run({ entry: 'helix' }, { ...s, rampAngle: 90 });
     expect(arcs(steep.moves).map((m) => m.z)).toEqual([-3, -3, -6, -6]);
-    const conventional = run({ entry: 'helix' }, { ...s, climb: false });
-    expect(arcs(conventional.moves).every((m) => m.arc!.cw === false)).toBe(true);
+    const climbing = run({ entry: 'helix' }, { ...s, climb: true });
+    expect(arcs(climbing.moves).every((m) => m.arc!.cw === false)).toBe(true);
     // A flat ramp angle is held at 0.5°, and never a pitch below 0.05 mm: 3 mm in 60 turns
     const flat = run({ entry: 'helix' }, { ...s, rampAngle: 0, stepdown: 3 });
     const flatArcs = arcs(flat.moves);
@@ -290,10 +292,10 @@ describe('what the entries cut (a stock of cells, a cutter of 6 mm)', () => {
     }
   });
 
-  it('the same round an island, and for a conventional cut', () => {
+  it('the same round an island, and for a climbing cut', () => {
     const asked = (op: Partial<Operation>, settings = s) =>
       toolpaths([pocket, island], [{ ...pocketOp, ...op }], settings).moves;
-    for (const settings of [s, { ...s, climb: false }]) {
+    for (const settings of [s, { ...s, climb: true }]) {
       const reference = simulate(asked({}, settings), 6, area);
       const helix = simulate(asked({ entry: 'helix' }, settings), 6, area);
       expect(helix.collisions).toEqual([]);

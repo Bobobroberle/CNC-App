@@ -17,7 +17,12 @@ const program = () => useJob.getState().lines.join('\n');
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 
-/** What a new drawing starts with: tabs kept off the corners, travel kept short */
+/**
+ * What a new drawing starts with: tabs kept off the corners, travel kept short, and conventional milling – the
+ * physical direction its programs have always had (`climb: false` is the new word for what `true` was: the old
+ * fixtures below are version 1 and 2 files whose `climb: true` is read as `false`, and their programs are byte for byte
+ * the committed ones)
+ */
 const NEW_DRAWING = {
   toolId: 't2',
   depth: 6,
@@ -25,7 +30,7 @@ const NEW_DRAWING = {
   rampAngle: 90,
   allowance: 0,
   engraveDepth: 1,
-  climb: true,
+  climb: false,
   routeShort: true,
 } as const;
 

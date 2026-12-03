@@ -737,7 +737,9 @@ function initialSettings(): CamSettings {
     rpm: 18000,
     rampAngle: 5,
     safeZ: 5,
-    climb: true,
+    // Conventional milling – the physical direction every default program has always had (the library's `climb`
+    // is the true climb now, with a clockwise spindle: see `CutSettings.climb`, and `PROJECT_VERSION`)
+    climb: false,
     allowance: 0,
     // A new drawing keeps its tabs off the corners and its rapid travel short; a stored project says its own
     // (the file's missing keys are read as off – `openProject`)

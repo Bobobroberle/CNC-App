@@ -123,7 +123,8 @@ export function accuracyPattern(x: number, y: number, depth: number, tool: numbe
       plungeFeed: 250,
       rampAngle: 90,
       safeZ: 5,
-      climb: true,
+      // (straight drills only: the direction changes nothing – conventional is what this program was made with)
+      climb: false,
     },
   );
   return toGcode(moves, { name: `genauigkeit ${x} x ${y}`, rpm: 18000, safeZ: 5 });

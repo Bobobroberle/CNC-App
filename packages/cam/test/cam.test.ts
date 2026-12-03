@@ -36,7 +36,9 @@ const s: CutSettings = {
   plungeFeed: 300,
   rampAngle: 90,
   safeZ: 5,
-  climb: true,
+  // Conventional (Gegenlauf): the direction the hand-checked numbers of this file were worked out with. With the
+  // spindle clockwise (M3) the material that stays is on the LEFT of the cutter then; climb is `climb: true`.
+  climb: false,
 };
 
 const cutting = (moves: Move[]) => moves.filter((m) => m.feed !== null && m.x !== undefined);
@@ -105,7 +107,7 @@ describe('toolpaths', () => {
     expect(moves.at(-1)).toEqual({ z: 5, feed: null });
   });
 
-  it('runs outside counter-clockwise for climb and clockwise conventional; inside the other way', () => {
+  it('runs outside clockwise for climb and counter-clockwise conventional; inside the other way', () => {
     const part = rectangle(0, 0, 100, 50);
     const turn = (settings: CutSettings, kind: 'outside' | 'inside') => {
       const pts = cutting(toolpaths([part], [{ contour: 0, kind }], settings).moves)
@@ -113,10 +115,12 @@ describe('toolpaths', () => {
         .map((m) => ({ x: m.x!, y: m.y! }));
       return Math.sign(signedArea(pts));
     };
+    // Climb with a clockwise spindle keeps the material on the right of the cutter: round a part clockwise
+    // (the part is inside the loop), round a hole counter-clockwise (the material is outside it).
+    expect(turn({ ...s, climb: true }, 'outside')).toBe(-1);
     expect(turn(s, 'outside')).toBe(1);
-    expect(turn({ ...s, climb: false }, 'outside')).toBe(-1);
+    expect(turn({ ...s, climb: true }, 'inside')).toBe(1);
     expect(turn(s, 'inside')).toBe(-1);
-    expect(turn({ ...s, climb: false }, 'inside')).toBe(1);
   });
 
   it('takes the direction of the operation over the job’s: contours, pockets and bored holes', () => {
@@ -127,24 +131,24 @@ describe('toolpaths', () => {
         .map((m) => ({ x: m.x!, y: m.y! }));
       return Math.sign(signedArea(pts));
     };
-    // a job that runs climb, a part that runs conventional – and the other way round
-    expect(turn({ contour: 0, kind: 'outside', climb: false }, s)).toBe(-1);
-    expect(turn({ contour: 0, kind: 'outside', climb: true }, { ...s, climb: false })).toBe(1);
-    expect(turn({ contour: 0, kind: 'inside', climb: false }, s)).toBe(1);
-    expect(turn({ contour: 0, kind: 'inside', climb: true }, { ...s, climb: false })).toBe(-1);
+    // a job that runs conventional, a part that runs climb – and the other way round
+    expect(turn({ contour: 0, kind: 'outside', climb: true }, s)).toBe(-1);
+    expect(turn({ contour: 0, kind: 'outside', climb: false }, { ...s, climb: true })).toBe(1);
+    expect(turn({ contour: 0, kind: 'inside', climb: true }, s)).toBe(1);
+    expect(turn({ contour: 0, kind: 'inside', climb: false }, { ...s, climb: true })).toBe(-1);
     // pockets: the same as the job's setting would have done
     const pocket = (op: { climb?: boolean }, settings: CutSettings) =>
       JSON.stringify(toolpaths([part], [{ contour: 0, kind: 'pocket', ...op }], settings).moves);
-    expect(pocket({ climb: false }, s)).toBe(pocket({}, { ...s, climb: false }));
-    expect(pocket({ climb: true }, { ...s, climb: false })).toBe(pocket({}, s));
-    expect(pocket({ climb: false }, s)).not.toBe(pocket({ climb: true }, s));
-    // bored holes: the helix runs clockwise for climb
+    expect(pocket({ climb: true }, s)).toBe(pocket({}, { ...s, climb: true }));
+    expect(pocket({ climb: false }, { ...s, climb: true })).toBe(pocket({}, s));
+    expect(pocket({ climb: true }, s)).not.toBe(pocket({ climb: false }, s));
+    // bored holes: the helix runs counter-clockwise (G3) for climb, clockwise (G2) conventional
     const bore = (op: { climb?: boolean }, settings: CutSettings) =>
       toolpaths([circle(0, 0, 20)], [{ contour: 0, kind: 'drill', ...op }], settings).moves.find(
         (m) => m.arc,
       )!.arc!.cw;
-    expect(bore({ climb: false }, s)).toBe(false);
-    expect(bore({ climb: true }, { ...s, climb: false })).toBe(true);
+    expect(bore({ climb: true }, s)).toBe(false);
+    expect(bore({ climb: false }, { ...s, climb: true })).toBe(true);
   });
 
   it('without a direction of its own an operation follows the job: nothing changes', () => {
@@ -221,13 +225,14 @@ describe('toolpaths', () => {
     expect(pecks.map((m) => m.z)).toContain(-6);
     const arcs = moves.filter((m) => m.arc);
     expect(arcs.length).toBeGreaterThan(2);
+    // Conventional (the job's): clockwise, G2
     expect(arcs[0]!.arc).toEqual({ cw: true, i: -7, j: 0 });
     expect(arcs.at(-1)!.z).toBe(-4);
-    const conventional = toolpaths([circle(0, 0, 20)], [{ contour: 0, kind: 'drill' }], {
+    const climbing = toolpaths([circle(0, 0, 20)], [{ contour: 0, kind: 'drill' }], {
       ...s,
-      climb: false,
+      climb: true,
     });
-    expect(conventional.moves.find((m) => m.arc)!.arc!.cw).toBe(false);
+    expect(climbing.moves.find((m) => m.arc)!.arc!.cw).toBe(false);
   });
 
   it('clears a pocket ring by ring around an island', () => {
@@ -242,11 +247,11 @@ describe('toolpaths', () => {
     const near = cut.filter((m) => Math.hypot(m.x! - 30, m.y! - 20) < 5 + 3 - 0.05);
     expect(near).toEqual([]);
     expect(Math.min(...cut.map((m) => m.x!))).toBeCloseTo(3, 1);
-    const conventional = toolpaths([pocket], [{ contour: 0, kind: 'pocket' }], {
+    const climbing = toolpaths([pocket], [{ contour: 0, kind: 'pocket' }], {
       ...s,
-      climb: false,
+      climb: true,
     });
-    expect(cutting(conventional.moves).length).toBeGreaterThan(0);
+    expect(cutting(climbing.moves).length).toBeGreaterThan(0);
   });
 
   it('starts each loop near where the last one ended, whatever the drawing order', () => {
@@ -1030,7 +1035,7 @@ describe('finishing allowance', () => {
     expect(Math.min(...cut.map((m) => m.x!))).toBeCloseTo(-3.5);
     // Roughing comes first.
     expect(cut.indexOf(left(-3.5)[0]!)).toBeLessThan(cut.indexOf(left(-3)[0]!));
-    // Same direction for both: climb, counter-clockwise outside.
+    // Same direction for both: conventional, counter-clockwise outside.
     const turn = (x: number) => {
       const i = cut.indexOf(left(x)[0]!);
       return Math.sign(signedArea(cut.slice(i, i + 30).map((m) => ({ x: m.x!, y: m.y! }))));
@@ -1049,7 +1054,7 @@ describe('finishing allowance', () => {
     const high = cut.filter((m) => Math.abs(m.z! - -4) < 1e-9);
     expect(high).toHaveLength(8);
     const ends = high.map((m) => [Math.round(m.x!), Math.round(m.y!)]);
-    // Clockwise inside: over the tab at 37.5 on the lower edge the cutter leaves at 37.5 − 7.
+    // Conventional is clockwise inside: over the tab at 37.5 on the lower edge the cutter leaves at 37.5 − 7.
     expect(ends).toContainEqual([31, 4]);
     expect(ends).toContainEqual([31, 3]);
     expect(ends).toContainEqual([4, 45]);
@@ -1119,8 +1124,9 @@ describe('engraving text', () => {
 describe('G-code', () => {
   it('writes a complete program without repeated words', () => {
     const { moves } = toolpaths([circle(0, 0, 20)], [{ contour: 0, kind: 'drill' }], s);
+    // Climb bores counter-clockwise, G3; the job's conventional G2 is what the program below has
     const ccwCode = toGcode(
-      toolpaths([circle(0, 0, 20)], [{ contour: 0, kind: 'drill' }], { ...s, climb: false }).moves,
+      toolpaths([circle(0, 0, 20)], [{ contour: 0, kind: 'drill' }], { ...s, climb: true }).moves,
       { name: 'x', rpm: 1, safeZ: 5 },
     );
     expect(ccwCode).toContain('G3 X7');

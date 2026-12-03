@@ -80,10 +80,10 @@ describe('the face of a text in a project file', () => {
     });
   }
 
-  it('keeps the version: an older app reads the file, drops the key and shows the standard face', () => {
-    expect(PROJECT_VERSION).toBe(1);
+  it('has no version of its own: a drawing with a face is the newest version like every file (an older build refuses it, it would drop the key)', () => {
+    expect(PROJECT_VERSION).toBe(3);
     cam().addSketch({ ...TEXT, font: 'script' });
-    expect(JSON.parse(cam().saveProject()!).version).toBe(1);
+    expect(JSON.parse(cam().saveProject()!).version).toBe(PROJECT_VERSION);
   });
 
   it('keeps the faces of several texts in one drawing', () => {

@@ -76,7 +76,15 @@ export interface CutSettings {
   rampAngle: number;
   /** Clearance above the surface for rapid moves, mm */
   safeZ: number;
-  /** Climb milling (material left of the cutter with a clockwise spindle) */
+  /**
+   * Climb milling (true) or conventional (false). The program starts the spindle with `M3`, clockwise seen from
+   * above: the tooth on the right of the cutter's travel then moves back against it, the way the work goes by
+   * the cutter, and meets the material thick – so for climb the material that STAYS lies on the RIGHT of the
+   * travel (G41, the cutter left of its path, is climb). In the plan view, y up: an outside cut is made
+   * clockwise, an inside cut, a hole or a pocket's outer ring counter-clockwise, the ring round an island
+   * clockwise, and a bored hole or a helix entry goes counter-clockwise (G3). Conventional is every one of
+   * them the other way round.
+   */
   climb: boolean;
   /**
    * Finishing allowance, mm: contours and pocket walls are roughed this far
@@ -804,7 +812,8 @@ function hole(
     moves.push({ z: s.safeZ, feed: null });
     return { x: c.cx, y: c.cy };
   }
-  // Helix on the radius that leaves the hole at its size; climb = clockwise.
+  // Helix on the radius that leaves the hole at its size. The material that stays is outside the circle, so
+  // climb (it on the right of the travel, with a clockwise spindle) is counter-clockwise, G3; conventional G2.
   const r = c.r - tool;
   const pitch = Math.min(s.stepdown, 2 * Math.PI * r * Math.tan((s.rampAngle * Math.PI) / 180));
   const turns = Math.max(1, Math.ceil(depth / Math.max(0.05, pitch) - 1e-9));
@@ -813,7 +822,7 @@ function hole(
     { z: 1, feed: null },
     { z: 0, feed: s.plungeFeed },
   );
-  const arc = { cw: s.climb, i: -r, j: 0 };
+  const arc = { cw: !s.climb, i: -r, j: 0 };
   for (let k = 1; k <= turns; k++) {
     moves.push({ x: c.cx + r, y: c.cy, z: (-depth * k) / turns, feed: s.feed, arc });
   }
@@ -865,7 +874,8 @@ function helixWalk(
   const centre = ring[0]!;
   const rho = (width - s.toolDiameter) / 2;
   const start = { x: centre.x + rho, y: centre.y };
-  const arc = { cw: climb, i: -rho, j: 0 };
+  // The hole's wall is the material that stays: climb is counter-clockwise (G3), as for a bored hole
+  const arc = { cw: !climb, i: -rho, j: 0 };
   const tan = Math.tan((Math.min(89.9, Math.max(0.5, s.rampAngle)) * Math.PI) / 180);
   const pitch = Math.max(0.05, Math.min(s.stepdown, 2 * Math.PI * rho * tan));
   moves.push(
@@ -1179,8 +1189,10 @@ export function toolpaths(
           return;
         }
         const { final, rough, corners } = geometry;
-        // Material left of the cutter for climb: outside counter-clockwise, inside clockwise.
-        const turned = (g: Point[]) => ((op.kind === 'outside') === climb ? ccw(g) : cw(g));
+        // The material that stays lies on the RIGHT of the cutter for climb (clockwise spindle): the part is
+        // inside an outside loop, so climb runs it clockwise; a hole's material is outside its loop, so
+        // climb runs it counter-clockwise. Conventional is the other way round for both.
+        const turned = (g: Point[]) => ((op.kind === 'outside') === climb ? cw(g) : ccw(g));
         // Told one by one, the places go to the loops they lie nearest to
         const split = op.tabs?.at !== undefined && tabAt.length > 1;
         const roughAt = tabsPerLoop(rough, tabAt, split);
@@ -1214,8 +1226,10 @@ export function toolpaths(
           return;
         }
         const { islands, wall, levels, corners } = geometry;
-        // Climb runs against Clipper's orientation.
-        const turned = (ring: Point[]) => (climb ? [...ring].reverse() : ring);
+        // Clipper's rings run counter-clockwise round the pocket's outer wall and clockwise round an island:
+        // the material that stays is outside the first and inside the second, on the RIGHT of both – climb for
+        // a clockwise spindle, so climb takes the rings as they are and conventional turns them round.
+        const turned = (ring: Point[]) => (climb ? ring : [...ring].reverse());
         // Innermost rings first, out to the wall.
         const rings = [...levels].reverse().flat();
         // Without an allowance the outermost ring is the wall itself.

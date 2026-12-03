@@ -125,30 +125,35 @@ describe('where the second cutter differs from the first, the operation takes wh
   });
 
   it('goes round in the direction of its own cutter, and the operation’s own direction beats it', () => {
-    // Climb milling: counter-clockwise round the outside of a part, clockwise round the inside of a cut-out and a
-    // hole. The mill climbs; the 3 mm cutter is set to cut conventionally, the other way round
+    // Climb milling (the material that stays on the right of the cutter, with a clockwise spindle): clockwise round
+    // the outside of a part, counter-clockwise round the inside of a cut-out and a hole. The mill climbs; the 3 mm
+    // cutter is set to cut conventionally, the other way round
     const square = [rectangle(0, 0, 20, 20)];
     const conventional = small({ climb: false });
     const outside = run(square, { kind: 'outside' }, conventional);
-    expect(turning(outside.first.moves)).toBeGreaterThan(0);
-    expect(turning(outside.listed.moves)).toBeLessThan(0);
+    expect(turning(outside.first.moves)).toBeLessThan(0);
+    expect(turning(outside.listed.moves)).toBeGreaterThan(0);
     expect(outside.listed.moves).toEqual(outside.second.moves);
     const inside = run(square, { kind: 'inside' }, conventional);
-    expect(turning(inside.first.moves)).toBeLessThan(0);
-    expect(turning(inside.listed.moves)).toBeGreaterThan(0);
+    expect(turning(inside.first.moves)).toBeGreaterThan(0);
+    expect(turning(inside.listed.moves)).toBeLessThan(0);
     expect(inside.listed.moves).toEqual(inside.second.moves);
     // A pocket the other way round from what the mill makes of it
     const pocket = run(square, { kind: 'pocket' }, conventional);
     expect(Math.sign(turning(pocket.listed.moves))).toBe(-Math.sign(turning(pocket.first.moves)));
     expect(pocket.listed.moves).toEqual(pocket.second.moves);
-    // A bored hole: clockwise (G2) for the climbing mill, counter-clockwise (G3) for the other
+    // A bored hole (too small for the mill, which refuses it): the 3 mm cutter, set to cut conventionally, bores
+    // clockwise (G2) – counter-clockwise (G3) where the operation asks for climb
     const bore = run([circle(10, 10, 5)], { kind: 'drill' }, conventional);
-    expect(bore.listed.moves.filter((m) => m.arc).every((m) => m.arc!.cw === false)).toBe(true);
     expect(bore.listed.moves.filter((m) => m.arc).length).toBeGreaterThan(0);
+    expect(bore.listed.moves.filter((m) => m.arc).every((m) => m.arc!.cw === true)).toBe(true);
     expect(bore.listed.moves).toEqual(bore.second.moves);
+    const climbing = run([circle(10, 10, 5)], { kind: 'drill', climb: true }, conventional);
+    expect(climbing.listed.moves.filter((m) => m.arc).length).toBeGreaterThan(0);
+    expect(climbing.listed.moves.filter((m) => m.arc).every((m) => m.arc!.cw === false)).toBe(true);
     // The operation that says its own direction keeps it, whatever the cutter is set to
     const own = run(square, { kind: 'outside', climb: true }, conventional);
-    expect(turning(own.listed.moves)).toBeGreaterThan(0);
+    expect(turning(own.listed.moves)).toBeLessThan(0);
     expect(own.listed.moves).toEqual(own.second.moves);
   });
 

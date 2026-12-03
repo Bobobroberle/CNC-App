@@ -29,10 +29,24 @@ import type { CamProject, CamSettings, TwoSided } from '../store/cam';
  * program (that is made anew from the drawing, the same bytes), no state of the machine.
  */
 export const PROJECT_FORMAT = 'lowrider-cam-project';
-/** The first version of the format: what a drawing is written as while nothing in it needs a newer reader (`projectVersion`) */
-export const PROJECT_VERSION = 1;
+/**
+ * The version every drawing is written as (`projectVersion`). The history of the format:
+ *  - 1: the first one;
+ *  - 2: written only where a part names a cutter of its own or a colour group is in use (an older build would have
+ *    ignored those keys);
+ *  - **3: the direction of the cut in its true sense.** Until then `climb: true` made the library cut CONVENTIONAL
+ *    with the clockwise spindle (and `false` climb): every `climb` in a file – the drawing's (`settings`), a part's
+ *    and a colour's – is the true thing from version 3 on, so that "Gleichlauf" is climb milling. A file of version
+ *    1 or 2 is read with all of them INVERTED (`parseProject`), so its program is exactly the one it always made;
+ *    saved again, it is a version 3 file that says the same in the new words. **Written for EVERY file, also one
+ *    that carries no `climb` key** – an older build must refuse every file that could say a direction in the new
+ *    sense (`newer-version`): it would read it the other way round and cut it the other way round.
+ */
+export const PROJECT_VERSION = 3;
 /** The newest version this build reads: a file of a version above it is refused (`newer-version`) */
-export const PROJECT_VERSION_MAX = 2;
+export const PROJECT_VERSION_MAX = 3;
+/** The first version in which `climb` means what it says: a file of an older one is read with its `climb`s inverted */
+const TRUE_DIRECTION_FROM = 3;
 /** Larger is no drawing of a LowRider: refused before it is read */
 export const PROJECT_MAX_BYTES = 20 * 1024 * 1024;
 /** A project file holds at most this many items and this many points of their contours: more is refused when read */
@@ -58,12 +72,12 @@ export interface ProjectFile {
   /** Diameter of the cutter the drawing was made with, mm: a cutter of the same id that is another now is said */
   toolDiameter?: number;
   /**
-   * Version 2, with `toolId` on a part: the diameters of the cutters the parts name (their tool-list ids) – and the
+   * Where a part names a cutter (`toolId`): the diameters of the cutters the parts name (their tool-list ids) – and the
    * colours' –, mm: as `toolDiameter` for the drawing's own, one of the same id that is another now is said.
    */
   toolDiameters?: Record<string, number>;
   /**
-   * Version 2, with colour groups: what each colour a part carries sets (depth, engraving depth, direction, cutter,
+   * With colour groups: what each colour a part carries sets (depth, engraving depth, direction, cutter,
    * defaults of the tabs). Left off where no colour sets anything.
    */
   colors?: ColorTable;
@@ -105,16 +119,15 @@ const drawnAsTyped = (s: AnySketch): boolean =>
   (s.type === 'rect' && !s.radii);
 
 /**
- * The oldest version of the format that holds this drawing. 1 as long as nothing in it needs a newer reader – such
- * a file is written exactly as it always was, and an older build opens it as ever. 2 once a part names a cutter of
- * its own (`toolId`) or a colour group is in use (a part carries a colour, or the table sets something): an older
- * build would ignore the keys and cut every part with one cutter and the drawing's depths – a colour that sets
- * a depth would come back as the drawing's – so it must refuse the file (`newer-version`) instead. **The one place
- * that decides:** a later addition to the format extends this condition, never writes a version by itself.
+ * The version a drawing is written as: `PROJECT_VERSION`, 3, for every drawing – since the direction of the cut was
+ * corrected no file is written in the words of an older version, so what the version used to decide by the content
+ * (2 where a part names a cutter or a colour is in use – an older build would have ignored the keys) is decided by
+ * the newest one: such a build refuses the file (`newer-version`) instead. **The one place that decides:** a later
+ * version changes `PROJECT_VERSION` – or, where a version is wanted only for the drawings that need it, this
+ * function – and never writes a version by itself.
  */
-export function projectVersion(project: Pick<CamProject, 'items' | 'colors'>): number {
-  const named = project.items.some((i) => i.toolId !== undefined || i.color !== undefined);
-  return named || tidyColors(project.colors) !== undefined ? 2 : PROJECT_VERSION;
+export function projectVersion(_project: Pick<CamProject, 'items' | 'colors'>): number {
+  return PROJECT_VERSION;
 }
 
 /** The drawing as it is saved: without what is made from it (`contours`), with how it is cut. */
@@ -613,7 +626,22 @@ export function parseProject(text: string): OpenedProject | { error: ProjectErro
   // What the colours of the drawing set (a part's own value, and a colour's, both count for the bounds below)
   const groups = colorsOf(raw.colors);
   dropped.push(...groups.dropped);
-  const { colors } = groups;
+  // The direction of the cut, in its true sense (version 3): a file of an older version was written when `climb: true`
+  // cut conventional and `false` climb, so every direction it says – the drawing's, a part's, a colour's – is read the
+  // other way round, and its program is the one it always made. A direction that is not there stays not there (the part
+  // follows the colour, the colour the drawing, the drawing the session), a version 3 file is read as it stands. This
+  // runs after the three readers have taken what they take: none of their strictness rules (a `climb` of the wrong kind
+  // refuses the part, drops the setting or the colour's value) knows about it.
+  const colors = groups.colors;
+  if (raw.version < TRUE_DIRECTION_FROM) {
+    if (settings.climb !== undefined) settings.climb = !settings.climb;
+    items.forEach((item, at) => {
+      if (item.climb !== undefined) items[at] = { ...item, climb: !item.climb };
+    });
+    for (const values of Object.values(colors ?? {})) {
+      if (values.climb !== undefined) values.climb = !values.climb;
+    }
+  }
   // A file that does not say is read as off – not as what a new drawing starts with: the stored drawing keeps
   // the program it made (the "Ecken meiden" of the tabs is read the same way, in `settingsOf` and `openProject`)
   settings.routeShort ??= false;
