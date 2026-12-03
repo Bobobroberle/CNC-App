@@ -104,7 +104,11 @@ describe('the face of a text in a project file', () => {
   });
 
   it('reads a file of before the faces as it was – the old fixtures give their programs', () => {
-    expect(cam().openProject(fixture('oldSingle.lowrider.json'))).toEqual({ toolMissing: false });
+    // (the fixture names `climb: true` in the old words: read the other way round, and said once)
+    expect(cam().openProject(fixture('oldSingle.lowrider.json'))).toEqual({
+      toolMissing: false,
+      directionRenamed: true,
+    });
     expect(program()).toBe(fixture('oldSingle.nc'));
     cam().close();
     useJob.getState().unload();

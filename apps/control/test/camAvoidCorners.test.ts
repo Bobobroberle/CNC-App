@@ -105,7 +105,11 @@ describe('a project that an older app wrote is cut as it was', () => {
     const file = JSON.parse(fixture('oldSingle.lowrider.json'));
     expect(file.settings).not.toHaveProperty('routeShort');
     expect(file.settings.tabs).not.toHaveProperty('avoidCorners');
-    expect(cam().openProject(fixture('oldSingle.lowrider.json'))).toEqual({ toolMissing: false });
+    // (the fixture names `climb: true` in the old words: read the other way round, and said once)
+    expect(cam().openProject(fixture('oldSingle.lowrider.json'))).toEqual({
+      toolMissing: false,
+      directionRenamed: true,
+    });
     expect(program()).toBe(before);
     // what the file does not say is off – not what the session had
     expect(cam().settings.routeShort).toBe(false);
