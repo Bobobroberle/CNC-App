@@ -181,7 +181,10 @@ interface MachineStore {
   emergencyStop(): void;
   feedHold(): void;
   cycleStart(): void;
-  /** Resolves true on `ok`, false on error or without connection */
+  /**
+   * Resolves true on `ok`, false on error or without connection. A line that selects a work system (G54 … G59) is followed by
+   * `refreshState()` before it resolves, so `parserState` names the system that is active.
+   */
   command(line: string): Promise<boolean>;
   /** The last command sent with `command()` and what the controller said to it (DESIGN.md §6.2) */
   lastCommand: SentCommand | null;
@@ -196,8 +199,11 @@ interface MachineStore {
   jogCancel(): void;
   /** Homing of one axis ($HX, $HY, $HZ) */
   homeAxis(axis: JogAxis): Promise<boolean>;
-  /** Current position becomes zero of the active work system for these axes, e.g. "XY" */
-  zero(axes: string): Promise<void>;
+  /**
+   * Current position becomes zero of the active work system for these axes, e.g. "XY".
+   * Resolves false where the controller refused it (the hold then says "not possible").
+   */
+  zero(axes: string): Promise<boolean>;
   /** Z touch-off with the plate; resolves true on success */
   probeZ(): Promise<boolean>;
   setFeedOverride(percent: number): void;
@@ -354,6 +360,12 @@ function sendStop(byte: number): void {
   }
 }
 let commandId = 0;
+/**
+ * A line that selects a work system, G54 … G59 (G59.1 too: the digit after the match must not be one). No `\b` – `G55G0X0` is
+ * one word to it – and no look-behind (an older Safari cannot parse the app's single script with one). A word in a comment
+ * matches as well: one `$G` too many costs nothing.
+ */
+const SELECTS_WCS = /G5[4-9](?!\d)/i;
 /** An attempt the operator cancelled while it was connecting */
 let cancelled: FluidNCConnection | null = null;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -747,13 +759,18 @@ export const useMachine = create<MachineStore>((set, get) => ({
     try {
       await connection.command(line);
       settle({ state: 'ok' });
-      return true;
     } catch (error) {
       // errors are logged from the message stream; here only what the controller answered
       const code = error instanceof CommandError && error.code >= 0 ? error.code : null;
       settle({ state: 'error', code });
       return false;
     }
+    // A line that selects a work system (the console, a macro) leaves `parserState` – the DRO, the card and the zero mark's
+    // "G54" – naming the old one: read `$G` and `$#` again, here and not in each caller (`setWcs` has none of its own).
+    // Awaited, so every caller's next line goes out behind it. A G5x line INSIDE a program that is streamed or run from
+    // the SD card is not seen here; the name stays as it was until the next `$G`.
+    if (SELECTS_WCS.test(line)) await get().refreshState();
+    return true;
   },
 
   async home() {
@@ -837,10 +854,13 @@ export const useMachine = create<MachineStore>((set, get) => ({
   },
 
   async zero(axes) {
-    if (await get().command(zeroCommand(axes))) {
+    const ok = await get().command(zeroCommand(axes));
+    if (ok) {
       get().addLog('info', t('drive.zeroSet', { axes }), 'drive.zeroSet');
       await get().refreshState();
     }
+    // The hold shows "not possible" for false (`useAck`), as it does for `setZeroAt`
+    return ok;
   },
 
   async probeZ() {
@@ -1015,10 +1035,8 @@ export const useMachine = create<MachineStore>((set, get) => ({
   },
 
   async setWcs(code) {
-    if (await get().command(code)) {
-      get().addLog('info', t('wcs.selected', { wcs: code }));
-      await get().refreshState();
-    }
+    // `command` reads `$G` and `$#` again for a line that selects a system – once, not once more here
+    if (await get().command(code)) get().addLog('info', t('wcs.selected', { wcs: code }));
   },
 
   jogStart(axis, direction, feedFactor = 1) {

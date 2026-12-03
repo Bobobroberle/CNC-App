@@ -13,7 +13,7 @@ import {
 } from './helpers';
 
 /**
- * The zero mark on the table (Stage 4, lane A: `lib/zeroMark.ts`, `drawScale`/`drawZeroChip` in `render/draw.ts`,
+ * The zero mark on the table (Stage 4, lane A: `lib/zeroMark.ts`, `drawZeroMark` (called from `drawTable`, after the work area's frame) and `drawZeroChip` in `render/draw.ts`,
  * `data-zero-mark` of `table-view`).
  *
  * The table is drawn in work coordinates, so the work zero is where the picture's origin is; it has two grey arrows with the

@@ -100,8 +100,13 @@ interface RecentStore {
   openRequest: number;
   /** Puts the loaded job at the head of the list (as it is in the job store right now) */
   rememberLoaded(): void;
-  /** Notes the zero the loaded job is started with */
-  rememberZero(): void;
+  /**
+   * Notes the zero the loaded job is started with: X, Y and Z of the active system as the last status report has them.
+   * A write that has just been made passes `written` (its X and Y, machine coordinates): the report that carries it comes
+   * later, and without it the entry made right after a write would hold the zero BEFORE it (the card's write; a job's
+   * start passes nothing and reads the report). Z is the report's either way – an X/Y write does not move it.
+   */
+  rememberZero(written?: { x: number; y: number }): void;
   remove(name: string): void;
 }
 
@@ -139,12 +144,14 @@ export const useRecent = create<RecentStore>((set, get) => ({
     set({ jobs });
     save(jobs);
   },
-  rememberZero() {
+  rememberZero(written) {
     const { original, fileName } = useJob.getState();
     const name = original?.fileName ?? fileName;
     const { status, parserState } = useMachine.getState();
     if (!name || !status) return;
-    const [x = 0, y = 0, z = 0] = status.wco;
+    const [wx = 0, wy = 0, z = 0] = status.wco;
+    const x = written?.x ?? wx;
+    const y = written?.y ?? wy;
     const zero: UsedZero = { wcs: parserState?.wcs ?? 'G54', x, y, z, at: Date.now() };
     const jobs = get().jobs.map((j) =>
       j.name === name ? { ...j, zeros: withZero(j.zeros, zero) } : j,

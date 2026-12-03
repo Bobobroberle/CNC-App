@@ -92,9 +92,13 @@ export const de = {
     },
     // The tool only places the target; the one writer is the card "Nullpunkt setzen" (Einrichten → Nullpunkt)
     zeroInCard: 'Setzen in der Karte „Nullpunkt setzen“.',
-    zeroToFlow: 'Zum Ablauf Nullpunkt setzen',
+    zeroToFlow: 'Zur Karte „Nullpunkt setzen“',
+    // The card says what ITS hold writes (reference crosshair, cutter or target) with these two ...
     zeroShift: 'Nullpunkt wandert um X {dx} · Y {dy} mm',
     zeroFromTo: 'Maschine: X {x0} → {x1} · Y {y0} → {y1}',
+    // ... the panel of the tool speaks for the tapped target only, with these: its subject is the target
+    targetShift: 'Ziel: Nullpunkt würde um X {dx} · Y {dy} mm wandern',
+    targetFromTo: 'Ziel: Maschine X {x0} → {x1} · Y {y0} → {y1}',
     edgeAngle: 'Kante liegt {angle}° schräg',
     loupe: 'Lupe – darin ziehen verschiebt die Marke fein',
     nudge: {
@@ -714,9 +718,8 @@ export const de = {
     drive: {
       camera: 'Kamera hinfahren',
       tool: 'Fräser hinfahren',
-      target: 'Hinfahren entfällt',
     },
-    // The sentence under step 2 and the reason of the closed drive hold when the zero goes onto the target
+    // The only content of step 2 when the zero goes onto the target (no drive hold is shown then)
     driveSkipped: 'Ohne Hinfahren: der Nullpunkt kommt auf das Ziel im Bild.',
     needTarget: 'Erst im Bild ein Ziel antippen (Schritt 1).',
     low: 'Z steht unter der Sicherheitshöhe, und „vorher anheben“ ist aus: Der Fräser fährt auf dieser Höhe seitlich.',

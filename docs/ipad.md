@@ -77,13 +77,14 @@ Ein kurzer Tipp gibt dem gewählten Werkzeug (_Hinfahren_, _Nullpunkt_, _Messen_
 einen Punkt – nie das Ende eines Schiebens oder Zoomens. **Das Werkzeug _Nullpunkt_ legt nur das
 Ziel fest** (seit Stufe 4 des CAM-Umbaus): geschrieben wird der Nullpunkt in der Karte „Nullpunkt
 setzen“ mit einem Halten (_Nullpunkt aufs Ziel setzen_, ohne Hinfahren), nicht vom Werkzeug im Bild;
-wo die Karte nicht auf dem Schirm ist, führt ein Tipp auf „Zum Ablauf Nullpunkt setzen“ dorthin und
+wo die Karte nicht auf dem Schirm ist, führt ein Tipp auf „Zur Karte „Nullpunkt setzen““ dorthin und
 schreibt nichts. Was schon auf dem Bild liegt, lässt sich mit dem Finger nehmen: ein Messpunkt, das
 Ziel des Nullpunkt-Werkzeugs, eine Spannmittel-Markierung (Fläche verschiebt, Ecke ändert die
 Größe). Daneben schiebt derselbe Finger wie immer die Ansicht. In der Lupe des Nullpunkt-Werkzeugs
 verschiebt Ziehen das Ziel fein (12-fach untersetzt). Gesehen am Gerät ist das nicht: die Fälle
-dieser Stufe (`e2e/zero.spec.ts`) sind geschrieben und von den Bau-Lanes nicht gelaufen (GATE-TBD),
-ein echtes iPad ebenso nicht.
+dieser Stufe (`e2e/zero.spec.ts`, der Touch-Fall „the zero by fingertip …“ in `e2e/ipad.spec.ts`) liefen in
+Chromium (Touch über CDP; das Projekt `ipad` 49 von 49) vor der Nachbesserung nach der unabhängigen
+Prüfung und sind seither nur auf Typen geprüft (GATE-TBD), ein echtes iPad ebenso nicht.
 
 Die **Schnellsuche** liegt unter der Kopfzeile, nicht darüber: NOT-HALT bleibt sichtbar und ein
 Tipp. Mit der Bildschirmtastatur schrumpft sie auf den freien Teil, die Treffer bleiben über der

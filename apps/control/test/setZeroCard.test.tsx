@@ -19,13 +19,15 @@ import {
   pressAndLift,
   restoreHoldClock,
   settle,
+  step,
 } from './holdHelper';
 
 /**
  * The card "Nullpunkt setzen" is the ONE writer of the zero: WHAT its docked hold writes is read from the commands the machine
  * store is asked for (`setZeroAt`, stubbed – the G10 line itself is `zeroWrites.test`'s), for each of the three references
  * (Fadenkreuz, Fräser, Ziel im Bild). The finding of Stage 4 – after "Ziel antippen" two holds on the screen wrote two different
- * points – is the last describe: ONE writing hold in the page, whatever is tapped.
+ * points – is the last describe: ONE writing hold in the page, whatever is tapped – and the panel of the tool and the card name
+ * their own subjects (the target; what the hold writes), so no two sentences about one zero disagree.
  */
 
 // jsdom has neither a ResizeObserver (the segmented control watches its items) nor a canvas (the loupe of the zero tool)
@@ -85,8 +87,8 @@ const holdNamed = (name: string) =>
   screen.getByRole('button', { name: new RegExp(`^${escape(name)}`) });
 const setHold = (reference: 'camera' | 'tool' | 'target') =>
   holdNamed(t(`zeroFlow.set.${reference}`));
-const driveHold = (reference: 'camera' | 'tool' | 'target') =>
-  holdNamed(t(`zeroFlow.drive.${reference}`));
+/** The drive exists for the cutter and the crosshair only – with the zero on the target there is no drive hold at all */
+const driveHold = (reference: 'camera' | 'tool') => holdNamed(t(`zeroFlow.drive.${reference}`));
 const choose = (reference: 'camera' | 'tool' | 'target') =>
   act(
     () =>
@@ -199,6 +201,8 @@ describe('the hold that writes: the crosshair', () => {
     await act(async () => void holdFull(setHold('camera')));
     await settle();
     expect(setZeroAt.mock.calls[0]![0]).toStrictEqual({ x: 125, y: 77 });
+    // the history entry gets the very point the write had, the crosshair's, not the cutter's
+    expect(rememberZero.mock.calls).toEqual([[{ x: 125, y: 77 }]]);
   });
 
   it("choosing the cutter writes the cutter's place, and the label of the hold follows the choice", async () => {
@@ -272,7 +276,8 @@ describe('the hold that writes: the target in the picture', () => {
     choose('target');
     await act(async () => void holdFull(setHold('target')));
     await settle();
-    expect(rememberZero).toHaveBeenCalledTimes(1);
+    // … and for the target: the tapped point, not the cutter's place the status report still has
+    expect(rememberZero.mock.calls).toEqual([[{ x: 300, y: 200 }]]);
     expect(useStageTools.getState().zeroStep).toBe('edge');
     expect(useStageTools.getState().points).toEqual([]);
     expect(screen.getByTestId('zero-set-done').textContent).toBe(
@@ -287,7 +292,8 @@ describe('the hold that writes: the target in the picture', () => {
     render(<SetZeroCard />);
     await act(async () => void holdFull(setHold('tool')));
     await settle();
-    expect(rememberZero).toHaveBeenCalledTimes(1);
+    // the history entry is told what was written (the status report that carries it comes later): the cutter's place
+    expect(rememberZero.mock.calls).toEqual([[{ x: 120, y: 80 }]]);
     expect(useStageTools.getState().zeroStep).toBe('corner');
     expect(screen.getByTestId('zero-set-done').textContent).toBe(t('zeroFlow.done'));
   });
@@ -315,19 +321,27 @@ describe('the hold that writes: the target in the picture', () => {
     expect(screen.getByTestId('zero-preview').getAttribute('data-reference')).toBe('target');
   });
 
-  it('with the zero on the target, nothing is driven: the drive hold is closed with its reason and its sentence stands, the lift box and the jog pad are gone', async () => {
+  it('with the zero on the target there is no drive hold at all: the sentence is the only content of step 2, and the lift box and the jog pad are gone too', async () => {
     targetTapped();
     render(<SetZeroCard />);
     choose('target');
-    const drive = driveHold('target');
-    expect((drive as HTMLButtonElement).disabled).toBe(true);
-    expect(reasonOf(drive)).toBe(t('zeroFlow.driveSkipped'));
+    // not a closed hold above the real one: nothing is named "Hinfahren …", nothing is named for a drive
+    expect(screen.queryByRole('button', { name: /^Hinfahren/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /hinfahren/i })).toBeNull();
     expect(screen.getByTestId('zero-drive-skipped').textContent).toBe(t('zeroFlow.driveSkipped'));
     expect(screen.queryByRole('checkbox', { name: t('goto.liftNeedsHoming') })).toBeNull();
     expect(screen.queryByRole('button', { name: 'X+' })).toBeNull();
     expect(screen.getByTestId('zero-fine-target').textContent).toBe(t('zeroFlow.fineTarget'));
-    await act(async () => void holdFull(drive));
+    // the card holds ONE hold in all: the docked one that writes
+    const holds = [...screen.getByTestId('zero-flow').querySelectorAll<HTMLElement>('button.hold')];
+    expect(holds.map((b) => b.querySelector('.hold-label')?.textContent)).toEqual([
+      t('zeroFlow.set.target'),
+    ]);
+    expect(holds[0]!.closest('.dock')).not.toBeNull();
+    await act(async () => void holdFull(holds[0]!));
+    await settle();
     expect(moveTo).not.toHaveBeenCalled();
+    expect(jog).not.toHaveBeenCalled();
   });
 
   it('with the cutter or the crosshair the drive is a hold to the target and the fine steps are there; the camera drives its crosshair, not its axis', async () => {
@@ -400,13 +414,130 @@ describe('ONE zero-writing hold on the screen after a target is tapped (the find
     expect(setZeroAt.mock.calls[0]![0]).toStrictEqual({ x: 120, y: 80 });
   });
 
-  it("the tool's panel and the card agree on the numbers they show for the target", () => {
+  /** The two numbers of a line "… X +200,0 · Y +150,0 mm …" */
+  const numbersIn = (text: string) => [
+    /X ([+−\d,]+)/.exec(text)![1],
+    /Y ([+−\d,]+)/.exec(text)![1],
+  ];
+
+  it('with the target chosen the panel and the card show the same numbers for it – the panel says whose they are', () => {
     targetTapped();
     screenWithBoth();
     choose('target');
-    const tool = within(screen.getByTestId('tool-panel')).getByTestId('zero-shift').textContent;
-    const card = screen.getByTestId('zero-preview-shift').textContent;
-    expect(card).toBe(tool);
+    const tool = within(screen.getByTestId('tool-panel')).getByTestId('zero-shift').textContent!;
+    const card = screen.getByTestId('zero-preview-shift').textContent!;
+    // zero at 100/50, target at 300/200: +200 / +150 – in the panel and in the card
+    expect(numbersIn(tool)).toEqual(['+200,0', '+150,0']);
+    expect(numbersIn(card)).toEqual(['+200,0', '+150,0']);
+    // the words differ: the panel speaks for the target, the card for what its hold writes
+    expect(tool).toBe(t('stageTools.targetShift', { dx: '+200,0', dy: '+150,0' }));
+    expect(card).toBe(t('stageTools.zeroShift', { dx: '+200,0', dy: '+150,0' }));
+  });
+
+  it('with NO choice made (the default: the cutter) the panel speaks for the target and the card for the cutter – two subjects, two sets of numbers, never one sentence that says two things', () => {
+    targetTapped();
+    screenWithBoth();
+    const panel = within(screen.getByTestId('tool-panel'));
+    // the card's own default, the hold's word and the preview say it writes where the cutter stands
+    expect(screen.getByTestId('zero-preview').getAttribute('data-reference')).toBe('tool');
+    expect(useStageTools.getState().zeroReference).toBeNull();
+    // the panel: the TAPPED target, 300/200, from the zero at 100/50 – and a subject, the target
+    expect(panel.getByTestId('zero-shift').textContent).toBe(
+      t('stageTools.targetShift', { dx: '+200,0', dy: '+150,0' }),
+    );
+    expect(panel.getByTestId('zero-fromto').textContent).toBe(
+      t('stageTools.targetFromTo', { x0: '100,0', y0: '50,0', x1: '300,0', y1: '200,0' }),
+    );
+    // the card: the cutter at 120/80, +20 / +30 from the same zero
+    expect(screen.getByTestId('zero-preview-shift').textContent).toBe(
+      t('stageTools.zeroShift', { dx: '+20,0', dy: '+30,0' }),
+    );
+    expect(screen.getByTestId('zero-preview-fromto').textContent).toBe(
+      t('stageTools.zeroFromTo', { x0: '100,0', y0: '50,0', x1: '120,0', y1: '80,0' }),
+    );
+    // so the two sentences are never the same one with other numbers: the panel's names the target
+    expect(panel.getByTestId('zero-shift').textContent).not.toBe(
+      screen.getByTestId('zero-preview-shift').textContent,
+    );
+    expect(panel.getByTestId('zero-shift').textContent!.startsWith('Ziel')).toBe(true);
+    expect(panel.getByTestId('zero-fromto').textContent!.startsWith('Ziel')).toBe(true);
+    expect(screen.getByTestId('zero-preview-shift').textContent!.startsWith('Ziel')).toBe(false);
+  });
+
+  it('with the target chosen the page holds ONE hold in all – the drive is gone, not closed', () => {
+    targetTapped();
+    screenWithBoth();
+    choose('target');
+    expect(document.querySelectorAll('button.hold').length).toBe(1);
+    expect(
+      [...document.querySelectorAll('button.hold')].map(
+        (b) => b.querySelector('.hold-label')?.textContent,
+      ),
+    ).toEqual([t('zeroFlow.set.target')]);
+  });
+});
+
+describe('the choice of the reference', () => {
+  it('is named on the screen: a visible caption directly above the group, which is its accessible name – the words once, not as an aria-label as well', () => {
+    targetTapped();
+    render(<SetZeroCard />);
+    const group = screen.getByRole('group', { name: t('zeroFlow.reference') });
+    const caption = group.previousElementSibling as HTMLElement;
+    expect(caption.tagName).toBe('P');
+    expect(caption.textContent).toBe(t('zeroFlow.reference'));
+    expect(caption.hasAttribute('aria-hidden')).toBe(false);
+    expect(caption.className).toContain('text-muted-foreground');
+    expect(caption.id).not.toBe('');
+    expect(group.getAttribute('aria-labelledby')).toBe(caption.id);
+    expect(group.hasAttribute('aria-label')).toBe(false);
+    expect(screen.getAllByText(t('zeroFlow.reference')).length).toBe(1);
+  });
+
+  it('has no caption where there is nothing to choose between', () => {
+    render(<SetZeroCard />);
+    expect(screen.queryByText(t('zeroFlow.reference'))).toBeNull();
+  });
+});
+
+describe('a hold that is under way never comes true with another meaning (`key={reference}` of the docked hold)', () => {
+  /**
+   * What matters here is a change that is NOT a pointer: a second finger, a click elsewhere or a blur already ends a hold
+   * (`HoldButton`), so the reference can only flip under a running hold when the store takes the target or the picture away.
+   * The hold is pressed and never let go (`holdFor` lifts, and a lift cancels – a test built on it passes without the key).
+   */
+  const press = (hold: HTMLElement) =>
+    act(() => void fireEvent.pointerDown(hold, { pointerId: 1, pointerType: 'touch' }));
+
+  it('the target is taken away while "Nullpunkt aufs Ziel setzen" is held: the reference falls back to the cutter and the hold that was running writes NOTHING', async () => {
+    targetTapped();
+    render(<SetZeroCard />);
+    choose('target');
+    press(setHold('target'));
+    step(400);
+    act(() => useStageTools.getState().clear());
+    expect(screen.getByTestId('zero-preview').getAttribute('data-reference')).toBe('tool');
+    step(500);
+    step(500);
+    await settle();
+    expect(setZeroAt).not.toHaveBeenCalled();
+    // a fresh full hold writes the new meaning, at the cutter
+    await act(async () => void holdFull(setHold('tool')));
+    await settle();
+    expect(setZeroAt.mock.calls).toEqual([[{ x: 120, y: 80 }]]);
+  });
+
+  it('the camera is switched off while "Nullpunkt hier setzen (Fadenkreuz)" is held: the crosshair becomes the cutter and the hold that was running writes NOTHING', async () => {
+    withCamera();
+    render(<SetZeroCard />);
+    expect(screen.getByTestId('zero-preview').getAttribute('data-reference')).toBe('camera');
+    press(setHold('camera'));
+    step(400);
+    act(() => useCamera.setState({ source: null }));
+    expect(screen.getByTestId('zero-preview').getAttribute('data-reference')).toBe('tool');
+    step(500);
+    step(500);
+    await settle();
+    expect(setZeroAt).not.toHaveBeenCalled();
   });
 });
 

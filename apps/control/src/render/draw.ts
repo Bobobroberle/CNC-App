@@ -522,21 +522,15 @@ function rimText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 }
 
 /**
- * Coordinates on the major grid lines and the zero mark at the work origin.
+ * Coordinates on the major grid lines and – where the table has no zero mark – the plain cross at the work origin (arms of
+ * 14 px, the cross of old: the rotary view, a caller that gives no plan).
  *
- * The table is drawn in work coordinates, so the work zero is world (0, 0). With a `zero` plan it is the zero mark of Stage 4
- * (the operator's decision 5; its default (30) says how it looks):
- * two grey arrows (`c.axis`, 2 px on a 4 px rim of the table's ground, `ZERO_ARROW` long, a filled head) along +X (right) and
- * +Y (up) – the second is Z in the view from the side – with the letter of each axis at its tip in the colour of that axis
- * (`c.axisX|Y|Z`, 14 px, weight 600, on a rim: the LETTER is the carrier, the colour agrees), the label beside them
- * ("Nullpunkt G54", placed by `placeZeroMark`: clear of the scale's numbers, the legend and the other label), and, where the
- * machine is homed and the zero moved, the machine's own zero as a ring with its label. A zero out of the picture has no
- * label here: its chip is painted last (`drawZeroChip`). Without a plan – the rotary view, a caller that gives none – it is
- * the unlabelled cross of old (arms of 14 px). Painted FIRST, under the drawing: the selection's line and its handles lie over
- * it (a part with its corner at the zero hides the middle of the cross). No `measureText` here – the plan holds the places –
- * and no Path2D for the arrows: they are drawn on the context's own path, nothing is made per frame.
+ * The table is drawn in work coordinates, so the work zero is world (0, 0). With a zero plan (`marked`) the picture has the zero
+ * mark of Stage 4 instead of the cross, and **it is not painted here**: `drawTable` paints it, `drawZeroMark`, after the work
+ * area's frame and the stock's outline (see there), so that its rims cut their dashes. Painted first, the scale's numbers stay
+ * under everything, as they were.
  */
-function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors, zero?: ZeroPlan | null) {
+function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors, marked: boolean) {
   const step = gridStep(vp.scale);
   const [u0, v1] = screenToWorld(vp, 0, 0);
   const [u1, v0] = screenToWorld(vp, vp.width, vp.height);
@@ -556,10 +550,7 @@ function drawScale(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors, zero?
     const [, y] = worldToScreen(vp, 0, v);
     rimText(ctx, label(v), 4, y - 3, c);
   }
-  if (zero) {
-    drawZeroMark(ctx, vp, c, zero);
-    return;
-  }
+  if (marked) return;
   // Work origin
   const [ox, oy] = worldToScreen(vp, 0, 0);
   const cross = new Path2D();
@@ -596,7 +587,22 @@ function zeroArrow(ctx: CanvasRenderingContext2D, x: number, y: number, dx: numb
   ctx.lineTo(tx, ty);
 }
 
-/** The zero mark's pieces – arrows and letters, the label, the machine's ring – in the picture's pixels (`drawScale`) */
+/**
+ * The zero mark of Stage 4 (the operator's decision 5; its default (30) says how it looks), in the picture's pixels:
+ * two grey arrows (`c.axis`, 2 px on a 4 px rim of the table's ground, `ZERO_ARROW` long, a filled head) along +X (right) and
+ * +Y (up) – the second is Z in the view from the side – with the letter of each axis at its tip in the colour of that axis
+ * (`c.axisX|Y|Z`, 14 px, weight 600, on a rim: the LETTER is the carrier, the colour agrees), the label beside them
+ * ("Nullpunkt G54", placed by `placeZeroMark`: clear of the scale's numbers, the legend and the other label), and, where the
+ * machine is homed and the zero moved, the machine's own zero as a ring with its label. A zero out of the picture has no
+ * label here: its chip is painted last (`drawZeroChip`).
+ *
+ * **Where it is painted** (`drawTable`): after the scale's grid, ticks and numbers AND after the work area's dashed frame and the
+ * stock's outline – the 4 px rim of the ground under the arrows and the halo of the words then cut those dashes instead of
+ * running through "Maschinen-Nullpunkt" and along the X arrow in the same grey – and still UNDER everything of the drawing, the
+ * clamps, the sections, the selection, the job and the overlay: a part with its corner at the zero hides the middle of the cross.
+ * No `measureText` here – the plan holds the places – and no Path2D for the arrows: they are drawn on the context's own path,
+ * nothing is made per frame. Sets every state it uses (the screen's transform is the caller's to put back, `setWorld`).
+ */
 function drawZeroMark(ctx: CanvasRenderingContext2D, vp: Viewport, c: Colors, z: ZeroPlan) {
   const { x, y } = z;
   // (a zero far out of the picture shows nothing of its arrows: nothing to paint, nothing for the canvas to clip)
@@ -794,13 +800,18 @@ export function drawTable(
   layers?: TableLayers,
 ): void {
   ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
-  if (labels) drawScale(ctx, vp, c, scene.zero);
+  if (labels) drawScale(ctx, vp, c, !!scene.zero);
   setWorld(ctx, vp);
   // A photo of the board lies under the drawing and the lines are light: they get a rim of the table's ground so they read over
   // any wood (`RIM`). Without a photo the ground is all there is under them, a rim would only wipe the grid beside the line
   const rim = scene.photos != null && needsRim(c);
   const px = (n: number) => n / vp.scale;
   const box = (e: Extent) => [e.minU, e.minV, e.maxU - e.minU, e.maxV - e.minV] as const;
+  if (scene.workspace || scene.stock) {
+    // (the state these two dashed lines draw with is set here: it used to be the scale's, which ended on `butt` and `round`)
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+  }
   if (scene.workspace) {
     ctx.strokeStyle = c.axis;
     ctx.lineWidth = px(2);
@@ -814,6 +825,13 @@ export function drawTable(
     ctx.setLineDash([px(3), px(4)]);
     ctx.strokeRect(...box(scene.stock));
     ctx.setLineDash([]);
+  }
+  // The zero mark: over the work area's frame and the stock's outline (its rims cut their dashes), under the drawing and all that
+  // follows. It paints in the picture's pixels; the table's world comes back for the rest
+  if (labels && scene.zero) {
+    ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
+    drawZeroMark(ctx, vp, c, scene.zero);
+    setWorld(ctx, vp);
   }
   if (scene.sections) drawSections(ctx, vp, scene.sections, c, labels);
   for (const f of scene.fixtures ?? []) {

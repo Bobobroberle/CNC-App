@@ -283,3 +283,34 @@ describe('English dictionary', () => {
     expect(formatNumber(1234.5, 1)).toBe('1.234,5');
   });
 });
+
+describe('the zero has one name in each language (Stage 4, default 29)', () => {
+  const at = (root: unknown, path: string) =>
+    path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], root);
+
+  it('the three English sentences that said "work zero" beside "zero" say "zero" – the machine zero stays its own word', () => {
+    expect(at(en, 'messages.groups.probe.effect')).toBe(
+      'No value was taken. The zero is unchanged.',
+    );
+    expect(at(en, 'jog.reason.noZero')).toBe('No zero set yet (tab Set up).');
+    expect(at(en, 'fixtures.fromWorkZero')).toBe(
+      'X and Y count from the zero, the height from Z0 (workpiece surface).',
+    );
+    expect(at(en, 'fixtures.fromMachineZero')).toContain('from the machine zero');
+  });
+
+  it('no sentence the operator reads calls it "work zero" or a German "Werkstück-/Maschinennullpunkt" – the search words and the list of G55–G59 are what is left', () => {
+    // search words are what a person types (aliases belong there); `wcs` is "several work zeros (G55–G59)", the one
+    // plural that names the systems and not the zero (decision 29 leaves it)
+    const read = (entries: [string, string][]) =>
+      entries.filter(
+        ([key]) => !key.startsWith('find.words.') && key !== 'sections.refused.what.wcs',
+      );
+    expect(read(leaves(en)).filter(([, text]) => /work zero/i.test(text))).toEqual([]);
+    expect(
+      read(leaves(de)).filter(([, text]) =>
+        /Werkstück-?nullpunkt|Maschinennullpunkt|Z-Null(?!punkt)/i.test(text),
+      ),
+    ).toEqual([]);
+  });
+});

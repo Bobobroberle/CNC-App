@@ -98,3 +98,44 @@ describe('the top row of the chrome', () => {
     expect(body(css, '\n.cam-top {')).not.toMatch(/(?:^|[^-])height:/);
   });
 });
+
+describe('the menu "Anzeigen" (`src/styles/camtools.css`)', () => {
+  const tools = readFileSync(join(__dirname, '../src/styles/camtools.css'), 'utf8');
+  const rule = tools.match(/\.cam-display-menu \{\s*min-width:\s*([\d.]+)rem;\s*\}/);
+  const menu = Number(rule?.[1]) * 16;
+
+  // What a word beside its box has in the menu: the width less the flyout's border (1 px a side) and padding (0.5rem a side), the box
+  // (`size-6`, 24 px) and the gap of the row (`gap-3`, 12 px) – read from `float.css`, `ui/checkbox.tsx` and the row's classes
+  const roomFor = (width: number) => width - 2 * 1 - 2 * 8 - 24 - 12;
+  /** The width the menu had until Stage 4's fix pass; E2's screenshot (headless Chromium, 1138 × 712) shows "Bezugspunkt der Zeichnung" broken in two in it */
+  const WRAPPED_IN = 14 * 16;
+
+  it('is one rule with a minimum width in rem (the width is the flyout’s own: its content decides above it)', () => {
+    expect(rule).not.toBeNull();
+    expect(Number.isFinite(menu)).toBe(true);
+  });
+
+  it('gives the third switch’s word more room than the 170 px at which it broke in two – computed, the word itself was not measured', () => {
+    expect(roomFor(WRAPPED_IN)).toBe(170);
+    expect(roomFor(menu)).toBeGreaterThan(roomFor(WRAPPED_IN));
+  });
+
+  it('does not reach past the strip’s left edge at 700 px, 820 px and 1138 px: the menu grows to the left from the right edge of its button', () => {
+    // The strip's own width at those windows (lane W1a's readings, `legend.spec` names 742 and 1060) less what lies right of "Anzeigen":
+    // the symbol form from 52 rem down (Probleme 80 with the room of its count – lane F1's reading –, Teile one target), the words above
+    const rightOf = (problems: number, parts: number) =>
+      GAP + problems + GAP + parts + GAP + WORDS.handOver + 8;
+    const symbol = rightOf(80, SYMBOL);
+    const words = rightOf(WORDS.problems + 34, WORDS.parts);
+    expect(symbol).toBe(325);
+    expect(words).toBe(408);
+    for (const [window, strip, right] of [
+      [700, 622, symbol],
+      [820, 742, symbol],
+      [1138, 1060, words],
+    ] as const) {
+      expect(strip - right - menu, `${window} px: room left of the menu`).toBeGreaterThanOrEqual(0);
+    }
+    // (700 px is the tight one: 25 px to spare at 17rem – a menu 25 px wider would reach over the tool column there)
+  });
+});

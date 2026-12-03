@@ -14,9 +14,13 @@
 #
 # Specs: a name without the extension (`bar`, `camflow`) or a group –
 #   cam      the CAM family: bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools select snap measure
-#            frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim selection
+#            frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim selection zeromark
 #   panel    the specs that work in the panel or the windows of the drawing workspace (a subset of cam)
 #   gestures what a press on the table takes: select snap measure frame onefinger drawlayers viewcluster
+#   zero     the zero (Stage 4): its own two specs and the pixel specs that scan the table near the mark – zero zeromark rim status
+#            legend result raster colors drawlayers. Re-run it after a change to `drawScale`/`drawZeroMark`, `lib/zeroMark.ts`, the
+#            legend's room or the card "Nullpunkt setzen". **The group name shadows the spec name: `zero` is the group, always –
+#            the spec alone is `zero.spec.ts`** (a name with the extension is never a group).
 # With no spec at all every spec of the directory runs (hours – do not).
 #
 # Projects: `-p tablet -p desktop` (the default: tablet and desktop; `ipad` runs only `ipad.spec.ts`, name it with
@@ -58,9 +62,10 @@ port="${E2E_PORT:-4871}"
 reporter="${E2E_REPORTER:-list}"
 
 declare -A GROUPS_OF=(
-  [cam]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools select snap measure frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim selection"
+  [cam]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools select snap measure frame onefinger drawlayers camperf raster shapes fonts nest find viewcluster legend result rim selection zeromark"
   [panel]="bar depth camflow camchrome camwindow arrange tabs hide colors toolpath-options tools raster shapes fonts nest selection"
   [gestures]="select snap measure frame onefinger drawlayers viewcluster"
+  [zero]="zero zeromark rim status legend result raster colors drawlayers"
 )
 
 projects=()

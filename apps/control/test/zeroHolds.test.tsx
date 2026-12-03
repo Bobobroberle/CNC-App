@@ -93,8 +93,23 @@ describe('ZeroCard – "X = 0 … XYZ = 0" of Einrichten → Nullpunkt', () => {
       expect(command).toHaveBeenCalledTimes(1);
       expect(command).toHaveBeenCalledWith(`G10 L20 P0 ${[...axes].map((a) => `${a}0`).join(' ')}`);
       expect(refreshState).toHaveBeenCalled();
+      // the controller took it: the mark on the hold says "done"
+      expect(hold.querySelector('[data-ack="ok"]')).not.toBeNull();
+      expect(hold.querySelector('[data-ack="failed"]')).toBeNull();
     },
   );
+
+  it('a G10 L20 the controller REFUSES ends in "not possible" on the hold – never "done" – and the state is not read again', async () => {
+    command.mockImplementation(async () => false);
+    render(<ZeroCard />);
+    const hold = holdNamed('XY = 0');
+    await act(async () => void holdFull(hold));
+    await settle();
+    expect(command).toHaveBeenCalledWith('G10 L20 P0 X0 Y0');
+    expect(hold.querySelector('[data-ack="failed"]')).not.toBeNull();
+    expect(hold.querySelector('[data-ack="ok"]')).toBeNull();
+    expect(refreshState).not.toHaveBeenCalled();
+  });
 
   it('are closed while the machine runs or is away – a full hold sends nothing', async () => {
     useMachine.setState({ status: report([0, 0, 0], 'Run') });
@@ -190,6 +205,32 @@ describe('ProbeWizard – taking the measured zero over', () => {
         name: new RegExp(`^${escape(t('probeWizard.apply'))}`),
       }),
     ).toBeTruthy();
+  });
+
+  it('"Nullpunkt übernehmen" is closed while the machine does not stand still – a full hold writes nothing (the guard is the only protection: `command` and `setZeroAt` do not look at the state)', async () => {
+    const result = await cycle();
+    act(() => useMachine.setState({ status: report([0, 0, 0], 'Run') }));
+    const apply = within(result).getByRole('button', {
+      name: new RegExp(`^${escape(t('probeWizard.apply'))}`),
+    }) as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    await act(async () => void holdFull(apply));
+    await settle();
+    expect(setZeroAt).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('probe-outcome')).toBeNull();
+  });
+
+  it('a write the machine refuses shows "not possible" on the hold – the mark is `data-ack="failed"`, never "ok"', async () => {
+    const result = await cycle();
+    setZeroAt.mockImplementation(async () => false);
+    const apply = within(result).getByRole('button', {
+      name: new RegExp(`^${escape(t('probeWizard.apply'))}`),
+    });
+    await act(async () => void holdFull(apply));
+    await settle();
+    expect(setZeroAt).toHaveBeenCalledTimes(1);
+    expect(apply.querySelector('[data-ack="failed"]')).not.toBeNull();
+    expect(apply.querySelector('[data-ack="ok"]')).toBeNull();
   });
 
   it('the cycle itself writes no zero: starting it sends only the probe (the result is taken over later)', async () => {

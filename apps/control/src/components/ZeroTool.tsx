@@ -120,15 +120,20 @@ function CornerStep({ points }: { points: readonly StagePoint[] }) {
       </div>
       <div className="tool-facts">
         <SnapLine point={point} />
-        {/* What setting the zero on this point would change: how far it moves, from where to where. */}
+        {/* What putting the zero onto THIS point would change: how far it moves, from where to where. The panel speaks
+            for the target and for nothing else – the card beside it says what its one hold writes (its reference may be
+            the cutter or the crosshair), so the two lines name their subject and cannot be read as the card's write. */}
         <p className="tabular-nums" data-testid="zero-shift">
-          {t('stageTools.zeroShift', {
+          {t('stageTools.targetShift', {
             dx: formatSigned(point.x - wcoX, 1, true),
             dy: formatSigned(point.y - wcoY, 1, true),
           })}
         </p>
-        <p className="text-muted-foreground text-sm tabular-nums tool-small">
-          {t('stageTools.zeroFromTo', {
+        <p
+          className="text-muted-foreground text-sm tabular-nums tool-small"
+          data-testid="zero-fromto"
+        >
+          {t('stageTools.targetFromTo', {
             x0: formatSigned(wcoX),
             y0: formatSigned(wcoY),
             x1: formatSigned(point.x),

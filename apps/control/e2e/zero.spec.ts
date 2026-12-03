@@ -82,10 +82,16 @@ test('③ the picture places the target, the card writes it: "Ziel im Bild", one
   await expect(flow.getByTestId('zero-preview')).toHaveAttribute('data-reference', 'target');
   await expect(flow.getByTestId('zero-at')).toContainText('Ziel liegt auf X 12.50 · Y 7.00');
   await expect(flow.getByTestId('zero-preview-shift')).toContainText('+12,5');
-  // Nothing is driven on this way: the drive says so and is closed, the fine jog pad is gone
+  // Nothing is driven on this way: the sentence says so and is ALL step 2 has – no drive hold, closed or not, stands above
+  // the real one – and the fine jog pad is gone; the card's only hold is the docked one
   await expect(flow.getByTestId('zero-drive-skipped')).toBeVisible();
-  await expect(flow.getByRole('button', { name: /^Hinfahren entfällt/ })).toBeDisabled();
+  await expect(flow.getByRole('button', { name: /hinfahren/i })).toHaveCount(0);
+  await expect(flow.locator('button.hold')).toHaveCount(1);
   await expect(flow.getByRole('button', { name: 'X+' })).toHaveCount(0);
+  // The choice is named on the screen, and the picture's panel speaks for the target (the card for what its hold writes)
+  await expect(flow.getByText('Nullpunkt kommt auf', { exact: true })).toBeVisible();
+  await expect(panel.getByTestId('zero-shift')).toContainText('Ziel:');
+  await expect(panel.getByTestId('zero-shift')).toContainText('+12,5');
 
   // EXACTLY one hold writes the zero: the card's, docked – the picture's panel has none
   await expect(panel.locator('button.hold')).toHaveCount(0);
@@ -111,8 +117,11 @@ test('③ the picture places the target, the card writes it: "Ziel im Bild", one
     'true',
   );
   await expect(page.getByTestId('zero-target')).toHaveCount(0);
-  // … and the history of the job's zeros has an entry
-  await expect(page.getByTestId('zero-history').locator('li.part')).toHaveCount(1);
+  // … and the history of the job's zeros has an entry – the point that was WRITTEN (the fake's status report still carries
+  // the old zero, X 600 / Y 1200, so an entry made from the report would say that)
+  const history = page.getByTestId('zero-history').locator('li.part');
+  await expect(history).toHaveCount(1);
+  await expect(history).toContainText('X 612.50 · Y 1207.00');
 });
 
 test('③ the same flow with the cutter: the hold writes where it stands, not where the target is', async ({
@@ -133,9 +142,16 @@ test('③ the same flow with the cutter: the hold writes where it stands, not wh
   await expect(panel.locator('button.hold')).toHaveCount(0);
   await expect(writingHolds(flow)).toHaveCount(1);
   await expect(writingHolds(flow)).toContainText('Nullpunkt hier setzen (Fräser)');
+  // The picture's panel names its subject, the TARGET; the card's preview is for the cutter and does not
+  await expect(panel.getByTestId('zero-shift')).toContainText('Ziel:');
+  await expect(flow.getByTestId('zero-preview-shift')).not.toContainText('Ziel');
   await hold(page, /^Nullpunkt hier setzen \(Fräser\)/);
   // the cutter's own machine place – not the tapped point
   await expect.poll(() => zeroWrites(page)).toEqual(['G10 L2 P0 X600 Y1200']);
+  // … and the history entry is that place too
+  await expect(page.getByTestId('zero-history').locator('li.part')).toContainText(
+    'X 600.00 · Y 1200.00',
+  );
   // the zero tool goes on to the edge with it (the spec: after any write of the card while the tool has its target)
   await expect(panel.getByRole('button', { name: /Kante/ })).toHaveAttribute(
     'aria-pressed',

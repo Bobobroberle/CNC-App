@@ -164,8 +164,13 @@
 .cam-strip-switch {
   flex: none;
 }
+/* The menu "Anzeigen" opens upward from its button and grows to the left (`.flyout[data-side='top']`: its right edge is the
+   button's). 17rem – it was 14rem – keeps the third switch's word, "Bezugspunkt der Zeichnung", on one line like the other two: of
+   the 224 px the old width gave, 170 px were left for a word beside its box (the border, the padding of 0.5rem, the box of 1.5rem and
+   the gap of 0.75rem take the rest), and E2's screenshot shows that word broken in two there. Computed from these rules, not measured;
+   `test/camStripCss.test.ts` holds the width between that and what the strip leaves to the left of the button at 700 px. */
 .cam-display-menu {
-  min-width: 14rem;
+  min-width: 17rem;
 }
 
 /* ---------- the name of a symbol on a long press: lies over the page for a moment, takes no pointer ---------- */

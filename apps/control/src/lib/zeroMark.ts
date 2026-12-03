@@ -231,9 +231,7 @@ export function placeZeroMark(i: ZeroInput): ZeroPlan {
     m.y >= 0 &&
     m.y <= H &&
     !(onScreen && Math.hypot(m.x - x, m.y - y) < RING_MERGE_PX);
-  const ring: Box | null = ringAt
-    ? { left: m.x - 8, top: m.y - 8, right: m.x + 8, bottom: m.y + 8 }
-    : null;
+  const ring: Box | null = ringAt ? ringBox(m.x, m.y) : null;
 
   if (!onScreen) {
     const chip = placeChip(i, picture);
@@ -275,7 +273,54 @@ export function placeZeroMark(i: ZeroInput): ZeroPlan {
   };
 }
 
-/** The machine zero's label beside its ring: right, left, above, below – the first that is free, else the first pinned */
+/** The ring of the machine zero – the square its rim and the cutter's marker leave free, 16 px */
+const ringBox = (x: number, y: number): Box => ({
+  left: x - 8,
+  top: y - 8,
+  right: x + 8,
+  bottom: y + 8,
+});
+
+/** The area two boxes share, px² – 0 where they only touch */
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/** The eight places round a ring, nearest first: right, left, above, below, then the four diagonals (the sign of each axis' step) */
+const AROUND = [
+  [1, 0],
+  [-1, 0],
+  [0, -1],
+  [0, 1],
+  [1, -1],
+  [1, 1],
+  [-1, -1],
+  [-1, 1],
+] as const;
+/** How far beyond `ZERO_GAP` the search moves the eight places outward, tier by tier (px) */
+const AROUND_EXTRA = [0, 20, 40, 70] as const;
+/** The rows the last search tries above and below the ring's own: each a label's height and 4 px apart, this many each way */
+const ROWS = 12;
+/** The rows' two directions – up (−1) first – and the ring's own row, which has one */
+const ROW_SIGNS = [-1, 1] as const;
+const ROW_ZERO = [1] as const;
+/** What a covered ring costs against the same area of another mark, where nothing is free (the ring is what the word names) */
+const RING_WEIGHT = 4;
+
+/**
+ * The machine zero's label: where it is free of the work zero's label, its arrows with their letters, the legend and its own
+ * ring. Searched outward from the ring, the first free place wins:
+ *
+ * 1. the four boxes beside the ring – right, left, above, below, `ZERO_GAP` away – and then the four diagonals, inside the room;
+ * 2. the same eight, `AROUND_EXTRA` further out (20, 40, 70 px), inside the room;
+ * 3. rows: the label's own row, then up and down by a row's height and 4 px, at the ring's right, left and middle – each pinned
+ *    into the room (a ring in the foot band has no box of its own height inside it) and clear of the ring's square as well;
+ * 4. only where nothing at all is free (a picture too small for the label): of everything tried, pinned into the room, the one
+ *    that covers the least area – the ring's square counted `RING_WEIGHT` times, the first of equals – never "the first".
+ *
+ * The label has no leader line, so a far place is the price of a free one; with a work mark beside the ring the first free
+ * place is mostly one of the first two tiers (at most `ZERO_GAP` + 70 px away) – a limit, not a promise.
+ */
 function placeMachine(
   i: ZeroInput,
   room: Box,
@@ -284,20 +329,47 @@ function placeMachine(
   const m = i.machine!;
   const w = m.labelW + 2 * ZERO_PAD;
   const h = ZERO_LABEL_H;
-  const around: Box[] = [
-    boxAt(m.x + ZERO_GAP, m.y - h / 2, w, h),
-    boxAt(m.x - ZERO_GAP - w, m.y - h / 2, w, h),
-    boxAt(m.x - w / 2, m.y - ZERO_GAP - h, w, h),
-    boxAt(m.x - w / 2, m.y + ZERO_GAP, w, h),
-  ];
+  const ring = ringBox(m.x, m.y);
   // out of the legend, the work zero's label and its arrows with their letters
   const keep: Box[] = markBoxes(i.x, i.y);
   if (i.avoid) keep.push(i.avoid);
   if (workLabel) keep.push(workLabel);
-  const box =
-    around.find((b) => inside(room, b) && !keep.some((k) => hits(b, k))) ??
-    clampBox(room, m.x + ZERO_GAP, m.y - h / 2, w, h);
-  return { x: m.x, y: m.y, label: m.label, box };
+  const clear = (b: Box) => !hits(b, ring) && !keep.some((k) => hits(b, k));
+  const done = (box: Box) => ({ x: m.x, y: m.y, label: m.label, box });
+
+  // What covers least of the rest, over every box the search saw (pinned into the room): the fallback of a room with nothing free
+  const least: { box: Box | null; cost: number } = { box: null, cost: Infinity };
+  const consider = (b: Box) => {
+    const cost = keep.reduce((sum, k) => sum + overlap(b, k), RING_WEIGHT * overlap(b, ring));
+    if (cost < least.cost) {
+      least.box = b;
+      least.cost = cost;
+    }
+  };
+
+  for (const extra of AROUND_EXTRA) {
+    for (const [sx, sy] of AROUND) {
+      const left =
+        sx > 0 ? m.x + ZERO_GAP + extra : sx < 0 ? m.x - ZERO_GAP - w - extra : m.x - w / 2;
+      const top =
+        sy > 0 ? m.y + ZERO_GAP + extra : sy < 0 ? m.y - ZERO_GAP - h - extra : m.y - h / 2;
+      const b = boxAt(left, top, w, h);
+      if (inside(room, b) && clear(b)) return done(b);
+      consider(clampBox(room, left, top, w, h));
+    }
+  }
+  const lefts = [m.x + ZERO_GAP, m.x - ZERO_GAP - w, m.x - w / 2];
+  for (let step = 0; step <= ROWS; step++) {
+    for (const sign of step === 0 ? ROW_ZERO : ROW_SIGNS) {
+      const top = m.y - h / 2 + sign * step * (h + 4);
+      for (const left of lefts) {
+        const b = clampBox(room, left, top, w, h);
+        if (clear(b)) return done(b);
+        consider(b);
+      }
+    }
+  }
+  return done(least.box ?? clampBox(room, m.x + ZERO_GAP, m.y - h / 2, w, h));
 }
 
 /** The chip of a zero out of the picture: the nearest place of the picture's edge, out of the legend */

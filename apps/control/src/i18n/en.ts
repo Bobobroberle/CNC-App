@@ -87,9 +87,13 @@ export const en: DictionaryShape = {
     },
     // The tool only places the target; the one writer is the card "Set the zero" (Setup → Zero)
     zeroInCard: 'Set it in the card "Set the zero".',
-    zeroToFlow: 'To the flow "Set the zero"',
+    zeroToFlow: 'Go to the card "Set the zero"',
+    // The card says what ITS hold writes (reference crosshair, cutter or target) with these two ...
     zeroShift: 'Zero moves by X {dx} · Y {dy} mm',
     zeroFromTo: 'Machine: X {x0} → {x1} · Y {y0} → {y1}',
+    // ... the panel of the tool speaks for the tapped target only, with these: its subject is the target
+    targetShift: 'Target: the zero would move by X {dx} · Y {dy} mm',
+    targetFromTo: 'Target: machine X {x0} → {x1} · Y {y0} → {y1}',
     edgeAngle: 'The edge is {angle}° askew',
     loupe: 'Loupe – dragging inside moves the mark finely',
     nudge: {
@@ -552,7 +556,7 @@ export const en: DictionaryShape = {
       },
       probe: {
         cause: 'The probe did not trigger as expected.',
-        effect: 'No value was taken. The work zero is unchanged.',
+        effect: 'No value was taken. The zero is unchanged.',
         action: 'Check cable, clamp and distance, then probe again.',
       },
       camera: {
@@ -702,9 +706,8 @@ export const en: DictionaryShape = {
     drive: {
       camera: 'Drive the camera there',
       tool: 'Drive the cutter there',
-      target: 'No driving needed',
     },
-    // The sentence under step 2 and the reason of the closed drive hold when the zero goes onto the target
+    // The only content of step 2 when the zero goes onto the target (no drive hold is shown then)
     driveSkipped: 'Without driving: the zero goes onto the target in the picture.',
     needTarget: 'Tap a target on the picture first (step 1).',
     low: 'Z is below the safe height and "lift first" is off: the cutter travels sideways at this height.',
@@ -820,7 +823,7 @@ export const en: DictionaryShape = {
     reason: {
       offline: 'Not connected: connect under Settings → Connection first.',
       busy: 'Only while the machine is at rest (state “Ready”).',
-      noZero: 'No work zero set yet (tab Set up).',
+      noZero: 'No zero set yet (tab Set up).',
       notHomed: 'Home first: without it the machine does not know where it is.',
       noPark: 'No park position stored yet (here under “More options”).',
       noChange: 'No tool change position stored yet (here under “More options”).',
@@ -2251,7 +2254,7 @@ export const en: DictionaryShape = {
     save: 'Apply measures',
     entry: 'X {x1}…{x2} · Y {y1}…{y2} · height {h} mm',
     entryRound: 'Ø {d} mm at X {x} · Y {y} · height {h} mm',
-    fromWorkZero: 'X and Y count from the work zero, the height from Z0 (workpiece surface).',
+    fromWorkZero: 'X and Y count from the zero, the height from Z0 (workpiece surface).',
     fromMachineZero: 'Not connected: X and Y count from the machine zero, the height from Z0.',
     name: 'Name',
     x1: 'X from',

@@ -681,8 +681,10 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   man fein in der Lupe, mit den Pfeilen des Werkzeugs oder mit den Zahlen oben, und der eine
   Halten-Knopf heißt _Nullpunkt aufs Ziel setzen_ (schreibt nur X und Y des Ziels, die Maschine
   fährt dabei nicht). Vor dem Halten steht, was geschrieben wird: wo der Nullpunkt hinkommt und wie
-  weit er wandert. _Zum Ablauf Nullpunkt setzen_ (Tipp) im Bühnenwerkzeug führt aus den anderen
-  Bereichen hierher und schreibt nichts – das Werkzeug im Bild hat keinen eigenen Halten-Knopf mehr.
+  weit er wandert. _Zur Karte „Nullpunkt setzen“_ (Tipp) im Bühnenwerkzeug führt aus den anderen
+  Bereichen hierher und schreibt nichts – das Werkzeug im Bild hat keinen eigenen Halten-Knopf mehr,
+  und seine Zeilen (wie weit der Nullpunkt wandert, von → nach) beginnen mit „Ziel:“, weil sie für das
+  Ziel sprechen und die Karte für das, was ihr Halten schreibt.
   - _Nullpunkte dieses Jobs_ (mit geladenem Programm): die letzten fünf Nullpunkte, mit denen der
     Job gestartet oder mit _4 · Nullpunkt setzen_ gesetzt wurde; _X/Y wiederherstellen_ (Halten)
     holt X/Y zurück, Z nicht – es hängt vom Werkzeug ab.
@@ -737,7 +739,7 @@ Bedienfeld. Eine Hauptaktion in der Aktionsleiste gibt es hier nicht.
   Werkzeug schreibt den Nullpunkt nicht**: in Einrichten steht „Setzen in der Karte „Nullpunkt
   setzen““ (dort _Ziel im Bild_ und _Nullpunkt aufs Ziel setzen_, Halten), in den anderen Bereichen –
   und in Einrichten, wo das Blatt des Sheet-Layouts auf seinen Griff eingeklappt ist (Nachbesserung
-  der Stufe 4 im Arbeitsbaum, nicht gegated) – führt _Zum Ablauf Nullpunkt setzen_ dorthin (und hebt
+  der e2e-Lane in Stufe 4, nicht gegated) – führt _Zur Karte „Nullpunkt setzen“_ dorthin (und hebt
   das Blatt); **2 · Kante:** zwei Punkte entlang einer geraden
   Kante, _Job danach ausrichten_ (immer vom Job wie geladen aus, zweimal messen dreht also nicht
   doppelt) – ohne Job merkt _Winkel zum Ausrichten übernehmen_ den Winkel. Im Kamerabild rastet der

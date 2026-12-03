@@ -199,6 +199,17 @@ describe('where the label lies – the zero in the picture', () => {
     expect(plan.box).toEqual(box(924, 15, 1030, 41));
   });
 
+  it('keeps the picture’s right margin: a box that ends 4 px from the edge is free, one px more is not', () => {
+    // the zero at x = 940: the first quadrant's box 950…1056 ends exactly on the room's edge (1060 − 4) – free
+    const edge = placeZeroMark(input({ x: 940 }));
+    expect(edge.place).toBe('q1');
+    expect(edge.box.right).toBe(1056);
+    // at x = 942 it would end at 1058, inside the picture but past the margin: it goes above-left, 942 − 10 − 106 = 826
+    const past = placeZeroMark(input({ x: 942 }));
+    expect(past.place).toBe('q2');
+    expect(past.box).toEqual(box(826, 362, 932, 388));
+  });
+
   it('keeps out of the legend: a box that would lie under it goes to the next free place', () => {
     // the first quadrant's box 110…216 × 60…86 meets a legend 8…520 × 8…100: below the arrow it is free
     const legend = box(8, 8, 520, 100);
@@ -308,6 +319,35 @@ describe('the machine zero', () => {
     expect(plan.machine!.box).toEqual(box(28, 137, 160, 163));
   });
 
+  it('stays clear of the work zero’s LABEL alone: the right box meets the label but not the arrows', () => {
+    // work zero (200, 200): its label 210…316 × 140…166, the arrows' boxes 194…254 × 194…206 and 193…207 × 142…206. The ring at
+    // (200, 153): the right box 210…342 × 140…166 touches the label (and not the vertical arrow, which ends at x 207) – left of the
+    // ring, 200 − 10 − 132 = 58, it is free
+    const plan = placeZeroMark(input({ x: 200, y: 200, machine: m(200, 153) }));
+    expect(plan.place).toBe('q1');
+    expect(plan.box).toEqual(box(210, 140, 316, 166));
+    expect(plan.machine!.box).toEqual(box(58, 140, 190, 166));
+  });
+
+  it('stays clear of the work zero’s ARROWS alone: the right box meets the arrows but not the label', () => {
+    // the same work zero, the ring at (170, 190): the right box 180…312 × 177…203 lies on the horizontal arrow (194…254 × 194…206)
+    // and starts 11 px below the label's foot (166), so the label is not in its way. Left of the ring, 170 − 10 − 132 = 28:
+    // 28…160 × 177…203 is free
+    const plan = placeZeroMark(input({ x: 200, y: 200, machine: m(170, 190) }));
+    expect(plan.place).toBe('q1');
+    expect(plan.machine!.box).toEqual(box(28, 177, 160, 203));
+  });
+
+  it('keeps the work label off the ring’s own square (16 px): a ring 4 px under the first quadrant’s box moves the label', () => {
+    // the zero (336, 398): the first quadrant's box 346…452 × 338…364. A ring at (400, 368) has its square 392…408 × 360…376 –
+    // it reaches 4 px into the box (360 < 364) – so the label goes above-left, 220…326 × 362…388, and the ring's own label stands
+    // right of it: 410…542 × 355…381
+    const plan = placeZeroMark(input({ machine: m(400, 368) }));
+    expect(plan.place).toBe('q2');
+    expect(plan.box).toEqual(box(220, 362, 326, 388));
+    expect(plan.machine!.box).toEqual(box(410, 355, 542, 381));
+  });
+
   it('stays clear of the legend', () => {
     // the work zero far to the left (100, 398), so its arrows and label are out of the way: the right box 410…542 × 347…373 of the
     // ring at (400, 360) meets a legend over it – the left one, 258…390, is free
@@ -321,12 +361,208 @@ describe('the machine zero', () => {
     );
   });
 
-  it('is pinned into the room where nothing is free', () => {
-    // 100 × 100: the room is 28…96 × 4…82; the ring at (80, 80), its first box 90… × 67… pinned to 28…160 × 56…82
+  it('is pinned into the room where nothing is free – the box that covers least', () => {
+    // 100 × 100: the room is 28…96 × 4…82, 68 wide, the label 132: every box is pinned to x 28…160. The work label is pinned too
+    // (28…134 × 4…30), the arrows' boxes are 44…104 × 44…56 and 43…57 × −8…56, the ring's square 72…88 × 72…88. The boxes below
+    // the arrows are the only ones off them – and the room ends at 82, so that box is 56…82, on the ring only: 16 × 10 px² (the
+    // ring's part of it, x 72…88 of 28…160, y 72…82) = 160, four times that: 640. Any box above lies on the arrows or the label
+    // (888 and more)
     const plan = placeZeroMark(
       input({ width: 100, height: 100, x: 50, y: 50, machine: m(80, 80) }),
     );
     expect(plan.machine!.box).toEqual(box(28, 56, 160, 82));
+  });
+});
+
+describe('the machine zero – where the four boxes beside its ring are not free', () => {
+  const m = (x: number, y: number, labelW = 120) => ({
+    x,
+    y,
+    label: 'Maschinen-Nullpunkt',
+    labelW,
+  });
+
+  // What is drawn, worked out apart from the planner's own boxes (those are generous): the arrows' rims (the grey 2 px line, its
+  // round caps and the 4 px rim: ±2), the letters at their tips (14 px, bold: about 10 × 10 px with the rim 1.5 px more), a label's
+  // text (the box less its 6 px of rim: 4.5 px in, 14 px of text high from 6 px under the top, rim and descenders: 4.5…21.5), the
+  // ring's square (±8) and the legend's box
+  const area = (a: Box, b: Box) =>
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const inkOfMark = (x: number, y: number): Box[] => [
+    box(x - 2, y - 2, x + 38, y + 2), // the X arrow (36 px and the cap)
+    box(x + 39.5, y - 6.5, x + 52.5, y + 6.5), // the letter X, left of it at x + 41, baseline y + 5
+    box(x - 2, y - 38, x + 2, y + 2), // the second arrow
+    box(x - 6.5, y - 53.5, x + 6.5, y - 40.5), // its letter, centred at x, baseline y − 42
+  ];
+  const inkOfLabel = (b: Box): Box => box(b.left + 4.5, b.top + 4.5, b.right - 4.5, b.top + 21.5);
+  const square = (x: number, y: number) => box(x - 8, y - 8, x + 8, y + 8);
+
+  /** How much of the machine label's text lies on what else is drawn: the work mark, the work label, the ring, a legend */
+  function covered(i: ZeroInput) {
+    const plan = placeZeroMark(i);
+    const mine = inkOfLabel(plan.machine!.box);
+    const others = [
+      ...inkOfMark(i.x, i.y),
+      inkOfLabel(plan.box),
+      square(i.machine!.x, i.machine!.y),
+      ...(i.avoid ? [i.avoid] : []),
+    ];
+    return others.reduce((sum, o) => sum + area(mine, o), 0);
+  }
+  /** How far the label's box lies from its ring, px */
+  const apart = (i: ZeroInput) => {
+    const b = placeZeroMark(i).machine!.box;
+    const { x, y } = i.machine!;
+    return Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
+  };
+
+  it('searches rows where the ring is in the foot band – a ring 8 px above the picture’s foot, the work zero 30 px right of it and 21 px up', () => {
+    // the ring (100, 422): its square 92…108 × 414…430 is below the room (it ends at 412), so no box of its own height lies beside
+    // it; the work zero (130, 401): label 140…246 × 341…367 (first quadrant), arrows 124…184 × 395…407 and 123…137 × 343…407.
+    // Tier 0 and the extra tiers 20, 40, 70: the boxes above (34…166) and right (110…) lie on the arrows or the label (the box
+    // 316…342 above the ring at tier 70 reaches 1 px into the label's top edge, 341). Rows, 30 px apart, from the ring's own row
+    // 409 (pinned to 386…412): up 3 rows (379, 349, 319) all lie on the arrows or the label – the 4th, 289…315, is free, at the
+    // ring's right (x 110…242)
+    const plan = placeZeroMark(input({ x: 130, y: 401, machine: m(100, 422) }));
+    expect(plan.place).toBe('q1');
+    expect(plan.box).toEqual(box(140, 341, 246, 367));
+    expect(plan.machine!.box).toEqual(box(110, 289, 242, 315));
+    expect(covered(input({ x: 130, y: 401, machine: m(100, 422) }))).toBe(0);
+  });
+
+  it('takes the ring’s own row first: the picture of a tablet, the zero (204, 307) and a ring in its foot band at (174, 328)', () => {
+    // a picture 674 × 335: the room ends at 317 and the ring (square 166…182 × 320…336) is under it. The boxes of tiers 0…70
+    // above it lie on the Y arrow (197…211 × 249…313) or on the label (214…320 × 247…273); the ring's row, pinned to 291…317,
+    // left of the ring (174 − 10 − 132 = 32): 32…164 – 2 px short of the ring's square, clear of both arrows
+    const i = input({ width: 674, height: 335, x: 204, y: 307, machine: m(174, 328) });
+    const plan = placeZeroMark(i);
+    expect(plan.box).toEqual(box(214, 247, 320, 273));
+    expect(plan.machine!.box).toEqual(box(32, 291, 164, 317));
+    expect(covered(i)).toBe(0);
+  });
+
+  it('goes up a tier, diagonally, where the ring is in the corner of the room and the work zero on its row', () => {
+    // the ring (32, 398) at the fit corner, the work zero (100, 398) on its row: label 110…216 × 338…364, arrows 94…154 × 392…404
+    // and 93…107 × 340…404. Right of the ring 42…174 lies on the arrow – so do the tiers 20, 40 and 70 of it; right and up, 70 px
+    // out: 112…244 × 292…318, clear of the label (338) and the arrows – the first free box
+    const i = input({ x: 100, y: 398, machine: m(32, 398) });
+    expect(placeZeroMark(i).machine!.box).toEqual(box(112, 292, 244, 318));
+    expect(covered(i)).toBe(0);
+  });
+
+  it('goes right of the work mark, one tier out, where the ring lies on the work zero’s row', () => {
+    // the work zero (36, 398), the ring (46, 398) on its X arrow: label 46…152 × 338…364, arrows 30…90 × 392…404 and 29…43 ×
+    // 340…404. Right of the ring: 56…188 on the arrow, with 20 more 76…208 still on it (the box ends at 90) – 40 more:
+    // 96…228 × 385…411, 6 px past the arrow's box
+    const i = input({ x: 36, y: 398, machine: m(46, 398) });
+    expect(placeZeroMark(i).machine!.box).toEqual(box(96, 385, 228, 411));
+    expect(covered(i)).toBe(0);
+  });
+
+  it('is one tier out, to the right, for a ring beside the arrows in the middle of the picture', () => {
+    // the work zero (530, 215), the ring (560, 200): label 540…646 × 155…181, arrows 524…584 × 209…221 and 523…537 × 157…221.
+    // Right of the ring 570…702 × 187…213 lies on the horizontal arrow (it reaches 584), with 20 more, 590…722, it is clear
+    const i = input({ x: 530, y: 215, machine: m(560, 200) });
+    expect(placeZeroMark(i).machine!.box).toEqual(box(590, 187, 722, 213));
+    expect(covered(i)).toBe(0);
+  });
+
+  it('keeps out of the ring’s own square when it pins a row: the label goes to the row that is free of it', () => {
+    // a picture 100 × 140 (room 28…96 × 4…122, the label pinned to x 28…160), the zero (50, 50) and the ring (80, 80): the ring's
+    // own row, 67…93, lies on its square (72…88 × 72…88) and on nothing else; the row above, 37…63, lies on the arrow. The first
+    // box that is clear of all, the ring's square included, is the row below, pinned to 96…122
+    const plan = placeZeroMark(
+      input({ width: 100, height: 140, x: 50, y: 50, machine: m(80, 80) }),
+    );
+    expect(plan.machine!.box).toEqual(box(28, 96, 160, 122));
+  });
+
+  it('tries the row above before the row below', () => {
+    // a picture 100 × 200, the zero (50, 20), the ring (80, 100): the label's own row 87…113 lies on the ring's square (92…108 on
+    // y), the rows 57…83 above and 117…143 below are both free – above comes first
+    const plan = placeZeroMark(
+      input({ width: 100, height: 200, x: 50, y: 20, machine: m(80, 100) }),
+    );
+    expect(plan.machine!.box).toEqual(box(28, 57, 160, 83));
+  });
+
+  it('weighs a covered ring four times as much as another mark where nothing is free – and never takes the first box seen', () => {
+    // a picture 92 × 110 (room 28…88 × 4…92; every box is pinned to x 28…160), the zero (45, 49), the ring (78, 86): work label
+    // 28…134 × 4…30 (pinned), arrows 39…99 × 43…55 and 38…52 × −9…55, ring square 70…86 × 78…94. The boxes seen, by their top:
+    //   66…92 (the first: beside the ring) – the ring only: 16 × 14 = 224, ×4 = 896
+    //   50…76 (above the ring) – the arrows only: 60 × 5 + 14 × 5 = 370
+    //   43…69: 60 × 12 + 14 × 12 = 888 · 30…56: 720 + 14 × 25 = 1070 · 13…39: 14 × 26 + 106 × 17 = 2166 · 4…30: 3120
+    // the least is 370 – with the ring counted once (224) the box at 66 would win
+    const plan = placeZeroMark(input({ width: 92, height: 110, x: 45, y: 49, machine: m(78, 86) }));
+    expect(plan.machine!.box).toEqual(box(28, 50, 160, 76));
+  });
+
+  it('puts the label clear of the work mark, the work label, the ring and the legend – a sweep of rings round the zero', () => {
+    // the work zero (36, 398) at the corner of a fitted part and the ring 0…100 px right of it and up to 60 px above, the zero of
+    // the table's corner with the ring at (32, 398) and the zero up and right of it, the reviewers' tablet picture and its legend
+    let n = 0;
+    let farthest = 0;
+    for (let dx = 0; dx <= 100; dx += 10) {
+      for (let dy = 0; dy <= 60; dy += 10) {
+        const i = input({ x: 36, y: 398, machine: m(36 + dx, 398 - dy) });
+        if (placeZeroMark(i).machine === null) continue;
+        n++;
+        expect(covered(i), `ring ${dx}, ${dy}`).toBe(0);
+        farthest = Math.max(farthest, apart(i));
+      }
+    }
+    for (let dx = 0; dx <= 120; dx += 12) {
+      for (let dy = 0; dy <= 120; dy += 12) {
+        const i = input({ x: 32 + dx, y: 398 - dy, machine: m(32, 398) });
+        if (placeZeroMark(i).machine === null) continue;
+        n++;
+        expect(covered(i), `zero ${dx}, ${dy}`).toBe(0);
+        farthest = Math.max(farthest, apart(i));
+      }
+    }
+    // the picture of the review (674 × 335), the ring low on the left, the zero anywhere on a grid of 24 px
+    for (const [rx, ry] of [
+      [32, 326],
+      [100, 326],
+      [174, 328],
+    ]) {
+      for (let zx = 0; zx <= 674; zx += 24) {
+        for (let zy = 0; zy <= 335; zy += 24) {
+          const i = input({ width: 674, height: 335, x: zx, y: zy, machine: m(rx!, ry!) });
+          if (placeZeroMark(i).machine === null) continue;
+          n++;
+          expect(covered(i), `zero ${zx}, ${zy} ring ${rx}, ${ry}`).toBe(0);
+          farthest = Math.max(farthest, apart(i));
+        }
+      }
+    }
+    // with the legend of the tablet picture (84 px, three rows) over the left of it
+    const legend = box(8, 8, 520, 84);
+    for (let zx = 0; zx <= W; zx += 80) {
+      for (let zy = 0; zy <= H; zy += 40) {
+        for (let rx = 0; rx <= W; rx += 80) {
+          for (let ry = 0; ry <= H; ry += 40) {
+            const i = input({ x: zx, y: zy, avoid: legend, machine: m(rx, ry) });
+            if (placeZeroMark(i).machine === null) continue;
+            n++;
+            expect(covered(i), `zero ${zx}, ${zy} ring ${rx}, ${ry} legend`).toBe(0);
+          }
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(3000);
+    // the label has no leader line, so how far it lies from its ring is a limit – 113 px at most in these sweeps (without the legend)
+    expect(farthest).toBeLessThanOrEqual(120);
+  });
+
+  it('gives the SAME plan again for the same input – the search runs for a new input only', () => {
+    const planner = new ZeroMarkPlanner();
+    const make = () => input({ x: 130, y: 401, machine: m(100, 422) });
+    const first = planner.at(make());
+    expect(first.machine!.box).toEqual(box(110, 289, 242, 315));
+    expect(planner.at(make())).toBe(first);
+    expect(planner.at(make())).toBe(first);
   });
 });
 
@@ -384,6 +620,15 @@ describe('a zero out of the picture – the edge chip', () => {
     // a legend that reaches to the picture's right edge: below it (8 px) is the next place
     const plan = out(530, -50, { avoid: box(8, 8, 1056, 46) });
     expect(plan.box).toEqual(box(468, 54, 592, 76));
+  });
+
+  it('goes left of the legend where it has neither room to its right nor below it – a synthetic boundary case', () => {
+    // an artificial legend 200…1056 × 8…420 (a real one is 84 px high at most, so no frame reaches this): the zero at (1200, 215)
+    // wants 932…1056 × 204…226 – under the legend; right of it there is no room (1064 + 124 > 1056), below it (428) the chip is
+    // pinned to 404…426 and still under the legend's foot (420); left of it, 200 − 8 − 124 = 68: 68…192 × 204…226, clear
+    const plan = out(1200, 215, { avoid: box(200, 8, 1056, 420) });
+    expect(plan.place).toBe('edge');
+    expect(plan.box).toEqual(box(68, 204, 192, 226));
   });
 
   it('tells a zero that is no number to the middle of the picture, and an infinite one to its edge', () => {

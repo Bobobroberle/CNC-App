@@ -1,5 +1,5 @@
 import { CheckIcon, CrosshairIcon, TriangleAlertIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { t } from '../i18n';
 import { formatCoordinate, formatNumber, formatSigned, parseNumber } from '../lib/format';
 import { crosshairPoint, useCamera } from '../store/camera';
@@ -57,6 +57,7 @@ export function SetZeroCard() {
   );
   const lift = useUi((s) => s.liftBeforeMove);
   const setLift = useUi((s) => s.setLiftBeforeMove);
+  const referenceLabel = useId();
   const { jog, moveTo, setZeroAt } = useMachine.getState();
 
   // The reference the operator chose last (it outlives the card: the hand-over of the picture sets it too)
@@ -130,24 +131,25 @@ export function SetZeroCard() {
     // The zero tool, with its corner point on the picture, goes on to the edge once the zero is set: a
     // board rarely lies square to the machine (the tool did this itself before the card became the writer)
     const toEdge = active && point !== null;
-    void setZeroAt({ x: at.x, y: at.y }).then((ok) => {
+    const written = { x: at.x, y: at.y };
+    void setZeroAt(written).then((ok) => {
       setDone(ok ? (toEdge ? 'edge' : 'zero') : null);
       if (!ok) return;
-      useRecent.getState().rememberZero();
+      // The status report that carries the new zero comes later: the entry is told what was written
+      useRecent.getState().rememberZero(written);
       if (toEdge) useStageTools.getState().setZeroStep('edge');
     });
   };
+  // Only for the drive of the cutter or the crosshair: with the zero on the target there is no drive hold at all
   const driveReason = !connected
     ? t('ready.offline')
     : !idle
       ? t('ready.busy')
-      : reference === 'target'
-        ? t('zeroFlow.driveSkipped')
-        : !point
-          ? t('zeroFlow.needTarget')
-          : low && !clear
-            ? t('zeroFlow.needClear')
-            : null;
+      : !point
+        ? t('zeroFlow.needTarget')
+        : low && !clear
+          ? t('zeroFlow.needClear')
+          : null;
   const setReason = !connected ? t('ready.offline') : !idle ? t('ready.busy') : null;
 
   return (
@@ -204,17 +206,23 @@ export function SetZeroCard() {
         <li>
           <h3>{t('zeroFlow.step2')}</h3>
           {references.length > 1 ? (
-            <SegmentedControl role="group" aria-label={t('zeroFlow.reference')}>
-              {references.map((r) => (
-                <SegmentedControlItem
-                  key={r}
-                  pressed={reference === r}
-                  onClick={() => setChosen(r)}
-                >
-                  {t(`zeroFlow.references.${r}`)}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
+            <>
+              {/* The question the choice answers, on the screen and not for assistive technology alone; it is the group's name */}
+              <p id={referenceLabel} className="text-muted-foreground text-sm">
+                {t('zeroFlow.reference')}
+              </p>
+              <SegmentedControl role="group" aria-labelledby={referenceLabel}>
+                {references.map((r) => (
+                  <SegmentedControlItem
+                    key={r}
+                    pressed={reference === r}
+                    onClick={() => setChosen(r)}
+                  >
+                    {t(`zeroFlow.references.${r}`)}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </>
           ) : null}
           {reference === 'target' ? (
             <p className="text-muted-foreground text-sm" data-testid="zero-drive-skipped">
@@ -239,13 +247,13 @@ export function SetZeroCard() {
                   </Label>
                 </Alert>
               ) : null}
+              <Reason reason={driveReason} className="block w-full">
+                <HoldButton variant="accent" disabled={driveReason !== null} onConfirm={drive}>
+                  {t(`zeroFlow.drive.${reference}`)}
+                </HoldButton>
+              </Reason>
             </>
           )}
-          <Reason reason={driveReason} className="block w-full">
-            <HoldButton variant="accent" disabled={driveReason !== null} onConfirm={drive}>
-              {t(`zeroFlow.drive.${reference}`)}
-            </HoldButton>
-          </Reason>
         </li>
         <li>
           <h3 data-find="crosshair">{t('zeroFlow.step3')}</h3>

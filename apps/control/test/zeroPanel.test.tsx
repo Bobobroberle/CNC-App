@@ -2,7 +2,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZeroPanel } from '../src/components/ZeroTool';
-import { t } from '../src/i18n';
+import { setDictionary, t } from '../src/i18n';
+import { de } from '../src/i18n/de';
+import { en } from '../src/i18n/en';
 import { useMachine } from '../src/store/machine';
 import { useStageTools } from '../src/store/tools';
 import { useUi } from '../src/store/ui';
@@ -57,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  setDictionary(de);
 });
 
 describe('the zero tool places the target and writes nothing', () => {
@@ -84,12 +87,32 @@ describe('the zero tool places the target and writes nothing', () => {
     expect(screen.queryByTestId('zero-in-card')).toBeNull();
   });
 
-  it('still tells how far the zero would move and from where to where – the numbers of the target', () => {
+  it('still tells how far the zero would move and from where to where – the numbers of the TARGET, and it says so', () => {
     panel();
-    // zero at 100/50, target at 300/200: +200 / +150
-    const shift = screen.getByTestId('zero-shift').textContent!;
-    expect(shift).toContain('+200');
-    expect(shift).toContain('+150');
+    // zero at 100/50, target at 300/200: +200 / +150, the zero's machine X from 100 to 300 and Y from 50 to 200
+    expect(screen.getByTestId('zero-shift').textContent).toBe(
+      t('stageTools.targetShift', { dx: '+200,0', dy: '+150,0' }),
+    );
+    expect(screen.getByTestId('zero-fromto').textContent).toBe(
+      t('stageTools.targetFromTo', { x0: '100,0', y0: '50,0', x1: '300,0', y1: '200,0' }),
+    );
+    // the subject is the target: the words the card uses for what ITS hold writes are not these
+    expect(screen.getByTestId('zero-shift').textContent).not.toBe(
+      t('stageTools.zeroShift', { dx: '+200,0', dy: '+150,0' }),
+    );
+    expect(screen.getByTestId('zero-shift').textContent).toMatch(/^Ziel/);
+    expect(screen.getByTestId('zero-fromto').textContent).toMatch(/^Ziel/);
+  });
+
+  it('the numbers are the target’s own, to a tenth of a millimetre – not rounded to the grid', () => {
+    // zero at 100/50, target at 301.5/199.2: +201,5 / +149,2, the zero's machine X from 100 to 301,5
+    panel([{ x: 301.5, y: 199.2 }]);
+    expect(screen.getByTestId('zero-shift').textContent).toBe(
+      t('stageTools.targetShift', { dx: '+201,5', dy: '+149,2' }),
+    );
+    expect(screen.getByTestId('zero-fromto').textContent).toBe(
+      t('stageTools.targetFromTo', { x0: '100,0', y0: '50,0', x1: '301,5', y1: '199,2' }),
+    );
   });
 
   it('the edge step has no hand-over: it is no zero write, it turns the program', () => {
@@ -102,6 +125,17 @@ describe('the zero tool places the target and writes nothing', () => {
 });
 
 describe('the hand-over line, by where the operator is', () => {
+  it('the button and the line name the same card with the same words – "Karte" and its title in quotes, in German and in English', () => {
+    // one noun for one thing: the line says where to set it, the button leads there (the old button said "Ablauf")
+    expect(t('stageTools.zeroToFlow')).toBe('Zur Karte „Nullpunkt setzen“');
+    expect(t('stageTools.zeroInCard')).toBe('Setzen in der Karte „Nullpunkt setzen“.');
+    expect(t('zeroFlow.title')).toBe('Nullpunkt setzen');
+    setDictionary(en);
+    expect(t('stageTools.zeroToFlow')).toBe('Go to the card "Set the zero"');
+    expect(t('stageTools.zeroInCard')).toBe('Set it in the card "Set the zero".');
+    expect(t('zeroFlow.title')).toBe('Set the zero');
+  });
+
   it('in the Job (any place but the card) a button leads to the card – it is no hold and is named for the flow', () => {
     where({ place: 'job' });
     panel();
@@ -129,7 +163,7 @@ describe('the hand-over line, by where the operator is', () => {
     let asked = 0;
     useMachine.setState({
       setZeroAt: async () => void (asked += 1) as never,
-      zero: async () => void (asked += 1),
+      zero: async () => ((asked += 1), true),
       command: async () => ((asked += 1), true),
     });
     where({ place: 'job' });

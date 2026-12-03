@@ -90,6 +90,35 @@ const table = (zero: ZeroPlan | null | undefined, labels = true) => {
   return log;
 };
 
+/** What the table does between its world transform and the first dashed line, the work area's frame: its state, then the stroke */
+const DASHED_FRAME = [
+  'setTransform(2,0,0,-2,100,200)',
+  'lineCap=butt',
+  'lineJoin=round',
+  'strokeStyle=MUTED',
+  'lineWidth=1',
+  'setLineDash(5,3)',
+  'strokeRect(0,0,100,50)',
+];
+
+/** A table with the work area's frame (0…100 × 0…50 mm), the stock's outline (10…60 × 10…40 mm) and a drawing (a path that names itself) */
+const tableOf = (own: Record<string, unknown>, labels = true) => {
+  const { ctx, log } = recorder();
+  drawTable(
+    ctx,
+    vp,
+    {
+      workspace: { minU: 0, minV: 0, maxU: 100, maxV: 50 },
+      stock: { minU: 10, minV: 10, maxU: 60, maxV: 40 },
+      drawing: { toString: () => 'DRAWING' },
+      ...own,
+    } as unknown as Pick<Scene, 'workspace' | 'zero'>,
+    colors,
+    labels,
+  );
+  return log;
+};
+
 /** The calls of the log from the first one that starts with `from` (the mark's own) */
 const from = (log: string[], start: string) => {
   const at = log.indexOf(start);
@@ -193,9 +222,9 @@ describe('the zero mark on the table', () => {
     expect(log[at + 1]).toBe('fillText(Nullpunkt G54,116,157)');
   });
 
-  it('paints under the drawing: all of it before the world transform of the picture is set', () => {
-    const log = table(
-      plan({
+  it('paints after the work area’s frame and the stock’s outline – and still under the drawing', () => {
+    const log = tableOf({
+      zero: plan({
         machine: {
           x: 250,
           y: 100,
@@ -203,12 +232,65 @@ describe('the zero mark on the table', () => {
           box: { left: 260, top: 87, right: 392, bottom: 113 },
         },
       }),
-    );
+    });
+    const scale = log.indexOf('strokeText(0,103,294)'); // the scale's "0" along the foot: it stays first
+    const frame = log.indexOf('strokeRect(0,0,100,50)');
+    const stock = log.indexOf('strokeRect(10,10,50,30)');
+    const arrows = log.indexOf('moveTo(100,200)');
+    const lastWord = log.lastIndexOf('fillText(Maschinen-Nullpunkt,266,104)');
+    const drawing = log.indexOf('stroke(DRAWING)');
+    // the scale's numbers, then the two dashed lines, then the mark's arrows … its last word, then the drawing
+    expect(scale).toBeGreaterThan(0);
+    expect(frame).toBeGreaterThan(scale);
+    expect(stock).toBeGreaterThan(frame);
+    expect(arrows).toBeGreaterThan(stock);
+    expect(lastWord).toBeGreaterThan(arrows);
+    expect(drawing).toBeGreaterThan(lastWord);
+    // every piece of the mark is after the stock: no arrow, letter, label or ring before it
+    expect(
+      log.slice(0, stock).some((l) => l.includes('Nullpunkt') || l.includes('strokeText(X')),
+    ).toBe(false);
+    expect(log.slice(0, stock).some((l) => l.startsWith('arc('))).toBe(false);
+    // it paints in the picture's pixels (back to the screen's transform after the stock) …
+    expect(log.lastIndexOf('setTransform(1,0,0,1,0,0)', arrows)).toBeGreaterThan(stock);
+    // … and the table's world is back, in the same step, before the drawing
+    const world = log.indexOf('setTransform(2,0,0,-2,100,200)', lastWord);
+    expect(world).toBeGreaterThan(lastWord);
+    expect(world).toBeLessThan(drawing);
+  });
+
+  it('puts the line state of the two dashed lines itself: butt caps and round joins – the scale no longer leaves it', () => {
+    // (with a plan the scale ends on a rim text's join and no cap at all)
+    const log = tableOf({ zero: plan() });
     const world = log.indexOf('setTransform(2,0,0,-2,100,200)');
-    expect(world).toBeGreaterThan(0);
-    expect(log.lastIndexOf('fillText(Maschinen-Nullpunkt,266,104)')).toBeLessThan(world);
-    expect(log.lastIndexOf('fillText(Nullpunkt G54,116,157)')).toBeLessThan(world);
-    expect(log.lastIndexOf('fill()')).toBeLessThan(world);
+    const frame = log.indexOf('strokeRect(0,0,100,50)');
+    expect(log.slice(world, frame + 1)).toEqual(DASHED_FRAME);
+  });
+
+  it('adds no state call where there are neither a frame nor a stock outline', () => {
+    const log = tableOf({ workspace: null, stock: null, zero: plan() });
+    const world = log.indexOf('setTransform(2,0,0,-2,100,200)');
+    // the next thing the table does is the mark, in the picture's pixels
+    expect(log[world + 1]).toBe('setTransform(1,0,0,1,0,0)');
+  });
+
+  it('gives the table its world back after the mark – for what follows it and does not set the transform itself', () => {
+    // the sections' band (a zone only) is painted in work millimetres right after the clamps, with no transform of its own
+    const log = tableOf({
+      zero: plan(),
+      sections: {
+        zone: { box: { minU: 0, minV: 0, maxU: 10, maxV: 10 }, label: 'Z' },
+        frame: [1, 0, 0, 1, 0, 0],
+        done: [],
+        coming: [],
+        seams: [],
+        marks: [],
+      },
+    });
+    const lastWord = log.lastIndexOf('fillText(Nullpunkt G54,116,157)');
+    const band = log.indexOf('fillRect(0,0,10,10)');
+    expect(band).toBeGreaterThan(lastWord);
+    expect(log.lastIndexOf('setTransform(2,0,0,-2,100,200)', band)).toBeGreaterThan(lastWord);
   });
 
   it('measures no text and makes no Path2D – the plan holds the places', () => {
@@ -395,6 +477,15 @@ describe('without a plan – the rotary view, or a caller that gives none', () =
       expect(log.some((l) => l.includes('strokeText(X'))).toBe(false);
       expect(log.some((l) => l.includes('Nullpunkt'))).toBe(false);
       expect(log).not.toContain('measureText');
+    }
+  });
+
+  it('puts the line state of the dashed lines itself here too – the cross ends on butt and round, and the dashes do not rely on it', () => {
+    for (const z of [null, undefined]) {
+      const log = tableOf({ zero: z });
+      const world = log.indexOf('setTransform(2,0,0,-2,100,200)');
+      const frame = log.indexOf('strokeRect(0,0,100,50)');
+      expect(log.slice(world, frame + 1)).toEqual(DASHED_FRAME);
     }
   });
 
