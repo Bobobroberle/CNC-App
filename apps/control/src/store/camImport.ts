@@ -69,6 +69,8 @@ export function openProjectText(content: string): void {
   if (result.toolMissing) {
     addLog('error', t('cam.project.toolMissing'), 'cam.project.toolMissing');
   }
+  // An older file named Gleichlauf and Gegenlauf the wrong way round: its program is as it was, the names are true now
+  if (result.directionRenamed) addLog('info', t('cam.project.directionRenamed'));
   if (result.dropped) {
     // The peck of a hole is not a "setting that stays as it is now": it is gone and the hole is drilled in one go
     const pecks = result.dropped.filter((key) => key.startsWith('peck.'));

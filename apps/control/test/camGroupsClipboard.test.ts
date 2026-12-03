@@ -48,7 +48,7 @@ describe('a pasted part brings what its colour sets', () => {
     expect(colors()).toEqual({ a: { depth: 3, climb: false } });
   });
 
-  it('in another drawing that has no such colour: its values come along – the copy is cut as it was, and the file says version 2 with them', () => {
+  it('in another drawing that has no such colour: its values come along – the copy is cut as it was, and the file carries them', () => {
     copyColoured();
     // another drawing: nothing in its table
     drawing();
@@ -58,7 +58,7 @@ describe('a pasted part brings what its colour sets', () => {
     expect(pasted.color).toBe('a');
     expect(colors()).toEqual({ a: { depth: 3, climb: false } });
     const file = saved();
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(file.colors).toEqual({ a: { depth: 3, climb: false } });
   });
 

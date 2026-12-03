@@ -1,6 +1,7 @@
 import { rectangle, type Sketch } from '@lowrider/cam';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { holeCentre, itemsBounds } from '../src/lib/camItems';
+import { PROJECT_VERSION } from '../src/lib/camProject';
 import { useCam } from '../src/store/cam';
 import { useFlip } from '../src/store/flip';
 import { useJob } from '../src/store/job';
@@ -378,7 +379,7 @@ describe('a hidden part in a project file', () => {
       true,
       undefined,
     ]);
-    expect(file.version).toBe(1);
+    expect(file.version).toBe(PROJECT_VERSION);
     cam().close();
     useJob.getState().unload();
     expect('error' in cam().openProject(text)).toBe(false);

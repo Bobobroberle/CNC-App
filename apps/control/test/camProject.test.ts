@@ -330,7 +330,7 @@ describe('what a project file must be to be opened', () => {
     expect(error(null)).toBe('wrong-format');
     expect(error([])).toBe('wrong-format');
     expect(error({ format: 'something-else' })).toBe('wrong-format');
-    // (version 2 is read since the cutters of single parts; what is above the newest this build knows is refused)
+    // (versions 1 to 3 are read – 1 and 2 with their `climb`s inverted; what is above the newest this build knows is refused)
     expect(error({ ...good(), version: PROJECT_VERSION_MAX + 1 })).toBe('newer-version');
     expect(error({ ...good(), version: 'one' })).toBe('newer-version');
     expect(error('x'.repeat(PROJECT_MAX_BYTES + 1))).toBe('too-large');

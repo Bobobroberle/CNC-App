@@ -160,6 +160,31 @@ describe('reading the files', () => {
     expect(useCamImport.getState()).toMatchObject({ empty: false, noticeAt: 0 });
   });
 
+  it('says once, as information, that an older file named its direction the other way round – and only then', () => {
+    const texts = () => useMachine.getState().log.map((l) => l.text);
+    cam().addSketch({ type: 'rect', w: 10, h: 10, r: 0 });
+    cam().setSettings({ climb: true });
+    const file = JSON.parse(cam().saveProject()!);
+    // version 3: the words are the true ones, nothing to say
+    openProjectText(JSON.stringify(file));
+    expect(texts()).not.toContain(t('cam.project.directionRenamed'));
+    // the same drawing as an older build wrote it: its `climb` in the old words
+    useMachine.setState({ log: [] });
+    file.version = 2;
+    file.settings.climb = false;
+    openProjectText(JSON.stringify(file));
+    const said = useMachine
+      .getState()
+      .log.filter((l) => l.text === t('cam.project.directionRenamed'));
+    expect(said).toHaveLength(1);
+    expect(said[0]!.kind).toBe('info');
+    // an older file with no direction in it
+    useMachine.setState({ log: [] });
+    delete file.settings.climb;
+    openProjectText(JSON.stringify(file));
+    expect(texts()).not.toContain(t('cam.project.directionRenamed'));
+  });
+
   it('keeps register and pick apart per kind', () => {
     const a = document.createElement('input');
     const b = document.createElement('input');

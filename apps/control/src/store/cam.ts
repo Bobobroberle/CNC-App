@@ -397,7 +397,7 @@ interface CamStore {
         toolMissing: boolean;
         toolDiffers?: { file: number; now: number };
         /**
-         * The cutters that single parts name (version 2 of the file): the ids this tool list lacks – those parts are cut
+         * The cutters that single parts name (in the file since version 2): the ids this tool list lacks – those parts are cut
          * with the drawing's cutter and the card says so – and the ones whose diameter is another here than in the file
          */
         partTools?: {
@@ -406,6 +406,8 @@ interface CamStore {
         };
         /** Settings of the file that no machine would have – left out, what is set now stays */
         dropped?: string[];
+        /** An older file that names a direction: read the other way round (same program, true names) – said once */
+        directionRenamed?: true;
       }
     | { error: ProjectError };
   /** Adds contours as new items, selected for arranging */
@@ -1613,6 +1615,7 @@ export const useCam = create<CamStore>((set, get) => {
         ...(toolDiffers ? { toolDiffers } : {}),
         ...(missing.length > 0 || differ.length > 0 ? { partTools: { missing, differ } } : {}),
         ...(parsed.dropped.length > 0 ? { dropped: parsed.dropped } : {}),
+        ...(parsed.directionRenamed ? { directionRenamed: true as const } : {}),
       };
     },
     importFile(name, text) {

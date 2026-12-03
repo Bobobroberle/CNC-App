@@ -36,10 +36,10 @@ function coloured() {
   return saved();
 }
 
-describe('the version of a file is a function of what is in it – colours included', () => {
+describe('every file is the newest version – colours included: they decide nothing about it', () => {
   beforeEach(drawing);
 
-  it('a drawing with no colour is written exactly as it always was: version 1, the same keys', () => {
+  it('a drawing with no colour is written with the keys it always had, as version 3', () => {
     const file = saved();
     expect(file.version).toBe(PROJECT_VERSION);
     expect(Object.keys(file)).toEqual([
@@ -53,47 +53,52 @@ describe('the version of a file is a function of what is in it – colours inclu
       'toolDiameter',
     ]);
     expect(file.items.some((i: object) => 'color' in i)).toBe(false);
-    expect(projectVersion(cam().project!)).toBe(1);
+    expect(projectVersion(cam().project!)).toBe(3);
   });
 
-  it('every combination: neither → 1, a colour or a table or a cutter → 2', () => {
-    // a part with a colour that sets nothing: a colour is in use – an older build would drop the grouping
+  it('every combination – neither, a colour, a table, a cutter – is version 3; the keys come and go with what is in the file', () => {
+    // a part with a colour that sets nothing: a colour is in use – an older build would drop the grouping (it refuses the file)
     cam().setColor('a', [plate]);
-    expect(saved().version).toBe(2);
+    expect(saved().version).toBe(3);
     expect(saved()).not.toHaveProperty('colors');
     // a colour that sets something: the table is written
     cam().setColorValue('a', { depth: 3 });
     const file = saved();
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(file.colors).toEqual({ a: { depth: 3 } });
     expect(file.items.find((i: { id: number }) => i.id === plate).color).toBe('a');
     expect(file.items.find((i: { id: number }) => i.id === text)).not.toHaveProperty('color');
     // colours and a cutter of a part together
     cam().setItem(text, { toolId: 'v1' });
-    expect(saved().version).toBe(2);
+    expect(saved().version).toBe(3);
     expect(saved().toolDiameters).toEqual({ v1: 3 });
-    // a cutter of a part alone (the colour taken away): 2 as before
+    // a cutter of a part alone (the colour taken away)
     cam().setColor(null, [plate]);
-    expect(saved().version).toBe(2);
+    expect(saved().version).toBe(3);
     expect(saved()).not.toHaveProperty('colors');
-    // neither: back to version 1, with nothing left of the second
+    // neither: the version stays, with nothing left of the other keys
     cam().setItem(text, { toolId: undefined });
     const back = saved();
-    expect(back.version).toBe(1);
+    expect(back.version).toBe(3);
     expect(back).not.toHaveProperty('colors');
     expect(back).not.toHaveProperty('toolDiameters');
   });
 
-  it('the helper decides on the project alone: a part’s colour, a table that says something, a part’s cutter', () => {
+  it('the helper answers the newest version whatever the project holds: a part’s colour, a table that says something, a part’s cutter', () => {
     const project = cam().project!;
     const [first] = project.items;
-    expect(projectVersion({ items: project.items })).toBe(1);
-    expect(projectVersion({ items: project.items, colors: {} })).toBe(1);
-    expect(projectVersion({ items: project.items, colors: { a: {} } })).toBe(1);
-    expect(projectVersion({ items: project.items, colors: { a: { depth: 3 } } })).toBe(2);
-    expect(projectVersion({ items: [{ ...first!, color: 'd' }] })).toBe(2);
-    expect(projectVersion({ items: [{ ...first!, toolId: 't3' }] })).toBe(2);
-    expect(projectVersion({ items: [{ ...first!, toolId: 't3', color: 'b' }] })).toBe(2);
+    expect(PROJECT_VERSION).toBe(3);
+    expect(projectVersion({ items: project.items })).toBe(PROJECT_VERSION);
+    expect(projectVersion({ items: project.items, colors: {} })).toBe(PROJECT_VERSION);
+    expect(projectVersion({ items: project.items, colors: { a: {} } })).toBe(PROJECT_VERSION);
+    expect(projectVersion({ items: project.items, colors: { a: { depth: 3 } } })).toBe(
+      PROJECT_VERSION,
+    );
+    expect(projectVersion({ items: [{ ...first!, color: 'd' }] })).toBe(PROJECT_VERSION);
+    expect(projectVersion({ items: [{ ...first!, toolId: 't3' }] })).toBe(PROJECT_VERSION);
+    expect(projectVersion({ items: [{ ...first!, toolId: 't3', color: 'b' }] })).toBe(
+      PROJECT_VERSION,
+    );
   });
 
   it('what is written says nothing the table does not: an entry that says nothing is left out', () => {
@@ -143,7 +148,6 @@ describe('colours make a round trip', () => {
     cam().openProject(
       JSON.stringify({
         ...saved(),
-        version: 1,
         colors: undefined,
         items: saved().items.map(
           ({ color: _c, toolId: _t, ...rest }: Record<string, unknown>) => rest,

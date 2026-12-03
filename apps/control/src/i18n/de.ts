@@ -2614,6 +2614,8 @@ export const de = {
       save: 'Projekt speichern',
       opened: 'Projekt „{name}“ geöffnet – „Rückgängig“ bringt die vorige Zeichnung zurück.',
       saved: 'Projekt gespeichert: {name}',
+      directionRenamed:
+        'Ältere Projektdatei: Gleichlauf und Gegenlauf waren dort vertauscht benannt. Das Programm bleibt, wie es war – die Bezeichnungen stimmen jetzt.',
       toolMissing:
         'Das Werkzeug des Projekts gibt es in dieser Werkzeugliste nicht – es bleibt das gewählte.',
       partToolsMissing:

@@ -2572,6 +2572,8 @@ export const en: DictionaryShape = {
       save: 'Save project',
       opened: 'Project “{name}” opened – “Undo” brings the previous drawing back.',
       saved: 'Project saved: {name}',
+      directionRenamed:
+        'Older project file: climb and conventional milling had swapped names there. The program stays as it was – the names are right now.',
       toolMissing: 'This tool library has not the project’s cutter – the chosen one stays.',
       partToolsMissing:
         'Tools of single parts are not in this tool list: {list} – those parts are cut with the drawing’s tool until the tool is there or another one is chosen.',

@@ -40,12 +40,12 @@ const error = (file: unknown) => {
   return 'error' in parsed ? parsed.error : null;
 };
 
-describe('the version of a project file is a function of what is in it', () => {
+describe('every project file is the newest version – a cutter of a part decides nothing about it', () => {
   beforeEach(drawing);
 
-  it('a drawing in which no part names a cutter is written as version 1 – exactly the file it always was', () => {
+  it('a drawing in which no part names a cutter is written as version 3 – with the keys of the first version, in the order they were written', () => {
     const file = saved();
-    expect(file.version).toBe(1);
+    expect(file.version).toBe(3);
     expect(file.version).toBe(PROJECT_VERSION);
     // no key of the cutters of parts: the keys are those of the first version, in the order they were written
     expect(Object.keys(file)).toEqual([
@@ -61,37 +61,41 @@ describe('the version of a project file is a function of what is in it', () => {
     expect(file.items.some((i: object) => 'toolId' in i)).toBe(false);
     expect(file.toolDiameter).toBe(6);
     // the helper says the same of the project
-    expect(projectVersion(cam().project!)).toBe(1);
-    // and a file that names the drawing's own tool for a part is a version 2: the key is there
+    expect(projectVersion(cam().project!)).toBe(3);
+    // and a file that names the drawing's own tool for a part is the same version: the key is there
     cam().setItem(text, { toolId: 't3' });
-    expect(saved().version).toBe(2);
+    expect(saved().version).toBe(3);
   });
 
-  it('a part with a cutter of its own makes it version 2, with the diameters of the cutters it names', () => {
+  it('a part with a cutter of its own is version 3 as well, with the diameters of the cutters it names', () => {
     cam().setItem(text, { toolId: 'v1' });
     const file = saved();
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(file.items.find((i: { id: number }) => i.id === text).toolId).toBe('v1');
     expect(file.items.find((i: { id: number }) => i.id === plate)).not.toHaveProperty('toolId');
     expect(file.toolDiameters).toEqual({ v1: 3 });
     expect(file.toolDiameter).toBe(6);
-    expect(projectVersion(cam().project!)).toBe(2);
-    // taking the choice back makes it version 1 again, with nothing left of the second
+    expect(projectVersion(cam().project!)).toBe(3);
+    // taking the choice back leaves the version where it is, with nothing left of the cutters' own key
     cam().setItem(text, { toolId: undefined });
     const back = saved();
-    expect(back.version).toBe(1);
+    expect(back.version).toBe(3);
     expect(back).not.toHaveProperty('toolDiameters');
   });
 
-  it('an older build – one that reads only version 1 – refuses a version 2 file, and this one reads both and refuses above', () => {
-    cam().setItem(text, { toolId: 'v1' });
-    const file = saved();
-    // the check an older build makes is `version > its newest`: this file is above it
-    expect(file.version).toBeGreaterThan(PROJECT_VERSION);
-    expect(PROJECT_VERSION_MAX).toBe(2);
-    expect(error(file)).toBeNull();
-    expect(error({ ...file, version: 1 })).toBeNull();
-    expect(error({ ...file, version: PROJECT_VERSION_MAX + 1 })).toBe('newer-version');
+  it('an older build – one that reads only versions up to 2 – refuses every file, with or without a cutter; this one reads 1 to 3 and refuses above', () => {
+    for (const named of [false, true]) {
+      if (named) cam().setItem(text, { toolId: 'v1' });
+      const file = saved();
+      // the check an older build makes is `version > its newest`: every file is above it (it would read `climb` the other way round)
+      expect(file.version).toBeGreaterThan(2);
+      expect(file.version).toBe(PROJECT_VERSION);
+      expect(PROJECT_VERSION_MAX).toBe(3);
+      expect(error(file)).toBeNull();
+      expect(error({ ...file, version: 2 })).toBeNull();
+      expect(error({ ...file, version: 1 })).toBeNull();
+      expect(error({ ...file, version: PROJECT_VERSION_MAX + 1 })).toBe('newer-version');
+    }
   });
 
   it('round trips: opened again it is the same drawing and the same program, byte for byte', () => {
@@ -225,7 +229,7 @@ describe('a cutter that this workshop does not have, or has differently', () => 
     // saved again it still names the tool (it is not lost by opening in a workshop that lacks it) – without a diameter
     // for it, which is not known here
     const again = saved();
-    expect(again.version).toBe(2);
+    expect(again.version).toBe(3);
     expect(again.items.find((i: { text?: string }) => i.text !== undefined).toolId).toBe('v1');
     expect(again).not.toHaveProperty('toolDiameters');
     // the tool comes (an import of the library): the program is made with it
@@ -256,7 +260,7 @@ describe('a cutter that this workshop does not have, or has differently', () => 
     cam().setItem(plate, { toolId: 'f2' });
     const file = cam().saveProject()!;
     const written = JSON.parse(file);
-    expect(written.version).toBe(2);
+    expect(written.version).toBe(3);
     expect(written.toolDiameters).toEqual({ f2: 2 });
     expect(written.items.find((i: { id: number }) => i.id === text).toolId).toBe('big');
     expect(error(file)).toBeNull();
@@ -267,10 +271,10 @@ describe('a cutter that this workshop does not have, or has differently', () => 
     expect(opened).toEqual({ toolMissing: false });
     expect(items().find((i) => i.text !== undefined)!.toolId).toBe('big');
     expect(cam().toolNotes).toEqual([]);
-    // the cutter alone: no diameter left to write, so no key of them – the version is still 2 (a part names a cutter)
+    // the cutter alone: no diameter left to write, so no key of them – the version is still 3 (it is every file's)
     cam().setItem(items().find((i) => i.text === undefined)!.id, { toolId: undefined });
     const alone = saved();
-    expect(alone.version).toBe(2);
+    expect(alone.version).toBe(3);
     expect(alone).not.toHaveProperty('toolDiameters');
     expect(cam().openProject(textOf(alone))).toEqual({ toolMissing: false });
     resetTools();
@@ -317,7 +321,7 @@ describe('a file that carries two cutters and a two-sided part', () => {
     cam().setItem(text, { toolId: 'v1' });
     const at = new Date(0);
     const file = projectToFile(cam().project!, cam().settings, at, 6, { v1: 3 });
-    expect(file.version).toBe(2);
+    expect(file.version).toBe(3);
     expect(projectToText(cam().project!, cam().settings, at, 6, { v1: 3 })).toBe(textOf(file));
     // without diameters the key is left off, and so it is for an empty list
     expect(projectToFile(cam().project!, cam().settings, at, 6, {})).not.toHaveProperty(

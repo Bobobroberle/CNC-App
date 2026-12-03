@@ -1,7 +1,7 @@
 import { IDENTITY, circle, rectangle, rotation, type Contour } from '@lowrider/cam';
 import { describe, expect, it } from 'vitest';
 import { itemAt, place, type CamItem } from '../src/lib/camItems';
-import { parseProject, projectToText } from '../src/lib/camProject';
+import { parseProject, PROJECT_VERSION, projectToText } from '../src/lib/camProject';
 import {
   addGroups,
   everything,
@@ -277,7 +277,8 @@ describe('the project file and the eye', () => {
     const file = JSON.parse(projectToText(project, settings, new Date(0)));
     expect('hidden' in file.items[0]).toBe(false);
     expect(file.items[1].hidden).toBe(true);
-    expect(file.version).toBe(1);
+    // (every file is the newest version: the eye is no reason for one of its own)
+    expect(file.version).toBe(PROJECT_VERSION);
     const read = parseProject(projectToText(project, settings, new Date(0)));
     if ('error' in read) throw new Error(read.error);
     expect(read.project.items.map((i) => i.hidden)).toEqual([undefined, true]);

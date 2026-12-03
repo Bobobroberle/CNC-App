@@ -103,6 +103,11 @@ export interface OpenedProject {
   toolDiameters: Readonly<Record<string, number>>;
   /** Settings of the file that were left out because no machine would have them (their names) */
   dropped: string[];
+  /**
+   * The file is older than version 3 and says a direction somewhere (the drawing's, a part's, a colour's): it was read
+   * the other way round, so its program is unchanged but its Gleichlauf/Gegenlauf now carry their true names – said once
+   */
+  directionRenamed?: true;
 }
 
 /**
@@ -613,7 +618,7 @@ export function parseProject(text: string): OpenedProject | { error: ProjectErro
     if (points > MAX_POINTS) return { error: 'invalid-project' };
     items.push(item);
   }
-  // The diameters of the cutters the parts name (version 2): a map of tool-list ids to diameters, or the file is refused
+  // The diameters of the cutters the parts name (in the format since version 2): a map of tool-list ids to diameters, or the file is refused
   const diameters = toolDiametersOf(raw.toolDiameters);
   if (!diameters) return { error: 'invalid-project' };
   const ids = items.flatMap((i) => [i.id, i.group]);
@@ -633,13 +638,23 @@ export function parseProject(text: string): OpenedProject | { error: ProjectErro
   // runs after the three readers have taken what they take: none of their strictness rules (a `climb` of the wrong kind
   // refuses the part, drops the setting or the colour's value) knows about it.
   const colors = groups.colors;
+  let renamed = false;
   if (raw.version < TRUE_DIRECTION_FROM) {
-    if (settings.climb !== undefined) settings.climb = !settings.climb;
+    if (settings.climb !== undefined) {
+      settings.climb = !settings.climb;
+      renamed = true;
+    }
     items.forEach((item, at) => {
-      if (item.climb !== undefined) items[at] = { ...item, climb: !item.climb };
+      if (item.climb !== undefined) {
+        items[at] = { ...item, climb: !item.climb };
+        renamed = true;
+      }
     });
     for (const values of Object.values(colors ?? {})) {
-      if (values.climb !== undefined) values.climb = !values.climb;
+      if (values.climb !== undefined) {
+        values.climb = !values.climb;
+        renamed = true;
+      }
     }
   }
   // A file that does not say is read as off – not as what a new drawing starts with: the stored drawing keeps
@@ -685,5 +700,6 @@ export function parseProject(text: string): OpenedProject | { error: ProjectErro
     toolDiameters: diameters,
     highestId: Math.max(0, ...ids),
     ...(within(raw.toolDiameter, 0.001, 100) ? { toolDiameter: raw.toolDiameter } : {}),
+    ...(renamed ? { directionRenamed: true as const } : {}),
   };
 }

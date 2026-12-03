@@ -58,7 +58,9 @@ describe('the tabs of a part, in the drawing', () => {
       rampAngle: 90,
       allowance: 0,
       engraveDepth: 1,
-      climb: true,
+      // conventional: the direction a new drawing starts with, and the one the hand-checked lifts below were worked out with
+      // (`climb: true` is the true climb now – clockwise round an outside cut: the same places, the other way round)
+      climb: false,
       tabs: { count: 4, width: 6, height: 2 },
     });
     openCam();
