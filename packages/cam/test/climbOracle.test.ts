@@ -10,6 +10,13 @@ import {
   type Operation,
   type Point,
 } from '../src';
+import {
+  L_SHAPE,
+  nestOf,
+  report,
+  retractsInText,
+  settings as pocketSettings,
+} from './pocketSupport';
 
 /**
  * Which way the cutter goes round – judged from the program TEXT alone, with physics and nothing of the library.
@@ -660,5 +667,129 @@ describe('Gleichlauf (climb: true) and Gegenlauf (climb: false) as the cutter re
     const text = toGcode(moves, { name: 'deep', rpm: 18000, safeZ: 5 });
     expect(text).toContain('Z-6');
     expectAll(judged(scene, text), 'climb', [100]);
+  });
+});
+
+// ---- the pocket strategies: the helix of `auto` and the spiral -------------------------------------------
+
+/**
+ * The same judgement for the two things the pocket strategy adds (decisions 39–41): the helix that `entry: 'auto'` bores
+ * and the spiral's laps. The spiral walks every ring in today's sense (`turned(ring)`), at every level, and the wall
+ * ring of each level is a wall pass like any other – with an allowance the roughing ring at `allowance` from the wall
+ * and the finishing pass after the last level are both judged. The blend from one ring to the next is no wall pass (it
+ * lies more than a radius + allowance from the wall except at its very end, where it runs nearly along the wall, so
+ * it is judged the same way as the lap it joins – and a blend that cut the other way round would show). The program
+ * is read as TEXT only, as above; what is added beside it is how often the program lifts the cutter out
+ * (`retractsInText`: a rapid up to the clearance plane after a cutting line), which tells a spiral from the rings.
+ *
+ * Written before the feature, so most of it fails until the spiral exists: the rings program (a ramp or a helix per ring,
+ * a lift after every ring) is climb for `climb: true` as well – what fails is the count of lifts, and the pass counts
+ * where the spiral lays more laps on the wall than the rings do.
+ */
+interface PocketScene extends Scene {
+  /** How many times the program lifts the cutter out to the clearance plane: a number, or `'several'` – the rings lift after every ring */
+  lifts?: number | 'several';
+}
+
+/** A drawn L as a pocket: arms 20 wide, a reflex corner a blend must not cut across */
+const lPocket = L_SHAPE;
+
+const pocketScenes: PocketScene[] = [
+  {
+    name: 'rings with entry auto (the helix of the 3 mm cutter: bore 4.5, a path of 0.75 mm)',
+    make: (climb) => ({
+      contours: [pocket],
+      operations: [{ contour: 0, kind: 'pocket', climb, entry: 'auto' }],
+    }),
+    settings: { rampAngle: 10 },
+    walls: [polygonWall(pocket, 'outside')],
+    bore: 4.5,
+    least: [30, 48],
+    lifts: 'several',
+  },
+  {
+    name: 'spiral with entry auto (helix at every level, one lift at the end)',
+    make: (climb) => ({
+      contours: [pocket],
+      operations: [{ contour: 0, kind: 'pocket', climb, entry: 'auto', strategy: 'spiral' }],
+    }),
+    settings: { rampAngle: 10 },
+    walls: [polygonWall(pocket, 'outside')],
+    bore: 4.5,
+    least: [24, 48],
+    lifts: 1,
+  },
+  {
+    name: 'spiral with the ramp (the wall ring is a lap of every level)',
+    make: (climb) => ({
+      contours: [pocket],
+      operations: [{ contour: 0, kind: 'pocket', climb, entry: 'ramp', strategy: 'spiral' }],
+    }),
+    settings: { rampAngle: 10 },
+    walls: [polygonWall(pocket, 'outside')],
+    least: [24],
+    lifts: 1,
+  },
+  {
+    name: 'spiral with entry auto and a finishing allowance (roughing ring, finishing pass)',
+    make: (climb) => ({
+      contours: [pocket],
+      operations: [{ contour: 0, kind: 'pocket', climb, entry: 'auto', strategy: 'spiral' }],
+    }),
+    settings: { rampAngle: 10, allowance: 0.3 },
+    walls: [polygonWall(pocket, 'outside')],
+    bore: 4.5,
+    least: [40, 48],
+    lifts: 2,
+  },
+  {
+    name: 'spiral with entry auto in an L (blends round a reflex corner)',
+    make: (climb) => ({
+      contours: [lPocket],
+      operations: [{ contour: 0, kind: 'pocket', climb, entry: 'auto', strategy: 'spiral' }],
+    }),
+    settings: { rampAngle: 10 },
+    walls: [polygonWall(lPocket, 'outside')],
+    bore: 4.5,
+    least: [60, 48],
+  },
+];
+
+describe('Gleichlauf and Gegenlauf of the pocket strategies – the helix of auto and the spiral', () => {
+  it('the L of the last scene is a simple nest for the 3 mm cutter, so its spiral is one (a precondition)', () => {
+    expect(nestOf(lPocket, pocketSettings(3)).simple).toBe(true);
+  });
+
+  describe.each(pocketScenes)('$name', (scene) => {
+    it('climb: true is climb milling – a helix runs G3, the laps counter-clockwise, the wall is met thick', () => {
+      const text = programOf(scene, true);
+      expectAll(judged(scene, text), 'climb', scene.least);
+      if (scene.bore !== undefined) {
+        expect(text).toMatch(/G3 /);
+        expect(text).not.toMatch(/G2 /);
+      }
+    });
+
+    it('climb: false is conventional milling – a helix runs G2, the laps the other way round', () => {
+      const text = programOf(scene, false);
+      expectAll(judged(scene, text), 'conventional', scene.least);
+      if (scene.bore !== undefined) {
+        expect(text).toMatch(/G2 /);
+        expect(text).not.toMatch(/G3 /);
+      }
+    });
+
+    it("the contour's own choice wins over the job's, both ways", () => {
+      expectAll(judged(scene, programOf(scene, false, true)), 'climb', scene.least);
+      expectAll(judged(scene, programOf(scene, true, false)), 'conventional', scene.least);
+    });
+
+    it('lifts the cutter out as often as the strategy says (read from the text)', () => {
+      if (scene.lifts === undefined) return;
+      const lifts = retractsInText(programOf(scene, true), base.safeZ);
+      report(`${scene.name}: ${lifts} lifts in the text`);
+      if (scene.lifts === 'several') expect(lifts).toBeGreaterThan(1);
+      else expect(lifts).toBe(scene.lifts);
+    });
   });
 });

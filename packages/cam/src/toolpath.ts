@@ -1,4 +1,5 @@
 import { distance, pointInPolygon, signedArea, type Contour, type Point } from './geometry';
+import { measure, startNear } from './loop';
 import { offsetPolygons } from './offset';
 import { reliefCorners, type Relief, type ReliefCorner } from './relief';
 import {
@@ -12,6 +13,7 @@ import {
   type Shape,
 } from './result';
 import { improve, overridden, rapidLength, type RouteTask } from './route';
+import { allowedRegion, planLaps } from './spiral';
 
 export { rapidLength } from './route';
 
@@ -109,6 +111,11 @@ export interface Operation {
   /**
    * How the cutter enters a pocket (other kinds are entered along their line and ignore it). Absent or
    * `'ramp'`: as always, down along the first ring by the job's `rampAngle`.
+   * - `'auto'`: the helix wherever a helix hole fits, else the ramp – and then NO problem (nothing exact was
+   *   asked for). A hole fits where a vertex of the first ring lies inside the zone the explicit helix needs
+   *   (see `'helix'`); it is tried 1.5 × and then 1.25 × as wide as the cutter, the first that fits wins. A hole
+   *   whose path (the cutter's circle: the hole minus the cutter's diameter, halved) would be under
+   *   `AUTO_HELIX_MIN_PATH` – 0.75 mm – is not worth a helix: the ramp is taken then. `helixDiameter` is not used.
    * - `'helix'`: on a helix, in every pass, at the start of the first ring (the one that is cut into
    *   uncut material). The helix bores a hole `helixDiameter` wide (the cutter's path is that minus the
    *   cutter's diameter), descends by the job's `rampAngle` (at most one turn per `stepdown`) and ends in
@@ -119,8 +126,23 @@ export interface Operation {
    * - `'plunge'`: straight down at the start point of the first ring, at the plunge feed, in every
    *   pass. Risk: the whole width of the cutter goes into uncut material – only for a cutter that cuts
    *   at its centre, and slowly (`plungeFeed`); the job's ramp is not used for that ring.
+   *
+   * With `strategy: 'spiral'` the same choices say how every LEVEL is entered (at the innermost ring's start).
    */
-  entry?: 'ramp' | 'helix' | 'plunge';
+  entry?: 'auto' | 'ramp' | 'helix' | 'plunge';
+  /**
+   * How a pocket is cleared. Absent or `'rings'`: ring after ring from the innermost out to the wall, every ring
+   * through all the passes, the cutter lifted out between two rings (as always). `'spiral'`: level after level,
+   * every level cut AT its depth from the innermost ring outwards in one go – the laps run into each other by a
+   * smooth blend, the cutter is neither lifted nor plunged between them (where neither a blend nor a straight link
+   * stays inside the pocket the cutter is lifted, and the next ring is entered by a ramp from the level), and only the
+   * way into each level (see `entry`) goes down. For a pocket without islands whose every ring is ONE loop (a simple
+   * nest) with a stepover of at most `SPIRAL_MAX_STEPOVER` (0.5 of the cutter's diameter); any other pocket is cut
+   * with rings, as if the strategy were absent, and the problem `spiral-not-possible` says so (a pocket that has no
+   * ring to spiral – only its finishing pass – is cut the same either way and says nothing). The final stock is the
+   * rings'. Ignored for every kind but `'pocket'`.
+   */
+  strategy?: 'rings' | 'spiral';
   /**
    * The width of the hole a `'helix'` entry bores, mm (not the cutter's path: that is this minus the
    * cutter's diameter). Absent: 1.5 × the cutter. Never below the cutter's diameter + `HELIX_CLEARANCE`
@@ -220,7 +242,8 @@ export interface Move {
 /**
  * What could not be cut as asked. `tool-too-large`, `open-contour` and `hole-too-small` mean the
  * contour is not cut. The others mean it is cut, but differently: `helix-too-big` (entered by ramp),
- * `peck-not-possible` (without a peck), `order-overridden` (later than wished).
+ * `peck-not-possible` (without a peck), `order-overridden` (later than wished), `spiral-not-possible`
+ * (cleared with rings).
  */
 export interface Problem {
   /** The index in the list of contours given to `toolpaths` (not in the list of operations: `CutSpan.op` is that) */
@@ -231,7 +254,8 @@ export interface Problem {
     | 'hole-too-small'
     | 'helix-too-big'
     | 'peck-not-possible'
-    | 'order-overridden';
+    | 'order-overridden'
+    | 'spiral-not-possible';
 }
 
 /**
@@ -247,6 +271,7 @@ export const PROBLEM_EFFECT: Readonly<Record<Problem['code'], 'not-cut' | 'cut-d
   'helix-too-big': 'cut-differently',
   'peck-not-possible': 'cut-differently',
   'order-overridden': 'cut-differently',
+  'spiral-not-possible': 'cut-differently',
 };
 
 const cw = (p: readonly Point[]) => [...ccw(p)].reverse();
@@ -255,56 +280,6 @@ const cw = (p: readonly Point[]) => [...ccw(p)].reverse();
 export function passDepths(depth: number, stepdown: number): number[] {
   const n = Math.max(1, Math.ceil(depth / stepdown - 1e-9));
   return Array.from({ length: n }, (_, k) => (-depth * (k + 1)) / n);
-}
-
-/** Rotates a closed loop so it starts at the vertex nearest to `from`. */
-function startNear(loop: Point[], from: Point): Point[] {
-  let best = 0;
-  loop.forEach((p, i) => {
-    if (distance(p, from) < distance(loop[best]!, from)) best = i;
-  });
-  return [...loop.slice(best), ...loop.slice(0, best)];
-}
-
-/**
- * A closed loop by its length: the way along it to each vertex, the segment and the point at a way,
- * the place nearest to a point. A point drawn twice makes a segment of no length: every search steps over it.
- */
-function measure(loop: readonly Point[]) {
-  const n = loop.length;
-  const cum = [0];
-  for (let i = 1; i <= n; i++) cum.push(cum[i - 1]! + distance(loop[i - 1]!, loop[i % n]!));
-  /** The segment (from vertex i to the next) a way along the loop lies on */
-  const segmentAt = (sm: number): number => {
-    let i = 0;
-    while (i < n - 1 && cum[i + 1]! <= sm) i++;
-    return i;
-  };
-  const pointAt = (sm: number): Point => {
-    const i = segmentAt(sm);
-    const a = loop[i]!;
-    const b = loop[(i + 1) % n]!;
-    // Never a zero-length segment: the search above steps over them.
-    const t = (sm - cum[i]!) / (cum[i + 1]! - cum[i]!);
-    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-  };
-  const closest = (p: Point): { s: number; point: Point; distance: number } => {
-    let best = { s: 0, point: loop[0]!, distance: Infinity };
-    for (let i = 0; i < n; i++) {
-      const a = loop[i]!;
-      const b = loop[(i + 1) % n]!;
-      const length = cum[i + 1]! - cum[i]!;
-      if (length === 0) continue;
-      const along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length;
-      const t = Math.max(0, Math.min(length, along));
-      const q = { x: a.x + ((b.x - a.x) * t) / length, y: a.y + ((b.y - a.y) * t) / length };
-      const d = distance(p, q);
-      if (d < best.distance) best = { s: cum[i]! + t, point: q, distance: d };
-    }
-    return best;
-  };
-  const nearest = (p: Point): number => closest(p).s;
-  return { cum, length: cum[n]!, segmentAt, pointAt, closest, nearest };
 }
 
 /**
@@ -647,6 +622,27 @@ function tabsPerLoop(
 }
 
 /**
+ * How a walk begins and ends. Absent: the cutter comes from the clearance plane (rapid to the loop's first
+ * vertex, a millimetre above the surface, down to it at the plunge feed) and goes back up to it at the end.
+ */
+interface LoopMode {
+  /**
+   * The cutter already stands at the loop's first vertex, at this level (a mm or more below the surface, the
+   * floor of a pass above): no approach, and the first pass goes down from here. The walk ends where it ends,
+   * see `lift`.
+   */
+  from?: number;
+  /** `false`: no lift to the clearance plane at the end – the cutter goes on from where the walk ends. Default `true`. */
+  lift?: boolean;
+}
+
+/** How far a ramp along a loop of length `P` goes, mm: down `drop` at `angle` degrees, never beyond one lap; 90° and over plunge (no ramp) */
+function rampLength(P: number, drop: number, angle: number): number {
+  const tan = Math.tan((Math.min(89.9, Math.max(0.5, angle)) * Math.PI) / 180);
+  return angle >= 90 ? 0 : Math.min(P, drop / tan);
+}
+
+/**
  * One closed loop cut in all passes as one continuous walk: each pass
  * ramps down along the loop, goes once round at depth and cuts its ramp
  * again; tabs lift the cutter on the passes below their top, and at a
@@ -658,15 +654,15 @@ function loopWalk(
   s: CutSettings,
   moves: Move[],
   { tabs, tabAt = [], spurs }: LoopExtras = {},
+  mode: LoopMode = {},
 ): Point {
   const n = loop.length;
   const { cum, length: P, pointAt, nearest } = measure(loop);
-  const tan = Math.tan((Math.min(89.9, Math.max(0.5, s.rampAngle)) * Math.PI) / 180);
   const passes: { start: number; ramp: number; from: number; to: number }[] = [];
   let start = 0;
-  let from = 0;
+  let from = mode.from ?? 0;
   for (const z of depths) {
-    const ramp = s.rampAngle >= 90 ? 0 : Math.min(P, (from - z) / tan);
+    const ramp = rampLength(P, from - z, s.rampAngle);
     passes.push({ start, ramp, from, to: z });
     start += ramp + P;
     from = z;
@@ -711,8 +707,13 @@ function loopWalk(
   const stops = [...marks].filter((m) => m >= 0 && m <= end).sort((a, b) => a - b);
 
   const first = loop[0]!;
-  moves.push({ z: s.safeZ, feed: null }, { x: first.x, y: first.y, feed: null });
-  moves.push({ z: 1, feed: null }, { z: zAt(0), feed: s.plungeFeed });
+  if (mode.from === undefined) {
+    moves.push({ z: s.safeZ, feed: null }, { x: first.x, y: first.y, feed: null });
+    moves.push({ z: 1, feed: null }, { z: zAt(0), feed: s.plungeFeed });
+  } else if (zAt(0) !== mode.from) {
+    // A pass that does not ramp (90°) goes straight down where the cutter stands
+    moves.push({ z: zAt(0), feed: s.plungeFeed });
+  }
   const eps = 1e-6;
   for (const m of stops) {
     if (m === 0) continue;
@@ -726,7 +727,7 @@ function loopWalk(
     const zOut = m < end ? zAt(m + eps) : zIn;
     if (Math.abs(zOut - zIn) > eps) moves.push({ z: zOut, feed: s.plungeFeed });
   }
-  moves.push({ z: s.safeZ, feed: null });
+  if (mode.lift !== false) moves.push({ z: s.safeZ, feed: null });
   return pointAt(end % P);
 }
 
@@ -837,6 +838,23 @@ function hole(
 export const HELIX_CLEARANCE = 0.5;
 /** The hole of a helix entry keeps this much further from the pocket's walls than the finishing allowance needs, mm: Clipper rounds to a micrometre and an arc to 0.01 mm */
 const HELIX_MARGIN = 0.05;
+/**
+ * `entry: 'auto'` bores a helix only where the cutter's path on it – the hole's width minus the cutter's, halved – is at
+ * least this wide, mm: a smaller circle is a plunge in all but name (only a cutter of 3 mm or more bores a hole of
+ * 1.5 × its diameter that wide)
+ */
+export const AUTO_HELIX_MIN_PATH = 0.75;
+/** The widths `entry: 'auto'` tries for its hole, as shares of the cutter's diameter, in this order */
+const AUTO_HELIX_SHARES = [1.5, 1.25];
+
+/**
+ * The widest stepover (share of the cutter's diameter) the spiral is made for. Up to it every ring is as wide as the
+ * cutter reaches over the next one, so the floor of a level is cut all over and the straight way back to the entry point
+ * lies in air. Above it the rings leave a ridge down the middle (a limit of the rings themselves) that the spiral's
+ * feed moves – the way back and the blends – would cut as a full-width slot: such a pocket is cleared with rings,
+ * and `spiral-not-possible` says so.
+ */
+export const SPIRAL_MAX_STEPOVER = 0.5;
 
 /**
  * The width of the hole a helix entry bores: the asked one, else 1.5 × the cutter – but at least the cutter +
@@ -853,6 +871,43 @@ function helixHole(asked: number | undefined, tool: number): number {
 /** Whether a point lies in an area of polygons (an outer outline with holes: the parity of the outlines it is in) */
 const inArea = (p: Point, area: readonly Point[][]) =>
   area.filter((polygon) => pointInPolygon(p, polygon)).length % 2 === 1;
+
+/** What a helix about a ring vertex is made of: where it starts, the way it turns and how far it goes down in one turn */
+interface HelixShape {
+  centre: Point;
+  start: Point;
+  arc: { cw: boolean; i: number; j: number };
+  pitch: number;
+}
+
+function helixShape(centre: Point, width: number, s: CutSettings, climb: boolean): HelixShape {
+  const rho = (width - s.toolDiameter) / 2;
+  const start = { x: centre.x + rho, y: centre.y };
+  // The hole's wall is the material that stays: climb is counter-clockwise (G3), as for a bored hole
+  const arc = { cw: !climb, i: -rho, j: 0 };
+  const tan = Math.tan((Math.min(89.9, Math.max(0.5, s.rampAngle)) * Math.PI) / 180);
+  const pitch = Math.max(0.05, Math.min(s.stepdown, 2 * Math.PI * rho * tan));
+  return { centre, start, arc, pitch };
+}
+
+/**
+ * One pass of a helix: down from the level `from` to `z` in turns of at most `pitch`, then one flat full turn.
+ * The cutter starts and ends at the helix's start point.
+ */
+function helixDown(
+  { start, arc, pitch }: HelixShape,
+  from: number,
+  z: number,
+  s: CutSettings,
+  moves: Move[],
+) {
+  const turns = Math.max(1, Math.ceil((from - z) / pitch - 1e-9));
+  for (let t = 1; t <= turns; t++) {
+    const zt = from + ((z - from) * t) / turns;
+    moves.push({ x: start.x, y: start.y, z: zt, feed: s.feed, arc });
+  }
+  moves.push({ x: start.x, y: start.y, z, feed: s.feed, arc });
+}
 
 /**
  * A ring walked once in every pass, entered on a helix at its first vertex `centre` (the ring starts there):
@@ -871,13 +926,8 @@ function helixWalk(
   width: number,
   climb: boolean,
 ): Point {
-  const centre = ring[0]!;
-  const rho = (width - s.toolDiameter) / 2;
-  const start = { x: centre.x + rho, y: centre.y };
-  // The hole's wall is the material that stays: climb is counter-clockwise (G3), as for a bored hole
-  const arc = { cw: !climb, i: -rho, j: 0 };
-  const tan = Math.tan((Math.min(89.9, Math.max(0.5, s.rampAngle)) * Math.PI) / 180);
-  const pitch = Math.max(0.05, Math.min(s.stepdown, 2 * Math.PI * rho * tan));
+  const shape = helixShape(ring[0]!, width, s, climb);
+  const { centre, start } = shape;
   moves.push(
     { z: s.safeZ, feed: null },
     { x: start.x, y: start.y, feed: null },
@@ -887,12 +937,7 @@ function helixWalk(
   let from = 0;
   depths.forEach((z, k) => {
     if (k > 0) moves.push({ x: start.x, y: start.y, feed: s.feed });
-    const turns = Math.max(1, Math.ceil((from - z) / pitch - 1e-9));
-    for (let t = 1; t <= turns; t++) {
-      const zt = from + ((z - from) * t) / turns;
-      moves.push({ x: start.x, y: start.y, z: zt, feed: s.feed, arc });
-    }
-    moves.push({ x: start.x, y: start.y, z, feed: s.feed, arc });
+    helixDown(shape, from, z, s, moves);
     moves.push({ x: centre.x, y: centre.y, feed: s.feed });
     for (const p of ring.slice(1)) moves.push({ x: p.x, y: p.y, feed: s.feed });
     moves.push({ x: centre.x, y: centre.y, feed: s.feed });
@@ -901,6 +946,9 @@ function helixWalk(
   moves.push({ z: s.safeZ, feed: null });
   return centre;
 }
+
+/** The distance between two rings of a pocket, mm: the stepover of the cutter, never below 0.05 */
+const ringGap = (s: CutSettings) => Math.max(0.05, s.stepover * s.toolDiameter);
 
 /**
  * Rings of a pocket from the wall inwards; empty when the tool does not
@@ -917,9 +965,148 @@ export function pocketRings(
   let ring = pocketWall(outer, islands, r + allowance);
   while (ring.length > 0 && levels.length < 10_000) {
     levels.push(ring);
-    ring = offsetPolygons(ring, -Math.max(0.05, s.stepover * s.toolDiameter));
+    ring = offsetPolygons(ring, -ringGap(s));
   }
   return levels;
+}
+
+/** A helix the pocket is entered by: the width of its hole and the ring vertex it is bored about */
+interface Helix {
+  width: number;
+  near: Point;
+}
+
+/** Down to the level `from` at a point from above the stock, in air: the cutter is lifted to the clearance plane first (a lift where it comes from material) */
+function airDown(at: Point, from: number, s: CutSettings, moves: Move[]) {
+  moves.push(
+    { z: s.safeZ, feed: null },
+    { x: at.x, y: at.y, feed: null },
+    { z: from + 1, feed: null },
+    { z: from, feed: s.plungeFeed },
+  );
+}
+
+/** What `spiralPocket` is given of a pocket: all of it was worked out by `toolpaths` for the rings as well */
+interface SpiralPocket {
+  /** `pocketRings`: the loops of each ring, the outermost first – ONE loop each, no islands */
+  levels: Point[][][];
+  /** Today's `turned`: the rings as the cutter walks them */
+  turned: (ring: Point[]) => Point[];
+  /** The helix a level is entered by, if it is entered by one; else by ramp, or – `plunge` – straight down */
+  helix?: Helix;
+  plunge: boolean;
+  /** The finishing pass (after the last level, only with an allowance): the wall's loops */
+  wall: Point[][];
+  corners: ReliefCorner[];
+  allowance: number;
+  depths: number[];
+  /** `[-depth]`: what the finishing pass goes to */
+  finish: number[];
+  climb: boolean;
+  s: CutSettings;
+  moves: Move[];
+  /** Where the tool stands before the pocket */
+  at: Point;
+}
+
+/**
+ * A pocket cleared as a spiral (`Operation.strategy: 'spiral'`): level after level, each cut AT its depth from the
+ * innermost ring outwards in one go, the laps running into each other (`planLaps`) – so the cutter goes down only
+ * where a level is entered, on a helix, a ramp along the innermost ring or (asked for) straight down, never between
+ * the rings and never to take the next one. Only the way into the first level comes from the clearance plane;
+ * the next level is entered from where the last one ended: back to the entry point along a straight line at the floor
+ * of the level above – that floor is cut all over, so the line is in air – if that line stays in the allowed region,
+ * else lifted, over and down in the air column above the floor (the column is cleared down to there). With an
+ * allowance the finishing pass follows the last level, lifted, as for rings. The way the cutter goes round each
+ * ring is today's (`turned`). Returns where the cutter ends.
+ *
+ * **Why the stepover is capped** (`SPIRAL_MAX_STEPOVER`): with a stepover over 0.5 the rings can leave a ridge down the middle
+ * of their last ring – a limit of the rings themselves, which `test/spiralCoverage.test.ts` pins. The return line and the
+ * blends are FEED moves and do not know of it: where they cross the ridge they would cut a slot as wide as the cutter and
+ * as deep as that floor lies below the surface – a cut the rings never make. `toolpaths` therefore does not offer the spiral
+ * there at all (rings and the note), so this function only ever sees a stepover for which the floor is cut all over.
+ */
+function spiralPocket(a: SpiralPocket): Point {
+  const {
+    levels,
+    turned,
+    helix,
+    plunge,
+    wall,
+    corners,
+    allowance,
+    depths,
+    finish,
+    climb,
+    s,
+    moves,
+  } = a;
+  let at = a.at;
+  const rings = levels.map((level) => turned(level[0]!));
+  const region = allowedRegion(levels[0]![0]!);
+  const gap = ringGap(s);
+  const innermost = rings[rings.length - 1]!;
+  const shape = helix && helixShape(helix.near, helix.width, s, climb);
+  const first = startNear(innermost, helix ? helix.near : at);
+  /** Where each level begins its way down */
+  const entryPoint = shape ? shape.start : first[0]!;
+  /** The laps are the same at every level unless the ramps differ, which a different step down is the only thing to do */
+  const plans = new Map<string, ReturnType<typeof planLaps>>();
+  depths.forEach((z, k) => {
+    const from = k === 0 ? 0 : depths[k - 1]!;
+    // To the entry point at the floor `from`
+    if (k === 0 || !region.clear(at, entryPoint)) airDown(entryPoint, from, s, moves);
+    else moves.push({ x: entryPoint.x, y: entryPoint.y, feed: s.feed });
+    if (shape) {
+      helixDown(shape, from, z, s, moves);
+      moves.push({ x: shape.centre.x, y: shape.centre.y, feed: s.feed });
+    }
+    const key = (from - z).toFixed(6);
+    let laps = plans.get(key);
+    if (!laps) {
+      laps = planLaps({
+        rings,
+        first,
+        firstRamps: !helix && !plunge,
+        ramp: (perimeter) => rampLength(perimeter, from - z, s.rampAngle),
+        gap,
+        region,
+      });
+      plans.set(key, laps);
+    }
+    laps.forEach((lap, j) => {
+      // The first ring of a plunge goes straight down where the cutter stands; a ring entered by a ramp starts
+      // that at the level above; every other starts at its own level
+      const down = lap.ramps || (j === 0 && plunge);
+      at = loopWalk(
+        lap.loop,
+        [z],
+        j === 0 && plunge ? { ...s, rampAngle: 90 } : s,
+        moves,
+        // The outermost ring is the wall itself where there is no allowance: the relief goes into its corners
+        lap.hop || allowance > 0 ? {} : { spurs: spursOn(lap.loop, corners) },
+        { from: down ? from : z, lift: false },
+      );
+      const hop = lap.hop;
+      if (!hop) return;
+      const next = laps![j + 1]!.loop[0]!;
+      if (hop.kind === 'blend') {
+        for (const p of hop.points) moves.push({ x: p.x, y: p.y, feed: s.feed });
+      } else if (hop.kind === 'link') {
+        moves.push({ x: next.x, y: next.y, feed: s.feed });
+      } else {
+        airDown(next, from, s, moves);
+      }
+    });
+  });
+  moves.push({ z: s.safeZ, feed: null });
+  if (allowance > 0) {
+    wall.forEach((ring) => {
+      const loop = startNear(turned(ring), at);
+      at = loopWalk(loop, finish, s, moves, { spurs: spursOn(loop, corners) });
+    });
+  }
+  return at;
 }
 
 /** Where the moves of one operation lie in a program: `moves[start]` up to, not including, `moves[end]`. */
@@ -1094,10 +1281,10 @@ export function toolpaths(
   // What does not depend on where the tool comes from is worked out once per operation, however many orders are tried
   const sides = new Map<number, SideGeometry | null>();
   const pockets = new Map<number, PocketGeometry | null>();
-  const zones = new Map<number, Point[][]>();
-  const once = <T>(store: Map<number, T>, index: number, make: () => T): T => {
-    if (!store.has(index)) store.set(index, make());
-    return store.get(index) as T;
+  const zones = new Map<string, Point[][]>();
+  const once = <K, T>(store: Map<K, T>, key: K, make: () => T): T => {
+    if (!store.has(key)) store.set(key, make());
+    return store.get(key) as T;
   };
 
   const todo = operations.flatMap((op, index) =>
@@ -1235,40 +1422,82 @@ export function toolpaths(
         // Without an allowance the outermost ring is the wall itself.
         const roughing = allowance > 0 ? rings : rings.slice(0, rings.length - levels[0]!.length);
         // The first ring walked is the one that goes into uncut material: how the cutter enters is for it
-        const entry = op.entry === 'helix' || op.entry === 'plunge' ? op.entry : 'ramp';
-        let entered = false;
-        if (entry === 'helix') {
-          const width = helixHole(op.helixDiameter, s.toolDiameter);
+        const first = roughing[0] && turned(roughing[0]);
+        /** Where a helix hole of this width fits: a vertex of the first ring inside the zone the hole needs, the one nearest to the tool */
+        const hole = (width: number): Helix | undefined => {
           // Where the hole, with the allowance, lies inside the pocket and clear of the islands. Without
           // a ring inside the wall's there is no place for it: the first ring would be the wall itself
-          const zone = once(zones, index, () =>
+          const zone = once(zones, `${index}:${width}`, () =>
             pocketWall(c.points, islands, allowance + width / 2 + HELIX_MARGIN),
           );
-          const ring = roughing[0] && turned(roughing[0]);
-          const vertices = ring ? ring.filter((p) => inArea(p, zone)) : [];
-          if (ring && vertices.length > 0) {
-            // The vertex nearest to the tool; the ring goes on from there
-            const near = vertices.reduce((a, b) => (distance(b, at) < distance(a, at) ? b : a));
-            at = helixWalk(startNear(ring, near), depths, s, moves, width, climb);
-            entered = true;
-          } else {
-            problems.push({ contour: op.contour, code: 'helix-too-big' });
+          const vertices = first ? first.filter((p) => inArea(p, zone)) : [];
+          // The vertex nearest to the tool; the ring goes on from there
+          return vertices.length > 0
+            ? {
+                width,
+                near: vertices.reduce((a, b) => (distance(b, at) < distance(a, at) ? b : a)),
+              }
+            : undefined;
+        };
+        let helix: Helix | undefined;
+        if (op.entry === 'helix') {
+          helix = hole(helixHole(op.helixDiameter, s.toolDiameter));
+          if (!helix) problems.push({ contour: op.contour, code: 'helix-too-big' });
+        } else if (op.entry === 'auto') {
+          // The widest hole that fits, from 1.5 × the cutter; one whose path would be under 0.75 mm is no helix
+          // (two shares that come out as one width are both that small: the clamp to cutter + 0.5 mm makes
+          // them equal only for a hole whose path is 0.25 mm)
+          for (const share of AUTO_HELIX_SHARES) {
+            const width = helixHole(share * s.toolDiameter, s.toolDiameter);
+            if ((width - s.toolDiameter) / 2 < AUTO_HELIX_MIN_PATH - 1e-9) continue;
+            helix = hole(width);
+            if (helix) break;
           }
         }
+        const plunge = op.entry === 'plunge';
+        if (op.strategy === 'spiral' && levels.length > 0) {
+          // A simple nest: no island, every ring ONE loop and a stepover the rings cut all over with. Else the
+          // rings, and the note. (A pocket with no ring at all has only its finishing pass: nothing to spiral, and
+          // the rings below are the same program – no note.)
+          if (
+            islands.length === 0 &&
+            levels.every((level) => level.length === 1) &&
+            s.stepover <= SPIRAL_MAX_STEPOVER + 1e-9
+          ) {
+            at = spiralPocket({
+              levels,
+              turned,
+              helix,
+              plunge,
+              wall,
+              corners,
+              allowance,
+              depths,
+              finish,
+              climb,
+              s,
+              moves,
+              at,
+            });
+            return;
+          }
+          problems.push({ contour: op.contour, code: 'spiral-not-possible' });
+        }
+        if (helix) {
+          at = helixWalk(startNear(first!, helix.near), depths, s, moves, helix.width, climb);
+        }
         roughing.forEach((ring, k) => {
-          if (entered && k === 0) return;
-          const plunge = entry === 'plunge' && k === 0;
+          if (helix && k === 0) return;
           at = loopWalk(
             startNear(turned(ring), at),
             depths,
-            plunge ? { ...s, rampAngle: 90 } : s,
+            plunge && k === 0 ? { ...s, rampAngle: 90 } : s,
             moves,
           );
         });
         wall.forEach((ring, k) => {
           const loop = startNear(turned(ring), at);
-          const settings =
-            entry === 'plunge' && roughing.length === 0 && k === 0 ? { ...s, rampAngle: 90 } : s;
+          const settings = plunge && roughing.length === 0 && k === 0 ? { ...s, rampAngle: 90 } : s;
           at = loopWalk(
             loop,
             allowance > 0 && roughing.length > 0 ? finish : depths,

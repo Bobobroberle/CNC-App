@@ -372,6 +372,13 @@ describe('what each problem means for the contour it names', () => {
         'helix-too-big',
       ],
       [[circle(0, 0, 20)], [{ contour: 0, kind: 'on', peck: 2 }], 0, 'peck-not-possible'],
+      // A pocket with an island cannot be cleared as a spiral: it is cleared with rings, and the note says so
+      [
+        [rectangle(0, 0, 60, 40), circle(30, 20, 10)],
+        [{ ...pocketOp, strategy: 'spiral' }],
+        0,
+        'spiral-not-possible',
+      ],
       // The frame wanted first, the part inside it second: the part goes first and the frame is overridden
       [
         [frame, rectangle(10, 10, 20, 20)],
@@ -402,6 +409,7 @@ describe('what each problem means for the contour it names', () => {
       'helix-too-big': 'cut-differently',
       'peck-not-possible': 'cut-differently',
       'order-overridden': 'cut-differently',
+      'spiral-not-possible': 'cut-differently',
     });
   });
 });
