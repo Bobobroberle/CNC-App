@@ -25,6 +25,28 @@ const setup = async (extra: Partial<Parameters<typeof buildServer>[0]> = {}) => 
 };
 
 describe('library API', () => {
+  it('keeps the entry angle of a tool up to straight down and refuses one beyond it', async () => {
+    const a = await setup();
+    const t1 = DEFAULT_TOOLS[0]!;
+    const put = (cutting: object) =>
+      a.inject({
+        method: 'PUT',
+        url: '/api/library/tools/t1',
+        payload: { ...t1, cutting },
+      });
+    const steep = { feed: 1200, rampAngle: 90 };
+    expect((await put(steep)).statusCode).toBe(200);
+    expect(
+      ((await a.inject('/api/library/tools/t1')).json() as { cutting: object }).cutting,
+    ).toEqual(steep);
+    for (const rampAngle of [90.5, 120, 0, -3])
+      expect((await put({ rampAngle })).statusCode).toBe(400);
+    // what was refused did not replace what was stored
+    expect(
+      ((await a.inject('/api/library/tools/t1')).json() as { cutting: object }).cutting,
+    ).toEqual(steep);
+  });
+
   it('stores, lists, imports and deletes validated documents', async () => {
     const a = await setup();
     const t1 = DEFAULT_TOOLS[0]!;

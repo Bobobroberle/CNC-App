@@ -2558,6 +2558,8 @@ export const useCam = create<CamStore>((set, get) => {
           own.stepover !== undefined ? 3 : 2,
         );
       }
+      // The angle of the ramp and of the helix is only ever the tool's own – the material suggests none
+      if (own.rampAngle !== undefined) patch.rampAngle = own.rampAngle;
       if (Object.keys(patch).length > 0) get().setSettings(patch);
     },
     remake(opts) {

@@ -32,7 +32,8 @@ type Draft = Record<
   | 'cutFeed'
   | 'cutPlunge'
   | 'cutStepdown'
-  | 'cutStepover',
+  | 'cutStepover'
+  | 'cutRamp',
   string
 > & { kind: ToolKind; image?: string; id: string; probe: boolean };
 
@@ -57,6 +58,7 @@ const toDraft = (tool: Tool): Draft => ({
   cutPlunge: own(tool.cutting?.plungeFeed),
   cutStepdown: own(tool.cutting?.stepdown),
   cutStepover: own(tool.cutting?.stepover),
+  cutRamp: own(tool.cutting?.rampAngle),
   probe: tool.probe === true,
   ...(tool.image ? { image: tool.image } : {}),
 });
@@ -71,6 +73,7 @@ function cuttingOf(d: Draft) {
     plungeFeed: d.cutPlunge,
     stepdown: d.cutStepdown,
     stepover: d.cutStepover,
+    rampAngle: d.cutRamp,
   };
   const out: Record<string, number> = {};
   for (const [key, text] of Object.entries(typed)) {
@@ -100,7 +103,14 @@ function fromDraft(d: Draft): Tool | null {
   });
 }
 
-const CUTTING_FIELDS = ['cutRpm', 'cutFeed', 'cutPlunge', 'cutStepdown', 'cutStepover'] as const;
+const CUTTING_FIELDS = [
+  'cutRpm',
+  'cutFeed',
+  'cutPlunge',
+  'cutStepdown',
+  'cutStepover',
+  'cutRamp',
+] as const;
 
 const FIELDS: {
   key: Exclude<
@@ -232,6 +242,10 @@ export function ToolLibrary() {
               </Field>
             ))}
           </div>
+          {/* One angle for the ramp and the helix; and where it does not apply by itself (the drawing's own cutter) */}
+          <p className="text-muted-foreground text-sm" data-testid="tool-ramp-hint">
+            {t('tools.cutRampHint')}
+          </p>
           {/* A probe must never turn: a job that uses it asks before every start. */}
           <Label className="min-h-target gap-3 font-normal" data-testid="tool-probe">
             <Checkbox

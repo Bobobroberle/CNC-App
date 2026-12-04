@@ -1,5 +1,5 @@
 import type { Material } from './materials';
-import type { Tool } from './tools';
+import { MAX_RAMP_ANGLE, type Tool } from './tools';
 
 export interface SpindleLimits {
   /** Lowest and highest spindle speed; a router without speed control has min = max */
@@ -76,10 +76,17 @@ export function suggestCutting(
   };
 }
 
-/** What the tool's own values say, as the CAM takes them: within the machine's limits, nothing guessed. */
+/**
+ * What the tool's own values say, as the CAM takes them: within the machine's limits, nothing guessed. The entry angle
+ * (`rampAngle`, degrees) is no suggestion of the material – it is only ever the tool's own, so it is not in
+ * `CuttingSuggestion` and `suggestFor` knows nothing of it.
+ */
 export type OwnValues = Partial<
   Pick<CuttingSuggestion, 'rpm' | 'feed' | 'plunge' | 'depthPerPass' | 'stepover'>
->;
+> & { rampAngle?: number };
+
+/** The smallest entry angle the CAM takes (the project file reads the drawing's `rampAngle` from it too), degrees */
+const MIN_RAMP_ANGLE = 0.1;
 
 /**
  * The values the operator typed for a tool (`Tool.cutting`), cut to what the spindle and the machine
@@ -96,6 +103,13 @@ export function toolOwnValues(tool: Tool, spindle: SpindleLimits): OwnValues {
   // never below the 0.01 mm the CAM takes: a tiny value would round to nothing and stop the toolpath
   if (c.stepdown !== undefined) out.depthPerPass = Math.max(0.01, Number(c.stepdown.toFixed(2)));
   if (c.stepover !== undefined) out.stepover = Number((c.stepover * tool.diameter).toFixed(2));
+  // tenths of a degree, never below the 0.1° the CAM takes (a tiny value would round to a flat ramp that never arrives)
+  if (c.rampAngle !== undefined) {
+    out.rampAngle = Math.min(
+      MAX_RAMP_ANGLE,
+      Math.max(MIN_RAMP_ANGLE, Number(c.rampAngle.toFixed(1))),
+    );
+  }
   return out;
 }
 

@@ -643,6 +643,36 @@ describe("a tool's own cutting values in the drawing", () => {
     expect(settings.plungeFeed).toBe(111);
   });
 
+  it('the entry angle of the drawing’s tool goes into the drawing’s ramp – with a material and without – and stays where the tool names none', () => {
+    const ramp = () => useCam.getState().settings.rampAngle;
+    const materials = useWorkshop.getState().materials;
+    for (const materialId of [null, materials[0]!.id]) {
+      useWorkshop.getState().setSetup({ materialId });
+      useCam.getState().setSettings({ rampAngle: 5 });
+      // the tool names an angle: the drawing takes it (the material suggests none, so it is read from the tool itself)
+      useWorkshop.getState().saveTool({ ...t2(), cutting: { rampAngle: 7.5, feed: 900 } });
+      useCam.getState().suggest();
+      expect(ramp(), String(materialId)).toBe(7.5);
+      // tenths of a degree, as `toolOwnValues` says them
+      useWorkshop.getState().saveTool({ ...t2(), cutting: { rampAngle: 2.26 } });
+      useCam.getState().suggest();
+      expect(ramp(), String(materialId)).toBe(2.3);
+      // another value of the tool and no angle: the drawing's angle stays as it is
+      useCam.getState().setSettings({ rampAngle: 9 });
+      useWorkshop.getState().saveTool({ ...t2(), cutting: { feed: 900 } });
+      useCam.getState().suggest();
+      expect(ramp(), String(materialId)).toBe(9);
+    }
+    // an angle alone is a value of the tool: the suggestion works without a material, as for every own value
+    useWorkshop.getState().setSetup({ materialId: null });
+    useCam.getState().setSettings({ rampAngle: 5, feed: 1234 });
+    useWorkshop.getState().saveTool({ ...t2(), cutting: { rampAngle: 3 } });
+    useCam.getState().suggest();
+    expect(ramp()).toBe(3);
+    expect(useCam.getState().settings.feed).toBe(1234);
+    useCam.getState().setSettings({ rampAngle: 5 });
+  });
+
   it('go over the suggestion of the material when there is one', () => {
     useWorkshop.getState().saveTool({ ...t2(), cutting: { feed: 900 } });
     const materials = useWorkshop.getState().materials;

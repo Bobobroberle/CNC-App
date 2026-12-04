@@ -1429,8 +1429,11 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
 - _Werkzeugliste_ („Werkzeuge und Materialien anlegen und pflegen“): die _Werkzeugbibliothek_ (Art –
   Schaftfräser, Kugelfräser, V-Nut, Bohrer, Fase –, T-Nummer, Ø, Schneiden, Winkel, Schneidenlänge,
   Auskraglänge, Halter und Halter-Ø, Notiz, Foto und – wahlweise – eigene _Schnittwerte_ (Drehzahl,
-  Vorschub, Eintauchvorschub, Zustellung, Bahnabstand), die den Vorschlag aus Material und Lernen
-  ersetzen, auch ganz ohne Material; ein Werkzeug lässt sich als _Messtaster_ markieren
+  Vorschub, Eintauchvorschub, Zustellung, Bahnabstand, Eintauchwinkel), die den Vorschlag aus Material und Lernen
+  ersetzen, auch ganz ohne Material; der _Eintauchwinkel_ (0,1 bis 90°, 90 = senkrecht) ist eine Zahl für
+  die Rampe und die Helix beim Eintauchen: ein Teil, das mit diesem Werkzeug gefräst wird, taucht damit ein, solange es nicht das Werkzeug
+  der Zeichnung ist – für das Werkzeug der Zeichnung gilt der Winkel der Zeichnung („Rampe“ unter „Erweitert“), und
+  „Werte aus Werkzeug und Material vorschlagen“ übernimmt den des Werkzeugs dorthin; ein Werkzeug lässt sich als _Messtaster_ markieren
   – der Start fragt dann jedes Mal nach, bevor die Spindel dreht), die _Materialbibliothek_ (Holz ·
   Platte · Kunststoff · Metall; Schnittgeschwindigkeit vc, Zahnvorschub fz bei Ø 6, Zustellung,
   Bahnabstand, Eintauchen) und die _Schnittwerte_ zu einem Werkzeug und Material (Drehzahl,

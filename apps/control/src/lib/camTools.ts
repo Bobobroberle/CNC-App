@@ -81,7 +81,10 @@ export interface Cutter {
   rpm: number;
   /** Everything it cuts with */
   cut: CutSettings;
-  /** The cutter has values of its own that replace the drawing's (feed, plunge feed, stepdown, stepover, speed) */
+  /**
+   * The cutter has cutting values of its own that replace the drawing's (feed, plunge feed, stepdown, stepover, speed) –
+   * not counting its entry angle, which it takes from the tool as well but which says nothing of how fast it cuts
+   */
   ownValues: boolean;
   /** The rows (0-based, in the list) of the parts it cuts */
   rows: number[];
@@ -138,6 +141,8 @@ const cutterOf = (
     ...(v.plunge !== undefined ? { plungeFeed: v.plunge } : {}),
     ...(v.depthPerPass !== undefined ? { stepdown: v.depthPerPass } : {}),
     ...(v.stepover !== undefined ? { stepover: stepoverShare(v.stepover, t.diameter, 3) } : {}),
+    // the angle of the ramp and of the helix: one number for both, as the library reads it
+    ...(v.rampAngle !== undefined ? { rampAngle: v.rampAngle } : {}),
   };
   return {
     id,
@@ -145,7 +150,9 @@ const cutterOf = (
     diameter: t.diameter,
     rpm: v.rpm ?? settings.rpm,
     cut,
-    ownValues: Object.keys(v).length > 0,
+    // (the entry angle is no cutting value in this sense: a V-bit that has only an angle of its own still cuts with the
+    // drawing's feed and speed, and the note that says so must stay)
+    ownValues: Object.keys(v).some((key) => key !== 'rampAngle'),
     rows: [],
   };
 };

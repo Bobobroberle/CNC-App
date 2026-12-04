@@ -19,6 +19,7 @@ import {
   openProperties,
   partDepth,
   partKind,
+  SAFETY_MIN,
   seedTools,
   selectPart,
   stripButton,
@@ -201,6 +202,63 @@ test('the field and the summary are in reach – the field in the properties win
   await page.waitForTimeout(100);
   const said = await inReach(page, summary, camScroller(page, summary));
   expect(said.inside && said.reached, JSON.stringify(said)).toBe(true);
+});
+
+test('the entry angle of a tool is a field of the tool editor: a full target in reach, kept, shown again, refused above 90°', async ({
+  page,
+}) => {
+  await seedTools(page);
+  await openApp(page);
+  await goTo(page, 'Werkzeugliste');
+  const library = page.getByTestId('tool-library');
+  const open = () =>
+    library
+      .locator('tr', { hasText: 'Schaftfräser 6 mm' })
+      .getByRole('button', { name: 'Ändern' })
+      .click();
+  const save = library.getByRole('button', { name: 'Speichern', exact: true });
+  const angle = library.getByLabel('Eintauchwinkel (°)', { exact: true });
+  const stored = () =>
+    page.evaluate(
+      () =>
+        (
+          JSON.parse(localStorage.getItem('lowrider-control.tools')!) as {
+            id: string;
+            cutting?: { rampAngle?: number };
+          }[]
+        ).find((t) => t.id === 't3')?.cutting,
+    );
+  await open();
+  await angle.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
+  // outside the CAM's chrome: a full target like every field of the editor, in reach of a touch (the area's own box)
+  const where = await inReach(page, angle, page.locator('main.main'));
+  expect(where.inside && where.reached, JSON.stringify(where)).toBe(true);
+  expect(where.box.height).toBeGreaterThanOrEqual(SAFETY_MIN);
+  const feed = library.getByLabel('Vorschub (mm/min)', { exact: true });
+  expect((await feed.boundingBox())!.height).toBeGreaterThanOrEqual(SAFETY_MIN);
+  // the hint says it is one angle for the ramp and the helix
+  await expect(library.getByTestId('tool-ramp-hint')).toContainText('Rampe und der Helix');
+  // typed with a comma, saved, and the tool in the browser's storage has it
+  await angle.fill('3,5');
+  await expect(save).toBeEnabled();
+  await save.click();
+  expect(await stored()).toEqual({ rampAngle: 3.5 });
+  // shown again
+  await open();
+  await expect(angle).toHaveValue('3,5');
+  // refused above 90, at 0 and below: the warning and a closed button – nothing saved
+  for (const bad of ['90,1', '91', '0', '-3']) {
+    await angle.fill(bad);
+    await expect(save, bad).toBeDisabled();
+    await expect(library.getByText(/der Eintauchwinkel bis 90°/), bad).toBeVisible();
+  }
+  expect(await stored()).toEqual({ rampAngle: 3.5 });
+  // straight down is allowed
+  await angle.fill('90');
+  await expect(save).toBeEnabled();
+  await save.click();
+  expect(await stored()).toEqual({ rampAngle: 90 });
 });
 
 interface BoardCut {

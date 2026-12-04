@@ -17,7 +17,15 @@ export interface ToolCutting {
   stepdown?: number;
   /** Stepover as a fraction of the diameter (pockets and bores), 0 to 1 */
   stepover?: number;
+  /**
+   * The angle at which the cutter goes into the material, degrees: above 0 and at most 90 (90 = straight down). It is
+   * ONE number for the ramp along a path and for the helix of a bore or a pocket entry – the CAM has no second one.
+   */
+  rampAngle?: number;
 }
+
+/** The steepest entry angle a tool can name, degrees – straight down (the CAM reads the drawing's `rampAngle` up to it too) */
+export const MAX_RAMP_ANGLE = 90;
 
 export interface Tool {
   id: string;
@@ -111,15 +119,19 @@ export function validateTool(value: unknown): Tool | null {
   return t as Tool;
 }
 
-const CUTTING_KEYS = ['rpm', 'feed', 'plungeFeed', 'stepdown', 'stepover'] as const;
+const CUTTING_KEYS = ['rpm', 'feed', 'plungeFeed', 'stepdown', 'stepover', 'rampAngle'] as const;
 
-/** Own cutting values: an object, each value a positive number; the stepover is a fraction. */
+/**
+ * Own cutting values: an object, each value a positive number; the stepover is a fraction, the entry angle is at most
+ * `MAX_RAMP_ANGLE` degrees.
+ */
 function validCutting(value: unknown): value is ToolCutting {
   if (typeof value !== 'object' || value === null) return false;
   const c = value as Record<string, unknown>;
   return (
     CUTTING_KEYS.every((key) => c[key] === undefined || positive(c[key])) &&
-    (c.stepover === undefined || (c.stepover as number) <= 1)
+    (c.stepover === undefined || (c.stepover as number) <= 1) &&
+    (c.rampAngle === undefined || (c.rampAngle as number) <= MAX_RAMP_ANGLE)
   );
 }
 

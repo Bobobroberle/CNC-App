@@ -2010,13 +2010,16 @@ export const de = {
       cutPlunge: 'Eintauchvorschub (mm/min)',
       cutStepdown: 'Zustellung (mm)',
       cutStepover: 'Bahnabstand (Anteil vom Ø, 0–1)',
+      cutRamp: 'Eintauchwinkel (°)',
     },
     cuttingTitle: 'Eigene Schnittwerte (optional)',
     cuttingHint:
       'Was hier steht, ersetzt den Vorschlag aus Material und Lernen – auch ganz ohne Material. Leer lassen, was das Material bestimmen soll.',
+    cutRampHint:
+      'Eintauchwinkel: der Winkel der Rampe und der Helix beim Eintauchen – eine Zahl für beides (typisch 2–5°, 90 = senkrecht). Er gilt für Teile, die mit diesem Werkzeug gefräst werden, solange es nicht das Werkzeug der Zeichnung ist. Für das Werkzeug der Zeichnung trägt ihn „Werte aus Werkzeug und Material vorschlagen“ in das Feld „Rampe“ unter „Erweitert“ ein.',
     photo: 'Foto',
     invalid:
-      'Bitte Name, T-Nummer und positive Maße eintragen (Winkel bei V-Nut/Fase); Schnittwerte nur als positive Zahlen, der Bahnabstand von 0 bis 1.',
+      'Bitte Name, T-Nummer und positive Maße eintragen (Winkel bei V-Nut/Fase); Schnittwerte nur als positive Zahlen, der Bahnabstand von 0 bis 1, der Eintauchwinkel bis 90°.',
     save: 'Speichern',
     saved: 'Werkzeug „{name}“ gespeichert.',
     cancel: 'Abbrechen',
@@ -4728,7 +4731,7 @@ export const de = {
       console:
         'konsole, terminal, befehl senden, gcode eingeben, kommando, console, mdi, befehlszeile, handeingabe',
       toolLibrary:
-        'werkzeuge, fräser, fräserliste, werkzeugliste, bits, endmills, werkzeug anlegen, tool library, durchmesser, schneiden, schnittwerte, eigene schnittwerte, vorschub pro werkzeug, drehzahl pro werkzeug, zustellung, ohne material',
+        'werkzeuge, fräser, fräserliste, werkzeugliste, bits, endmills, werkzeug anlegen, tool library, durchmesser, schneiden, schnittwerte, eigene schnittwerte, vorschub pro werkzeug, drehzahl pro werkzeug, zustellung, eintauchwinkel, rampenwinkel, helixwinkel, winkel pro werkzeug, ohne material',
       materialLibrary:
         'materialien, materialliste, holzarten, werkstoffe, material anlegen, materials, sperrholz, mdf',
       cutting:

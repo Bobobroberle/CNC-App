@@ -104,7 +104,7 @@ describe('community profiles', () => {
   });
 
   it('keeps the own cutting values of a tool through sharing – and refuses broken ones', () => {
-    const own = { rpm: 18000, feed: 1800, stepover: 0.4 };
+    const own = { rpm: 18000, feed: 1800, stepover: 0.4, rampAngle: 3.5 };
     const tools = DEFAULT_TOOLS.map((t, i) => (i === 0 ? { ...t, cutting: own } : t));
     const shared = createSharedProfile(
       { name: 'x', machine: { travel: 1 }, tools, materials: DEFAULT_MATERIALS, macros: [] },
@@ -114,6 +114,11 @@ describe('community profiles', () => {
     expect('profile' in back && back.profile.tools[0]!.cutting).toEqual(own);
     const broken = { ...shared, tools: [{ ...tools[0]!, cutting: { feed: -5 } }] };
     expect(parseSharedProfile(JSON.stringify(broken), machineOk)).toEqual({
+      error: 'invalid-tool',
+    });
+    // an entry angle beyond straight down is refused the same way
+    const steep = { ...shared, tools: [{ ...tools[0]!, cutting: { rampAngle: 91 } }] };
+    expect(parseSharedProfile(JSON.stringify(steep), machineOk)).toEqual({
       error: 'invalid-tool',
     });
   });

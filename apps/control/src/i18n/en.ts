@@ -1980,13 +1980,16 @@ export const en: DictionaryShape = {
       cutPlunge: 'Plunge feed (mm/min)',
       cutStepdown: 'Depth per pass (mm)',
       cutStepover: 'Stepover (fraction of Ø, 0–1)',
+      cutRamp: 'Entry angle (°)',
     },
     cuttingTitle: 'Own cutting values (optional)',
     cuttingHint:
       'What is entered here replaces the suggestion from material and learning – even without a material. Leave empty what the material should decide.',
+    cutRampHint:
+      'Entry angle: the angle of the ramp and of the helix when the cutter goes into the material – one number for both (typically 2–5°, 90 = straight down). It applies to parts cut with this tool as long as it is not the drawing’s tool. For the drawing’s tool, “Suggest values from tool and material” copies it into the field “Ramp” under “Advanced”.',
     photo: 'Photo',
     invalid:
-      'Enter name, T number and positive dimensions (angle for V-bit/chamfer); cutting values only as positive numbers, the stepover from 0 to 1.',
+      'Enter name, T number and positive dimensions (angle for V-bit/chamfer); cutting values only as positive numbers, the stepover from 0 to 1, the entry angle up to 90°.',
     save: 'Save',
     saved: 'Tool “{name}” saved.',
     cancel: 'Cancel',
@@ -4617,7 +4620,7 @@ export const en: DictionaryShape = {
       console:
         'console, terminal, send a command, type gcode, command line, mdi, manual data input',
       toolLibrary:
-        'tools, cutters, cutter list, tool list, bits, endmills, add a tool, diameter, flutes, cutting values, own cutting values, feed per tool, speed per tool, depth per pass, without material',
+        'tools, cutters, cutter list, tool list, bits, endmills, add a tool, diameter, flutes, cutting values, own cutting values, feed per tool, speed per tool, depth per pass, entry angle, ramp angle, helix angle, angle per tool, without material',
       materialLibrary: 'materials, material list, kinds of wood, add a material, plywood, mdf',
       cutting:
         'cutting values, feed, speed, rpm, stepdown, calculator, recommendation, feeds and speeds, chipload, chip load, how fast',

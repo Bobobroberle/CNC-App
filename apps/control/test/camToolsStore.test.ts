@@ -654,3 +654,175 @@ describe('what a cutter cuts with: the drawing’s values for its own, the tool�
     resetTools();
   });
 });
+
+/**
+ * The program as blocks of one cutter each (the lines after a tool change up to the next one) and, per block, how the
+ * cutter goes down while it travels: the pure plunges (no horizontal way) are not a ramp and left out.
+ */
+const blocksOf = (text = program()) =>
+  text.split('\n').reduce<string[][]>((out, line) => {
+    if (/^T\d+ M6$/.test(line)) out.push([]);
+    else out[out.length - 1]?.push(line);
+    return out;
+  }, []);
+
+function ramps(block: readonly string[]) {
+  let at = { x: NaN, y: NaN, z: NaN };
+  const moves: { way: number; drop: number }[] = [];
+  for (const line of block) {
+    const g = /^G([0123])\b/.exec(line)?.[1];
+    const word = (axis: string) => {
+      const m = new RegExp(`(?:^|\\s)${axis}(-?\\d+(?:\\.\\d+)?)`).exec(line);
+      return m ? Number(m[1]) : undefined;
+    };
+    const next = { x: word('X') ?? at.x, y: word('Y') ?? at.y, z: word('Z') ?? at.z };
+    // (a line with no G word goes on with the one before it: a G1 run; a rapid or an arc is none of the ramp)
+    const feed = /^[XYZ]/.test(line) || g === '1';
+    if (feed && !/^G[023]/.test(line) && Number.isFinite(at.z)) {
+      const way = Math.hypot(next.x - at.x, next.y - at.y);
+      if (next.z < at.z - 1e-9 && way > 1e-9) moves.push({ way, drop: at.z - next.z });
+    }
+    if (g !== undefined || /^[XYZ]/.test(line)) at = next;
+  }
+  return moves;
+}
+
+/** The angle the cutter of a block goes down at, degrees: all that it drops over all the way it travels while dropping */
+const rampOf = (block: readonly string[]) => {
+  const moves = ramps(block);
+  const way = moves.reduce((a, m) => a + m.way, 0);
+  const drop = moves.reduce((a, m) => a + m.drop, 0);
+  return { moves: moves.length, angle: (Math.atan2(drop, way) * 180) / Math.PI };
+};
+/** The steepest single move of a block over more than 1 mm of way (the 3-decimal rounding of a short one says nothing), degrees */
+const steepest = (block: readonly string[]) =>
+  Math.max(
+    0,
+    ...ramps(block)
+      .filter((m) => m.way > 1)
+      .map((m) => (Math.atan2(m.drop, m.way) * 180) / Math.PI),
+  );
+
+describe('the angle a cutter goes into the material at: its own for a cutter that is not the drawing’s, the drawing’s for the drawing’s', () => {
+  let outer = 0;
+  let inner = 0;
+  beforeEach(() => {
+    scene();
+    // a plate cut outside with the drawing's 6 mm cutter (T3) and a window cut inside it with a 2 mm cutter (T5) once a
+    // part names it – no tabs, so no lift and re-entry puts a second descent into the program; the inside cut comes first
+    cam().add([rectangle(0, 0, 60, 40)]);
+    cam().add([rectangle(100, 0, 30, 20)]);
+    [outer, inner] = items().map((i) => i.id) as [number, number];
+    cam().setItem(outer, { tabs: false });
+    cam().setItem(inner, { kind: 'inside', tabs: false });
+    cam().select(null);
+  });
+
+  it('the drawing’s own cutter and a cutter with no angle of its own both ramp at the drawing’s – 5°', () => {
+    // one cutter: the plain program, every cut at the drawing's angle
+    const one = rampOf(blocksOf(`T3 M6\n${program()}`)[0]!);
+    expect(one.moves).toBeGreaterThan(10);
+    expect(one.angle).toBeCloseTo(5, 1);
+    cam().setItem(inner, { toolId: 'f2' });
+    expect(changes()).toEqual(['T5 M6', 'T3 M6']);
+    const [small, big] = blocksOf();
+    expect(rampOf(small!).angle).toBeCloseTo(5, 1);
+    expect(rampOf(big!).angle).toBeCloseTo(5, 1);
+    // the drawing's angle moves both – the one the cutters do not name themselves
+    cam().setSettings({ rampAngle: 9 });
+    cam().remake();
+    const [small9, big9] = blocksOf();
+    expect(rampOf(small9!).angle).toBeCloseTo(9, 1);
+    expect(rampOf(big9!).angle).toBeCloseTo(9, 1);
+  });
+
+  it('a cutter with an angle of its own ramps down at it – the drawing’s cutter at the drawing’s', () => {
+    cam().setItem(inner, { toolId: 'f2' });
+    useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 8 } });
+    const [small, big] = blocksOf();
+    expect(rampOf(small!).moves).toBeGreaterThan(2);
+    expect(rampOf(small!).angle).toBeCloseTo(8, 1);
+    expect(steepest(small!)).toBeLessThan(8.3);
+    expect(rampOf(big!).angle).toBeCloseTo(5, 1);
+    expect(steepest(big!)).toBeLessThan(5.3);
+    // it is the cutter's own value: the plan says so, the drawing's own cutter is untouched by it
+    const plan = planCutters(
+      items(),
+      cam().settings,
+      useWorkshop.getState().tools,
+      useWorkshop.getState().settings.spindle,
+    );
+    expect(plan.cutters.find((c) => c.id === 'f2')!.cut.rampAngle).toBe(8);
+    expect(plan.drawing.cut.rampAngle).toBe(5);
+    // and the drawing's angle moves only the cutter that names none
+    cam().setSettings({ rampAngle: 9 });
+    cam().remake();
+    const [small9, big9] = blocksOf();
+    expect(rampOf(small9!).angle).toBeCloseTo(8, 1);
+    expect(rampOf(big9!).angle).toBeCloseTo(9, 1);
+  });
+
+  it('the angle goes with the cutter alone as well: one cutter that is not the drawing’s, no T word', () => {
+    cam().setItem(outer, { toolId: 'f2' });
+    cam().setItem(inner, { toolId: 'f2' });
+    useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 11 } });
+    expect(changes()).toEqual([]);
+    // (a program of one cutter names none: the plain program, with that cutter's values)
+    expect(program()).not.toMatch(/\bT\d/);
+    const only = rampOf(program().split('\n'));
+    expect(only.moves).toBeGreaterThan(10);
+    expect(only.angle).toBeCloseTo(11, 1);
+  });
+
+  it('the drawing’s own cutter cuts with the drawing’s angle even where its tool names one – that is for "Werte vorschlagen"', () => {
+    cam().setItem(inner, { toolId: 'f2' });
+    const before = program();
+    const t3 = LIST.find((x) => x.id === 't3')!;
+    useWorkshop.getState().saveTool({ ...t3, cutting: { rampAngle: 12 } });
+    expect(rampOf(blocksOf()[1]!).angle).toBeCloseTo(5, 1);
+    expect(program()).toBe(before);
+    expect(
+      planCutters(
+        items(),
+        cam().settings,
+        useWorkshop.getState().tools,
+        useWorkshop.getState().settings.spindle,
+      ).drawing.cut.rampAngle,
+    ).toBe(5);
+  });
+
+  it('a change of the angle in the tool list makes the program anew – and back to the drawing’s when it is taken away', () => {
+    cam().setItem(inner, { toolId: 'f2' });
+    const angleOfSmall = () => rampOf(blocksOf()[0]!).angle;
+    expect(angleOfSmall()).toBeCloseTo(5, 1);
+    useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 8 } });
+    expect(angleOfSmall()).toBeCloseTo(8, 1);
+    // nothing but the angle differs between the two saves
+    useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 12 } });
+    expect(angleOfSmall()).toBeCloseTo(12, 1);
+    useWorkshop.getState().saveTool({ ...SMALL });
+    expect(angleOfSmall()).toBeCloseTo(5, 1);
+  });
+
+  it('an angle alone is no cutting value: the cutter still says it cuts with the drawing’s feed and speed', () => {
+    cam().setItem(inner, { toolId: 'f2' });
+    useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 8 } });
+    const plan = planCutters(
+      items(),
+      cam().settings,
+      useWorkshop.getState().tools,
+      useWorkshop.getState().settings.spindle,
+    );
+    expect(plan.cutters.find((c) => c.id === 'f2')!.ownValues).toBe(false);
+    // with a feed of its own as well it has values of its own
+    useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 8, feed: 700 } });
+    expect(
+      planCutters(
+        items(),
+        cam().settings,
+        useWorkshop.getState().tools,
+        useWorkshop.getState().settings.spindle,
+      ).cutters.find((c) => c.id === 'f2')!.ownValues,
+    ).toBe(true);
+  });
+});

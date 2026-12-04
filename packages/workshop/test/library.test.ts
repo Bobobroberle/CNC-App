@@ -136,6 +136,10 @@ describe("a tool's own cutting values", () => {
     expect(validateTool({ ...t1, cutting: {} })).not.toBeNull();
     expect(validateTool({ ...t1, cutting: { feed: 900 } })).not.toBeNull();
     expect(validateTool({ ...t1, cutting: { stepover: 1 } })).not.toBeNull();
+    // the entry angle: above 0 and up to 90 (straight down), the ends of the range included
+    expect(validateTool({ ...t1, cutting: { rampAngle: 3.5 } })).not.toBeNull();
+    expect(validateTool({ ...t1, cutting: { rampAngle: 90 } })).not.toBeNull();
+    expect(validateTool({ ...t1, cutting: { rampAngle: 0.1 } })).not.toBeNull();
     // a shared profile goes through the same check: nothing broken gets in
     const bad: unknown[] = [
       null,
@@ -150,6 +154,14 @@ describe("a tool's own cutting values", () => {
       { stepdown: -2 },
       { stepover: 0 },
       { stepover: 1.5 },
+      { rampAngle: 0 },
+      { rampAngle: -5 },
+      { rampAngle: 90.1 },
+      { rampAngle: 91 },
+      { rampAngle: 1000 },
+      { rampAngle: Number.NaN },
+      { rampAngle: Number.POSITIVE_INFINITY },
+      { rampAngle: '5' },
     ];
     for (const cutting of bad) expect(validateTool({ ...t1, cutting }), String(cutting)).toBeNull();
     // the tools of the library stay as they are
@@ -181,6 +193,39 @@ describe("a tool's own cutting values", () => {
     });
   });
 
+  it('say the entry angle in tenths of a degree, between 0.1° and straight down – and nothing where none is typed', () => {
+    const angle = (rampAngle: number) =>
+      toolOwnValues({ ...t1, cutting: { rampAngle } }, spindle).rampAngle;
+    expect(angle(5)).toBe(5);
+    expect(angle(3.5)).toBe(3.5);
+    expect(angle(90)).toBe(90);
+    // rounded to a tenth …
+    expect(angle(2.26)).toBe(2.3);
+    expect(angle(2.24)).toBe(2.2);
+    // … and never below the 0.1° the CAM takes: 0.04 would round to a ramp that never arrives
+    expect(angle(0.04)).toBe(0.1);
+    // a tool that was not checked, with an angle beyond straight down, is held to it
+    expect(angle(120)).toBe(90);
+    // the spindle's limits have nothing to say about it
+    expect(toolOwnValues({ ...t1, cutting: { rampAngle: 8 } }, spindle)).toEqual({ rampAngle: 8 });
+    expect(toolOwnValues({ ...t1, cutting: { feed: 900 } }, spindle).rampAngle).toBeUndefined();
+    expect(toolOwnValues({ ...t1, cutting: own }, spindle)).toEqual({
+      rpm: 18000,
+      feed: 1800,
+      plunge: 600,
+      depthPerPass: 2.5,
+      stepover: 3.2,
+    });
+    expect(toolOwnValues({ ...t1, cutting: { ...own, rampAngle: 4 } }, spindle)).toEqual({
+      rpm: 18000,
+      feed: 1800,
+      plunge: 600,
+      depthPerPass: 2.5,
+      stepover: 3.2,
+      rampAngle: 4,
+    });
+  });
+
   it('go over the suggestion of the material, field by field', () => {
     const base = suggestCutting(t1, mdf, spindle, 0.8);
     // nothing typed: the suggestion as it was
@@ -205,6 +250,10 @@ describe("a tool's own cutting values", () => {
       learnedFactor: 1,
     });
     expect(all.chipLoad).toBeCloseTo(1800 / (t1.flutes * 18000), 4);
+    // the entry angle is no suggestion of the material: it is not in the answer, whatever the tool says
+    const ramp = suggestFor({ ...t1, cutting: { rampAngle: 8 } }, mdf, spindle, 0.8);
+    expect(ramp).toEqual(base);
+    expect('rampAngle' in ramp).toBe(false);
     // a typed rpm without a typed feed: the feed follows the speed (the chip load stays the
     // material's) and learning keeps scaling it – a feed for 18 000 rpm at 12 000 would break the bit
     const rpm = suggestFor({ ...t1, cutting: { rpm: 12000 } }, mdf, spindle, 0.8);
