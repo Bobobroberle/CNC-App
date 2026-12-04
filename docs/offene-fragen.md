@@ -143,6 +143,35 @@ Nur nach eigener Prüfung an der Maschine übernehmen; vorher die aktuelle Datei
     oben bedeuten, sonst dreht sich die Bedeutung wieder um. Linkslaufende Fräser und `M4` unterstützt die App nicht
     (`toGcode` schreibt immer `M3`). Der erste Gleichlauf-Schnitt gehört auf Abfall, mit geringer Tiefe: ein biegsames
     Portal kann den Fräser in den Schnitt ziehen (Merkliste `cam-dir2`, `cam-dir5`).
+15. **Eintauchwinkel: nimmt der Fräser der Zeichnung den Winkel seines Werkzeugs (`cam-ramp1`)?** Der Winkel steht je
+    Werkzeug in der Werkzeugliste („Eintauchwinkel (°)“, eine Zahl für Rampe und Helix). Ein Teil, das mit einem anderen
+    Werkzeug als dem der Zeichnung gefräst wird, nimmt ihn gleich; das Werkzeug der Zeichnung nimmt den Winkel der
+    Zeichnung („Rampe“ unter „Erweitert“) und den seines Werkzeugs erst nach „Werte aus Werkzeug und Material
+    vorschlagen“. **Zu entscheiden:** soll es ihn auch ohne diesen Schritt nehmen? Dann sagte das Feld „Rampe“ der
+    Zeichnung nicht mehr, was gilt, wo beide verschieden sind. (CLAUDE.md, „The pocket strategy“.)
+16. **Spirale als Voreinstellung für Taschen?** Heute nur auf Wunsch (Falte „Eintauchen und Ausräumen“, Wahl
+    „Ausräumen“); die Voreinstellung sind die Ringe. In dem Zeitmodell der Entwicklung (gleichbleibender Vorschub, ein
+    Kreis Ø 35) ist die Spirale bei 10- und 12-mm-Fräsern langsamer als Ringe mit Rampe (63,0 gegen 59,0 s und 53,4
+    gegen 46,1 s), hat aber weniger Eilgänge (in einer Probe mit einem 6-mm-Fräser 30 mm gegen 134 mm) und bleibt in der
+    Tiefe; bei Vielecken mit wenigen Ecken schreibt sie drei- bis fünfeinhalbmal so viele Zeilen (`cam-pocket4`).
+    **Zu entscheiden:** soll sie für Taschen die Voreinstellung sein? Wo sie nicht geht (Insel, Engstelle, Bahnabstand
+    über 50 %), fräst die App ohnehin in Ringen und sagt es.
+17. **Rampe in kleinen Taschen (`cam-pocket1`):** Die Rampe fährt längstens eine Runde der ersten Bahn; in einer kleinen
+    Tasche fällt sie deshalb steiler ab als eingestellt (gemessen 25° bis 74° bei eingestellten 5° in Taschen von
+    Ø 8 bis Ø 20 mm mit einem 6-mm-Fräser). Das war schon immer so und ist nicht geändert, weil es bestehende Programme
+    änderte; die Sätze der App sagen es. **Zu entscheiden:** soll die Rampe in kleinen Taschen über mehrere Runden gehen
+    (flacher, wie eingestellt – ein anderes Programm als heute), einen Hinweis „Gefräst, aber anders als gewünscht“
+    sagen oder bleiben, wie sie ist?
+18. **Eintauchen und Ausräumen für mehrere Teile zugleich (`cam-pocket3`):** Beides lässt sich nur für **ein** gewähltes
+    Teil einstellen; die Karte „Auswahl“ hat keine Wahl dafür (ein Raster aus Taschen braucht „Gruppierung aufheben“
+    oder die Falte „Konturen einzeln“). **Zu entscheiden:** soll die Karte „Auswahl“ beide Wahlen für alle gewählten
+    Taschen haben – eine Wahl, ein Schritt für „Rückgängig“, „verschieden“, wo sie sich unterscheiden?
+19. **Der erste Schnitt mit Spirale oder Helix an der Maschine (`cam-pocket6`):** Beides ist am Simulator und mit unabhängigen Prüfungen
+    am G-Code belegt, nicht an einem echten Schnitt (CLAUDE.md, „The pocket strategy“). **Zu tun und zu berichten:** das
+    erste Programm mit Spirale oder Helix auf Abfall, mit geringer Tiefe, im Gegenlauf (Voreinstellung; ein
+    Gleichlauf-Schnitt kann auf einem biegsamen Portal ziehen, Punkt 14) – etwa eine Tasche für ein 35-mm-Loch mit dem
+    6-mm-Fräser. Was tut die Maschine: greift oder rattert das Portal, wie läuft der Einstieg in der Helix, stimmt das
+    Ergebnis mit der Linie „Fertige Kontur“ auf dem Tisch überein? Was der Bediener sieht, hilft bei der Frage 16.
 
 ### Test „mehrere Clients“
 

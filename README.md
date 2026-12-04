@@ -602,7 +602,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   Reiter _Teil_, in der Falte _Eintauchen und Ausräumen_: zwei Wahlen, unter jeder ein Satz, was sie tut.
   **Eintauchen – _Automatisch_** ist die Voreinstellung jeder **neuen** Tasche: Der Fräser bohrt sich in einer Helix ein,
   in einem Loch von 1,5 × Fräserdurchmesser, wo das nicht passt von 1,25 ×, und wo auch das nicht passt auf einer
-  Rampe – ohne Hinweis, denn nichts Genaues war verlangt. Unter einem Fräser von 3 mm gibt es nie eine Helix. Eine
+  Rampe – ohne Hinweis, denn nichts Genaues war verlangt. Unter einem Fräser von 3 mm bohrt „Automatisch“ nie eine Helix (die Wahl „Helix“ geht auch dort). Eine
   Tasche, die ein Kreis von Ø 35 mm ist, bekommt mit einem 6-mm-Fräser deshalb eine Helix und keine senkrechte Bewegung
   ins Material (so im Programmtext einer Probe an der gebauten App – kein Schnitt). _Rampe_, _Helix_ (mit eigener
   Lochbreite; passt sie nicht, wird mit der Rampe eingetaucht und „Probleme“ sagt es) und _Gerade_ (senkrecht, nur mit
@@ -611,7 +611,8 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   durch alle Tiefen, dazwischen hebt der Fräser ab (bei dem Ø 35 sieben Ringe, sieben Mal). **_Spirale_** fräst Stufe
   für Stufe, jede in ihrer Tiefe von innen nach außen in einem Zug, die Runden gehen weich ineinander über: der Fräser
   **bleibt in der Tiefe**, nur der Weg in die nächste Stufe geht nach unten (in der Probe ein Einstieg und ein Abheben
-  statt sieben, Eilgang 30 mm statt 134 mm). Sie ist nicht die Voreinstellung: in einem Zeitmodell der Entwicklung
+  statt sieben, Eilgang 30 mm statt 134 mm); wo weder der weiche Übergang noch ein gerades Stück in der Tasche bleibt,
+  hebt er doch ab und betritt den nächsten Ring mit einer Rampe. Die Spirale ist nicht die Voreinstellung: in einem Zeitmodell der Entwicklung
   (gleichbleibender Vorschub) war sie bei 10- und 12-mm-Fräsern auf diesem Kreis langsamer als Ringe mit Rampe (63,0
   gegen 59,0 s, 53,4 gegen 46,1 s), hat aber weniger Eilgänge – ob sie es werden soll, entscheidet der Bediener
   (`docs/offene-fragen.md`, 16). **Wo die Spirale nicht geht:** eine Tasche mit Insel, eine Engstelle (ein Ring, der in
@@ -636,7 +637,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   Protokoll gibt es dafür nicht. Neu gespeichert ist die Datei eine **Version 4**; eine ältere App öffnet sie nicht
   („newer-version“) – zwei Geräte mit verschiedenen Ständen der App tauschen keine Projektdateien mehr. Programme auf der
   SD-Karte ändern sich nicht. **Rechenzeit:** mit „Automatisch“ braucht eine Zeichnung mit sehr vielen Taschen länger
-  (300 Taschen von 30 × 20 mm: etwa 320–360 ms statt 92–105 ms, in Node gemessen, nicht auf dem Tablet) – wer es merkt,
+  (bei 300 Taschen von 30 × 20 mm etwa dreimal so lange, in Node gemessen, nicht auf dem Tablet) – wer es merkt,
   wählt _Rampe_.
   **Was der Bediener beachten sollte:** (1) Spirale und Helix sind am Simulator und an dem, was ihr G-Code tut, geprüft
   (Höhenkarte des Simulators, ein Orakel, das nur das Programm liest, Zufallsprüfungen) – **nicht an einem echten
