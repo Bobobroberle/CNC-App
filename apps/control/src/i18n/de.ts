@@ -3163,6 +3163,8 @@ export const de = {
         'Ringe: Ring für Ring von innen nach außen, jeder Ring durch alle Tiefen, dazwischen hebt der Fräser ab.',
       spiralNote:
         'Spirale: von innen nach außen, ohne Abheben, nur seitlich zugestellt. Nur für Taschen ohne Inseln und Engstellen, Bahnabstand bis {max} %.',
+      spiralBlocked:
+        'Spirale geht hier nicht: Die Tasche hat eine Insel oder eine Engstelle. Es wird in Ringen gefräst, „Probleme“ sagt es.',
       spiralTooWide:
         'Spirale geht hier nicht: Der Bahnabstand ist {stepover} %, höchstens {max} % sind möglich. Es wird in Ringen gefräst, „Probleme“ sagt es.',
       helixDiameter: 'Lochbreite der Helix (mm)',

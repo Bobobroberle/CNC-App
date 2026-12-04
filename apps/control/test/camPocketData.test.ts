@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { PROBLEM_EFFECT, rectangle } from '@lowrider/cam';
+import { PROBLEM_EFFECT, circle, rectangle } from '@lowrider/cam';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CamItem } from '../src/lib/camItems';
 import {
@@ -224,6 +224,96 @@ describe('the ramp a file older than version 4 is given – one block of the rea
     const got = ok({ ...file, version: 3 }).project.items;
     expect(got[1]).toMatchObject({ entry: 'helix', helixDiameter: 9 });
     expect(has(got[0]!, 'helixDiameter')).toBe(false);
+  });
+});
+
+describe('the ramp is given to every kind of pocket a version 3 file holds – none is passed over', () => {
+  /**
+   * A drawing the way the OLD app wrote it: its pockets are cut with the ramp and name no entry. `build` draws; every pocket
+   * is then asked for the ramp (the program it had), `settle` says what to do with the drawing before that program is read
+   * (the same call is made after the file is opened), and the file is saved with the key of the ramp taken out and the old
+   * number. The program is read from the front – a two-sided drawing's back is read from the plan of the flow.
+   */
+  function old(build: () => void, settle: () => void = () => {}) {
+    fresh();
+    build();
+    for (const i of items()) if (i.kind === 'pocket') cam().setPath(i.id, { entry: 'ramp' });
+    const file = saved();
+    for (const i of file.items) if (i.entry === 'ramp') delete i.entry;
+    file.version = 3;
+    settle();
+    const back = () => useFlip.getState().plan?.back.text ?? '';
+    return { file, front: program(), back: back() };
+  }
+  const opened = (file: SavedFile, settle: () => void) => {
+    fresh();
+    expect(cam().openProject(JSON.stringify(file))).toMatchObject({ toolMissing: false });
+    settle();
+  };
+  const entries = () =>
+    items()
+      .filter((i) => i.kind === 'pocket')
+      .map((i) => i.entry);
+
+  it('a pocket that is hidden gets it too – and is cut with the ramp when it is shown again', () => {
+    const settle = () => cam().showAll();
+    const { file, front } = old(() => {
+      pocket();
+      cam().add([rectangle(100, 0, 140, 40)]);
+      const second = items().at(-1)!.id;
+      cam().setItem(second, { kind: 'pocket', tabs: false });
+      cam().setHidden(second, true);
+    }, settle);
+    expect(file.items.filter((i) => i.hidden === true)).toHaveLength(1);
+    opened(file, () => {});
+    expect(entries()).toEqual(['ramp', 'ramp']);
+    expect(items().filter((i) => i.hidden === true)).toHaveLength(1);
+    cam().showAll();
+    expect(program()).toBe(front);
+  });
+
+  it('a pocket in a raster – one group of copies – gets it, every copy', () => {
+    const { file, front } = old(() => {
+      pocket();
+      expect(cam().array(3, 1, 10)).toBe(true);
+    });
+    expect(file.items.filter((i) => i.kind === 'pocket')).toHaveLength(3);
+    opened(file, () => {});
+    expect(entries()).toEqual(['ramp', 'ramp', 'ramp']);
+    expect(new Set(items().map((i) => i.group)).size).toBe(1);
+    expect(program()).toBe(front);
+  });
+
+  it('a pocket on the back of a two-sided drawing gets it, and so does the one on the front – the program of each side is the old one', () => {
+    const { file, front, back } = old(() => {
+      pocket();
+      cam().add([circle(50, 80, 20)]);
+      cam().setItem(items().at(-1)!.id, { kind: 'pocket', side: 'back', depth: 3, tabs: false });
+      cam().setTwoSided({ thickness: 12 });
+    });
+    expect(front).not.toBe('');
+    expect(back).not.toBe('');
+    expect(file.items.some((i) => i.side === 'back' && i.kind === 'pocket')).toBe(true);
+    opened(file, () => {});
+    expect(entries()).toEqual(['ramp', 'ramp']);
+    expect(program()).toBe(front);
+    expect(useFlip.getState().plan!.back.text).toBe(back);
+  });
+
+  it('a pocket with a cutter of its own gets it – and the program has the cutter and the ramp', () => {
+    const { file, front } = old(() => {
+      pocket();
+      cam().add([rectangle(100, 0, 150, 40)]);
+      const own = items().at(-1)!.id;
+      cam().setItem(own, { kind: 'pocket', tabs: false, toolId: 't1' });
+    });
+    expect(file.items.some((i) => i.toolId === 't1')).toBe(true);
+    opened(file, () => {});
+    expect(entries()).toEqual(['ramp', 'ramp']);
+    expect(program()).toBe(front);
+    // not the program of the same file read as a version 4: there the pockets are automatic and are bored in along a helix
+    opened({ ...file, version: 4 }, () => {});
+    expect(program()).not.toBe(front);
   });
 });
 

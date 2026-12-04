@@ -187,7 +187,7 @@ describe('the panels of the toolpath options', () => {
     );
     for (const [stack, keys, chosen] of [
       ['cam-entry-note', ['auto', 'ramp', 'helix', 'plunge'], 'auto'],
-      ['cam-strategy-note', ['rings', 'spiral', 'spiralWide'], 'rings'],
+      ['cam-strategy-note', ['rings', 'spiral', 'spiralBlocked', 'spiralWide'], 'rings'],
     ] as const) {
       const place = props().getByTestId(stack).parentElement!;
       expect(place.classList.contains('prop-note-stack')).toBe(true);
@@ -337,6 +337,13 @@ describe('the panels of the toolpath options', () => {
         // (the notes are drawn again by a change of the choice)
         fireEvent.click(props().getByTestId('cam-entry-ramp'));
         expect(angleOf()).toBe('Angle: 8° (from the tool)');
+        // the reason of the hole width, in English, names the choices as the buttons do and says what "Automatic" takes
+        const reason = field(t('cam.path.helixDiameter')).closest('[data-reason]')!;
+        expect(reason.getAttribute('data-reason')).toBe(
+          'The hole width only applies to a plunge with “Helix” – “Automatic” takes 1.5 × the cutter, else 1.25 ×.',
+        );
+        expect(props().getByTestId('cam-entry-helix').textContent).toBe('Helix');
+        expect(props().getByTestId('cam-entry-auto').textContent).toBe('Automatic');
         act(() => cam().setItem(items()[0]!.id, { toolId: undefined }));
         expect(angleOf()).toBe('Angle: 5° (drawing, under “Advanced”)');
       } finally {
@@ -427,6 +434,40 @@ describe('the panels of the toolpath options', () => {
       expect(props().getByTestId('cam-strategy-wide').textContent).toBe(
         t('cam.path.spiralTooWide', { stepover: '75', max: '50' }),
       );
+    });
+
+    it('says once the program is made that the pocket cannot be spiralled – an island – and only for the part it is about', () => {
+      // a plate with a hole drawn in it: the frame is the pocket, the other part its island (cut on its line)
+      cam().add([rectangle(0, 0, 80, 60)]);
+      cam().add([rectangle(30, 20, 50, 40)]);
+      const [frame, island] = items().map((i) => i.id) as [number, number];
+      act(() => cam().setItem(frame, { kind: 'pocket', tabs: false }));
+      act(() => cam().setItem(island, { kind: 'on', tabs: false }));
+      act(() => cam().select(items()[0]!.group));
+      renderCam('props');
+      fireEvent.click(
+        within(props().getByTestId('cam-path')).getByRole('button', {
+          name: t('cam.path.pocketTitle'),
+        }),
+      );
+      // not chosen yet: the note of the rings, nothing about the spiral
+      expect(note().textContent).toBe(t('cam.path.ringsNote'));
+      fireEvent.click(props().getByTestId('cam-strategy-spiral'));
+      // the program was made with the choice (the library falls back to rings and says so): now the note says it too
+      expect(cam().problems).toEqual([{ row: 0, code: 'spiral-not-possible' }]);
+      expect(note().textContent).toBe(t('cam.path.spiralBlocked'));
+      expect(note().textContent).toContain('Insel');
+      expect(note().textContent).toContain('Engstelle');
+      expect(props().queryByTestId('cam-strategy-wide')).toBeNull();
+      // the stepover is the cause that is known first: where it is too wide, that note stands
+      act(() => cam().setSettings({ stepover: 0.6 }));
+      expect(props().getByTestId('cam-strategy-wide')).toBeTruthy();
+      act(() => cam().setSettings({ stepover: 0.4 }));
+      expect(note().textContent).toBe(t('cam.path.spiralBlocked'));
+      // the other part (the island, a line cut) has no such choice, and rings take the note away again
+      fireEvent.click(props().getByTestId('cam-strategy-rings'));
+      expect(note().textContent).toBe(t('cam.path.ringsNote'));
+      expect(cam().problems).toEqual([]);
     });
 
     it('goes with the kind: a pocket made an outline has neither choice, and its spiral is gone', () => {

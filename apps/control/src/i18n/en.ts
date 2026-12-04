@@ -3087,7 +3087,7 @@ export const en: DictionaryShape = {
       autoNote: 'Automatic: the cutter bores in along a helix where one fits, else on a ramp.',
       rampNote: 'Ramp: the cutter goes in at a slant along the first pass.',
       helixNote:
-        'Helix: the cutter bores in along helixes. If the hole does not fit the pocket it is entered by ramp and “Problems” says so.',
+        'Helix: the cutter bores in along helixes. If the hole does not fit the pocket it is entered by ramp and “Problems” lists it.',
       rampStraightNote: 'Ramp: at 90° the cutter goes straight down – no ramp.',
       plungeNote:
         'Straight: the cutter goes straight down into solid material with its whole width – only with a cutter that cuts at its centre, and at the "Plunge" feed.',
@@ -3106,8 +3106,10 @@ export const en: DictionaryShape = {
         'Rings: ring by ring from the inside out, every ring through all the depths, the cutter lifts in between.',
       spiralNote:
         'Spiral: from the inside out, without lifting, stepping only sideways. Only for pockets without islands and narrow necks, stepover up to {max} %.',
+      spiralBlocked:
+        'The spiral is not possible here: the pocket has an island or a narrow neck. It is cut in rings, “Problems” lists it.',
       spiralTooWide:
-        'The spiral is not possible here: the stepover is {stepover} %, at most {max} % works. It is cut in rings, “Problems” says so.',
+        'The spiral is not possible here: the stepover is {stepover} %, at most {max} % works. It is cut in rings, “Problems” lists it.',
       helixDiameter: 'Helix hole width (mm)',
       helixDiameterOf: 'Helix hole width of part {n} (mm)',
       helixDiameterNote:

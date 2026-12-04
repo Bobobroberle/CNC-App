@@ -132,6 +132,10 @@
   align-items: start;
   row-gap: 0.25rem;
 }
+/* A second choice under the notes of the first: set apart from them (the notes' place keeps the room of the longest, so nothing moves) */
+.prop-row-apart {
+  margin-top: 0.75rem;
+}
 
 /* A select and a segmented choice fill the value; the switch stays at its left edge */
 .prop-value [data-slot='select-control'],

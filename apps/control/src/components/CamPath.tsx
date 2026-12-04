@@ -138,6 +138,15 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
   // The cutter this part is cut with: the helix is held to its range, its angle and stepover are the ones in force
   const { angle, source, stepover } = entryOf(plan, item);
   const tool = diameterOfItem(plan, item);
+  // The program made says it could not take the spiral for this part (an island, a ring of several loops): said once it is
+  // known – the stepover is the one cause that is known before
+  const refused = useCam((s) =>
+    s.problems.some(
+      (p) =>
+        p.code === 'spiral-not-possible' &&
+        s.project?.items.findIndex((i) => i.id === item.id) === p.row,
+    ),
+  );
   const entry = entryChoice(item);
   const strategy = strategyChoice(item);
   const range = helixRange(tool);
@@ -205,7 +214,7 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
       <ChoiceRow
         word={t('cam.path.strategyTitle')}
         find="cam-path-strategy"
-        className="prop-row-stacked"
+        className="prop-row-stacked prop-row-apart"
       >
         <SegmentedControl role="group" aria-label={t('cam.path.strategy', { n })}>
           {STRATEGIES.map((st) => (
@@ -221,13 +230,21 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
         </SegmentedControl>
       </ChoiceRow>
       <NoteStack
-        chosen={strategy === 'spiral' && tooWide ? 'spiralWide' : strategy}
+        chosen={
+          strategy === 'spiral' && tooWide
+            ? 'spiralWide'
+            : strategy === 'spiral' && refused
+              ? 'spiralBlocked'
+              : strategy
+        }
         testId="cam-strategy-note"
         notes={{
           rings: () => t('cam.path.ringsNote'),
           spiral: () => t('cam.path.spiralNote', { max: formatNumber(SPIRAL_MAX_STEPOVER * 100) }),
           // Said BEFORE the program is made, in the place of the note of the spiral (a third line in the same room would make
           // the fold taller): where the stepover is over half the cutter the library clears the pocket in rings
+          // …or, once the program is made, because the pocket has an island or a narrow neck (the library says one thing for both)
+          spiralBlocked: () => t('cam.path.spiralBlocked'),
           spiralWide: (shown) => (
             <span data-testid={shown ? 'cam-strategy-wide' : undefined}>
               {t('cam.path.spiralTooWide', {
