@@ -441,10 +441,13 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     Ist nichts gewählt, sagt die Leiste, womit die Zeichnung fräst (_Standard der Zeichnung: Frästiefe 6 mm …_), bei
     einer leeren Zeichnung, dass noch nichts gezeichnet ist. Was in einem schmalen Fenster nicht neben Art und Tiefe passt, lässt die Leiste weg (zuerst
     den Fräser, dann Kopie und Löschen, dann das Wort der Tiefe mit Einheit und Marke zugunsten des kurzen Wortes „Tiefe“, dann die Größe): es steht im Fenster _Eigenschaften_. Für das eine gewählte Teil gibt das Fenster, wo es gilt, drei weitere
-    Wahlen (alle eingeklappt, bis man sie braucht): bei einer _Tasche_ das _Eintauchen_ – _Rampe_ (wie
-    immer), _Helix_ (mit der Lochbreite; passt sie mit Schlichtzugabe nicht in die Tasche, wird mit der
-    Rampe eingetaucht und ein Hinweis unter _Ansehen und übergeben_ sagt es: „Gefräst, aber anders als
-    gewünscht“) oder _Gerade_ (nur mit einem Fräser, der in der Mitte schneidet) –, bei einem _Bohren_
+    Wahlen (alle eingeklappt, bis man sie braucht): bei einer _Tasche_ die Falte _Eintauchen und
+    Ausräumen_ – das _Eintauchen_: _Automatisch_ (die Voreinstellung: eine Helix, wo sie passt, sonst die
+    Rampe), _Rampe_, _Helix_ (mit der Lochbreite; passt sie mit Schlichtzugabe nicht in die Tasche, wird
+    mit der Rampe eingetaucht und ein Hinweis unter _Ansehen und übergeben_ sagt es: „Gefräst, aber
+    anders als gewünscht“) oder _Gerade_ (nur mit einem Fräser, der in der Mitte schneidet), und das
+    _Ausräumen_: _Ringe_ (die Voreinstellung) oder _Spirale_; was die Wahlen tun und wo die Spirale nicht
+    geht, steht unter _Taschen: Eintauchen und Ausräumen_ unten –, bei einem _Bohren_
     das _Bohren in Stufen_ (_Spanbrechen_ in mm und ein _Rückzug_, nur für Löcher im Werkzeugdurchmesser)
     und für jedes gefräste Teil die _Reihenfolge_: _Schnitt 2 von 5 (Bohrungen)_, _Früher_, _Später_,
     _Automatisch_ und _Reihenfolge zurücksetzen_ – nur unter Teilen, die gleich gefräst werden; erst die
@@ -467,7 +470,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     oder Farb-Tiefe nimmt) und Vorschub; _Werte aus
     Werkzeug und Material vorschlagen_ braucht das Material aus Job → _Vorbereiten_; unter
     _Erweitert_ Schlichtzugabe (0 = aus; schruppen, dann ein Schlichtgang in voller
-    Tiefe), _Zustellung je Durchgang_ (die Tiefe eines Durchgangs, nicht des Schnitts), Eintauchen, Drehzahl, Rampe (90° = senkrecht), Bahnabstand Tasche, Sichere
+    Tiefe), _Zustellung je Durchgang_ (die Tiefe eines Durchgangs, nicht des Schnitts), Eintauchen, Drehzahl, Rampe (der Winkel für Rampe und Helix beim Eintauchen; 90° = senkrecht gilt nur für die Rampe), Bahnabstand Tasche, Sichere
     Höhe, Standard-Stegbreite, Standard-Steghöhe, Standard-Anzahl Stege je Kontur (die Werte, die
     ein Teil ohne eigene nimmt), _Standard: Stege meiden Ecken_, _Gleichlauf (sonst Gegenlauf)_ und
     _Fahrwege kürzen_ (ordnet die Schnitte einer Art so, dass die Eilgänge kürzer werden; nie länger als
@@ -501,7 +504,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     Werte ändert das Programm nicht. Ein V-Fräser als Werkzeug einer Farbe gilt nur für Gravur und Bohren (andere
     Teile der Farbe nehmen das Werkzeug der Zeichnung, die Karte sagt es); beidseitiges Fräsen und die Serie lehnen ein
     anderes Werkzeug ab. Eine Farbe, die kein Teil mehr trägt, verliert ihre Werte (_Rückgängig_ bringt sie mit dem
-    Teil zurück); in der Projektdatei stehen Farben und ihre Werte (Version 3 wie bei jeder Datei; bis zur Korrektur der Fräsrichtung war es Version 2, sobald eine Farbe vergeben war).
+    Teil zurück); in der Projektdatei stehen Farben und ihre Werte (Version 4 wie bei jeder Datei; bis zur Korrektur der Fräsrichtung war es Version 2, sobald eine Farbe vergeben war).
   - _3 · Ansehen und übergeben_ (der Streifen unten und das Fenster _Probleme_) – die Bahnen stehen schon auf dem Tisch-Bild und werden bei jeder
     Änderung neu gemacht. Reihenfolge: Bohrungen, Taschen und Gravuren, Ausschnitte, die Außenkontur
     jedes Teils zuletzt – was in einer Kontur liegt, vor ihr; dazwischen kurze Wege. Was nicht geht
@@ -532,12 +535,15 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
     `*.lowrider.json` (_Projekt speichern_ und _Projekt öffnen …_ stehen im Fenster _Eigenschaften_, Reiter _Zeichnung_); _Projekt öffnen …_ liest sie wieder ein, ersetzt die
     Zeichnung in einem Schritt, den _Rückgängig_ zurücknimmt, und lädt nie selbst ein Programm. Eine
     Datei, die sich nicht lesen lässt, wird mit dem Grund abgelehnt, ohne etwas zu öffnen. Jede Datei, die
-    die App schreibt, ist eine **Version 3** (seit der Korrektur der Fräsrichtung, siehe _Fräsrichtung_; vorher
+    die App schreibt, ist eine **Version 4** (seit der Taschenstrategie, siehe _Taschen: Eintauchen und
+    Ausräumen_; Version 3 war es seit der Korrektur der Fräsrichtung, siehe _Fräsrichtung_; vorher
     war es Version 1, und Version 2 nur, wo ein Teil ein eigenes Werkzeug nennt oder eine Farbe im Gebrauch ist).
     Nennt ein Teil ein eigenes Werkzeug, stehen die Durchmesser dieser Werkzeuge darin, soweit sie zwischen
     0,001 und 100 mm liegen – ein größerer Fräser steht nur mit seiner Kennung darin. Eine ältere App lehnt
-    jede neue Datei ab, statt die Fräsrichtung falsch herum zu lesen und zu fräsen; Dateien der Version 1 und 2
-    liest diese App weiter (mit umgekehrt gelesener Richtung – _Fräsrichtung_). Ein
+    jede neue Datei ab, statt die Fräsrichtung falsch herum zu lesen oder eine Tasche, die automatisch
+    eintauchen soll, mit der Rampe zu fräsen; Dateien der Version 1 bis 3 liest diese App weiter (1 und 2 mit umgekehrt gelesener
+    Richtung – _Fräsrichtung_; 1 bis 3 mit der Rampe bei jeder Tasche, die kein Eintauchen nennt – _Taschen:
+    Eintauchen und Ausräumen_). Ein
     Werkzeug, das es in dieser Werkzeugliste
     nicht gibt oder dessen Durchmesser hier ein anderer ist, bleibt gewählt und wird gemeldet.
 
@@ -576,7 +582,7 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   Wahrheit – wo „Gleichlauf“ stand, steht jetzt „Gegenlauf“. Die App sagt es einmal im Protokoll („Ältere Projektdatei:
   Gleichlauf und Gegenlauf waren dort vertauscht benannt. Das Programm bleibt, wie es war – die Bezeichnungen stimmen
   jetzt.“) – eine Zeile nur im Protokoll, keine Meldung und nichts auf dem Bild; eine Datei ohne genannte Richtung sagt nichts.
-  Wieder gespeichert, ist die Datei eine Version 3, die dasselbe mit den richtigen Wörtern sagt. Programme, die schon auf
+  Wieder gespeichert, ist die Datei eine Version 4 (bei der Korrektur war es Version 3), die dasselbe mit den richtigen Wörtern sagt. Programme, die schon auf
   der SD-Karte liegen, sind einfacher G-Code und ändern sich nicht.
   **Was der Bediener beachten sollte:** (1) Auf einem biegsamen Portal wie dem der LowRider kann ein Gleichlauf-Schnitt
   „ziehen“: der Fräser wird in den Schnitt gezogen und kann greifen, rattern oder um das Spiel der Riemen nach vorn
@@ -589,6 +595,57 @@ das CAM zu sehen – mit eigenen Leisten und Fenstern auf dem Bild (seit Stufe 3
   C-förmiger Rahmen mit 4-mm-Schlitz und 6-mm-Fräser), läuft die innere Schleife in der anderen Richtung als die äußere – das
   war auch früher so (Merkliste `cam-dir3`). Ob die Voreinstellung künftig Gleichlauf sein soll, entscheidet der Bediener
   (`cam-dir5`); das würde jedes Programm mit den Voreinstellungen ändern.
+
+- **Taschen: Eintauchen und Ausräumen** (neu am 4.12.2026). Der Bediener fand das senkrechte Eintauchen insgesamt nicht
+  gut – „lieber seitliche Zustellung und in der Tiefe bleiben“ – und wollte das Helix-Eintauchen automatisch und die
+  Spirale als Strategie. Beides steht für **ein** gewähltes Teil, das eine _Tasche_ ist, im Fenster _Eigenschaften_,
+  Reiter _Teil_, in der Falte _Eintauchen und Ausräumen_: zwei Wahlen, unter jeder ein Satz, was sie tut.
+  **Eintauchen – _Automatisch_** ist die Voreinstellung jeder **neuen** Tasche: Der Fräser bohrt sich in einer Helix ein,
+  in einem Loch von 1,5 × Fräserdurchmesser, wo das nicht passt von 1,25 ×, und wo auch das nicht passt auf einer
+  Rampe – ohne Hinweis, denn nichts Genaues war verlangt. Unter einem Fräser von 3 mm gibt es nie eine Helix. Eine
+  Tasche, die ein Kreis von Ø 35 mm ist, bekommt mit einem 6-mm-Fräser deshalb eine Helix und keine senkrechte Bewegung
+  ins Material (so im Programmtext einer Probe an der gebauten App – kein Schnitt). _Rampe_, _Helix_ (mit eigener
+  Lochbreite; passt sie nicht, wird mit der Rampe eingetaucht und „Probleme“ sagt es) und _Gerade_ (senkrecht, nur mit
+  einem Fräser, der in der Mitte schneidet) bleiben als ausdrückliche Wahl.
+  **Ausräumen – _Ringe_** ist die Voreinstellung und fräst wie bisher: Ring für Ring von innen nach außen, jeder Ring
+  durch alle Tiefen, dazwischen hebt der Fräser ab (bei dem Ø 35 sieben Ringe, sieben Mal). **_Spirale_** fräst Stufe
+  für Stufe, jede in ihrer Tiefe von innen nach außen in einem Zug, die Runden gehen weich ineinander über: der Fräser
+  **bleibt in der Tiefe**, nur der Weg in die nächste Stufe geht nach unten (in der Probe ein Einstieg und ein Abheben
+  statt sieben, Eilgang 30 mm statt 134 mm). Sie ist nicht die Voreinstellung: in einem Zeitmodell der Entwicklung
+  (gleichbleibender Vorschub) war sie bei 10- und 12-mm-Fräsern auf diesem Kreis langsamer als Ringe mit Rampe (63,0
+  gegen 59,0 s, 53,4 gegen 46,1 s), hat aber weniger Eilgänge – ob sie es werden soll, entscheidet der Bediener
+  (`docs/offene-fragen.md`, 16). **Wo die Spirale nicht geht:** eine Tasche mit Insel, eine Engstelle (ein Ring, der in
+  mehrere Schleifen zerfällt) und ein _Bahnabstand Tasche_ über 50 % (unter _Erweitert_, Voreinstellung 40 %). Dann wird
+  in Ringen gefräst; die Falte sagt es – beim zu großen Bahnabstand sofort, bei Insel und Engstelle sobald das Programm
+  gemacht ist –, und das Fenster _Probleme_ nennt es unter „Gefräst, aber anders als gewünscht“ („Kontur n: Die Spirale
+  geht hier nicht …“); die Zahl am Knopf _Probleme_ zählt es nicht.
+  **Der Winkel je Werkzeug:** In der _Werkzeugliste_ hat jedes Werkzeug unter den eigenen Schnittwerten den
+  _Eintauchwinkel_ – **eine** Zahl für Rampe und Helix. Ein Teil, das mit diesem Werkzeug gefräst wird, taucht damit
+  ein, **solange es nicht das Werkzeug der Zeichnung ist**; für das Werkzeug der Zeichnung gilt der Winkel der Zeichnung
+  (_Rampe_ unter _Erweitert_), und erst _Werte aus Werkzeug und Material vorschlagen_ übernimmt den des Werkzeugs dorthin
+  (ob das Werkzeug der Zeichnung ihn auch ohne diesen Schritt nehmen soll, entscheidet der Bediener, `cam-ramp1`,
+  `docs/offene-fragen.md`, 15). Die Falte nennt den Winkel, der gilt, und woher er kommt („Winkel: 8° (vom Werkzeug)“).
+  **Was die Winkel nicht halten (ehrlich gesagt):** Die Rampe fährt längstens **eine Runde** der ersten Bahn; in einer
+  kleinen Tasche fällt sie deshalb **steiler ab als eingestellt** – gemessen 25° bis 74° bei eingestellten 5° in Taschen
+  von Ø 8 bis Ø 20 mm mit einem 6-mm-Fräser. Das war schon immer so; geändert ist es nicht, weil es bestehende Programme
+  änderte (`cam-pocket1`, `docs/offene-fragen.md`, 17), und die Sätze unter _Rampe_ und _Automatisch_ sagen es. Die Helix
+  geht in ganzen Windungen hinunter, ihr Winkel ist ein „höchstens“ (gemessen 2,4° / 4,1° / 6,1° bei eingestellten
+  3° / 5° / 8°).
+  **Ältere Dateien:** Eine Projektdatei der Version 1 bis 3 öffnet mit **„Rampe“** bei jeder Tasche, die kein Eintauchen
+  nannte – genau das, was die App früher tat; ihr Programm bleibt Zeichen für Zeichen, wie es war, und eine Zeile im
+  Protokoll gibt es dafür nicht. Neu gespeichert ist die Datei eine **Version 4**; eine ältere App öffnet sie nicht
+  („newer-version“) – zwei Geräte mit verschiedenen Ständen der App tauschen keine Projektdateien mehr. Programme auf der
+  SD-Karte ändern sich nicht. **Rechenzeit:** mit „Automatisch“ braucht eine Zeichnung mit sehr vielen Taschen länger
+  (300 Taschen von 30 × 20 mm: etwa 320–360 ms statt 92–105 ms, in Node gemessen, nicht auf dem Tablet) – wer es merkt,
+  wählt _Rampe_.
+  **Was der Bediener beachten sollte:** (1) Spirale und Helix sind am Simulator und an dem, was ihr G-Code tut, geprüft
+  (Höhenkarte des Simulators, ein Orakel, das nur das Programm liest, Zufallsprüfungen) – **nicht an einem echten
+  Schnitt**. Das erste Programm mit Spirale oder Helix gehört auf Abfall, mit geringer Tiefe. (2) Der Drehsinn des
+  Fräsers hinter `M3` ist das Eine, das kein Test zeigen kann (`docs/offene-fragen.md`, 14). (3) Was die Maschine bei der
+  ersten Spirale tut – greift oder rattert das Portal –, sagt der Bediener (`docs/offene-fragen.md`, 19). **Bekannte
+  Lücken:** Eintauchen und Ausräumen lassen sich nur für **ein** gewähltes Teil einstellen – die Karte _Auswahl_ hat
+  keine Wahl dafür (ein Raster aus Taschen braucht erst _Gruppierung aufheben_; `cam-pocket3`); die Spirale schreibt bei
+  Vielecken mit wenigen Ecken drei- bis fünfeinhalbmal so viele Zeilen wie die Ringe (`cam-pocket4`).
 
 - **Von beiden Seiten fräsen** ist ein Häkchen im Fenster _Eigenschaften_, Reiter _Zeichnung_. Mit ihm bekommt jedes Teil mit einer Bearbeitung _Vorderseite_ oder _Rückseite_;
   gezeichnet wird alles so, wie es von vorn aussieht (die Rückseite liegt gestrichelt auf dem
@@ -1430,7 +1487,7 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
   Schaftfräser, Kugelfräser, V-Nut, Bohrer, Fase –, T-Nummer, Ø, Schneiden, Winkel, Schneidenlänge,
   Auskraglänge, Halter und Halter-Ø, Notiz, Foto und – wahlweise – eigene _Schnittwerte_ (Drehzahl,
   Vorschub, Eintauchvorschub, Zustellung, Bahnabstand, Eintauchwinkel), die den Vorschlag aus Material und Lernen
-  ersetzen, auch ganz ohne Material; der _Eintauchwinkel_ (eingebbar 0,1 bis 90°, wirksam ab 0,5°; 90 = senkrecht nur für die Rampe) ist eine Zahl für
+  ersetzen, auch ganz ohne Material; der _Eintauchwinkel_ (eingebbar 0,1 bis 90°, bei Taschen wirksam ab 0,5°; 90 = senkrecht nur für die Rampe) ist eine Zahl für
   die Rampe und die Helix beim Eintauchen: ein Teil, das mit diesem Werkzeug gefräst wird, taucht damit ein, solange es nicht das Werkzeug
   der Zeichnung ist – für das Werkzeug der Zeichnung gilt der Winkel der Zeichnung („Rampe“ unter „Erweitert“), und
   „Werte aus Werkzeug und Material vorschlagen“ übernimmt den des Werkzeugs dorthin; ein Werkzeug lässt sich als _Messtaster_ markieren
