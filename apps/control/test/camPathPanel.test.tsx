@@ -97,9 +97,9 @@ describe('the panels of the toolpath options', () => {
     expect(items()[0]!.entry).toBeUndefined();
     expect(props().getByTestId('cam-entry-auto').getAttribute('aria-pressed')).toBe('true');
     expect(props().getByTestId('cam-entry-ramp').getAttribute('aria-pressed')).toBe('false');
-    // (the angle goes with the note, a line of its own: the drawing's 5°, "höchstens" – a helix goes down in whole turns)
+    // (the angle goes with the note, a line of its own: the drawing's 5° – the angle that is SET; the note says where it is steeper)
     expect(props().getByTestId('cam-entry-note').textContent).toBe(
-      `${t('cam.path.autoNote')} ${t('cam.path.angle.drawingAtMost', { angle: '5' })}`,
+      `${t('cam.path.autoNote', { min: '3' })} ${t('cam.path.angle.drawing', { angle: '5' })}`,
     );
     // the hole of the helix is there in every state, closed with its reason unless the entry is a helix
     const hole = () => field(t('cam.path.helixDiameter'));
@@ -240,7 +240,7 @@ describe('the panels of the toolpath options', () => {
       pocket();
       act(() => cam().setItem(items()[0]!.id, { toolId: 'f2' }));
       open();
-      expect(angleOf()).toBe('Winkel: höchstens 8° (vom Werkzeug)');
+      expect(angleOf()).toBe('Winkel: 8° (vom Werkzeug)');
       fireEvent.click(props().getByTestId('cam-entry-ramp'));
       expect(angleOf()).toBe('Winkel: 8° (vom Werkzeug)');
       fireEvent.click(props().getByTestId('cam-entry-helix'));
@@ -286,6 +286,49 @@ describe('the panels of the toolpath options', () => {
       expect(angleOf()).toBe('Winkel: 90° (Zeichnung, unter „Erweitert“)');
       act(() => cam().setSettings({ rampAngle: 89.9 }));
       expect(props().getByTestId('cam-entry-note').textContent).toContain(t('cam.path.rampNote'));
+    });
+
+    it('says that a ramp is steeper than set where the pocket is small – and that is so: the angle only decides where the first ring is long enough', () => {
+      pocket();
+      open();
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      // the words: one lap at most, steeper in small pockets – for the ramp and for the ramp the automatic way falls back to
+      expect(props().getByTestId('cam-entry-note').textContent).toContain('längstens eine Runde');
+      expect(props().getByTestId('cam-entry-note').textContent).toContain('kleinen Taschen');
+      fireEvent.click(props().getByTestId('cam-entry-auto'));
+      expect(props().getByTestId('cam-entry-note').textContent).toContain('kleinen Taschen');
+      // the proof, in programs: in a small pocket (no helix fits, the first ring is short) a gentle angle changes nothing –
+      // the ramp is cut off at one lap – while in the 60 × 40 plate it does
+      const made = (angle: number) => {
+        act(() => {
+          cam().setPath(items()[0]!.id, { entry: 'ramp' });
+          cam().setSettings({ rampAngle: angle });
+          cam().remake();
+        });
+        return useJob.getState().lines.join('\n');
+      };
+      expect(made(2)).not.toBe(made(5));
+      act(() => cam().scale(8 / 60));
+      act(() => cam().remake());
+      expect(made(1)).toBe(made(2));
+      expect(made(2)).toBe(made(3));
+    });
+
+    it("names the cutters the automatic helix is for – from the library's own number – and, at 90°, that where none fits it goes straight down", () => {
+      pocket();
+      open();
+      expect(props().getByTestId('cam-entry-note').textContent).toContain('ab 3 mm');
+      act(() => cam().setSettings({ rampAngle: 90 }));
+      expect(props().getByTestId('cam-entry-note').textContent).toContain(
+        t('cam.path.autoStraightNote', { min: '3' }),
+      );
+      expect(props().getByTestId('cam-entry-note').textContent).not.toContain('Rampe');
+      // the helix, where it fits, is still there at 90°: a program with arcs for the 60 × 40 plate
+      expect(useJob.getState().lines.join('\n')).toMatch(/\bG[23] /);
+      act(() => cam().setSettings({ rampAngle: 89.9 }));
+      expect(props().getByTestId('cam-entry-note').textContent).toContain(
+        t('cam.path.autoNote', { min: '3' }),
+      );
     });
 
     it('the drawing\'s own cutter keeps the drawing\'s angle even where its tool names one – that is for "Werte vorschlagen"', () => {

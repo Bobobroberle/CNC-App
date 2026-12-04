@@ -2016,7 +2016,7 @@ export const de = {
     cuttingHint:
       'Was hier steht, ersetzt den Vorschlag aus Material und Lernen – auch ganz ohne Material. Leer lassen, was das Material bestimmen soll.',
     cutRampHint:
-      'Eintauchwinkel: eine Zahl für Rampe und Helix, typisch 2–5°, wirksam ab 0,5°; 90 = senkrecht gilt nur für die Rampe. Teile mit diesem Werkzeug tauchen damit ein; für das Werkzeug der Zeichnung übernimmt ihn „Werte aus Werkzeug und Material vorschlagen“.',
+      'Eintauchwinkel: eine Zahl für Rampe und Helix, typisch 2–5°, bei Taschen wirksam ab 0,5°; 90 = senkrecht gilt nur für die Rampe. Teile mit diesem Werkzeug tauchen damit ein; für das Werkzeug der Zeichnung übernimmt ihn „Werte aus Werkzeug und Material vorschlagen“.',
     photo: 'Foto',
     invalid:
       'Bitte Name, T-Nummer und positive Maße eintragen (Winkel bei V-Nut/Fase); Schnittwerte nur als positive Zahlen, der Bahnabstand von 0 bis 1, der Eintauchwinkel bis 90°.',
@@ -3140,8 +3140,11 @@ export const de = {
       entry: 'Eintauchen von Teil {n}',
       entries: { auto: 'Automatisch', ramp: 'Rampe', helix: 'Helix', plunge: 'Gerade' },
       autoNote:
-        'Automatisch: Der Fräser bohrt sich in einer Schraubenlinie ein, wo sie passt, sonst auf einer Rampe.',
-      rampNote: 'Rampe: Der Fräser fährt schräg in die erste Bahn hinein.',
+        'Automatisch: Der Fräser bohrt sich in einer Schraubenlinie ein, wo sie passt (Fräser ab {min} mm), sonst auf einer Rampe – die in kleinen Taschen steiler wird als eingestellt.',
+      autoStraightNote:
+        'Automatisch: Der Fräser bohrt sich in einer Schraubenlinie ein, wo sie passt (Fräser ab {min} mm) – sonst taucht er bei 90° senkrecht ein.',
+      rampNote:
+        'Rampe: Der Fräser fährt schräg in die erste Bahn hinein, längstens eine Runde – in kleinen Taschen wird sie steiler als eingestellt.',
       helixNote:
         'Helix: Der Fräser bohrt sich in Schraubenlinien ein. Passt das Loch nicht in die Tasche, wird mit der Rampe eingetaucht und „Probleme“ sagt es.',
       rampStraightNote: 'Rampe: Bei 90° taucht der Fräser senkrecht ein – ohne Rampe.',

@@ -464,8 +464,9 @@ test('the angle the notes name is the angle in force for this part: the drawing�
   const fold = (await partTab(page)).getByTestId('cam-path');
   await unfold(fold, POCKET_FOLD);
   const angle = fold.getByTestId('cam-entry-angle');
-  // (a helix and the automatic way go down in whole turns: the angle is the steepest, not the exact one)
-  await expect(angle).toHaveText('Winkel: höchstens 5° (Zeichnung, unter „Erweitert“)');
+  // (the automatic way and the ramp say the angle that is set – the note above says where a short ring is steeper; a helix goes down in
+  // whole turns: its angle is the steepest, not the exact one)
+  await expect(angle).toHaveText('Winkel: 5° (Zeichnung, unter „Erweitert“)');
   await fold.getByTestId('cam-entry-ramp').click();
   await expect(angle).toHaveText('Winkel: 5° (Zeichnung, unter „Erweitert“)');
   await fold.getByTestId('cam-entry-helix').click();

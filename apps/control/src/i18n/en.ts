@@ -1986,7 +1986,7 @@ export const en: DictionaryShape = {
     cuttingHint:
       'What is entered here replaces the suggestion from material and learning – even without a material. Leave empty what the material should decide.',
     cutRampHint:
-      'Entry angle: one number for ramp and helix, typically 2–5°, effective from 0.5°; 90 = straight down applies to the ramp only. Parts cut with this tool enter at this angle; for the drawing’s tool, “Suggest values from tool and material” copies it over.',
+      'Entry angle: one number for ramp and helix, typically 2–5°, in pockets effective from 0.5°; 90 = straight down applies to the ramp only. Parts cut with this tool enter at this angle; for the drawing’s tool, “Suggest values from tool and material” copies it over.',
     photo: 'Photo',
     invalid:
       'Enter name, T number and positive dimensions (angle for V-bit/chamfer); cutting values only as positive numbers, the stepover from 0 to 1, the entry angle up to 90°.',
@@ -3084,8 +3084,12 @@ export const en: DictionaryShape = {
       entryTitle: 'Plunge',
       entry: 'Entry of part {n}',
       entries: { auto: 'Automatic', ramp: 'Ramp', helix: 'Helix', plunge: 'Straight' },
-      autoNote: 'Automatic: the cutter bores in along a helix where one fits, else on a ramp.',
-      rampNote: 'Ramp: the cutter goes in at a slant along the first pass.',
+      autoNote:
+        'Automatic: the cutter bores in along a helix where one fits (cutters from {min} mm), else on a ramp – which is steeper than set in small pockets.',
+      autoStraightNote:
+        'Automatic: the cutter bores in along a helix where one fits (cutters from {min} mm) – else it goes straight down at 90°.',
+      rampNote:
+        'Ramp: the cutter goes in at a slant along the first pass, one lap at most – in small pockets it is steeper than set.',
       helixNote:
         'Helix: the cutter bores in along helixes. If the hole does not fit the pocket it is entered by ramp and “Problems” lists it.',
       rampStraightNote: 'Ramp: at 90° the cutter goes straight down – no ramp.',

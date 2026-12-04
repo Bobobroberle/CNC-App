@@ -1,4 +1,4 @@
-import { MIN_PECK, SPIRAL_MAX_STEPOVER } from '@lowrider/cam';
+import { AUTO_HELIX_MIN_PATH, MIN_PECK, SPIRAL_MAX_STEPOVER } from '@lowrider/cam';
 import { useMemo, type ReactNode } from 'react';
 import { t } from '../i18n';
 import {
@@ -156,9 +156,16 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
   // "Winkel: 8° (vom Werkzeug)": the helix's own is an upper bound – it goes down in whole turns of at most a step each
   const said = (atMost: boolean) =>
     t(ANGLE[source][atMost ? 'atMost' : 'exact'], { angle: degrees });
+  // At 90° a ramp is no ramp: the cutter goes straight down – for the ramp itself and for the automatic way where no helix fits
+  const noteOf = (e: EntryChoice) =>
+    straight && e === 'ramp'
+      ? t('cam.path.rampStraightNote')
+      : straight && e === 'auto'
+        ? t('cam.path.autoStraightNote', { min: formatNumber(AUTO_HELIX_MIN_PATH * 4) })
+        : t(`cam.path.${e}Note`, { min: formatNumber(AUTO_HELIX_MIN_PATH * 4) });
   const withAngle = (e: EntryChoice, atMost: boolean) => (shown: boolean) => (
     <>
-      {e === 'ramp' && straight ? t('cam.path.rampStraightNote') : t(`cam.path.${e}Note`)}{' '}
+      {noteOf(e)}{' '}
       <span className="block" data-testid={shown ? 'cam-entry-angle' : undefined}>
         {said(atMost)}
       </span>
@@ -186,7 +193,8 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
         chosen={entry}
         testId="cam-entry-note"
         notes={{
-          auto: withAngle('auto', true),
+          // (the angle line says the angle that is SET – the notes say where the ramp is steeper)
+          auto: withAngle('auto', false),
           ramp: withAngle('ramp', false),
           helix: withAngle('helix', true),
           // (straight down has no angle)
