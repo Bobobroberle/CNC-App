@@ -41,6 +41,26 @@ import {
 const fixture = (name: string) =>
   readFileSync(new URL(`../test/fixtures/${name}`, import.meta.url), 'utf8');
 
+/** The fold of a pocket's options: the way in and the way of clearing */
+const POCKET_FOLD = 'Eintauchen und Ausräumen';
+
+/**
+ * How often the cutter goes down into the material from above (z from 0 or more to below 0): a ring cut through all depths
+ * is one entry each, a spiral that is never lifted is one entry whatever its depth.
+ */
+function entriesInto(text: string) {
+  let z = 5;
+  let n = 0;
+  for (const line of text.split('\n')) {
+    const m = /(?:^|\s)Z(-?\d+(?:\.\d+)?)/.exec(line);
+    if (!m) continue;
+    const next = Number(m[1]);
+    if (z >= 0 && next < 0) n++;
+    z = next;
+  }
+  return n;
+}
+
 /** The program of the drawing as the workspace saves it (the windows stay as they were: the next locator is where it was) */
 const program = (page: Page) => programAsFound(page);
 
@@ -244,7 +264,7 @@ test('the default of the drawing, under "Erweitert": tabs off the corners and a 
   ).not.toBeChecked();
 });
 
-test('how a pocket is entered: ramp as ever, a helix, straight down – and a helix that does not fit is a note, not a fault', async ({
+test('how a pocket is entered: automatic by default, then ramp, helix, straight down – and a helix that does not fit is a note, not a fault', async ({
   page,
 }) => {
   await drawing(page);
@@ -252,16 +272,32 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
   await flat6(page);
   await setKind(page, 1, 'Tasche');
   const fold = (await partTab(page)).getByTestId('cam-path');
-  await unfold(fold, 'Eintauchen');
-  const ramp = await program(page);
-  expect(ramp).not.toMatch(/^G[23]\b/m);
-  await expect(fold.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
+  await unfold(fold, POCKET_FOLD);
+  // the first choice is "Automatisch" and it is the default: a helix where one fits – the arcs are in the program
+  await expect(fold.getByTestId('cam-entry-auto')).toHaveAttribute('aria-pressed', 'true');
+  for (const other of ['ramp', 'helix', 'plunge']) {
+    await expect(fold.getByTestId(`cam-entry-${other}`)).toHaveAttribute('aria-pressed', 'false');
+  }
+  const auto = await program(page);
+  expect(auto).toMatch(/^G[23] /m);
   // every way is a full target
-  for (const entry of ['ramp', 'helix', 'plunge']) {
+  for (const entry of ['auto', 'ramp', 'helix', 'plunge']) {
     expect(
       (await fold.getByTestId(`cam-entry-${entry}`).boundingBox())!.height,
     ).toBeGreaterThanOrEqual(TARGET_MIN);
   }
+  // the width of the hole belongs to the helix: closed, with its reason, for the automatic way (which takes its own)
+  const width = fold.getByLabel('Lochbreite der Helix (mm)', { exact: true });
+  await expect(width).toBeDisabled();
+  await expect(fold.getByTestId('cam-helix-note')).toContainText('1,5 × Fräser');
+
+  // Ramp: the way it always was – no arcs at all
+  await fold.getByTestId('cam-entry-ramp').click();
+  await expect(fold.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
+  await expect(fold.getByTestId('cam-entry-note')).toContainText('Rampe');
+  const ramp = await program(page);
+  expect(ramp).not.toMatch(/^G[23]\b/m);
+  expect(ramp).not.toBe(auto);
 
   // Helix: arcs in the program, a hint of what it asks of the pocket, the width of the hole with its range
   await fold.getByTestId('cam-entry-helix').click();
@@ -269,9 +305,8 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
   const helix = await program(page);
   expect(helix).toMatch(/^G[23] /m);
   expect(helix).not.toBe(ramp);
-  const width = fold.getByLabel('Lochbreite der Helix (mm)', { exact: true });
+  await expect(width).toBeEnabled();
   await expect(width).toHaveAttribute('placeholder', '9');
-  await expect(fold.getByTestId('cam-helix-note')).toContainText('1,5 × Fräser');
   await width.fill('7');
   const narrow = await program(page);
   expect(narrow).toMatch(/^G[23] /m);
@@ -279,15 +314,19 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
   await width.fill('');
   expect(await program(page)).toBe(helix);
 
-  // Straight down: no helix, no arcs, a hint of the risk
+  // Straight down: no helix, no arcs, a hint of the risk – and no angle, there is none
   await fold.getByTestId('cam-entry-plunge').click();
   await expect(fold.getByTestId('cam-entry-note')).toContainText('ganzen Breite');
+  await expect(fold.getByTestId('cam-entry-angle')).toHaveCount(0);
   const plunge = await program(page);
   expect(plunge).not.toMatch(/^G[23]\b/m);
   expect(plunge).not.toBe(ramp);
   // back to the ramp: the very program of before
   await fold.getByTestId('cam-entry-ramp').click();
   expect(await program(page)).toBe(ramp);
+  // and back to the first choice: the very program of the start (the choice is no state of its own)
+  await fold.getByTestId('cam-entry-auto').click();
+  expect(await program(page)).toBe(auto);
 
   // A pocket too small for the helix is cut – entered by ramp – and says so as a note, not as "not cut"
   await fold.getByTestId('cam-entry-helix').click();
@@ -317,6 +356,218 @@ test('how a pocket is entered: ramp as ever, a helix, straight down – and a he
   expect(edges.own).not.toBe(edges.destructive);
   // and the pocket is there: the program is the ramp's
   expect(await program(page)).toMatch(/G1/);
+  // the automatic way asks nothing of the pocket: the same small pocket says nothing at all
+  await (await partTab(page)).getByTestId('cam-entry-auto').click();
+  await expect((await openProblems(page)).locator('[data-code="helix-too-big"]')).toHaveCount(0);
+  expect(await program(page)).toMatch(/G1/);
+});
+
+test('how a pocket is cleared: rings as ever, a spiral that does not lift – the program has fewer entries, the choice is one step of undo', async ({
+  page,
+}) => {
+  await drawing(page);
+  await drawShape(page, 'Kreis', { 'Durchmesser (mm)': '35' });
+  await flat6(page);
+  await setKind(page, 1, 'Tasche');
+  const fold = (await partTab(page)).getByTestId('cam-path');
+  await unfold(fold, POCKET_FOLD);
+  // rings are the default – the program of every pocket before the choice existed (a ring through all depths, the cutter up in between)
+  await expect(fold.getByTestId('cam-strategy-rings')).toHaveAttribute('aria-pressed', 'true');
+  await expect(fold.getByTestId('cam-strategy-spiral')).toHaveAttribute('aria-pressed', 'false');
+  await expect(fold.getByTestId('cam-strategy-note')).toContainText('Ring für Ring');
+  const rings = await program(page);
+  expect(entriesInto(rings)).toBeGreaterThan(2);
+  // every way is a full target
+  for (const st of ['rings', 'spiral']) {
+    expect(
+      (await fold.getByTestId(`cam-strategy-${st}`).boundingBox())!.height,
+    ).toBeGreaterThanOrEqual(TARGET_MIN);
+  }
+  // the spiral: from the inside out, down in one go – the cutter goes into the material once and is never lifted between
+  await fold.getByTestId('cam-strategy-spiral').click();
+  await expect(fold.getByTestId('cam-strategy-spiral')).toHaveAttribute('aria-pressed', 'true');
+  await expect(fold.getByTestId('cam-strategy-note')).toContainText('ohne Abheben');
+  const spiral = await program(page);
+  expect(spiral).not.toBe(rings);
+  expect(entriesInto(spiral)).toBe(1);
+  expect(entriesInto(spiral)).toBeLessThan(entriesInto(rings));
+  // it is cut at all: the pocket is as deep as before and nothing is "not cut"
+  expect(spiral).toMatch(/Z-6\b/);
+  // with a ramp as the way in it is still one entry (the choices do not depend on each other)
+  await fold.getByTestId('cam-entry-ramp').click();
+  const spiralRamp = await program(page);
+  expect(spiralRamp).not.toMatch(/^G[23]\b/m);
+  expect(entriesInto(spiralRamp)).toBe(1);
+  await fold.getByTestId('cam-entry-auto').click();
+  expect(await program(page)).toBe(spiral);
+  // back to rings: the very program of the start
+  await fold.getByTestId('cam-strategy-rings').click();
+  expect(await program(page)).toBe(rings);
+  // one choice is ONE step of undo, and undo brings the choice back on the screen (the one that was not under the finger)
+  await fold.getByTestId('cam-strategy-spiral').click();
+  expect(await program(page)).toBe(spiral);
+  await camRoot(page).getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(fold.getByTestId('cam-strategy-rings')).toHaveAttribute('aria-pressed', 'true');
+  expect(await program(page)).toBe(rings);
+  await camRoot(page).getByRole('button', { name: 'Wiederholen', exact: true }).click();
+  await expect(fold.getByTestId('cam-strategy-spiral')).toHaveAttribute('aria-pressed', 'true');
+  expect(await program(page)).toBe(spiral);
+});
+
+test('the spiral that cannot be cut says so before the program is made, and afterwards as a note – never as a fault', async ({
+  page,
+}) => {
+  await drawing(page);
+  await drawShape(page, 'Kreis', { 'Durchmesser (mm)': '35' });
+  await flat6(page);
+  await setKind(page, 1, 'Tasche');
+  const fold = (await partTab(page)).getByTestId('cam-path');
+  await unfold(fold, POCKET_FOLD);
+  await fold.getByTestId('cam-strategy-spiral').click();
+  await expect(fold.getByTestId('cam-strategy-wide')).toHaveCount(0);
+  const spiral = await program(page);
+  expect(entriesInto(spiral)).toBe(1);
+  // a stepover above half the cutter: the spiral is not offered by the library – the pocket is cleared in rings
+  await unfold(await advanced(page), 'Erweitert');
+  await (await field(page, 'Bahnabstand Tasche (%)')).fill('60');
+  const wide = (await partTab(page)).getByTestId('cam-path').getByTestId('cam-strategy-wide');
+  await expect(wide).toContainText('60 %');
+  await expect(wide).toContainText('Ringen');
+  const rings = await program(page);
+  expect(entriesInto(rings)).toBeGreaterThan(1);
+  // …and "Probleme" says so with the part's number, in the list of what is cut differently
+  const problems = await openProblems(page);
+  const note = problems.getByTestId('cam-differences').locator('[data-code="spiral-not-possible"]');
+  await expect(note).toHaveCount(1);
+  await expect(note).toContainText('Kontur 1');
+  await expect(problems.getByTestId('cam-problems')).toHaveCount(0);
+  // with rings chosen the stepover is no concern of the choice: no warning, no note
+  await (await partTab(page)).getByTestId('cam-strategy-rings').click();
+  await expect((await partTab(page)).getByTestId('cam-strategy-wide')).toHaveCount(0);
+  await expect((await openProblems(page)).locator('[data-code="spiral-not-possible"]')).toHaveCount(
+    0,
+  );
+  // back to a stepover the spiral takes: the choice is as it was and cuts as a spiral again
+  await (await partTab(page)).getByTestId('cam-strategy-spiral').click();
+  await (await field(page, 'Bahnabstand Tasche (%)')).fill('40');
+  await expect((await partTab(page)).getByTestId('cam-strategy-wide')).toHaveCount(0);
+  expect(await program(page)).toBe(spiral);
+});
+
+test('the angle the notes name is the angle in force for this part: the drawing’s, as typed – not for a straight plunge', async ({
+  page,
+}) => {
+  await drawing(page);
+  await drawShape(page, 'Rechteck', { 'Breite (mm)': '60', 'Höhe (mm)': '40' });
+  await flat6(page);
+  await setKind(page, 1, 'Tasche');
+  const fold = (await partTab(page)).getByTestId('cam-path');
+  await unfold(fold, POCKET_FOLD);
+  const angle = fold.getByTestId('cam-entry-angle');
+  // (a helix and the automatic way go down in whole turns: the angle is the steepest, not the exact one)
+  await expect(angle).toHaveText('Winkel: höchstens 5° (Zeichnung, unter „Erweitert“)');
+  await fold.getByTestId('cam-entry-ramp').click();
+  await expect(angle).toHaveText('Winkel: 5° (Zeichnung, unter „Erweitert“)');
+  await fold.getByTestId('cam-entry-helix').click();
+  await expect(angle).toHaveText('Winkel: höchstens 5° (Zeichnung, unter „Erweitert“)');
+  // the drawing's own field is where it is typed: the note follows it
+  await unfold(await advanced(page), 'Erweitert');
+  await (await field(page, 'Rampe (°, 90 = senkrecht)')).fill('8');
+  await expect(angle).toHaveText('Winkel: höchstens 8° (Zeichnung, unter „Erweitert“)');
+  // (the field is on the drawing's tab: back to the part's)
+  await (await partTab(page)).getByTestId('cam-entry-ramp').click();
+  await expect(angle).toHaveText('Winkel: 8° (Zeichnung, unter „Erweitert“)');
+  // one note is on the screen at a time (the others hold their room and are hidden from the page)
+  await expect(fold.getByTestId('cam-entry-note')).toHaveCount(1);
+  await expect(fold.getByTestId('cam-strategy-note')).toHaveCount(1);
+  await fold.getByTestId('cam-entry-plunge').click();
+  await expect(fold.getByTestId('cam-entry-angle')).toHaveCount(0);
+});
+
+test('the choices of a pocket are in reach, whole, a target high and clear of each other – and the fold is as tall in every state', async ({
+  page,
+}) => {
+  await drawing(page);
+  await drawShape(page, 'Kreis', { 'Durchmesser (mm)': '35' });
+  await flat6(page);
+  await setKind(page, 1, 'Tasche');
+  const fold = (await partTab(page)).getByTestId('cam-path');
+  await unfold(fold, POCKET_FOLD);
+  const relative = async (testId: string) => {
+    const box = (await fold.getByTestId(testId).boundingBox())!;
+    const top = (await fold.boundingBox())!;
+    return { y: box.y - top.y, height: box.height };
+  };
+  const readings: { height: number; entryY: number; strategyY: number; width: number }[] = [];
+  const read = async () => {
+    const f = (await fold.boundingBox())!;
+    const widthField = fold.getByLabel('Lochbreite der Helix (mm)', { exact: true });
+    readings.push({
+      height: f.height,
+      entryY: (await relative('cam-entry-auto')).y,
+      strategyY: (await relative('cam-strategy-rings')).y,
+      width: (await widthField.boundingBox())!.y - f.y,
+    });
+  };
+  for (const strategy of ['rings', 'spiral']) {
+    await fold.getByTestId(`cam-strategy-${strategy}`).click();
+    for (const entry of ['auto', 'ramp', 'helix', 'plunge']) {
+      await fold.getByTestId(`cam-entry-${entry}`).click();
+      await read();
+      // every segment of both choices: whole (its word not cut), a target high, in reach of a touch
+      for (const id of [
+        'cam-entry-auto',
+        'cam-entry-ramp',
+        'cam-entry-helix',
+        'cam-entry-plunge',
+        'cam-strategy-rings',
+        'cam-strategy-spiral',
+      ]) {
+        const item = fold.getByTestId(id);
+        await item.scrollIntoViewIfNeeded();
+        const where = await inReach(page, item, camScroller(page, item));
+        expect(
+          where.inside && where.reached,
+          `${id} ${strategy}/${entry}: ${JSON.stringify(where)}`,
+        ).toBe(true);
+        expect(where.box.height, id).toBeGreaterThanOrEqual(TARGET_MIN);
+        expect(
+          await item.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          `${id} is cut`,
+        ).toBe(true);
+      }
+    }
+  }
+  // the same fold, the same places, in all eight states: nothing moves under a finger that is going to tap the next choice
+  expect(readings).toHaveLength(8);
+  for (const r of readings) {
+    expect(Math.abs(r.height - readings[0]!.height), JSON.stringify(readings)).toBeLessThan(0.5);
+    expect(Math.abs(r.entryY - readings[0]!.entryY)).toBeLessThan(0.5);
+    expect(Math.abs(r.strategyY - readings[0]!.strategyY)).toBeLessThan(0.5);
+    expect(Math.abs(r.width - readings[0]!.width)).toBeLessThan(0.5);
+  }
+  // the warning of a spiral that is not offered takes no room either
+  await unfold(await advanced(page), 'Erweitert');
+  await (await field(page, 'Bahnabstand Tasche (%)')).fill('60');
+  await (await partTab(page)).getByTestId('cam-strategy-spiral').click();
+  await expect(fold.getByTestId('cam-strategy-wide')).toBeVisible();
+  const wideFold = (await fold.boundingBox())!.height;
+  expect(Math.abs(wideFold - readings[0]!.height)).toBeLessThan(0.5);
+  // the controls of one fold are 8 px apart where they are different controls: the way in, the width of the hole, the way of clearing
+  const box = async (loc: Locator) => (await loc.boundingBox())!;
+  const entry = await box(fold.getByRole('group', { name: /^Eintauchen von Teil/ }));
+  const hole = await box(fold.getByLabel('Lochbreite der Helix (mm)', { exact: true }));
+  const clearing = await box(fold.getByRole('group', { name: /^Ausräumen von Teil/ }));
+  expect(hole.y - (entry.y + entry.height)).toBeGreaterThanOrEqual(8);
+  expect(clearing.y - (hole.y + hole.height)).toBeGreaterThanOrEqual(8);
+  // the segments of one choice sit side by side without overlap and within the fold
+  const items = await fold.locator('[data-slot="segmented-control-item"]').all();
+  for (const item of items) {
+    const b = await box(item);
+    const f = await box(fold);
+    expect(b.x).toBeGreaterThanOrEqual(f.x - 0.5);
+    expect(b.x + b.width).toBeLessThanOrEqual(f.x + f.width + 0.5);
+  }
 });
 
 test('peck drilling: one go until there is a step, then in steps – and a hole larger than the cutter says so as a note', async ({

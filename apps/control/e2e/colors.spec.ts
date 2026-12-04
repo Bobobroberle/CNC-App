@@ -471,8 +471,8 @@ test('a project file keeps the colours: saved, emptied, opened again – the sam
   const file = await download;
   const saved = await file.path();
   const text = JSON.parse(readFileSync(saved, 'utf8'));
-  // colours are in use: the table and the diameter of the cutter they name (and the version every file has: 3)
-  expect(text.version).toBe(3);
+  // colours are in use: the table and the diameter of the cutter they name (and the version every file has: 4)
+  expect(text.version).toBe(4);
   expect(text.colors).toEqual({ a: { depth: 3 }, b: { toolId: 'v1' } });
   expect(text.toolDiameters).toEqual({ v1: 3 });
   expect(text.items.map((i: { color?: string }) => i.color)).toEqual(['a', 'b']);
@@ -493,7 +493,7 @@ test('a project file keeps the colours: saved, emptied, opened again – the sam
   await expect(page.getByTestId('cam-colors')).toHaveCount(0);
 });
 
-test('a drawing without a colour is saved with no colours – as version 3 like every file', async ({
+test('a drawing without a colour is saved with no colours – as version 4 like every file', async ({
   page,
 }) => {
   await openApp(page);
@@ -502,7 +502,7 @@ test('a drawing without a colour is saved with no colours – as version 3 like 
   const download = page.waitForEvent('download');
   await drawing.getByTestId('cam-project-save').click();
   const text = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
-  expect(text.version).toBe(3);
+  expect(text.version).toBe(4);
   expect(text).not.toHaveProperty('colors');
   expect(text.items.some((i: object) => 'color' in i)).toBe(false);
 });

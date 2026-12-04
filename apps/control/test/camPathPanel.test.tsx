@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { circle, rectangle } from '@lowrider/cam';
-import { DEFAULT_TOOLS } from '@lowrider/workshop';
+import { DEFAULT_TOOLS, type Tool } from '@lowrider/workshop';
 import { act, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { t } from '../src/i18n';
+import { setDictionary, t, type DictionaryShape } from '../src/i18n';
+import { de } from '../src/i18n/de';
+import { en } from '../src/i18n/en';
 import { COMMANDS } from '../src/lib/commands';
 import { useCam } from '../src/store/cam';
 import { openCam } from '../src/store/camPlace';
@@ -73,7 +77,7 @@ describe('the panels of the toolpath options', () => {
     useWorkshop.setState({ tools: DEFAULT_TOOLS.map((x) => ({ ...x })) });
   });
 
-  it('"Eintauchen" is there for the one pocket that is selected: three ways, a hint for each, the hole of the helix', () => {
+  it('"Eintauchen" is there for the one pocket that is selected: four ways, Automatisch first and the default, a note for each, the hole of the helix', () => {
     cam().add([rectangle(0, 0, 60, 40)]);
     act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
     renderCam('props');
@@ -81,35 +85,372 @@ describe('the panels of the toolpath options', () => {
     expect(fold.getAttribute('data-find')).toBe('cam-path-entry');
     // folded away until it is wanted – and open again as it was left
     expect(useUi.getState().depth.camPath).toBe('simple');
-    fireEvent.click(within(fold).getByRole('button', { name: t('cam.path.entryTitle') }));
+    fireEvent.click(within(fold).getByRole('button', { name: t('cam.path.pocketTitle') }));
     expect(useUi.getState().depth.camPath).toBe('more');
-    const ramp = props().getByTestId('cam-entry-ramp');
-    expect(ramp.getAttribute('aria-pressed')).toBe('true');
-    expect(props().getByTestId('cam-entry-note').textContent).toBe(t('cam.path.rampNote'));
-    expect(props().queryByTestId('cam-helix-note')).toBeNull();
-    // the choice is the drawing's: one step, and the hint follows it
+    // the four ways in the order of the choice, Automatisch first – a new pocket has no key and reads it
+    const choice = props().getByRole('group', { name: t('cam.path.entry', { n: 1 }) });
+    expect(
+      within(choice)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Automatisch', 'Rampe', 'Helix', 'Gerade']);
+    expect(items()[0]!.entry).toBeUndefined();
+    expect(props().getByTestId('cam-entry-auto').getAttribute('aria-pressed')).toBe('true');
+    expect(props().getByTestId('cam-entry-ramp').getAttribute('aria-pressed')).toBe('false');
+    // (the angle goes with the note, a line of its own: the drawing's 5°, "höchstens" – a helix goes down in whole turns)
+    expect(props().getByTestId('cam-entry-note').textContent).toBe(
+      `${t('cam.path.autoNote')} ${t('cam.path.angle.drawingAtMost', { angle: '5' })}`,
+    );
+    // the hole of the helix is there in every state, closed with its reason unless the entry is a helix
+    const hole = () => field(t('cam.path.helixDiameter'));
+    expect(hole().disabled).toBe(true);
+    expect(hole().closest('[data-reason]')!.getAttribute('data-reason')).toBe(
+      t('cam.path.helixNeedsHelix'),
+    );
+    // the choice is the drawing's: one step, and the note follows it
+    fireEvent.click(props().getByTestId('cam-entry-ramp'));
+    expect(items()[0]!.entry).toBe('ramp');
+    expect(props().getByTestId('cam-entry-ramp').getAttribute('aria-pressed')).toBe('true');
+    expect(props().getByTestId('cam-entry-note').textContent).toBe(
+      `${t('cam.path.rampNote')} ${t('cam.path.angle.drawing', { angle: '5' })}`,
+    );
+    expect(hole().disabled).toBe(true);
     fireEvent.click(props().getByTestId('cam-entry-helix'));
     expect(items()[0]!.entry).toBe('helix');
     expect(props().getByTestId('cam-entry-helix').getAttribute('aria-pressed')).toBe('true');
-    expect(props().getByTestId('cam-entry-note').textContent).toBe(t('cam.path.helixNote'));
+    expect(props().getByTestId('cam-entry-note').textContent).toBe(
+      `${t('cam.path.helixNote')} ${t('cam.path.angle.drawingAtMost', { angle: '5' })}`,
+    );
     // the field shows what an empty one takes, and the range with the cutter's numbers (6 mm: 9, 6.5 … 12)
-    const hole = field(t('cam.path.helixDiameter'));
-    expect(hole.placeholder).toBe('9');
+    expect(hole().disabled).toBe(false);
+    expect(hole().placeholder).toBe('9');
     expect(props().getByTestId('cam-helix-note').textContent).toBe(
       t('cam.path.helixDiameterNote', { usual: '9', least: '6,5', most: '12' }),
     );
-    type(hole, '8');
+    type(hole(), '8');
     expect(items()[0]!.helixDiameter).toBe(8);
-    type(hole, '');
+    type(hole(), '');
     expect(items()[0]!.helixDiameter).toBeUndefined();
-    // straight down says what it risks
+    // straight down says what it risks – and has no angle: it goes straight down
     fireEvent.click(props().getByTestId('cam-entry-plunge'));
     expect(items()[0]!.entry).toBe('plunge');
     expect(props().getByTestId('cam-entry-note').textContent).toBe(t('cam.path.plungeNote'));
-    expect(props().queryByTestId('cam-helix-note')).toBeNull();
-    // back to the ramp: no key
-    fireEvent.click(props().getByTestId('cam-entry-ramp'));
+    expect(props().queryByTestId('cam-entry-angle')).toBeNull();
+    // a width typed for the helix goes when the entry is another – "Automatisch" takes none (the library ignores it)
+    fireEvent.click(props().getByTestId('cam-entry-helix'));
+    type(hole(), '8');
+    fireEvent.click(props().getByTestId('cam-entry-auto'));
+    expect(items()[0]!.entry).toBeUndefined();
     expect('entry' in items()[0]!).toBe(false);
+    expect(items()[0]!.helixDiameter).toBeUndefined();
+    // an explicit ramp is a key: it is no longer "no entry"
+    fireEvent.click(props().getByTestId('cam-entry-ramp'));
+    expect(items()[0]!.entry).toBe('ramp');
+  });
+
+  it('every choice of the entry is one step of undo, and Automatisch takes the key away again', () => {
+    cam().add([rectangle(0, 0, 60, 40)]);
+    act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
+    renderCam('props');
+    fireEvent.click(
+      within(props().getByTestId('cam-path')).getByRole('button', {
+        name: t('cam.path.pocketTitle'),
+      }),
+    );
+    const entry = () => items()[0]!.entry;
+    fireEvent.click(props().getByTestId('cam-entry-helix'));
+    fireEvent.click(props().getByTestId('cam-entry-plunge'));
+    expect(entry()).toBe('plunge');
+    act(() => cam().undo());
+    expect(entry()).toBe('helix');
+    expect(props().getByTestId('cam-entry-helix').getAttribute('aria-pressed')).toBe('true');
+    act(() => cam().undo());
+    expect(entry()).toBeUndefined();
+    expect(props().getByTestId('cam-entry-auto').getAttribute('aria-pressed')).toBe('true');
+    act(() => cam().redo());
+    expect(entry()).toBe('helix');
+    // the pocket's own way back to Automatisch is a step as well
+    fireEvent.click(props().getByTestId('cam-entry-auto'));
+    expect(entry()).toBeUndefined();
+    act(() => cam().undo());
+    expect(entry()).toBe('helix');
+  });
+
+  it('the notes keep their place: every note of a choice is in the page, the chosen one shown and named, the others hidden from everyone', () => {
+    cam().add([rectangle(0, 0, 60, 40)]);
+    act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
+    renderCam('props');
+    fireEvent.click(
+      within(props().getByTestId('cam-path')).getByRole('button', {
+        name: t('cam.path.pocketTitle'),
+      }),
+    );
+    for (const [stack, keys, chosen] of [
+      ['cam-entry-note', ['auto', 'ramp', 'helix', 'plunge'], 'auto'],
+      ['cam-strategy-note', ['rings', 'spiral', 'spiralWide'], 'rings'],
+    ] as const) {
+      const place = props().getByTestId(stack).parentElement!;
+      expect(place.classList.contains('prop-note-stack')).toBe(true);
+      const notes = [...place.querySelectorAll('p')];
+      expect(notes.map((n) => n.getAttribute('data-note'))).toEqual(keys);
+      for (const n of notes) {
+        const shown = n.getAttribute('data-note') === chosen;
+        // only the chosen one has the test id and is seen; the rest is `aria-hidden` and marked hidden (CSS: visibility)
+        expect(n.hasAttribute('data-testid'), n.getAttribute('data-note')!).toBe(shown);
+        expect(n.getAttribute('aria-hidden') === 'true', n.getAttribute('data-note')!).toBe(!shown);
+        expect(n.hasAttribute('data-hidden'), n.getAttribute('data-note')!).toBe(!shown);
+      }
+    }
+    // (CSS is not loaded in jsdom: the rule that lays them in one cell and hides the others is held by its own test)
+    const css = readFileSync(join(__dirname, '../src/styles/camprops.css'), 'utf8');
+    expect(css).toMatch(/\.prop-note-stack > \.prop-note \{\s*grid-area: 1 \/ 1;/);
+    expect(css).toMatch(/\.prop-note\[data-hidden\] \{\s*visibility: hidden;/);
+  });
+
+  describe("the angle the notes name is the one in force for THIS part's cutter", () => {
+    const angleOf = () => props().getByTestId('cam-entry-angle').textContent;
+    const open = () => {
+      renderCam('props');
+      fireEvent.click(
+        within(props().getByTestId('cam-path')).getByRole('button', {
+          name: t('cam.path.pocketTitle'),
+        }),
+      );
+    };
+    /** A pocket in the drawing's cutter (T2, the beforeEach's) */
+    const pocket = () => {
+      cam().add([rectangle(0, 0, 60, 40)]);
+      act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
+    };
+    const withTools = (...own: Tool[]) =>
+      useWorkshop.setState({ tools: [...DEFAULT_TOOLS.map((x) => ({ ...x })), ...own] });
+
+    it("the drawing's angle, and where it is – also in the decimals the field holds", () => {
+      pocket();
+      open();
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      expect(angleOf()).toBe(t('cam.path.angle.drawing', { angle: '5' }));
+      expect(angleOf()).toBe('Winkel: 5° (Zeichnung, unter „Erweitert“)');
+      act(() => cam().setSettings({ rampAngle: 4.5 }));
+      expect(angleOf()).toBe('Winkel: 4,5° (Zeichnung, unter „Erweitert“)');
+    });
+
+    it('a part cut with a tool that names an angle of its own: that angle, "vom Werkzeug" – for Rampe, Helix and Automatisch', () => {
+      withTools({ ...SMALL, cutting: { rampAngle: 8 } });
+      pocket();
+      act(() => cam().setItem(items()[0]!.id, { toolId: 'f2' }));
+      open();
+      expect(angleOf()).toBe('Winkel: höchstens 8° (vom Werkzeug)');
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      expect(angleOf()).toBe('Winkel: 8° (vom Werkzeug)');
+      fireEvent.click(props().getByTestId('cam-entry-helix'));
+      expect(angleOf()).toBe('Winkel: höchstens 8° (vom Werkzeug)');
+      // the number is the cutter's: another angle in the tool list is another note, at once
+      act(() => useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 3.5 } }));
+      expect(angleOf()).toBe('Winkel: höchstens 3,5° (vom Werkzeug)');
+      // taken away again: the drawing's
+      act(() => useWorkshop.getState().saveTool({ ...SMALL }));
+      expect(angleOf()).toBe('Winkel: höchstens 5° (Zeichnung, unter „Erweitert“)');
+    });
+
+    it('says what is cut, not what is typed: below 0.5° the library works with 0.5°, and a ramp at 90° is no ramp – held against the programs', () => {
+      withTools({ ...SMALL, cutting: { rampAngle: 0.3 } });
+      pocket();
+      act(() => cam().setItem(items()[0]!.id, { toolId: 'f2' }));
+      open();
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      // the tool says 0.3 – the note says what the library cuts (0.5), for the ramp and for the helix and the automatic way
+      expect(angleOf()).toBe('Winkel: 0,5° (vom Werkzeug)');
+      fireEvent.click(props().getByTestId('cam-entry-helix'));
+      expect(angleOf()).toBe('Winkel: höchstens 0,5° (vom Werkzeug)');
+      // …and that is so: the programs of 0.3 and of 0.5 are one, those of 0.5 and 1 are not (the library's floor is where the note puts it)
+      const made = (entry: 'ramp' | 'helix', angle: number) => {
+        act(() => {
+          cam().setPath(items()[0]!.id, { entry });
+          cam().setSettings({ rampAngle: angle });
+          cam().setItem(items()[0]!.id, { toolId: undefined });
+          cam().remake();
+        });
+        return useJob.getState().lines.join('\n');
+      };
+      for (const entry of ['ramp', 'helix'] as const) {
+        expect(made(entry, 0.3), entry).toBe(made(entry, 0.5));
+        expect(made(entry, 0.5), entry).not.toBe(made(entry, 1));
+      }
+      // a ramp at 90° goes straight down: the program is not the one of 89.9°, and the note does not promise a ramp
+      expect(made('ramp', 90)).not.toBe(made('ramp', 89.9));
+      act(() => cam().setSettings({ rampAngle: 90 }));
+      expect(props().getByTestId('cam-entry-note').textContent).toContain(
+        t('cam.path.rampStraightNote'),
+      );
+      expect(angleOf()).toBe('Winkel: 90° (Zeichnung, unter „Erweitert“)');
+      act(() => cam().setSettings({ rampAngle: 89.9 }));
+      expect(props().getByTestId('cam-entry-note').textContent).toContain(t('cam.path.rampNote'));
+    });
+
+    it('the drawing\'s own cutter keeps the drawing\'s angle even where its tool names one – that is for "Werte vorschlagen"', () => {
+      withTools();
+      useWorkshop.setState({
+        tools: DEFAULT_TOOLS.map((x) =>
+          x.id === 't2' ? { ...x, cutting: { rampAngle: 12 } } : { ...x },
+        ),
+      });
+      pocket();
+      open();
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      expect(angleOf()).toBe('Winkel: 5° (Zeichnung, unter „Erweitert“)');
+    });
+
+    it("a cutter without an angle of its own cuts at the drawing's – a part with no cutter of its own as well", () => {
+      withTools({ ...SMALL });
+      pocket();
+      act(() => cam().setItem(items()[0]!.id, { toolId: 'f2' }));
+      open();
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      expect(angleOf()).toBe('Winkel: 5° (Zeichnung, unter „Erweitert“)');
+    });
+
+    it('the note follows the part that is selected: two pockets, two cutters, two angles', () => {
+      withTools({ ...SMALL, cutting: { rampAngle: 8 } });
+      cam().add([rectangle(0, 0, 60, 40), rectangle(80, 0, 60, 40)]);
+      act(() => {
+        cam().ungroup();
+        for (const i of items()) cam().setItem(i.id, { kind: 'pocket', tabs: false });
+        cam().setItem(items()[1]!.id, { toolId: 'f2' });
+        cam().select(items()[0]!.group);
+      });
+      open();
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      expect(angleOf()).toBe('Winkel: 5° (Zeichnung, unter „Erweitert“)');
+      act(() => cam().select(items()[1]!.group));
+      fireEvent.click(props().getByTestId('cam-entry-ramp'));
+      expect(angleOf()).toBe('Winkel: 8° (vom Werkzeug)');
+    });
+
+    it('in English, with the same numbers and sources', () => {
+      withTools({ ...SMALL, cutting: { rampAngle: 8 } });
+      pocket();
+      act(() => cam().setItem(items()[0]!.id, { toolId: 'f2' }));
+      open();
+      setDictionary(en as unknown as DictionaryShape);
+      try {
+        // (the notes are drawn again by a change of the choice)
+        fireEvent.click(props().getByTestId('cam-entry-ramp'));
+        expect(angleOf()).toBe('Angle: 8° (from the tool)');
+        act(() => cam().setItem(items()[0]!.id, { toolId: undefined }));
+        expect(angleOf()).toBe('Angle: 5° (drawing, under “Advanced”)');
+      } finally {
+        setDictionary(de as unknown as DictionaryShape);
+      }
+    });
+  });
+
+  describe('"Ausräumen": rings or spiral, and what the spiral asks of the pocket', () => {
+    const open = () => {
+      cam().add([rectangle(0, 0, 60, 40)]);
+      act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
+      renderCam('props');
+      fireEvent.click(
+        within(props().getByTestId('cam-path')).getByRole('button', {
+          name: t('cam.path.pocketTitle'),
+        }),
+      );
+    };
+    const note = () => props().getByTestId('cam-strategy-note');
+
+    it('rings are the default and no key; a spiral is a key, each choice one step of undo, and rings take it away again', () => {
+      open();
+      const choice = props().getByRole('group', { name: t('cam.path.strategy', { n: 1 }) });
+      expect(
+        within(choice)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['Ringe', 'Spirale']);
+      expect(props().getByTestId('cam-strategy-rings').getAttribute('aria-pressed')).toBe('true');
+      expect(note().textContent).toBe(t('cam.path.ringsNote'));
+      expect(items()[0]!.strategy).toBeUndefined();
+      fireEvent.click(props().getByTestId('cam-strategy-spiral'));
+      expect(items()[0]!.strategy).toBe('spiral');
+      expect(props().getByTestId('cam-strategy-spiral').getAttribute('aria-pressed')).toBe('true');
+      // what it does, in words, and what it asks – the limit from the library's constant, not a number written here
+      expect(note().textContent).toBe(t('cam.path.spiralNote', { max: '50' }));
+      expect(note().textContent).toContain('ohne Abheben');
+      expect(note().textContent).toContain('seitlich');
+      expect(note().textContent).toContain('Inseln');
+      expect(note().textContent).toContain('Engstellen');
+      expect(note().textContent).toContain('50 %');
+      expect(props().queryByTestId('cam-strategy-wide')).toBeNull();
+      act(() => cam().undo());
+      expect(items()[0]!.strategy).toBeUndefined();
+      expect(props().getByTestId('cam-strategy-rings').getAttribute('aria-pressed')).toBe('true');
+      act(() => cam().redo());
+      expect(items()[0]!.strategy).toBe('spiral');
+      fireEvent.click(props().getByTestId('cam-strategy-rings'));
+      expect('strategy' in items()[0]!).toBe(false);
+      // the entry and the clearing are two choices: neither touches the other
+      fireEvent.click(props().getByTestId('cam-entry-helix'));
+      fireEvent.click(props().getByTestId('cam-strategy-spiral'));
+      expect([items()[0]!.entry, items()[0]!.strategy]).toEqual(['helix', 'spiral']);
+    });
+
+    it("says BEFORE the program is made that the stepover is too wide for the spiral – the stepover of the part's own cutter", () => {
+      open();
+      fireEvent.click(props().getByTestId('cam-strategy-spiral'));
+      // the drawing's 40 % and exactly half are fine; above half the pocket is cleared in rings and the note says so
+      act(() => cam().setSettings({ stepover: 0.5 }));
+      expect(props().queryByTestId('cam-strategy-wide')).toBeNull();
+      act(() => cam().setSettings({ stepover: 0.6 }));
+      expect(props().getByTestId('cam-strategy-wide').textContent).toBe(
+        t('cam.path.spiralTooWide', { stepover: '60', max: '50' }),
+      );
+      // it stands in the place of the note of the spiral – one note in that room, not two
+      expect(note().textContent).toBe(t('cam.path.spiralTooWide', { stepover: '60', max: '50' }));
+      // (a stepover is shown to a tenth of a percent: 50,4 is above half and does not read as "50")
+      act(() => cam().setSettings({ stepover: 0.504 }));
+      expect(props().getByTestId('cam-strategy-wide').textContent).toContain('50,4 %');
+      // the note is laid in its place with the hidden one for rings too: the place is as tall with the choice on rings
+      fireEvent.click(props().getByTestId('cam-strategy-rings'));
+      expect(note().textContent).toBe(t('cam.path.ringsNote'));
+      const spare = note().parentElement!.querySelector('[data-note="spiralWide"]')!;
+      expect(spare.textContent).toContain(
+        t('cam.path.spiralTooWide', { stepover: '50,4', max: '50' }),
+      );
+      // a cutter with a stepover of its own: the part's own cutter's is the one – a narrow one makes the note go for THIS part
+      act(() => cam().setSettings({ stepover: 0.4 }));
+      useWorkshop.setState({
+        tools: [...DEFAULT_TOOLS.map((x) => ({ ...x })), { ...SMALL, cutting: { stepover: 0.75 } }],
+      });
+      fireEvent.click(props().getByTestId('cam-strategy-spiral'));
+      expect(props().queryByTestId('cam-strategy-wide')).toBeNull();
+      act(() => cam().setItem(items()[0]!.id, { toolId: 'f2' }));
+      // (a share of 0.75 of the cutter's diameter)
+      expect(props().getByTestId('cam-strategy-wide').textContent).toBe(
+        t('cam.path.spiralTooWide', { stepover: '75', max: '50' }),
+      );
+    });
+
+    it('goes with the kind: a pocket made an outline has neither choice, and its spiral is gone', () => {
+      open();
+      fireEvent.click(props().getByTestId('cam-strategy-spiral'));
+      fireEvent.click(props().getByTestId('cam-entry-helix'));
+      act(() => cam().setItem(items()[0]!.id, { kind: 'outside' }));
+      expect(props().queryByTestId('cam-path')).toBeNull();
+      expect(props().queryByTestId('cam-strategy-spiral')).toBeNull();
+      expect(items()[0]!.strategy).toBeUndefined();
+      expect(items()[0]!.entry).toBeUndefined();
+      // and back: a pocket again, with the defaults – Automatisch, rings
+      act(() => cam().setItem(items()[0]!.id, { kind: 'pocket' }));
+      expect(props().getByTestId('cam-entry-auto').getAttribute('aria-pressed')).toBe('true');
+      expect(props().getByTestId('cam-strategy-rings').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('is for the pocket alone: a hole has the step, an outline nothing', () => {
+      cam().add([circle(30, 20, 6)]);
+      act(() => cam().setItem(items()[0]!.id, { kind: 'drill', tabs: false }));
+      renderCam('props');
+      expect(props().queryByTestId('cam-strategy-spiral')).toBeNull();
+      expect(props().queryByTestId('cam-entry-auto')).toBeNull();
+    });
   });
 
   it('"Bohren in Stufen" is there for a hole: the step, and the retract only with a step', () => {
@@ -210,6 +551,7 @@ describe('the panels of the toolpath options', () => {
       'tabsAvoid',
       'camRoute',
       'camEntry',
+      'camStrategy',
       'camHelix',
       'camPeck',
       'camOrder',
@@ -227,7 +569,14 @@ describe('the panels of the toolpath options', () => {
     const there = (id: string) => first(id);
     expect(there('tabsAvoid')).toBe('cam-avoid-default');
     expect(there('camRoute')).toBe('cam-route');
-    for (const id of ['camEntry', 'camHelix', 'camPeck', 'camOrder', 'camOrderReset']) {
+    for (const id of [
+      'camEntry',
+      'camStrategy',
+      'camHelix',
+      'camPeck',
+      'camOrder',
+      'camOrderReset',
+    ]) {
       expect(there(id), id).toBe('cam-frame');
     }
     view.unmount();
@@ -237,6 +586,8 @@ describe('the panels of the toolpath options', () => {
     act(() => cam().setItem(items()[0]!.id, { kind: 'pocket', tabs: false }));
     renderCam(null);
     expect(first('camEntry')).toBe('cam-path-entry');
+    // the way of clearing has its own choice in the fold: the chain ends at it
+    expect(first('camStrategy')).toBe('cam-path-strategy');
     expect(first('camHelix')).toBe('cam-path-entry');
     expect(first('camPeck')).toBe('cam-frame');
     expect(first('camOrder')).toBe('cam-order');
@@ -246,6 +597,7 @@ describe('the panels of the toolpath options', () => {
     act(() => cam().setItem(items()[0]!.id, { kind: 'drill' }));
     expect(first('camPeck')).toBe('cam-path-peck');
     expect(first('camEntry')).toBe('cam-frame');
+    expect(first('camStrategy')).toBe('cam-frame');
     // every entry of the table has the words it is found by, in both languages
     for (const id of ids) {
       expect(
@@ -665,5 +1017,50 @@ describe('the panels of the toolpath options', () => {
     expect(list.find((li) => li.dataset.code === 'peck-not-possible')!.textContent).toContain(
       '0,05',
     );
+  });
+
+  it('a spiral that cannot be cut is listed under "Gefräst, aber anders als gewünscht" with its part – one text for all three causes, a fault of none', () => {
+    // part 1: a pocket with a spiral and a stepover above half; part 2: a pocket with an island (an engraved circle inside it); part 3: fine
+    cam().add([
+      rectangle(0, 0, 60, 40),
+      rectangle(100, 0, 60, 40),
+      circle(130, 20, 6),
+      rectangle(200, 0, 60, 40),
+    ]);
+    act(() => {
+      cam().ungroup();
+      cam().setSettings({ stepover: 0.4 });
+      for (const k of [0, 1, 3]) {
+        cam().setItem(items()[k]!.id, { kind: 'pocket', tabs: false });
+        cam().setPath(items()[k]!.id, { strategy: 'spiral' });
+      }
+      cam().setItem(items()[2]!.id, { kind: 'on' });
+    });
+    // (the drawing's stepover is for every part – the first pocket gets its own through a tool that has one)
+    act(() => {
+      useWorkshop.setState({
+        tools: [...DEFAULT_TOOLS.map((x) => ({ ...x })), { ...SMALL, cutting: { stepover: 0.75 } }],
+      });
+      cam().setItem(items()[0]!.id, { toolId: 'f2' });
+    });
+    renderCam('problems');
+    const notes = inWindow('problems').getByTestId('cam-differences');
+    const list = within(notes).getAllByTestId('cam-difference');
+    const spiral = list.filter((li) => li.getAttribute('data-code') === 'spiral-not-possible');
+    // the island pocket (part 2) and the wide one (part 1); the pocket that is fine (part 4) says nothing
+    expect(spiral.map((li) => li.textContent).sort()).toEqual(
+      [
+        t('cam.problems.spiral-not-possible', { n: 1, max: '50' }),
+        t('cam.problems.spiral-not-possible', { n: 2, max: '50' }),
+      ].sort(),
+    );
+    for (const li of spiral) expect(li.classList.contains('error')).toBe(false);
+    expect(
+      cam()
+        .problems.filter((p) => p.code === 'spiral-not-possible')
+        .map((p) => p.row),
+    ).toEqual([0, 1]);
+    // never in the list of faults, and not counted: the pocket is cut
+    expect(inWindow('problems').queryByTestId('cam-problems')).toBeNull();
   });
 });

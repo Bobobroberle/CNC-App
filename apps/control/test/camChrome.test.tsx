@@ -14,6 +14,7 @@ import { runCommand } from '../src/store/find';
 import { useJob } from '../src/store/job';
 import { useMachine } from '../src/store/machine';
 import { useUi } from '../src/store/ui';
+import { useWorkshop } from '../src/store/workshop';
 import { cleanupCam, openDrawers, renderCam, resetCam } from './camHarness';
 import { openPartsSingly } from './camPartsSingly';
 import { useCamImport } from '../src/store/camImport';
@@ -330,6 +331,32 @@ describe('the properties window', () => {
     fireEvent.click(within(props).getByRole('button', { name: t('camChrome.windows.tabPart') }));
     expect(useUi.getState().propsTab).toBe('part');
     expect(within(props).getByTestId('cam-props-part').hasAttribute('hidden')).toBe(false);
+  });
+
+  it('"Werte vorschlagen" is open for a cutter whose only own value is the entry angle – with no material – and takes just that', () => {
+    const tool = () => useWorkshop.getState().tools.find((x) => x.id === cam().settings.toolId)!;
+    act(() =>
+      useWorkshop.setState({
+        tools: useWorkshop
+          .getState()
+          .tools.map((x) =>
+            x.id === cam().settings.toolId ? { ...x, cutting: { rampAngle: 8 } } : x,
+          ),
+      }),
+    );
+    expect(Object.keys(tool().cutting ?? {})).toEqual(['rampAngle']);
+    renderCam('drawing');
+    const d = within(within(win('cam-props-window')).getByTestId('cam-props-drawing'));
+    // (no material is chosen in the scene: without an own value the button would say what it needs, and be closed)
+    expect(useWorkshop.getState().setup.materialId).toBeFalsy();
+    expect(d.queryByRole('button', { name: t('cam.suggestNeedsMaterial') })).toBeNull();
+    const button = d.getByRole('button', { name: t('cam.suggest') }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    const before = { ...cam().settings };
+    expect(before.rampAngle).toBe(5);
+    fireEvent.click(button);
+    // the angle of the drawing is the tool's now – and nothing else moved
+    expect(cam().settings).toEqual({ ...before, rampAngle: 8 });
   });
 
   it('"Als .nc speichern" needs the drawing\'s own program on the table; "Projekt speichern" needs a part', () => {

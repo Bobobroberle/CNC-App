@@ -238,7 +238,7 @@ test('the entry angle of a tool is a field of the tool editor: a full target in 
   const feed = library.getByLabel('Vorschub (mm/min)', { exact: true });
   expect((await feed.boundingBox())!.height).toBeGreaterThanOrEqual(SAFETY_MIN);
   // the hint says it is one angle for the ramp and the helix
-  await expect(library.getByTestId('tool-ramp-hint')).toContainText('Rampe und der Helix');
+  await expect(library.getByTestId('tool-ramp-hint')).toContainText('Rampe und Helix');
   // typed with a comma, saved, and the tool in the browser's storage has it
   await angle.fill('3,5');
   await expect(save).toBeEnabled();

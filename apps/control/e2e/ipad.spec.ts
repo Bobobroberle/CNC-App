@@ -3449,3 +3449,66 @@ test('the raster by finger: every digit on the pad shows its ghosts at once, a r
   await expect(list.getByRole('listitem')).toHaveCount(181);
   await closeDrawers(page);
 });
+
+/**
+ * How a pocket is entered and cleared, with a finger: every choice of the fold is one tap in reach of a touch and a full target,
+ * a spiral is one entry into the material where rings are several, and one choice is one step of undo.
+ */
+test('the way a pocket is entered and cleared is chosen with a finger: in reach, a spiral is one entry, one step of undo', async ({
+  page,
+}) => {
+  await openApp(page);
+  await openCam(page);
+  await drawShape(page, 'Kreis', { 'Durchmesser (mm)': '35' });
+  await inProperties(page, 'drawing', (win) =>
+    win.locator('[data-find="cam-tool"] select').selectOption('t3'),
+  );
+  await camDom(page).bar.getByRole('combobox').selectOption('pocket');
+  // how often the cutter goes down into the material from above: a ring through all depths is one each, a spiral one in all
+  const entries = (text: string) => {
+    let z = 5;
+    let n = 0;
+    for (const line of text.split('\n')) {
+      const m = /(?:^|\s)Z(-?\d+(?:\.\d+)?)/.exec(line);
+      if (!m) continue;
+      const next = Number(m[1]);
+      if (z >= 0 && next < 0) n++;
+      z = next;
+    }
+    return n;
+  };
+  const choose = async (id: string) => {
+    const win = await openProperties(page, 'part');
+    const fold = win.getByTestId('cam-path');
+    const head = fold.getByRole('button', { name: 'Eintauchen und Ausräumen', exact: true });
+    if ((await head.getAttribute('aria-expanded')) === 'false') await head.tap();
+    const item = fold.getByTestId(id);
+    await item.scrollIntoViewIfNeeded();
+    const where = await inReach(page, item, camScroller(page, item));
+    expect(where.inside && where.reached, `${id}: ${JSON.stringify(where)}`).toBe(true);
+    expect(where.box.height, id).toBeGreaterThanOrEqual(TARGET_MIN);
+    await item.tap();
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
+  };
+  // the way in is chosen by the first tap (the default, "Automatisch", is a helix: arcs), the way of clearing by the second
+  const rings = await savedProgram(page);
+  expect(rings).toMatch(/^G[23] /m);
+  expect(entries(rings)).toBeGreaterThan(2);
+  await choose('cam-strategy-spiral');
+  const spiral = await savedProgram(page);
+  expect(spiral).not.toBe(rings);
+  expect(entries(spiral)).toBe(1);
+  await choose('cam-entry-ramp');
+  const ramp = await savedProgram(page);
+  expect(ramp).not.toMatch(/^G[23]\b/m);
+  expect(entries(ramp)).toBe(1);
+  // each choice is one step: two undos take both back, and the fold says so
+  const undo = page.getByTestId('cam-top').getByRole('button', { name: 'Rückgängig', exact: true });
+  await undo.tap();
+  await undo.tap();
+  const win = await openProperties(page, 'part');
+  await expect(win.getByTestId('cam-entry-auto')).toHaveAttribute('aria-pressed', 'true');
+  await expect(win.getByTestId('cam-strategy-rings')).toHaveAttribute('aria-pressed', 'true');
+  await closeDrawers(page);
+  expect(await savedProgram(page)).toBe(rings);
+});

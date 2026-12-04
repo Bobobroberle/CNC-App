@@ -388,8 +388,8 @@ test('keeps the places of the tabs when the part is moved, and carries them into
   const file = JSON.parse(readFileSync(await (await saving).path(), 'utf8'));
   expect(file.items[0].tabSpec.mode).toBe('manual');
   expect(file.items[0].tabSpec.at).toHaveLength(4);
-  // (every file is the newest version: 3 – since the direction of the cut was corrected)
-  expect(file.version).toBe(3);
+  // (every file is the newest version: 4 – since a pocket is entered automatically; 3 since the direction of the cut was corrected)
+  expect(file.version).toBe(4);
 });
 
 test('the panel of the tabs opens on demand only: nothing that selects changes the height of a row', async ({

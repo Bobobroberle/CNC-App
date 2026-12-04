@@ -24,12 +24,30 @@ export function clampPath(key: PathValue, value: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** The ways to enter a pocket, in the order of the choice: the ramp is what a pocket always did. */
+/**
+ * The ways to enter a pocket that are STORED on a part, in the order of the choice: the ramp, the helix and the
+ * straight plunge. **A pocket that names none is entered automatically** (the helix where one fits, else the ramp – see
+ * `CamItem.entry`), so the choice the operator sees has that as its first value: `ENTRY_CHOICES`.
+ */
 export const ENTRIES = ['ramp', 'helix', 'plunge'] as const;
 export type Entry = (typeof ENTRIES)[number];
+/** The choice of how a pocket is entered: automatic – no key on the part – and then the three stored ways */
+export const ENTRY_CHOICES = ['auto', ...ENTRIES] as const;
+export type EntryChoice = (typeof ENTRY_CHOICES)[number];
+/** What a pocket's entry choice reads: its own way, else automatic – the one place that says it */
+export const entryChoice = (item: { entry?: Entry }): EntryChoice => item.entry ?? 'auto';
+
+/** The ways to clear a pocket: in rings (no key on the part) or as a spiral */
+export const STRATEGIES = ['rings', 'spiral'] as const;
+export type StrategyChoice = (typeof STRATEGIES)[number];
+/** What a pocket's clearing reads: its own strategy, else rings – the key `'rings'` is never stored */
+export const strategyChoice = (item: { strategy?: 'spiral' }): StrategyChoice =>
+  item.strategy ?? 'rings';
 
 /** Only a pocket is entered in a way of its own choice (the other cuts are entered along their line). */
 export const takesEntry = (kind: OperationKind) => kind === 'pocket';
+/** Only a pocket is cleared by a strategy (the other cuts are one walk along their line). */
+export const takesStrategy = (kind: OperationKind) => kind === 'pocket';
 /** Only a hole is drilled in steps. */
 export const takesPeck = (kind: OperationKind) => kind === 'drill';
 

@@ -789,6 +789,45 @@ describe('finding a function with another word', () => {
     expect(titleOf(commandById('camDefaultDepth')!)).toBe('Standard-Frästiefe (mm)');
   });
 
+  it("finds the pocket's way in and its way of clearing by the words an operator uses – and leaves the pinned results where they were", () => {
+    // "Eintauchen" – with the new first choice "Automatisch" – and "Ausräumen" (rings or spiral) are two choices of one fold
+    expect(commandById('camEntry')!.anchor).toEqual(['cam-path-entry', 'cam-frame', 'cam-draw']);
+    expect(commandById('camStrategy')!.anchor).toEqual([
+      'cam-path-strategy',
+      'cam-path-entry',
+      'cam-frame',
+      'cam-draw',
+    ]);
+    expect(titleOf(commandById('camStrategy')!)).toBe('Ausräumen');
+    expect(first('ausräumen')).toBe('camStrategy');
+    expect(first('taschenstrategie')).toBe('camStrategy');
+    expect(first('pocket strategy')).toBe('camStrategy');
+    expect(first('ohne abheben')).toBe('camStrategy');
+    expect(first('automatisch eintauchen')).toBe('camEntry');
+    expect(first('eintauchen')).toBe('camEntry');
+    // the angle words go to the drawing's own "Rampe" field first (that is where the angle of the drawing's cutter is typed)
+    // and to the way in second – the tool list is third, where the angle of another cutter is typed
+    for (const query of [
+      'eintauchwinkel',
+      'rampenwinkel',
+      'helixwinkel',
+      'ramp angle',
+      'entry angle',
+    ]) {
+      expect(top(query, 2), query).toEqual(['camAdvanced', 'camEntry']);
+    }
+    expect(top('plunge angle', 2)).toEqual(['camAdvanced', 'camEntry']);
+    // pinned before and still: the shape "Spirale" is the first hit for the word – the strategy comes after the way in
+    expect(first('spirale')).toBe('shapeSpiral');
+    expect(first('spiral')).toBe('shapeSpiral');
+    expect(top('spirale', 4)).toContain('camStrategy');
+    expect(first('tasche')).toBe('camKind');
+    for (const words of [de.find.words, en.find.words] as Record<string, string>[]) {
+      for (const id of ['camStrategy', 'camEntry', 'camAdvanced'])
+        expect(words[id], id).toBeTruthy();
+    }
+  });
+
   it('finds the windows of the drawing workspace, the hand-over, the flyout of the shapes and the labels switch by their names', () => {
     // each window by its name – the strip's "Teile" and "Probleme", the top bar's "…" for the properties – and by the words
     // an operator would use for it, in both languages; the entries lead to the window itself (opened for the search)

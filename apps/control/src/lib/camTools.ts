@@ -86,6 +86,11 @@ export interface Cutter {
    * not counting its entry angle, which it takes from the tool as well but which says nothing of how fast it cuts
    */
   ownValues: boolean;
+  /**
+   * The entry angle in `cut.rampAngle` is the tool's own (a cutter that is not the drawing's and names one) and not the
+   * drawing's – the drawing's own cutter never takes its tool's angle by itself: "Werte … vorschlagen" copies it
+   */
+  rampOwn: boolean;
   /** The rows (0-based, in the list) of the parts it cuts */
   rows: number[];
 }
@@ -129,6 +134,7 @@ const cutterOf = (
       rpm: settings.rpm,
       cut: { ...settings, toolDiameter: diameter },
       ownValues: false,
+      rampOwn: false,
       rows: [],
     };
   }
@@ -153,6 +159,7 @@ const cutterOf = (
     // (the entry angle is no cutting value in this sense: a V-bit that has only an angle of its own still cuts with the
     // drawing's feed and speed, and the note that says so must stay)
     ownValues: Object.keys(v).some((key) => key !== 'rampAngle'),
+    rampOwn: v.rampAngle !== undefined,
     rows: [],
   };
 };
@@ -248,9 +255,34 @@ export function planCutters(
   };
 }
 
+/** The cutter a part is cut with – the drawing's where it is not cut at all (hidden, "nicht fräsen") */
+export const cutterOfItem = (plan: CutterPlan, item: Pick<CamItem, 'id'>): Cutter =>
+  plan.cutters[plan.of.get(item.id) ?? -1] ?? plan.drawing;
+
 /** The diameter of the cutter a part is cut with, mm – the drawing's where it is not cut at all */
 export const diameterOfItem = (plan: CutterPlan, item: Pick<CamItem, 'id'>): number =>
-  plan.cutters[plan.of.get(item.id) ?? -1]?.diameter ?? plan.drawing.diameter;
+  cutterOfItem(plan, item).diameter;
+
+/**
+ * What a part's cutter goes into the material with, read from the plan the program is made from – never worked out a
+ * second time: the angle of the ramp and of the helix in force (degrees, 0.1 … 90; the cutter's own where it names one and
+ * is not the drawing's, else the drawing's – `source` says which) and its stepover (the share of the diameter, 0.01 … 1),
+ * which decides whether the pocket's spiral is offered.
+ */
+export interface EntryOf {
+  angle: number;
+  source: 'tool' | 'drawing';
+  stepover: number;
+}
+
+export function entryOf(plan: CutterPlan, item: Pick<CamItem, 'id'>): EntryOf {
+  const cutter = cutterOfItem(plan, item);
+  return {
+    angle: cutter.cut.rampAngle,
+    source: cutter.rampOwn ? 'tool' : 'drawing',
+    stepover: cutter.cut.stepover,
+  };
+}
 
 /**
  * The tabs of every part as the table draws them: the places the cut lifts at, which depend on the diameter of the

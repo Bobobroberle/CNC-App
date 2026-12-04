@@ -19,7 +19,8 @@ import '../src/store/underway';
  * Until the correction the library's `climb: true` cut CONVENTIONAL with the clockwise spindle and `false` cut climb;
  * now `climb` says what it means. So that no program changes: the default `climb` is `false` – physically what every
  * default program was – and a project file of version 1 or 2 is read with every `climb` it says (the drawing's, a
- * part's, a colour's) INVERTED; a file of version 3, written for every file from now on, is read as it stands.
+ * part's, a colour's) INVERTED; a file of version 3 – and 4, the version since a pocket is entered automatically –
+ * is read as it stands.
  *
  * The anchors that do not lean on the library's own words for the direction: `turn()` reads the cut loops of the
  * program TEXT and says whether they run clockwise or counter-clockwise seen from above (the shoelace sum of the
@@ -110,10 +111,14 @@ interface File {
 }
 const saved = (): File => JSON.parse(cam().saveProject()!);
 
-/** The file an older app would have written for the same drawing: its `climb`s in the old words – every one inverted */
+/**
+ * The file an older app would have written for the same drawing: its `climb`s in the old words – every one inverted –
+ * and no `entry: 'ramp'` (a pocket was the ramp by having no key: the reader gives such a pocket its ramp back)
+ */
 function oldTwin(file: File, version: 1 | 2): string {
   const twin = structuredClone(file);
   twin.version = version;
+  for (const item of twin.items) if (item.entry === 'ramp') delete item.entry;
   const flip = (o: Record<string, unknown>) => {
     if (typeof o.climb === 'boolean') o.climb = !o.climb;
   };
@@ -143,6 +148,9 @@ function threePlaces(): File {
   // an outside cut with a direction of its own, a pocket that has its colour's, an inside cut that follows the drawing
   cam().setItem(own, { kind: 'outside', climb: false });
   cam().setItem(coloured, { kind: 'pocket' });
+  // (the pocket is entered by ramp – the way every older file cut it – so that the old twin below makes the same program:
+  // a pocket with no entry is entered automatically now, by a helix where one fits)
+  cam().setPath(coloured, { entry: 'ramp' });
   cam().setColor('a', [coloured]);
   cam().setColorValue('a', { climb: false });
   cam().setItem(follows, { kind: 'inside' });
@@ -304,7 +312,7 @@ describe('a file of version 1 or 2 keeps its program: every direction in it is r
     cam().setColorValue('a', { depth: 3 });
     const file = saved();
     delete file.settings.climb;
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
       const text = JSON.stringify({ ...file, version });
       const read = parseProject(text);
       if ('error' in read) throw new Error(read.error);
@@ -345,9 +353,14 @@ describe('a file of version 2 with a part’s and a colour’s direction – wri
         file.items.map((i) => (typeof i.climb === 'boolean' ? !i.climb : undefined)),
       );
       expect(cam().project!.colors).toEqual({ a: { climb: !file.colors!.a!.climb } });
-      // opened and saved again it is a file of version 3 – and the program is the old one still
+      // opened and saved again it is a file of the newest version – its pockets name their ramp – and the program is the
+      // old one still
       const again = cam().saveProject()!;
-      expect((JSON.parse(again) as File).version).toBe(3);
+      const reread = JSON.parse(again) as File;
+      expect(reread.version).toBe(PROJECT_VERSION);
+      expect(
+        reread.items.filter((i) => i.kind === 'pocket').every((i) => i.entry !== undefined),
+      ).toBe(true);
       expect(programOf(again)).toBe(fixture(`${name}.nc`));
     });
   }
@@ -357,15 +370,18 @@ describe('a file of version 2 with a part’s and a colour’s direction – wri
   });
 });
 
-describe('a file of version 3 is read as it stands', () => {
+describe('a file of version 3 or 4 is read as it stands', () => {
   it('nothing is inverted: the drawing’s, a part’s and a colour’s direction come back as they were saved', () => {
     const file = threePlaces();
-    expect(file.version).toBe(3);
-    const read = parseProject(JSON.stringify(file));
-    if ('error' in read) throw new Error(read.error);
-    expect(read.settings.climb).toBe(true);
-    expect(read.project.items.map((i) => i.climb)).toEqual([false, undefined, undefined]);
-    expect(read.project.colors).toEqual({ a: { climb: false } });
+    expect(file.version).toBe(PROJECT_VERSION);
+    // (version 3 is the first that says its directions in the true words, 4 the one that is written now: both are read alike)
+    for (const version of [3, 4]) {
+      const read = parseProject(JSON.stringify({ ...file, version }));
+      if ('error' in read) throw new Error(read.error);
+      expect(read.settings.climb, `version ${version}`).toBe(true);
+      expect(read.project.items.map((i) => i.climb)).toEqual([false, undefined, undefined]);
+      expect(read.project.colors).toEqual({ a: { climb: false } });
+    }
   });
 
   it('is saved and opened again with the same program, and saved once more as the same file', () => {
@@ -379,11 +395,11 @@ describe('a file of version 3 is read as it stands', () => {
     expect(programOf(JSON.stringify(saved()))).toBe(made);
   });
 
-  it('an old file opened and saved again is a file of version 3 that says the same in the new words – and its program is still the old one', () => {
+  it('an old file opened and saved again is a file of the newest version that says the same in the new words – and its program is still the old one', () => {
     expect(programOf(fixture('oldSingle.lowrider.json'))).toBe(fixture('oldSingle.nc'));
     const text = cam().saveProject()!;
     const file = JSON.parse(text) as File;
-    expect(file.version).toBe(3);
+    expect(file.version).toBe(PROJECT_VERSION);
     // the stored `true` of the fixture is conventional – `false` in the new words
     expect(file.settings.climb).toBe(false);
     expect(programOf(text)).toBe(fixture('oldSingle.nc'));
@@ -425,8 +441,11 @@ describe('an older file that names a direction says so, once', () => {
     bare.colors = { a: {} };
     expect(open(JSON.stringify(bare))).toEqual({ toolMissing: false });
   });
-  it('not for a file of version 3 – it is read as it stands', () => {
-    expect(open(JSON.stringify(threePlaces()))).toEqual({ toolMissing: false });
+  it('not for a file of version 3 or 4 – it is read as it stands', () => {
+    const file = threePlaces();
+    for (const version of [3, 4]) {
+      expect(open(JSON.stringify({ ...file, version }))).toEqual({ toolMissing: false });
+    }
   });
   it('and a refused file says nothing of it', () => {
     const twin = JSON.parse(oldTwin(threePlaces(), 2)) as File;
@@ -436,32 +455,32 @@ describe('an older file that names a direction says so, once', () => {
 });
 
 describe('the version of a file', () => {
-  it('is 3 for every file the app writes – with or without a cutter of a part, a colour or a direction of its own', () => {
-    expect(PROJECT_VERSION).toBe(3);
-    expect(PROJECT_VERSION_MAX).toBe(3);
+  it('is 4 for every file the app writes – with or without a cutter of a part, a colour or a direction of its own', () => {
+    expect(PROJECT_VERSION).toBe(4);
+    expect(PROJECT_VERSION_MAX).toBe(4);
     cam().addSketch(RECT);
-    expect(saved().version).toBe(3);
-    expect(projectVersion(cam().project!)).toBe(3);
+    expect(saved().version).toBe(4);
+    expect(projectVersion(cam().project!)).toBe(4);
     cam().setItem(items()[0]!.id, { climb: true });
-    expect(saved().version).toBe(3);
+    expect(saved().version).toBe(4);
     cam().setColor('b', [items()[0]!.id]);
-    expect(saved().version).toBe(3);
-    expect(threePlaces().version).toBe(3);
+    expect(saved().version).toBe(4);
+    expect(threePlaces().version).toBe(4);
     // the writer and the helper agree
     expect(projectToFile(cam().project!, cam().settings).version).toBe(
       projectVersion(cam().project!),
     );
   });
 
-  it('a file above the newest version is refused whole, its direction unread – an older build refuses a file of version 3 the same way', () => {
+  it('a file above the newest version is refused whole, its direction unread – an older build refuses a file of version 4 the same way', () => {
     const file = threePlaces();
     const before = program();
-    for (const version of [PROJECT_VERSION_MAX + 1, 4, 99]) {
+    for (const version of [PROJECT_VERSION_MAX + 1, 5, 99]) {
       expect(parseProject(JSON.stringify({ ...file, version }))).toEqual({
         error: 'newer-version',
       });
     }
-    expect(cam().openProject(JSON.stringify({ ...file, version: 4 }))).toEqual({
+    expect(cam().openProject(JSON.stringify({ ...file, version: 5 }))).toEqual({
       error: 'newer-version',
     });
     expect(program()).toBe(before);
@@ -481,7 +500,7 @@ describe('what the reader refuses or drops stays refused or dropped, at every ve
   };
 
   it('a part’s direction that is no truth value refuses the part and so the file', () => {
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
       for (const bad of ['yes', 1, null, 'true']) {
         const file = drawn();
         file.version = version;
@@ -494,7 +513,7 @@ describe('what the reader refuses or drops stays refused or dropped, at every ve
   });
 
   it('a colour’s direction that is no truth value is left out and said – its other values stay', () => {
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
       const file = drawn();
       file.version = version;
       file.colors!.a!.climb = 'yes';
@@ -506,7 +525,7 @@ describe('what the reader refuses or drops stays refused or dropped, at every ve
   });
 
   it('the drawing’s direction that is no truth value is not taken – it is no setting, and nothing is made of it', () => {
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4]) {
       for (const bad of ['yes', 1, null]) {
         const file = drawn();
         file.version = version;

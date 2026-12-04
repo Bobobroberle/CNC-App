@@ -19,7 +19,7 @@ import {
 } from './camGroups';
 import type { CamItem, TabSpec } from './camItems';
 import { MAX_SEQ } from './camOrder';
-import { PATH_LIMITS, takesEntry, takesPeck } from './camPath';
+import { PATH_LIMITS, takesEntry, takesPeck, takesStrategy } from './camPath';
 import { TAB_LIMITS, tidySpec } from './camTabs';
 import type { CamProject, CamSettings, TwoSided } from '../store/cam';
 
@@ -38,15 +38,23 @@ export const PROJECT_FORMAT = 'lowrider-cam-project';
  *    with the clockwise spindle (and `false` climb): every `climb` in a file – the drawing's (`settings`), a part's
  *    and a colour's – is the true thing from version 3 on, so that "Gleichlauf" is climb milling. A file of version
  *    1 or 2 is read with all of them INVERTED (`parseProject`), so its program is exactly the one it always made;
- *    saved again, it is a version 3 file that says the same in the new words. **Written for EVERY file, also one
- *    that carries no `climb` key** – an older build must refuse every file that could say a direction in the new
- *    sense (`newer-version`): it would read it the other way round and cut it the other way round.
+ *    saved again, it says the same in the new words. **Written for EVERY file, also one that carries no `climb`
+ *    key** – an older build must refuse every file that could say a direction in the new sense (`newer-version`): it
+ *    would read it the other way round and cut it the other way round.
+ *  - **4: a pocket that names no entry is entered AUTOMATICALLY** (the helix where one fits, else the ramp) – before,
+ *    a pocket with no `entry` key was the ramp. A file of version 1, 2 or 3 is read with `entry: 'ramp'` on every
+ *    pocket that names none (`parseProject`), so its program is exactly the one it always made; an explicit `'ramp'`
+ *    is written from version 4 on (it used to be the absence of the key), and so is the pocket's `strategy: 'spiral'`
+ *    (absent: rings). **Written for EVERY file** – an older build would read a pocket with no key as a ramp and cut
+ *    it with the ramp, not as the app now does, so it must refuse every file (`newer-version`).
  */
-export const PROJECT_VERSION = 3;
+export const PROJECT_VERSION = 4;
 /** The newest version this build reads: a file of a version above it is refused (`newer-version`) */
-export const PROJECT_VERSION_MAX = 3;
+export const PROJECT_VERSION_MAX = 4;
 /** The first version in which `climb` means what it says: a file of an older one is read with its `climb`s inverted */
 const TRUE_DIRECTION_FROM = 3;
+/** The first version in which a pocket with no `entry` is entered automatically: an older file's pockets get `'ramp'` */
+const AUTO_ENTRY_FROM = 4;
 /** Larger is no drawing of a LowRider: refused before it is read */
 export const PROJECT_MAX_BYTES = 20 * 1024 * 1024;
 /** A project file holds at most this many items and this many points of their contours: more is refused when read */
@@ -124,12 +132,12 @@ const drawnAsTyped = (s: AnySketch): boolean =>
   (s.type === 'rect' && !s.radii);
 
 /**
- * The version a drawing is written as: `PROJECT_VERSION`, 3, for every drawing – since the direction of the cut was
- * corrected no file is written in the words of an older version, so what the version used to decide by the content
- * (2 where a part names a cutter or a colour is in use – an older build would have ignored the keys) is decided by
- * the newest one: such a build refuses the file (`newer-version`) instead. **The one place that decides:** a later
- * version changes `PROJECT_VERSION` – or, where a version is wanted only for the drawings that need it, this
- * function – and never writes a version by itself.
+ * The version a drawing is written as: `PROJECT_VERSION`, 4, for every drawing – since the direction of the cut was
+ * corrected (and the entry of a pocket made automatic) no file is written in the words of an older version, so what
+ * the version used to decide by the content (2 where a part names a cutter or a colour is in use – an older build
+ * would have ignored the keys) is decided by the newest one: such a build refuses the file (`newer-version`) instead.
+ * **The one place that decides:** a later version changes `PROJECT_VERSION` – or, where a version is wanted only for
+ * the drawings that need it, this function – and never writes a version by itself.
  */
 export function projectVersion(_project: Pick<CamProject, 'items' | 'colors'>): number {
   return PROJECT_VERSION;
@@ -367,6 +375,8 @@ function itemOf(v: unknown): SavedItem | null {
   if (v.entry !== undefined && v.entry !== 'ramp' && v.entry !== 'helix' && v.entry !== 'plunge') {
     return null;
   }
+  // How a pocket is cleared: rings (the default, which the store never writes but a hand-made file may) or a spiral
+  if (v.strategy !== undefined && v.strategy !== 'rings' && v.strategy !== 'spiral') return null;
   const { helixDiameter, peck, peckRetract } = PATH_LIMITS;
   if (
     v.helixDiameter !== undefined &&
@@ -422,14 +432,19 @@ function itemOf(v: unknown): SavedItem | null {
     ...(v.climb !== undefined ? { climb: v.climb } : {}),
     ...(v.color !== undefined ? { color: v.color as CamItem['color'] } : {}),
     ...(v.toolId !== undefined ? { toolId: v.toolId as string } : {}),
-    // The ramp is the absence of an entry; what means nothing without another – or in another kind of cut – is not kept
-    // (the drawing never holds it either: `setItem` drops it with the kind)
-    ...(takesEntry(kind) && (v.entry === 'helix' || v.entry === 'plunge')
+    // A way to enter a pocket is kept as the file names it – an explicit ramp too (it is no absence of the key from
+    // version 4 on: the absence is the automatic entry; a file older than that gets its ramps in `parseProject`);
+    // what means nothing without another – or in another kind of cut – is not kept (the drawing never holds it
+    // either: `setItem` drops it with the kind)
+    ...(takesEntry(kind) && (v.entry === 'ramp' || v.entry === 'helix' || v.entry === 'plunge')
       ? { entry: v.entry }
       : {}),
     ...(takesEntry(kind) && v.entry === 'helix' && v.helixDiameter !== undefined
       ? { helixDiameter: v.helixDiameter as number }
       : {}),
+    // The spiral is the only strategy kept: rings are the absence of the key, and a strategy on a cut that is no pocket
+    // is read and not kept, as a peck on a pocket is
+    ...(takesStrategy(kind) && v.strategy === 'spiral' ? { strategy: 'spiral' as const } : {}),
     ...(takesPeck(kind) && v.peck !== undefined ? { peck: v.peck as number } : {}),
     ...(takesPeck(kind) && v.peck !== undefined && v.peckRetract !== undefined
       ? { peckRetract: v.peckRetract as number }
@@ -656,6 +671,17 @@ export function parseProject(text: string): OpenedProject | { error: ProjectErro
         renamed = true;
       }
     }
+  }
+  // How a pocket is entered, in its true sense (version 4): a pocket that names no entry is entered AUTOMATICALLY from
+  // version 4 on, but in a file of an older version it was the ramp – so every such pocket gets `'ramp'` and its
+  // program is the one it always made. A pocket that names an entry keeps it, a cut that is no pocket has none, and a
+  // version 4 file is read as it stands (no key: automatic). Like the direction above, this runs after the item
+  // readers: none of their strictness rules knows about it. (No note is logged for it – the program does not change,
+  // and the panel says "Rampe" for these pockets, which is what they are.)
+  if (raw.version < AUTO_ENTRY_FROM) {
+    items.forEach((item, at) => {
+      if (takesEntry(item.kind) && item.entry === undefined) items[at] = { ...item, entry: 'ramp' };
+    });
   }
   // A file that does not say is read as off – not as what a new drawing starts with: the stored drawing keeps
   // the program it made (the "Ecken meiden" of the tabs is read the same way, in `settingsOf` and `openProject`)

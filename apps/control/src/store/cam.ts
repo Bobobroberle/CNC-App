@@ -119,7 +119,15 @@ import { mixesEngraving } from '../lib/camBar';
 import { arrayPlan, arraySource, type Spacing } from '../lib/camCopies';
 import { defaultNestGap, planNest } from '../lib/camNest';
 import { holdFactor, magnified, scaledShape } from '../lib/camScale';
-import { clampPath, takesEntry, takesPeck, type Entry, type PathValue } from '../lib/camPath';
+import {
+  clampPath,
+  takesEntry,
+  takesPeck,
+  takesStrategy,
+  type EntryChoice,
+  type PathValue,
+  type StrategyChoice,
+} from '../lib/camPath';
 import { fixturesInWork } from '../lib/clamps';
 import {
   DEFAULT_TOOL,
@@ -522,16 +530,20 @@ interface CamStore {
    */
   tabsOpen: number | null;
   /**
-   * How a pocket is entered ('ramp': as ever; 'helix', 'plunge') and how a hole is drilled (a peck step,
-   * and for chip breaking how far the cutter comes up between the steps), per part: a number is brought
-   * into its range, undefined takes the default (no value) again. The values of the other kind of cut are
-   * not kept – a peck means nothing on a pocket – and a value that means nothing without another goes with
-   * it (the hole of a helix without the helix, the retract without a peck). Changes of one number in a row
-   * are one step to undo.
+   * How a pocket is entered ('auto': the default, no key on the part – also what `undefined` says; 'ramp', 'helix',
+   * 'plunge': kept as chosen, an explicit ramp too) and cleared ('spiral', kept; 'rings' – the default, also
+   * `undefined` – takes the key away), and how a hole is drilled (a peck step, and for chip breaking how far the
+   * cutter comes up between the steps), per part: a number is brought into its range, undefined takes the default (no
+   * value) again. The values of the other kind of cut are not kept – a peck means nothing on a pocket, an entry or
+   * a strategy nothing on a hole – and a value that means nothing without another goes with it (the hole of a helix
+   * without the helix, the retract without a peck). A choice is a step of its own; changes of one number in a row are
+   * one step to undo.
    */
   setPath(
     id: number,
-    patch: { entry?: Entry } & Partial<Record<PathValue, number | undefined>>,
+    patch: { entry?: EntryChoice | undefined; strategy?: StrategyChoice | undefined } & Partial<
+      Record<PathValue, number | undefined>
+    >,
   ): void;
   /**
    * Moves a part one place earlier (−1) or later (1) among the parts cut the same way: every part of that
@@ -860,10 +872,14 @@ export function itemOperation(
       (through(item.kind) || item.kind === 'pocket') && eff.from.climb !== 'drawing'
         ? eff.climb
         : undefined,
-    // how a pocket is entered and a hole drilled: only where the kind takes it (a peck on anything else is
-    // a problem the library would say)
-    entry: takesEntry(item.kind) ? item.entry : undefined,
+    // how a pocket is entered and cleared and a hole drilled: only where the kind takes it (a peck on anything else is
+    // a problem the library would say). **A pocket that names no entry is entered AUTOMATICALLY** (the helix where one
+    // fits, else the ramp, no problem for the fall-back): the app's default since project version 4 – the library's
+    // own absent entry is still the ramp, and `'auto'` is never passed for any other kind of cut. A strategy is passed
+    // only where the part has one (absent: rings, the library's default)
+    entry: takesEntry(item.kind) ? (item.entry ?? 'auto') : undefined,
     helixDiameter: takesEntry(item.kind) && item.entry === 'helix' ? item.helixDiameter : undefined,
+    strategy: takesStrategy(item.kind) && item.strategy === 'spiral' ? 'spiral' : undefined,
     peck: takesPeck(item.kind) ? item.peck : undefined,
     peckRetract: takesPeck(item.kind) && item.peck !== undefined ? item.peckRetract : undefined,
     seq: item.seq,
@@ -1005,11 +1021,12 @@ function withPatch(item: CamItem, patch: ItemPatch, two: TwoSided | null): CamIt
     ) {
       delete next.toolId;
     }
-    // … and a way to enter a pocket or to drill a hole means nothing on any other cut
+    // … and a way to enter or to clear a pocket or to drill a hole means nothing on any other cut
     if (!takesEntry(next.kind)) {
       delete next.entry;
       delete next.helixDiameter;
     }
+    if (!takesStrategy(next.kind)) delete next.strategy;
     if (!takesPeck(next.kind)) {
       delete next.peck;
       delete next.peckRetract;
@@ -1994,16 +2011,24 @@ export const useCam = create<CamStore>((set, get) => {
       const p = get().project;
       const item = p?.items.find((i) => i.id === id);
       if (!p || !item) return;
-      // Only what the kind of cut takes: an entry for a pocket, a peck for a hole
+      // Only what the kind of cut takes: an entry and a strategy for a pocket, a peck for a hole
       const entry = 'entry' in patch && takesEntry(item.kind);
+      const strategy = 'strategy' in patch && takesStrategy(item.kind);
       const numbers = (['helixDiameter', 'peck', 'peckRetract'] as const).filter(
         (k) => k in patch && (k === 'helixDiameter' ? takesEntry(item.kind) : takesPeck(item.kind)),
       );
-      if (!entry && numbers.length === 0) return;
+      if (!entry && !strategy && numbers.length === 0) return;
       const next: CamItem = { ...item };
       if (entry) {
-        if (patch.entry === 'helix' || patch.entry === 'plunge') next.entry = patch.entry;
-        else delete next.entry;
+        // The way a part names is kept – an explicit ramp too; "automatic" is the absence of the key
+        if (patch.entry === 'ramp' || patch.entry === 'helix' || patch.entry === 'plunge') {
+          next.entry = patch.entry;
+        } else delete next.entry;
+      }
+      if (strategy) {
+        // Only a spiral is kept: rings are the absence of the key
+        if (patch.strategy === 'spiral') next.strategy = 'spiral';
+        else delete next.strategy;
       }
       for (const key of numbers) {
         const v = patch[key];
@@ -2016,7 +2041,7 @@ export const useCam = create<CamStore>((set, get) => {
       if (next.peck === undefined) delete next.peckRetract;
       if (JSON.stringify(next) === JSON.stringify(item)) return;
       // A number being typed is one step with the next of the same kind; a choice is a step of its own
-      remember(snap(), entry ? null : `path:${id}:${numbers.join()}`);
+      remember(snap(), entry || strategy ? null : `path:${id}:${numbers.join()}`);
       update(p.items.map((i) => (i.id === id ? next : i)));
     },
     moveInOrder(id, by) {

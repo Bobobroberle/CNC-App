@@ -97,12 +97,22 @@ export interface CamItem {
    */
   toolId?: string;
   /**
-   * How a pocket is entered: on a helix or straight down; absent is the ramp, as always (the key is left
-   * off for it, so a project file stays as an older app wrote it). Only for pockets.
+   * How a pocket is entered: 'ramp' along the first ring, 'helix', or 'plunge' straight down. **ABSENT IS AUTOMATIC
+   * since project version 4** – the helix where one fits, else the ramp, and no problem is recorded for the fall-back
+   * (the library's own absent entry is still the ramp: `itemOperation` passes `'auto'` for a pocket that names none).
+   * A new pocket has no key; a file older than version 4 is read with `'ramp'` on every pocket that names none, so its
+   * program stays what it was. An explicit `'ramp'` IS stored (it used to be the absence of the key). Only for pockets.
    */
-  entry?: 'helix' | 'plunge';
-  /** The width of the hole a helix entry bores, mm; absent takes the library's 1.5 × the cutter. Only with `entry: 'helix'`. */
+  entry?: 'ramp' | 'helix' | 'plunge';
+  /** The width of the hole a helix entry bores, mm; absent takes the library's 1.5 × the cutter. Only with `entry: 'helix'` (an automatic entry ignores it). */
   helixDiameter?: number;
+  /**
+   * How a pocket is cleared: absent is in rings (the library's own default, innermost ring first, every ring through
+   * all the depth passes); `'spiral'` cuts level after level from the inside outwards without lifting, entering each
+   * level the way `entry` says – where the pocket cannot be spiralled (an island, a narrow neck, a stepover above half
+   * the cutter) the library cuts rings and says so (`spiral-not-possible`). The key `'rings'` is never stored. Only for pockets.
+   */
+  strategy?: 'spiral';
   /** Peck drilling: the size of a step, mm; absent is the straight drill. Only for drills. */
   peck?: number;
   /** Chip breaking with `peck`: how far the cutter comes up between the steps, mm; absent comes up to the safe height */

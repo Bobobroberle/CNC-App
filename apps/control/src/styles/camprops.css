@@ -124,6 +124,15 @@
   inset: -0.625rem 0;
 }
 
+/* A choice with more words than the value's column holds (four segments, "Automatisch" among them: about 60 px each in the 246 px
+   column, where the word needs 73): the row's word stands over the control, which takes the whole width of the row. The row's
+   height is the same in every state, as every row's. */
+.prop-row-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: 0.25rem;
+}
+
 /* A select and a segmented choice fill the value; the switch stays at its left edge */
 .prop-value [data-slot='select-control'],
 .prop-value [data-slot='segmented-control'] {
@@ -152,6 +161,20 @@
   font-size: var(--text-sm);
   line-height: 1.25rem;
   color: var(--muted-foreground);
+}
+
+/* The notes of a choice (`NoteStack` in `CamPath.tsx`): all of them in ONE grid cell, the chosen one visible – the place is as tall
+   as the tallest, so a choice never makes the fold taller or shorter and nothing below it moves. The others are hidden from the
+   eye, the pointer and assistive technology (`visibility`, no opacity: a note is text, and never faded). */
+.prop-note-stack {
+  display: grid;
+  min-width: 0;
+}
+.prop-note-stack > .prop-note {
+  grid-area: 1 / 1;
+}
+.prop-note-stack > .prop-note[data-hidden] {
+  visibility: hidden;
 }
 
 /* The rows of a block: 8 px apart */

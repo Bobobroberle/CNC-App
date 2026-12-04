@@ -1,5 +1,5 @@
-import { MIN_PECK } from '@lowrider/cam';
-import { useMemo } from 'react';
+import { MIN_PECK, SPIRAL_MAX_STEPOVER } from '@lowrider/cam';
+import { useMemo, type ReactNode } from 'react';
 import { t } from '../i18n';
 import {
   groupPlaces,
@@ -12,17 +12,21 @@ import {
   type GroupPlace,
 } from '../lib/camOrder';
 import {
-  ENTRIES,
+  ENTRY_CHOICES,
+  entryChoice,
   helixRange,
   PATH_LIMITS,
+  STRATEGIES,
+  strategyChoice,
   takesEntry,
   takesPeck,
-  type Entry,
+  type EntryChoice,
 } from '../lib/camPath';
 import { partsOf, type CamItem } from '../lib/camItems';
-import { formatNumber } from '../lib/format';
+import { diameterOfItem, entryOf } from '../lib/camTools';
+import { formatNumber, formatPlain } from '../lib/format';
 import { useCam } from '../store/cam';
-import { useCamCutters, useItemDiameter } from '../store/camTools';
+import { useCamCutters } from '../store/camTools';
 import { useUi } from '../store/ui';
 import { mm } from './camParts';
 import { ChoiceRow, NumberRow } from './cam/PropFields';
@@ -31,10 +35,11 @@ import { Button } from '../ui/button';
 import { SegmentedControl, SegmentedControlItem } from '../ui/segmented-control';
 
 /**
- * How the one part that is selected is cut, where it has a choice: a pocket is entered by ramp (as ever), on a
- * helix or straight down; a hole is drilled in one go or in steps (peck drilling, with or without a retract
- * that breaks the chip). Folded away until it is wanted – nothing here is needed every time – and open again
- * as it was left (`useUi.depth`). What a part does not have a choice in has no panel; every choice is one
+ * How the one part that is selected is cut, where it has a choice: a pocket is entered automatically (the default: a
+ * helix where one fits, else the ramp – `CamItem.entry`), by ramp, on a helix or straight down, and cleared in rings
+ * (the default) or as a spiral (`CamItem.strategy`); a hole is drilled in one go or in steps (peck drilling, with or
+ * without a retract that breaks the chip). Folded away until it is wanted – nothing here is needed every time – and open
+ * again as it was left (`useUi.depth`). What a part does not have a choice in has no panel; every choice is one
  * step of undo and makes the toolpath anew.
  */
 export function PathPanel({ item, n }: { item: CamItem; n: number }) {
@@ -44,7 +49,7 @@ export function PathPanel({ item, n }: { item: CamItem; n: number }) {
   if (takesEntry(item.kind)) {
     return (
       <Fold
-        title={t('cam.path.entryTitle')}
+        title={t('cam.path.pocketTitle')}
         find="cam-path-entry"
         testId="cam-path"
         open={open}
@@ -72,18 +77,91 @@ export function PathPanel({ item, n }: { item: CamItem; n: number }) {
   return null;
 }
 
-/** How a pocket is entered: the three ways, what each means, and for the helix the width of its hole. */
+/**
+ * The smallest angle the library works with: a smaller one (a tool may name 0.1°) is cut at this, so the note says this
+ * (`rampLength` and `helixShape` in `packages/cam/src/toolpath.ts` clamp to 0.5…89.9°, the library exports no constant;
+ * `camPathPanel.test.tsx` holds it by comparing programs). From 90° on a ramp is no ramp: the cutter goes straight down.
+ */
+const RAMP_FLOOR = 0.5;
+const STRAIGHT_DOWN = 90;
+
+/** The sentence that says the angle in force and where it comes from, by source – the exact one and the "at most" of a helix */
+const ANGLE = {
+  tool: { exact: 'cam.path.angle.tool', atMost: 'cam.path.angle.toolAtMost' },
+  drawing: { exact: 'cam.path.angle.drawing', atMost: 'cam.path.angle.drawingAtMost' },
+} as const;
+
+/**
+ * What stands in the place of a note while another is shown: every note of the choice is laid in ONE grid cell, the chosen
+ * one visible, so the place is as tall as the tallest note in the language and the width at hand – choosing never makes the
+ * fold taller or shorter, and nothing below the choice moves. The notes that are not chosen are hidden (`visibility`) from
+ * the eye, the pointer and assistive technology; only the chosen one has the test id.
+ */
+function NoteStack({
+  chosen,
+  notes,
+  testId,
+}: {
+  chosen: string;
+  /** The notes by choice; each is made knowing whether it is the one shown (its inner test ids belong to that one alone) */
+  notes: Readonly<Record<string, (shown: boolean) => ReactNode>>;
+  testId: string;
+}) {
+  return (
+    <div className="prop-note-stack">
+      {Object.entries(notes).map(([key, body]) => (
+        <p
+          key={key}
+          className="prop-note"
+          data-note={key}
+          data-testid={key === chosen ? testId : undefined}
+          aria-hidden={key === chosen ? undefined : true}
+          data-hidden={key === chosen ? undefined : ''}
+        >
+          {body(key === chosen)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * How a pocket is entered and how it is cleared. Two choices – the way in (Automatisch · Rampe · Helix · Gerade) and the way
+ * of clearing (Ringe · Spirale) –, the width of the hole of a helix (always there, closed with its reason where the entry is
+ * not a helix) and a short note for each choice in words. **The notes say the angle in force for THIS part's cutter** – read from
+ * the cutter plan the program is made from, as a number and with where it comes from (the tool's own, or the drawing's under
+ * "Erweitert") – and, for the spiral, what it asks of the pocket, and the stepover where it is above what the spiral takes.
+ */
 function Entering({ item, n }: { item: CamItem; n: number }) {
-  // The cutter this part is cut with: the helix is held to its range
-  const tool = useItemDiameter(item);
+  const plan = useCamCutters();
   const cam = useCam.getState();
-  const entry: Entry = item.entry ?? 'ramp';
+  // The cutter this part is cut with: the helix is held to its range, its angle and stepover are the ones in force
+  const { angle, source, stepover } = entryOf(plan, item);
+  const tool = diameterOfItem(plan, item);
+  const entry = entryChoice(item);
+  const strategy = strategyChoice(item);
   const range = helixRange(tool);
+  const degrees = formatPlain(Math.max(RAMP_FLOOR, angle), 1);
+  // (a ramp at 90° or more is cut straight down – the note says so instead of promising a ramp)
+  const straight = angle >= STRAIGHT_DOWN;
+  // "Winkel: 8° (vom Werkzeug)": the helix's own is an upper bound – it goes down in whole turns of at most a step each
+  const said = (atMost: boolean) =>
+    t(ANGLE[source][atMost ? 'atMost' : 'exact'], { angle: degrees });
+  const withAngle = (e: EntryChoice, atMost: boolean) => (shown: boolean) => (
+    <>
+      {e === 'ramp' && straight ? t('cam.path.rampStraightNote') : t(`cam.path.${e}Note`)}{' '}
+      <span className="block" data-testid={shown ? 'cam-entry-angle' : undefined}>
+        {said(atMost)}
+      </span>
+    </>
+  );
+  // The stepover the pocket is cleared with, in percent of the cutter; above half of it the spiral is not offered
+  const tooWide = stepover > SPIRAL_MAX_STEPOVER + 1e-9;
   return (
     <div className="contents">
-      <ChoiceRow word={t('cam.path.entryTitle')}>
+      <ChoiceRow word={t('cam.path.entryTitle')} className="prop-row-stacked">
         <SegmentedControl role="group" aria-label={t('cam.path.entry', { n })}>
-          {ENTRIES.map((e) => (
+          {ENTRY_CHOICES.map((e) => (
             <SegmentedControlItem
               key={e}
               pressed={entry === e}
@@ -95,28 +173,71 @@ function Entering({ item, n }: { item: CamItem; n: number }) {
           ))}
         </SegmentedControl>
       </ChoiceRow>
-      <p className="prop-note" data-testid="cam-entry-note">
-        {t(`cam.path.${entry}Note`)}
+      <NoteStack
+        chosen={entry}
+        testId="cam-entry-note"
+        notes={{
+          auto: withAngle('auto', true),
+          ramp: withAngle('ramp', false),
+          helix: withAngle('helix', true),
+          // (straight down has no angle)
+          plunge: () => t('cam.path.plungeNote'),
+        }}
+      />
+      {/* Always there, so no row moves with the choice: closed with its reason unless the entry is a helix (an automatic one takes its own width) */}
+      <NumberRow
+        key={`${item.id}helix`}
+        label="cam.path.helixDiameter"
+        value={entry === 'helix' ? item.helixDiameter : undefined}
+        min={PATH_LIMITS.helixDiameter.min}
+        placeholder={mm(range.usual)}
+        disabled={entry !== 'helix'}
+        reason={t('cam.path.helixNeedsHelix')}
+        onChange={(v) => cam.setPath(item.id, { helixDiameter: v })}
+      />
+      <p className="prop-note" data-testid="cam-helix-note">
+        {t('cam.path.helixDiameterNote', {
+          usual: mm(range.usual),
+          least: mm(range.least),
+          most: mm(range.most),
+        })}
       </p>
-      {entry === 'helix' ? (
-        <>
-          <NumberRow
-            key={`${item.id}helix`}
-            label="cam.path.helixDiameter"
-            value={item.helixDiameter}
-            min={PATH_LIMITS.helixDiameter.min}
-            placeholder={mm(range.usual)}
-            onChange={(v) => cam.setPath(item.id, { helixDiameter: v })}
-          />
-          <p className="prop-note" data-testid="cam-helix-note">
-            {t('cam.path.helixDiameterNote', {
-              usual: mm(range.usual),
-              least: mm(range.least),
-              most: mm(range.most),
-            })}
-          </p>
-        </>
-      ) : null}
+      <ChoiceRow
+        word={t('cam.path.strategyTitle')}
+        find="cam-path-strategy"
+        className="prop-row-stacked"
+      >
+        <SegmentedControl role="group" aria-label={t('cam.path.strategy', { n })}>
+          {STRATEGIES.map((st) => (
+            <SegmentedControlItem
+              key={st}
+              pressed={strategy === st}
+              data-testid={`cam-strategy-${st}`}
+              onClick={() => cam.setPath(item.id, { strategy: st })}
+            >
+              {t(`cam.path.strategies.${st}`)}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+      </ChoiceRow>
+      <NoteStack
+        chosen={strategy === 'spiral' && tooWide ? 'spiralWide' : strategy}
+        testId="cam-strategy-note"
+        notes={{
+          rings: () => t('cam.path.ringsNote'),
+          spiral: () => t('cam.path.spiralNote', { max: formatNumber(SPIRAL_MAX_STEPOVER * 100) }),
+          // Said BEFORE the program is made, in the place of the note of the spiral (a third line in the same room would make
+          // the fold taller): where the stepover is over half the cutter the library clears the pocket in rings
+          spiralWide: (shown) => (
+            <span data-testid={shown ? 'cam-strategy-wide' : undefined}>
+              {t('cam.path.spiralTooWide', {
+                stepover: formatPlain(stepover * 100, 1),
+                max: formatNumber(SPIRAL_MAX_STEPOVER * 100),
+              })}
+            </span>
+          ),
+        }}
+      />
     </div>
   );
 }

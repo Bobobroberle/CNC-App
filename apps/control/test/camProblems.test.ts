@@ -1,5 +1,8 @@
+import { PROBLEM_EFFECT } from '@lowrider/cam';
 import { describe, expect, it } from 'vitest';
-import { splitProblems } from '../src/lib/camProblems';
+import { de } from '../src/i18n/de';
+import { en } from '../src/i18n/en';
+import { problemText, splitProblems } from '../src/lib/camProblems';
 import type { ToolNote } from '../src/lib/camTools';
 import type { CamFlipNote, CamProblem } from '../src/store/cam';
 
@@ -56,5 +59,45 @@ describe('splitProblems: what the Problems window shows and the strip counts', (
     expect(p.differently.map((x) => x.code)).toEqual(['helix-too-big']);
     expect(p.flipBlocking.map((x) => x.code)).toEqual(['tools']);
     expect(p.count).toBe(2);
+  });
+});
+
+describe('the spiral that could not be cut', () => {
+  it('is a note, not a fault: cut differently, never counted – its part is listed with the others', () => {
+    expect(PROBLEM_EFFECT['spiral-not-possible']).toBe('cut-differently');
+    const p = splitProblems(
+      [problem('spiral-not-possible', 2), problem('tool-too-large', 0)],
+      [],
+      [],
+    );
+    expect(p.differently.map((x) => [x.code, x.row])).toEqual([['spiral-not-possible', 2]]);
+    expect(p.notCut.map((x) => x.code)).toEqual(['tool-too-large']);
+    expect(p.count).toBe(1);
+  });
+
+  it('has ONE text in both languages that names the contour and the limit the spiral asks – and no word of the library', () => {
+    // the contour's number is row + 1, as for every other problem; 50 is the library's own SPIRAL_MAX_STEPOVER in percent
+    expect(problemText(problem('spiral-not-possible', 2))).toBe(
+      'Kontur 3: Die Spirale geht hier nicht – die Tasche wird in Ringen ausgeräumt. Die Spirale gibt es für Taschen ohne Inseln und ohne Engstellen und bei einem Bahnabstand bis 50 % des Fräserdurchmessers.',
+    );
+    expect(en.cam.problems['spiral-not-possible'].replace('{n}', '3').replace('{max}', '50')).toBe(
+      'Contour 3: the spiral is not possible here – the pocket is cleared in rings. The spiral is for pockets without islands and without narrow necks, with a stepover up to 50 % of the cutter’s diameter.',
+    );
+    for (const text of [
+      de.cam.problems['spiral-not-possible'],
+      en.cam.problems['spiral-not-possible'],
+    ]) {
+      expect(text).not.toMatch(/clipper|polygon|offset/i);
+    }
+  });
+
+  it("every code the library can say has a text in German and in English with the part's number", () => {
+    for (const code of Object.keys(PROBLEM_EFFECT)) {
+      for (const dictionary of [de, en]) {
+        const text = (dictionary.cam.problems as Record<string, string>)[code];
+        expect(text, code).toBeTruthy();
+        expect(text, code).toContain('{n}');
+      }
+    }
   });
 });

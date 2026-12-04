@@ -58,7 +58,7 @@ describe('a pasted part brings what its colour sets', () => {
     expect(pasted.color).toBe('a');
     expect(colors()).toEqual({ a: { depth: 3, climb: false } });
     const file = saved();
-    expect(file.version).toBe(3);
+    expect(file.version).toBe(4);
     expect(file.colors).toEqual({ a: { depth: 3, climb: false } });
   });
 

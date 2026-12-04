@@ -481,6 +481,15 @@ export const COMMANDS: readonly Command[] = [
     anchor: ['cam-path-entry', 'cam-frame', 'cam-draw'],
     icon: 'select',
   }),
+  // How a pocket is cleared (rings or spiral): the row is in the same fold as the entry; where it is not there (nothing selected
+  // alone, no pocket) the chain ends in the fold's own anchor, then in the sentence and the column like the entry
+  entry({
+    id: 'camStrategy',
+    title: 'cam.path.strategyTitle',
+    place: 'cam',
+    anchor: ['cam-path-strategy', 'cam-path-entry', 'cam-frame', 'cam-draw'],
+    icon: 'select',
+  }),
   entry({
     id: 'camHelix',
     title: 'cam.path.helixDiameter',

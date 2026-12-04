@@ -299,8 +299,8 @@ test('keeps the face in a project file: saved, the drawing emptied, opened – t
   const script = await program(page);
   const text = await saved(page);
   const file = JSON.parse(text);
-  // (every file is the newest version: 3 – since the direction of the cut was corrected)
-  expect(file.version).toBe(3);
+  // (every file is the newest version: 4 – since a pocket is entered automatically; 3 since the direction of the cut was corrected)
+  expect(file.version).toBe(4);
   expect(file.items[0].sketch.font).toBe('script');
   expect(file.items[0].textStyle.options.font).toBe('script');
   // the standard face is written as no key

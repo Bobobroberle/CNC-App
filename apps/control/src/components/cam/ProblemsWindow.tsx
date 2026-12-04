@@ -1,9 +1,7 @@
-import { MIN_PECK } from '@lowrider/cam';
 import { t } from '../../i18n';
 import { cutterLabel } from '../../lib/camTools';
-import { splitProblems } from '../../lib/camProblems';
+import { problemText, splitProblems } from '../../lib/camProblems';
 import { partsOf } from '../../lib/camItems';
-import { formatNumber } from '../../lib/format';
 import { blocksFlip, ownsTable, useCam, type CamFlipNote } from '../../store/cam';
 import { useCamCutters } from '../../store/camTools';
 import { useFlip } from '../../store/flip';
@@ -197,7 +195,7 @@ export function ProblemsWindow() {
           <ul className="diagnostics" data-testid="cam-problems">
             {notCut.map((p, i) => (
               <li key={i} className="error">
-                {t(`cam.problems.${p.code}`, { n: p.row + 1, min: formatNumber(MIN_PECK, 2) })}
+                {problemText(p)}
               </li>
             ))}
           </ul>
@@ -208,7 +206,7 @@ export function ProblemsWindow() {
             <ul className="diagnostics">
               {differently.map((p, i) => (
                 <li key={i} data-testid="cam-difference" data-code={p.code}>
-                  {t(`cam.problems.${p.code}`, { n: p.row + 1, min: formatNumber(MIN_PECK, 2) })}
+                  {problemText(p)}
                 </li>
               ))}
               {toolDifferent.map((n, i) => (

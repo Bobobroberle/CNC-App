@@ -61,6 +61,13 @@ describe('the entry angle in the tool editor', () => {
     for (const word of ['Rampe', 'Helix', '90', 'Werte aus Werkzeug und Material vorschlagen']) {
       expect(hint).toContain(word);
     }
+    // it promises no more than the library does: from 0.5° on, and 90 = straight down for the ramp only
+    expect(hint).toContain('0,5°');
+    expect(hint).toContain('nur für die Rampe');
+    expect(en.tools.cutRampHint).toContain('0.5°');
+    expect(en.tools.cutRampHint).toContain('ramp only');
+    // short: the old text was about 400 characters and 7–8 lines in the editor
+    for (const dict of [de, en]) expect(dict.tools.cutRampHint.length).toBeLessThan(280);
     expect(SAVE().disabled).toBe(false);
   });
 

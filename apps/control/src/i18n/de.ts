@@ -2016,7 +2016,7 @@ export const de = {
     cuttingHint:
       'Was hier steht, ersetzt den Vorschlag aus Material und Lernen – auch ganz ohne Material. Leer lassen, was das Material bestimmen soll.',
     cutRampHint:
-      'Eintauchwinkel: der Winkel der Rampe und der Helix beim Eintauchen – eine Zahl für beides (typisch 2–5°, 90 = senkrecht). Er gilt für Teile, die mit diesem Werkzeug gefräst werden, solange es nicht das Werkzeug der Zeichnung ist. Für das Werkzeug der Zeichnung trägt ihn „Werte aus Werkzeug und Material vorschlagen“ in das Feld „Rampe“ unter „Erweitert“ ein.',
+      'Eintauchwinkel: eine Zahl für Rampe und Helix, typisch 2–5°, wirksam ab 0,5°; 90 = senkrecht gilt nur für die Rampe. Teile mit diesem Werkzeug tauchen damit ein; für das Werkzeug der Zeichnung übernimmt ihn „Werte aus Werkzeug und Material vorschlagen“.',
     photo: 'Foto',
     invalid:
       'Bitte Name, T-Nummer und positive Maße eintragen (Winkel bei V-Nut/Fase); Schnittwerte nur als positive Zahlen, der Bahnabstand von 0 bis 1, der Eintauchwinkel bis 90°.',
@@ -3134,19 +3134,41 @@ export const de = {
       'Ordnet die Schnitte einer Art – etwa alle Bohrungen – so, dass die Eilgänge dazwischen kürzer werden. Es wird nichts anderes gefräst, nur die Reihenfolge ändert sich, und der Weg wird nie länger als ohne.',
     path: {
       title: 'Fräsbahn',
+      // The fold of a pocket holds two choices: the way in and the way of clearing
+      pocketTitle: 'Eintauchen und Ausräumen',
       entryTitle: 'Eintauchen',
       entry: 'Eintauchen von Teil {n}',
-      entries: { ramp: 'Rampe', helix: 'Helix', plunge: 'Gerade' },
-      rampNote:
-        'Rampe: Der Fräser fährt schräg in die erste Bahn hinein (Winkel unter „Erweitert“).',
+      entries: { auto: 'Automatisch', ramp: 'Rampe', helix: 'Helix', plunge: 'Gerade' },
+      autoNote:
+        'Automatisch: Der Fräser bohrt sich in einer Schraubenlinie ein, wo sie passt, sonst auf einer Rampe.',
+      rampNote: 'Rampe: Der Fräser fährt schräg in die erste Bahn hinein.',
       helixNote:
-        'Helix: Der Fräser bohrt sich in Schraubenlinien in die Tasche, in jeder Zustellung. Das Loch muss mit Schlichtzugabe in die Tasche passen – sonst wird mit der Rampe eingetaucht und es steht unten ein Hinweis.',
+        'Helix: Der Fräser bohrt sich in Schraubenlinien ein. Passt das Loch nicht in die Tasche, wird mit der Rampe eingetaucht und „Probleme“ sagt es.',
+      rampStraightNote: 'Rampe: Bei 90° taucht der Fräser senkrecht ein – ohne Rampe.',
       plungeNote:
-        'Gerade: Der Fräser sticht mit seiner ganzen Breite ins volle Material – nur mit einem Fräser, der in der Mitte schneidet, und mit dem Vorschub „Eintauchen“. Die Rampe gilt dort nicht.',
+        'Gerade: Der Fräser sticht mit seiner ganzen Breite senkrecht ins volle Material – nur mit einem Fräser, der in der Mitte schneidet, und mit dem Vorschub „Eintauchen“.',
+      // The angle in force for the part's own cutter: the tool's (its entry angle in the tool list) or the drawing's
+      angle: {
+        tool: 'Winkel: {angle}° (vom Werkzeug)',
+        drawing: 'Winkel: {angle}° (Zeichnung, unter „Erweitert“)',
+        toolAtMost: 'Winkel: höchstens {angle}° (vom Werkzeug)',
+        drawingAtMost: 'Winkel: höchstens {angle}° (Zeichnung, unter „Erweitert“)',
+      },
+      helixNeedsHelix:
+        'Die Lochbreite gilt nur beim Eintauchen mit „Helix“ – „Automatisch“ nimmt 1,5 × Fräser, sonst 1,25 ×.',
+      strategyTitle: 'Ausräumen',
+      strategy: 'Ausräumen von Teil {n}',
+      strategies: { rings: 'Ringe', spiral: 'Spirale' },
+      ringsNote:
+        'Ringe: Ring für Ring von innen nach außen, jeder Ring durch alle Tiefen, dazwischen hebt der Fräser ab.',
+      spiralNote:
+        'Spirale: von innen nach außen, ohne Abheben, nur seitlich zugestellt. Nur für Taschen ohne Inseln und Engstellen, Bahnabstand bis {max} %.',
+      spiralTooWide:
+        'Spirale geht hier nicht: Der Bahnabstand ist {stepover} %, höchstens {max} % sind möglich. Es wird in Ringen gefräst, „Probleme“ sagt es.',
       helixDiameter: 'Lochbreite der Helix (mm)',
       helixDiameterOf: 'Lochbreite der Helix von Teil {n} (mm)',
       helixDiameterNote:
-        'Leer: {usual} mm (1,5 × Fräser). Erlaubt: {least} bis {most} mm (Fräser + 0,5 mm bis 2 × Fräser) – eine andere Zahl wird auf den nächsten erlaubten Wert gesetzt.',
+        'Leer: {usual} mm (1,5 × Fräser). Erlaubt: {least} bis {most} mm – eine andere Zahl wird auf den nächsten erlaubten Wert gesetzt.',
       peckTitle: 'Bohren in Stufen',
       peck: 'Spanbrechen (mm)',
       peckOf: 'Stufe beim Bohren von Teil {n} (mm)',
@@ -3220,6 +3242,10 @@ export const de = {
         'Kontur {n}: Das Bohren in Stufen geht hier nicht (nur für ein Loch im Werkzeugdurchmesser, mit einer Stufe ab {min} mm und einem Rückzug über 0) – es wird in einem Zug gebohrt oder gefräst.',
       'order-overridden':
         'Kontur {n}: Die gewünschte Reihenfolge geht nicht – was darin liegt, wird vorher gefräst.',
+      // ONE text for the three causes the library has (an island, a neck where a ring falls into two loops, a stepover over
+      // half the cutter): the operator needs to know what the spiral asks of the pocket, not which of them failed
+      'spiral-not-possible':
+        'Kontur {n}: Die Spirale geht hier nicht – die Tasche wird in Ringen ausgeräumt. Die Spirale gibt es für Taschen ohne Inseln und ohne Engstellen und bei einem Bahnabstand bis {max} % des Fräserdurchmessers.',
     },
     look: 'Die Fräsbahnen stehen schon auf dem Tisch-Bild. Gefräst wird in dieser Reihenfolge: Bohrungen, Taschen und Gravuren, Ausschnitte – und die Außenkontur jedes Teils zuletzt.',
     generate: 'G-Code erzeugen',
@@ -4591,7 +4617,7 @@ export const de = {
         'gleichmäßig verteilen, stege verteilen, automatisch verteilen, stege neu verteilen, stege zurücksetzen, automatik, anzahl der stege, estlcam, tabs verteilen',
       camTool: 'fräser wählen, werkzeug für die zeichnung, fräserdurchmesser, bit, endmill, tool',
       camAdvanced:
-        'erweitert, zustellung, eintauchen, rampe, drehzahl, aufmaß, schlichten, gleichlauf, gegenlauf, bahnabstand, sichere höhe, stegbreite, steghöhe, advanced, stepdown, stepover, plunge, climb, rpm',
+        'erweitert, zustellung, eintauchen, rampe, eintauchwinkel, rampenwinkel, helixwinkel, drehzahl, aufmaß, schlichten, gleichlauf, gegenlauf, bahnabstand, sichere höhe, stegbreite, steghöhe, advanced, stepdown, stepover, plunge, climb, rpm',
       bothSides:
         'wenden, zweiseitig, rückseite, umdrehen, flip, beidseitig, beide seiten, doppelseitig, passstifte, passlöcher, zweite seite, two sided, vorderseite',
       camProps:
@@ -4651,7 +4677,9 @@ export const de = {
       camPartTool:
         'werkzeug eines teils, anderes werkzeug, mehrere werkzeuge, zwei werkzeuge, werkzeugwechsel, werkzeug wechseln, werkzeug pro teil, gravurfräser, gravierfräser, vfräser, v-bit, vbit, kugelfräser, bohrer, ein programm, t1 t2, t2, m6, tool change, multi tool, several tools, per part',
       camEntry:
-        'eintauchen, helix, wendel, schraubenlinie, spirale eintauchen, einbohren, taschen eintauchen, rampe, gerade eintauchen, senkrecht eintauchen, plunge, ramp, helical, tasche anfangen, einstechen',
+        'eintauchen, automatisch, auto, helix, wendel, schraubenlinie, spirale eintauchen, einbohren, taschen eintauchen, rampe, gerade eintauchen, senkrecht eintauchen, plunge, ramp, helical, tasche anfangen, einstechen, eintauchwinkel, rampenwinkel, helixwinkel, automatic',
+      camStrategy:
+        'ausräumen, taschenstrategie, räumen, tasche räumen, tasche ausräumen, ringe, spirale, spiralfräsen, ohne abheben, nicht abheben, seitlich zustellen, von innen nach außen, schruppen, pocket strategy, clearing, roughing, spiral, rings, no retract, without lifting, strategie',
       camHelix:
         'helix durchmesser, wendel durchmesser, lochbreite, loch der helix, helix zu groß, wendel passt nicht, schraubenlinie breite, helix diameter, bohrung in der tasche',
       camPeck:

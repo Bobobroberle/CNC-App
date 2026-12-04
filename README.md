@@ -1430,7 +1430,7 @@ beiden offen ist, trägt der Knopf ihren Namen. Beide liegen über die ganze Bre
   Schaftfräser, Kugelfräser, V-Nut, Bohrer, Fase –, T-Nummer, Ø, Schneiden, Winkel, Schneidenlänge,
   Auskraglänge, Halter und Halter-Ø, Notiz, Foto und – wahlweise – eigene _Schnittwerte_ (Drehzahl,
   Vorschub, Eintauchvorschub, Zustellung, Bahnabstand, Eintauchwinkel), die den Vorschlag aus Material und Lernen
-  ersetzen, auch ganz ohne Material; der _Eintauchwinkel_ (0,1 bis 90°, 90 = senkrecht) ist eine Zahl für
+  ersetzen, auch ganz ohne Material; der _Eintauchwinkel_ (eingebbar 0,1 bis 90°, wirksam ab 0,5°; 90 = senkrecht nur für die Rampe) ist eine Zahl für
   die Rampe und die Helix beim Eintauchen: ein Teil, das mit diesem Werkzeug gefräst wird, taucht damit ein, solange es nicht das Werkzeug
   der Zeichnung ist – für das Werkzeug der Zeichnung gilt der Winkel der Zeichnung („Rampe“ unter „Erweitert“), und
   „Werte aus Werkzeug und Material vorschlagen“ übernimmt den des Werkzeugs dorthin; ein Werkzeug lässt sich als _Messtaster_ markieren

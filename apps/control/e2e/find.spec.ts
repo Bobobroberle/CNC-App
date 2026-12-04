@@ -797,8 +797,11 @@ test('the search walks the table with a pocket and with two parts: the way in, t
     // a pocket selected alone: its way in and the width of the hole are in its tab (the fold unfolds)
     { query: 'eintauchen', title: 'Eintauchen', anchor: 'cam-path-entry', ...mine },
     { query: 'helix', title: 'Lochbreite der Helix (mm)', anchor: 'cam-path-entry', ...mine },
+    // …and the way it is cleared (rings or spiral) has its own row in the same fold
+    { query: 'ausräumen', title: 'Ausräumen', anchor: 'cam-path-strategy', ...mine },
   ]);
-  await expect(page.getByTestId('cam-entry-ramp')).toHaveAttribute('aria-pressed', 'true');
+  // (a pocket is entered the automatic way until another is chosen)
+  await expect(page.getByTestId('cam-entry-auto')).toHaveAttribute('aria-pressed', 'true');
   // …and a hole: the step of the drilling
   await (await partKind(page, 1)).selectOption({ label: 'Bohren' });
   await walk(page, [

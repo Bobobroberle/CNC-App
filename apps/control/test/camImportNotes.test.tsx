@@ -165,9 +165,11 @@ describe('reading the files', () => {
     cam().addSketch({ type: 'rect', w: 10, h: 10, r: 0 });
     cam().setSettings({ climb: true });
     const file = JSON.parse(cam().saveProject()!);
-    // version 3: the words are the true ones, nothing to say
-    openProjectText(JSON.stringify(file));
-    expect(texts()).not.toContain(t('cam.project.directionRenamed'));
+    // version 3 and 4 (the newest, which is what is saved now): the words are the true ones, nothing to say
+    for (const version of [3, 4]) {
+      openProjectText(JSON.stringify({ ...file, version }));
+      expect(texts(), `version ${version}`).not.toContain(t('cam.project.directionRenamed'));
+    }
     // the same drawing as an older build wrote it: its `climb` in the old words
     useMachine.setState({ log: [] });
     file.version = 2;

@@ -239,8 +239,8 @@ test('a hidden part is in the project file, and comes back hidden', async ({ pag
   await drawing.getByTestId('cam-project-save').click();
   const text = readFileSync(await (await saving).path(), 'utf8');
   const file = JSON.parse(text);
-  // (every file is the newest version: 3 – since the direction of the cut was corrected)
-  expect(file.version).toBe(3);
+  // (every file is the newest version: 4 – since a pocket is entered automatically; 3 since the direction of the cut was corrected)
+  expect(file.version).toBe(4);
   expect(file.items.map((i: { hidden?: boolean }) => i.hidden)).toEqual([
     undefined,
     true,

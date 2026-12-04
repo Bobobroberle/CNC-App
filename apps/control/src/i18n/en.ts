@@ -1986,7 +1986,7 @@ export const en: DictionaryShape = {
     cuttingHint:
       'What is entered here replaces the suggestion from material and learning – even without a material. Leave empty what the material should decide.',
     cutRampHint:
-      'Entry angle: the angle of the ramp and of the helix when the cutter goes into the material – one number for both (typically 2–5°, 90 = straight down). It applies to parts cut with this tool as long as it is not the drawing’s tool. For the drawing’s tool, “Suggest values from tool and material” copies it into the field “Ramp” under “Advanced”.',
+      'Entry angle: one number for ramp and helix, typically 2–5°, effective from 0.5°; 90 = straight down applies to the ramp only. Parts cut with this tool enter at this angle; for the drawing’s tool, “Suggest values from tool and material” copies it over.',
     photo: 'Photo',
     invalid:
       'Enter name, T number and positive dimensions (angle for V-bit/chamfer); cutting values only as positive numbers, the stepover from 0 to 1, the entry angle up to 90°.',
@@ -3080,19 +3080,38 @@ export const en: DictionaryShape = {
       'Puts the cuts of one kind – all the holes, say – in an order that makes the rapid moves between them shorter. Nothing else is cut, only the order changes, and the way is never longer than without.',
     path: {
       title: 'Toolpath',
+      pocketTitle: 'Plunge and clearing',
       entryTitle: 'Plunge',
       entry: 'Entry of part {n}',
-      entries: { ramp: 'Ramp', helix: 'Helix', plunge: 'Straight' },
-      rampNote:
-        'Ramp: the cutter goes in at a slant along the first pass (angle under "Advanced").',
+      entries: { auto: 'Automatic', ramp: 'Ramp', helix: 'Helix', plunge: 'Straight' },
+      autoNote: 'Automatic: the cutter bores in along a helix where one fits, else on a ramp.',
+      rampNote: 'Ramp: the cutter goes in at a slant along the first pass.',
       helixNote:
-        'Helix: the cutter bores into the pocket along a helix, in every step down. The hole, with the finishing allowance, must fit in the pocket – else it is entered by ramp and a note says so below.',
+        'Helix: the cutter bores in along helixes. If the hole does not fit the pocket it is entered by ramp and “Problems” says so.',
+      rampStraightNote: 'Ramp: at 90° the cutter goes straight down – no ramp.',
       plungeNote:
-        'Straight: the cutter goes into solid material with its whole width – only with a cutter that cuts at its centre, and at the "Plunge" feed. The ramp does not apply there.',
+        'Straight: the cutter goes straight down into solid material with its whole width – only with a cutter that cuts at its centre, and at the "Plunge" feed.',
+      angle: {
+        tool: 'Angle: {angle}° (from the tool)',
+        drawing: 'Angle: {angle}° (drawing, under “Advanced”)',
+        toolAtMost: 'Angle: at most {angle}° (from the tool)',
+        drawingAtMost: 'Angle: at most {angle}° (drawing, under “Advanced”)',
+      },
+      helixNeedsHelix:
+        'The hole width only applies to a plunge with “Helix” – “Automatic” takes 1.5 × the cutter, else 1.25 ×.',
+      strategyTitle: 'Clearing',
+      strategy: 'Clearing of part {n}',
+      strategies: { rings: 'Rings', spiral: 'Spiral' },
+      ringsNote:
+        'Rings: ring by ring from the inside out, every ring through all the depths, the cutter lifts in between.',
+      spiralNote:
+        'Spiral: from the inside out, without lifting, stepping only sideways. Only for pockets without islands and narrow necks, stepover up to {max} %.',
+      spiralTooWide:
+        'The spiral is not possible here: the stepover is {stepover} %, at most {max} % works. It is cut in rings, “Problems” says so.',
       helixDiameter: 'Helix hole width (mm)',
       helixDiameterOf: 'Helix hole width of part {n} (mm)',
       helixDiameterNote:
-        'Empty: {usual} mm (1.5 × the cutter). Allowed: {least} to {most} mm (cutter + 0.5 mm up to 2 × the cutter) – any other number is set to the nearest allowed value.',
+        'Empty: {usual} mm (1.5 × the cutter). Allowed: {least} to {most} mm – any other number is set to the nearest allowed value.',
       peckTitle: 'Drilling in steps',
       peck: 'Chip breaking (mm)',
       peckOf: 'Step when drilling part {n} (mm)',
@@ -3165,6 +3184,8 @@ export const en: DictionaryShape = {
         'Contour {n}: drilling in steps is not possible here (only for a hole the size of the cutter, with a step from {min} mm and a retract above 0) – it is drilled or milled in one go.',
       'order-overridden':
         'Contour {n}: the wished order is not possible – what lies inside it is cut first.',
+      'spiral-not-possible':
+        'Contour {n}: the spiral is not possible here – the pocket is cleared in rings. The spiral is for pockets without islands and without narrow necks, with a stepover up to {max} % of the cutter’s diameter.',
     },
     look: 'The toolpaths are on the table picture already. They are cut in this order: holes, pockets and engravings, cut-outs – and the outline of each part last.',
     generate: 'Generate G-code',
@@ -4490,7 +4511,7 @@ export const en: DictionaryShape = {
         'spread evenly, distribute tabs, spread automatically, reset tabs, automatic tabs, number of tabs, estlcam, even distribution, gleichmäßig verteilen',
       camTool: 'choose cutter, tool for the drawing, cutter diameter, bit, endmill',
       camAdvanced:
-        'advanced, stepdown, step down, plunge, ramp, rpm, allowance, finishing, climb, conventional, stepover, safe height, tab width, tab height',
+        'advanced, stepdown, step down, plunge, ramp, plunge angle, ramp angle, entry angle, helix angle, rpm, allowance, finishing, climb, conventional, stepover, safe height, tab width, tab height',
       bothSides:
         'flip, two sided, two-sided, back side, turn over, both sides, double sided, pins, registration holes, second side, front',
       camProps:
@@ -4547,7 +4568,9 @@ export const en: DictionaryShape = {
       camPartTool:
         'tool of a part, other tool, another tool, several tools, multiple tools, two tools, tool change, change tool, tool per part, engraving bit, v-bit, vbit, v bit, ball nose, drill, one program, t1 t2, m6, multi tool, werkzeug eines teils, mehrere werkzeuge, werkzeugwechsel, gravurfräser, vfräser, bohrer',
       camEntry:
-        'plunge, helix, helical entry, spiral entry, ramp entry, straight plunge, vertical plunge, drill into a pocket, start a pocket, eintauchen, wendel, einstechen',
+        'plunge, automatic, auto, helix, helical entry, spiral entry, ramp entry, straight plunge, vertical plunge, drill into a pocket, start a pocket, plunge angle, ramp angle, entry angle, helix angle, eintauchen, automatisch, wendel, einstechen',
+      camStrategy:
+        'clearing, clear out, pocket strategy, pocket clearing, roughing, spiral, spiral milling, rings, no retract, without lifting, stay at depth, inside out, sideways infeed, ausräumen, taschenstrategie, spirale, ringe',
       camHelix:
         'helix diameter, helix hole width, helix too big, hole of the helix, spiral width, helix durchmesser, wendel durchmesser, lochbreite',
       camPeck:

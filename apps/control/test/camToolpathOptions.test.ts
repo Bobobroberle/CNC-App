@@ -81,19 +81,43 @@ describe('how a pocket is entered', () => {
     cam().setItem(first().id, { kind: 'pocket', tabs: false });
   });
 
-  it('is the ramp until the part says otherwise – and a ramp is no key at all', () => {
-    const ramp = program();
-    expect(ramp).not.toMatch(/\bG[23]\b/);
+  it('is automatic until the part says otherwise – a helix where one fits – and automatic is no key at all', () => {
+    const auto = program();
+    // a helix fits a 60 × 40 pocket and a 6 mm cutter: arcs, the very program of the helix asked for by name, no note
+    expect(auto).toMatch(/\bG[23] /);
     expect(first().entry).toBeUndefined();
-    expect(itemOperation(first(), cam().settings).entry).toBeUndefined();
-    cam().setPath(first().id, { entry: 'ramp' });
-    expect(program()).toBe(ramp);
+    expect(itemOperation(first(), cam().settings).entry).toBe('auto');
+    expect(codes()).toEqual([]);
+    cam().setPath(first().id, { entry: 'auto' });
+    cam().setPath(first().id, { entry: undefined });
+    expect(program()).toBe(auto);
     expect('entry' in first()).toBe(false);
     // no step was made for a thing that changes nothing
     expect(cam().past.length).toBe(2);
+    cam().setPath(first().id, { entry: 'helix' });
+    expect(program()).toBe(auto);
+  });
+
+  it('a ramp that is asked for is a key – and the ramp the part always had: no arcs, a note for nothing', () => {
+    const auto = program();
+    cam().setPath(first().id, { entry: 'ramp' });
+    // (an explicit ramp is KEPT: absent is automatic now)
+    expect(first().entry).toBe('ramp');
+    expect(itemOperation(first(), cam().settings).entry).toBe('ramp');
+    const ramp = program();
+    expect(ramp).not.toMatch(/\bG[23]\b/);
+    expect(ramp).not.toBe(auto);
+    expect(codes()).toEqual([]);
+    // "automatic" again takes the key away and gives the helix back
+    cam().setPath(first().id, { entry: 'auto' });
+    expect('entry' in first()).toBe(false);
+    expect(program()).toBe(auto);
+    // each choice is a step of its own
+    expect(cam().past.length).toBe(4);
   });
 
   it('bores a helix: arcs in the program, the hole as wide as asked within what the cutter allows', () => {
+    cam().setPath(first().id, { entry: 'ramp' });
     const ramp = program();
     cam().setPath(first().id, { entry: 'helix' });
     expect(first().entry).toBe('helix');
@@ -123,9 +147,16 @@ describe('how a pocket is entered', () => {
     cam().setPath(first().id, { entry: 'ramp' });
     expect('helixDiameter' in first()).toBe(false);
     expect(program()).toBe(ramp);
+    // …and back to automatic: the width goes with it too (an automatic entry has its own widths)
+    cam().setPath(first().id, { entry: 'helix' });
+    cam().setPath(first().id, { helixDiameter: 8 });
+    cam().setPath(first().id, { entry: 'auto' });
+    expect('helixDiameter' in first()).toBe(false);
+    expect(program()).toBe(helix);
   });
 
   it('plunges straight down – at the plunge feed, where the ramp went down slowly along the ring', () => {
+    cam().setPath(first().id, { entry: 'ramp' });
     const ramp = program();
     cam().setPath(first().id, { entry: 'plunge' });
     expect(first().entry).toBe('plunge');
@@ -142,12 +173,17 @@ describe('how a pocket is entered', () => {
     cam().clear();
     cam().add([rectangle(0, 0, 10, 10)]);
     cam().setItem(first().id, { kind: 'pocket', tabs: false });
+    cam().setPath(first().id, { entry: 'ramp' });
     const ramp = program();
     expect(ramp).not.toBe('');
     cam().setPath(first().id, { entry: 'helix' });
     expect(codes()).toEqual(['0:helix-too-big']);
     expect(PROBLEM_EFFECT['helix-too-big']).toBe('cut-differently');
     // the pocket is cut as the ramp cuts it
+    expect(program()).toBe(ramp);
+    // …and automatic says nothing of it: nothing was asked for, the ramp is what such a pocket gets
+    cam().setPath(first().id, { entry: 'auto' });
+    expect(codes()).toEqual([]);
     expect(program()).toBe(ramp);
   });
 
@@ -557,14 +593,15 @@ describe('the new keys of an item in a project file', () => {
     expect(program()).toBe(lying);
   });
 
-  it('are left off where they say nothing: a ramp, a number that means nothing without another', () => {
+  it('are left off where they say nothing: a number that means nothing without another – and a ramp is kept, it says something now', () => {
     const f = file();
     f.items[0].entry = 'ramp';
     f.items[1].peckRetract = 1;
     delete f.items[1].peck;
     f.items[0].helixDiameter = 9;
     const items2 = ok(f).project.items;
-    expect('entry' in items2[0]!).toBe(false);
+    // (an explicit ramp is no absence of the key since version 4: the absence is the automatic entry)
+    expect(items2[0]!.entry).toBe('ramp');
     expect('helixDiameter' in items2[0]!).toBe(false);
     expect('peckRetract' in items2[1]!).toBe(false);
   });
@@ -593,7 +630,11 @@ describe('the new keys of an item in a project file', () => {
   it('refuses a value of the wrong kind or outside what the fields take', () => {
     for (const [key, bad] of [
       ['entry', 'spiral'],
+      ['entry', 'auto'],
       ['entry', 3],
+      ['strategy', 'zigzag'],
+      ['strategy', 3],
+      ['strategy', true],
       ['helixDiameter', 0.1],
       ['helixDiameter', 201],
       ['helixDiameter', 'wide'],

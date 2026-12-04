@@ -804,6 +804,38 @@ describe('the angle a cutter goes into the material at: its own for a cutter tha
     expect(angleOfSmall()).toBeCloseTo(5, 1);
   });
 
+  it('reads the angle the way the tool editor shows it – to a tenth and not below 0.1 – never the raw number the tool holds', () => {
+    cam().setItem(inner, { toolId: 'f2' });
+    const planAngle = () =>
+      planCutters(
+        items(),
+        cam().settings,
+        useWorkshop.getState().tools,
+        useWorkshop.getState().settings.spindle,
+      ).cutters.find((c) => c.id === 'f2')!.cut.rampAngle;
+    const small = () => blocksOf()[0]!.join('\n');
+    const save = (rampAngle: number) =>
+      useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle } });
+    // below the smallest angle the tool editor takes it is that one (the library works from 0.5° on, so the program cannot show it – the plan does)
+    save(0.04);
+    expect(planAngle()).toBe(0.1);
+    // 8.04 is 8.0 – and the program is the one of a tool that says 8 (a raw 8.04 ramps 0.1 mm shorter: the coordinates have three decimals)
+    save(8.04);
+    expect(planAngle()).toBe(8);
+    const at804 = small();
+    save(8);
+    expect(small()).toBe(at804);
+    // 8.06 is 8.1 – the same program as 8.1, and not the one of 8
+    save(8.06);
+    expect(planAngle()).toBe(8.1);
+    const at806 = small();
+    expect(at806).not.toBe(at804);
+    save(8.1);
+    expect(small()).toBe(at806);
+    // (and the drawing's own number is its own: no rounding of what the file or the field holds)
+    expect(cam().settings.rampAngle).toBe(5);
+  });
+
   it('an angle alone is no cutting value: the cutter still says it cuts with the drawing’s feed and speed', () => {
     cam().setItem(inner, { toolId: 'f2' });
     useWorkshop.getState().saveTool({ ...SMALL, cutting: { rampAngle: 8 } });
